@@ -5053,18 +5053,31 @@ says it cannot find them, and ``git pull`` there brings them.
 
 Running the Tests on Dummy Devices
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-The tests make their devices in a throwaway virtual machine, never on this
-one, so nothing asks for a password or changes this machine:
+This is needed only to run the tests that fly tcspecial on the kernel's
+dummy devices, ``make kernel-dummies-test``. Building tcspecial, ``make
+test``, ``make check`` and flying the examples need none of it, and a plain
+``cargo test`` leaves these tests out, as ignored, since their devices need
+root to make.
 
-1. Install virtme-ng, which boots this machine's own kernel in a virtual
-   machine that sees this machine's files read-only, and QEMU, which it
-   runs. ``make install-tools`` installs both, with what else tcspecial
-   needs (see `The tools`_); or, alone, on a 64-bit Intel or AMD machine:
+The tests make their devices in a throwaway virtual machine, never on this
+one, so nothing asks for a password or changes this machine. The virtual
+machine boots a kernel of our own: a recent long-term kernel from
+kernel.org, 6.18, built with what the tests need, among it the IIO dummy's
+buffer, which stock distribution kernels leave out. It is built once, as
+you, in ``~/.cache/tcspecial/kernel-dummies``.
+
+1. Install what this needs: virtme-ng, which boots a kernel in a virtual
+   machine that sees this machine's files read-only; QEMU, which it runs;
+   and what building a kernel needs. ``make install-tools`` installs them,
+   with what else tcspecial needs (see `The tools`_); or, alone, on a
+   64-bit Intel or AMD machine:
 
    .. code-block:: console
 
-      $ sudo apt install virtme-ng qemu-system-x86      # Debian, Ubuntu
-      $ sudo dnf install virtme-ng qemu-system-x86      # Fedora
+      $ sudo apt install virtme-ng qemu-system-x86 \
+            flex bison bc libelf-dev libssl-dev               # Debian, Ubuntu
+      $ sudo dnf install virtme-ng qemu-system-x86 \
+            flex bison bc elfutils-libelf-devel openssl-devel # Fedora
 
    On a 64-bit Arm machine, QEMU is ``qemu-system-arm`` on Debian and
    Ubuntu, and ``qemu-system-aarch64`` on Fedora.
@@ -5079,44 +5092,23 @@ one, so nothing asks for a password or changes this machine:
 
       $ sudo usermod -aG kvm $USER
 
-3. On Ubuntu, let virtme-ng read the kernel it boots, this machine's own.
-   Ubuntu installs each kernel image, ``/boot/vmlinuz-VERSION``, readable by
-   root alone, to keep it from an unprivileged attacker; the same image is
-   in Ubuntu's archive for anyone to download, so making it readable gives
-   little away. For the kernel running now, in a way that lasts through its
-   package's upgrades:
-
-   .. code-block:: console
-
-      $ sudo dpkg-statoverride --update --add root root 0644 \
-            /boot/vmlinuz-$(uname -r)
-
-   For every kernel installed from now on, a hook the kernel's packages run
-   as each is installed does the same:
-
-   .. code-block:: console
-
-      $ printf '#!/bin/sh\nchmod 0644 "/boot/vmlinuz-$1"\n' |
-            sudo tee /etc/kernel/postinst.d/zz-vmlinuz-readable
-      $ sudo chmod 0755 /etc/kernel/postinst.d/zz-vmlinuz-readable
-
-   ``make kernel-dummies-test`` checks first, and says what to run where
-   the image cannot be read. Fedora's are readable already.
-
-4. Run the tests:
+3. Run the tests:
 
    .. code-block:: console
 
       $ make kernel-dummies-test
 
-   It builds the tests, boots the virtual machine, makes there every dummy
-   device the kernel can, as the virtual machine's root, runs the tests as
-   you, and removes the devices. The last lines say which tests passed. A
-   test whose device could not be made fails, naming the device and why.
+   The first time, it fetches the kernel's source, about 150 MB, checks it
+   against the SHA-256 the Makefile pins, and builds it, which takes some
+   minutes and a few gigabytes; ``make kernel-dummies-kernel`` does that
+   step alone. Then it builds the tests, boots the virtual machine, makes
+   there every dummy device the kernel can, as the virtual machine's root,
+   runs the tests as you, and removes the devices. The last lines say which
+   tests passed. A test whose device could not be made fails, naming the
+   device and why.
 
-5. Where the kernel cannot make a kind -- IIO, on a distribution kernel
-   built without the dummy's buffer -- leave it out by name, and its test
-   passes, saying it was left out:
+4. To leave a kind out -- one the kernel cannot make -- name it, and its
+   test passes, saying it was left out:
 
    .. code-block:: console
 
@@ -5124,8 +5116,32 @@ one, so nothing asks for a password or changes this machine:
 
    ``LEFT_OUT`` takes a comma-separated list: ``can``, ``gpio``, ``iio``.
 
-A plain ``cargo test`` leaves these tests out, as ignored, since their
-devices need root to make.
+To boot this machine's own kernel instead, and build none, give
+``KERNEL=host``. A stock distribution kernel has no IIO dummy buffer, so
+give ``LEFT_OUT=iio`` with it. On Ubuntu, virtme-ng must also be let read
+the kernel's image, ``/boot/vmlinuz-VERSION``, which Ubuntu installs
+readable by root alone to keep it from an unprivileged attacker; the same
+image is in Ubuntu's archive for anyone to download, so making it readable
+gives little away. For the kernel running now, in a way that lasts through
+its package's upgrades:
+
+.. code-block:: console
+
+   $ sudo dpkg-statoverride --update --add root root 0644 \
+         /boot/vmlinuz-$(uname -r)
+   $ make kernel-dummies-test KERNEL=host LEFT_OUT=iio
+
+For every kernel installed from then on, a hook the kernel's packages run
+as each is installed does the same:
+
+.. code-block:: console
+
+   $ printf '#!/bin/sh\nchmod 0644 "/boot/vmlinuz-$1"\n' |
+         sudo tee /etc/kernel/postinst.d/zz-vmlinuz-readable
+   $ sudo chmod 0755 /etc/kernel/postinst.d/zz-vmlinuz-readable
+
+``make kernel-dummies-test KERNEL=host`` checks first, and says what to run
+where the image cannot be read. Fedora's images are readable already.
 
 Making Them on This Machine
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -7498,9 +7514,10 @@ tcs-helpers' checks need, and the two checkouts below.
    $ make install-tools DRY_RUN=1
    $ make install-tools
 
-Among what it installs for testing are virtme-ng and QEMU, which ``make
-kernel-dummies-test`` makes the kernel's dummy devices with, in a virtual
-machine (see `Running the Tests on Dummy Devices`_):
+Among what it installs are virtme-ng, QEMU and what building a kernel
+needs, used only by ``make kernel-dummies-test``, which makes the kernel's
+dummy devices in a virtual machine on a kernel it builds (see `Running the
+Tests on Dummy Devices`_):
 
 .. table:: What make kernel-dummies-test needs installed
 
@@ -7514,6 +7531,11 @@ machine (see `Running the Tests on Dummy Devices`_):
    | QEMU, which it runs,   | ``qemu-system-x86``; | ``qemu-system-x86``;     |
    | for this machine's     | ``qemu-system-arm``  | ``qemu-system-aarch64``  |
    | processor              | on 64-bit Arm        | on 64-bit Arm            |
+   +------------------------+----------------------+--------------------------+
+   | What building the      | ``flex``, ``bison``, | ``flex``, ``bison``,     |
+   | kernel needs, beside a | ``bc``,              | ``bc``,                  |
+   | C compiler             | ``libelf-dev`` and   | ``elfutils-libelf-devel``|
+   |                        | ``libssl-dev``       | and ``openssl-devel``    |
    +------------------------+----------------------+--------------------------+
 
 The virtual machine also needs ``/dev/kvm``, which no package gives you. A

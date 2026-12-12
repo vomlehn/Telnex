@@ -10609,10 +10609,15 @@ Requirement
 
 Requirement
     The tests flown on dummy devices are ignored by a plain ``cargo test``,
-    and ``make kernel-dummies-test`` runs them: it builds them, boots the
-    machine's own kernel under virtme-ng, makes every dummy device the kernel
-    can there as the guest's root, runs the tests as the user, and removes
-    the devices. A test whose device is not there fails, saying which device
+    and ``make kernel-dummies-test`` runs them: it builds them, boots a
+    kernel under virtme-ng, makes every dummy device the kernel can there as
+    the guest's root, runs the tests as the user, and removes the devices.
+    The kernel is a recent long-term kernel from kernel.org, pinned by
+    version and SHA-256 and built once, as the user, with what
+    ``tests/kernel-dummies/kernel.config`` adds, which the build checks is
+    all there; ``KERNEL=host`` boots the machine's own instead. Why: a
+    stock distribution kernel lacks the IIO dummy's buffer, so on one the
+    IIO test cannot pass, and a long-term kernel is what a vehicle flies. A test whose device is not there fails, saying which device
     and what makes it, so that a run never passes having tested nothing. A
     kind the kernel cannot make is left out only by naming it,
     ``LEFT_OUT=iio``, and its test then passes saying it was left out. Why:

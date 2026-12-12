@@ -4,10 +4,13 @@
 # GPIO chip, an IIO sensor -- in a throwaway virtual machine, which `make
 # kernel-dummies-test` runs:
 #
-#   tests/kernel-dummies/kernel-dummies-test TCS_HELPERS [LEFT_OUT]
+#   tests/kernel-dummies/kernel-dummies-test TCS_HELPERS KERNEL [LEFT_OUT]
 #
 # TCS_HELPERS is the tcs-helpers checkout, whose bin/mk-kernel-dummies and
-# bin/rm-kernel-dummies make and remove the devices; LEFT_OUT is a
+# bin/rm-kernel-dummies make and remove the devices; KERNEL the kernel to
+# boot, the directory tests/kernel-dummies/build-kernel built one in, or
+# "host" for this machine's own, on which the IIO test cannot pass where it
+# is a stock distribution kernel; LEFT_OUT is a
 # comma-separated list of kinds -- can, gpio, iio -- whose tests pass where
 # this kernel cannot make their device, rather than fail.
 #
@@ -16,8 +19,8 @@
 # devices" in tcs-helpers' README). So this:
 #
 # 1. builds the tests here, as the user, with cargo;
-# 2. boots this machine's own kernel under virtme-ng (vng), which shows the
-#    guest this machine's files read-only, and in it, as the guest's root,
+# 2. boots the kernel under virtme-ng (vng), which shows the guest this
+#    machine's files read-only, and in it, as the guest's root,
 #    makes every dummy device the kernel can with mk-kernel-dummies all;
 # 3. runs the tests there as the user, with what they need found where
 #    the build left it;
@@ -70,13 +73,15 @@ if [ "${1:-}" = --inside ]; then
 	exit
 fi
 
-if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-	echo "$me: give the tcs-helpers checkout, and the kinds to leave" \
-		"out if any: $0 TCS_HELPERS [LEFT_OUT]" >&2
+if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+	echo "$me: give the tcs-helpers checkout, the kernel to boot, and" \
+		"the kinds to leave out if any: $0 TCS_HELPERS KERNEL" \
+		"[LEFT_OUT]" >&2
 	exit 2
 fi
 helpers="$(cd -- "$1" && pwd)"
-left_out="${2:-}"
+kernel_dir="$2"
+left_out="${3:-}"
 
 if ! command -v vng > /dev/null; then
 	echo "$me: virtme-ng's vng, which boots the virtual machine the" \
@@ -95,16 +100,31 @@ if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
 	exit 1
 fi
 
-# The kernel vng boots, this machine's own, which Ubuntu installs readable
-# by root alone.
+# The kernel vng boots: a build of our own, run from its directory, which
+# its modules are found in; or this machine's own, which Ubuntu installs
+# readable by root alone.
+if [ "$kernel_dir" != host ]; then
+	if [ ! -r "$kernel_dir/.config" ] || [ ! -r "$kernel_dir/vmlinux" ]
+	then
+		echo "$me: there is no kernel built in $kernel_dir: make" \
+			"kernel-dummies-kernel builds it" >&2
+		exit 1
+	fi
+	vng_kernel=()
+	export KBUILD_OUTPUT="$kernel_dir"
+else
+	vng_kernel=(--run)
+fi
 kernel="/boot/vmlinuz-$(uname -r)"
-if [ ! -r "$kernel" ]; then
+if [ "$kernel_dir" = host ] && [ ! -r "$kernel" ]; then
 	echo "$me: the virtual machine boots this machine's kernel," \
 		"$kernel, which $(id -un) cannot read: Ubuntu installs it" \
 		"readable by root alone. Make it readable by all with sudo" \
 		"dpkg-statoverride --update --add root root 0644 $kernel," \
 		"or see \"Running the Tests on Dummy Devices\" in" \
-		"docs/tcspecial.rst for every kernel to come" >&2
+		"docs/tcspecial.rst for every kernel to come; or boot a" \
+		"kernel of our own, as make kernel-dummies-test does unless" \
+		"KERNEL=host is given" >&2
 	exit 1
 fi
 
@@ -139,4 +159,4 @@ dummies="$(sed -n 2p <<< "$binaries")"
 inner="$(printf '%q ' "$(cd -- "$(dirname -- "$0")" && pwd)/${0##*/}" \
 	--inside "$(id -un)" "$(id -u)" "$(id -g)" "$helpers" "$left_out" \
 	"$lib" "$dummies")"
-exec vng --run --user root --exec "$inner"
+exec vng "${vng_kernel[@]}" --user root --exec "$inner"

@@ -47,6 +47,10 @@ aarch64 | arm64)
 esac
 APT_BUILD="$APT_BUILD virtme-ng $APT_QEMU"
 DNF_BUILD="$DNF_BUILD virtme-ng $DNF_QEMU"
+# And the kernel it boots, which tests/kernel-dummies/build-kernel builds:
+# what building a kernel needs beyond a C compiler.
+APT_BUILD="$APT_BUILD flex bison bc libelf-dev libssl-dev"
+DNF_BUILD="$DNF_BUILD flex bison bc elfutils-libelf-devel openssl-devel"
 APT_RUST="rustup"
 DNF_RUST="cargo rust rustfmt clippy"
 RUST_COMPONENTS="rustfmt clippy"

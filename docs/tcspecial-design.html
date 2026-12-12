@@ -10859,10 +10859,15 @@ desk. Why: they load kernel modules as root, and the one protection
 files a user owns have from the machine's other users is their mode.</dd>
 <dt>Requirement</dt>
 <dd><p class="first">The tests flown on dummy devices are ignored by a plain <tt class="docutils literal">cargo test</tt>,
-and <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt> runs them: it builds them, boots the
-machine's own kernel under virtme-ng, makes every dummy device the kernel
-can there as the guest's root, runs the tests as the user, and removes
-the devices. A test whose device is not there fails, saying which device
+and <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt> runs them: it builds them, boots a
+kernel under virtme-ng, makes every dummy device the kernel can there as
+the guest's root, runs the tests as the user, and removes the devices.
+The kernel is a recent long-term kernel from kernel.org, pinned by
+version and SHA-256 and built once, as the user, with what
+<tt class="docutils literal"><span class="pre">tests/kernel-dummies/kernel.config</span></tt> adds, which the build checks is
+all there; <tt class="docutils literal">KERNEL=host</tt> boots the machine's own instead. Why: a
+stock distribution kernel lacks the IIO dummy's buffer, so on one the
+IIO test cannot pass, and a long-term kernel is what a vehicle flies. A test whose device is not there fails, saying which device
 and what makes it, so that a run never passes having tested nothing. A
 kind the kernel cannot make is left out only by naming it,
 <tt class="docutils literal">LEFT_OUT=iio</tt>, and its test then passes saying it was left out. Why:

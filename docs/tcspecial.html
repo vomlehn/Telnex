@@ -5461,16 +5461,28 @@ alone once, from the tcspecial checkout:</p>
 says it cannot find them, and <tt class="docutils literal">git pull</tt> there brings them.</p>
 <div class="section" id="running-the-tests-on-dummy-devices">
 <h3><a class="toc-backref" href="#toc-entry-89">Running the Tests on Dummy Devices</a></h3>
+<p>This is needed only to run the tests that fly tcspecial on the kernel's
+dummy devices, <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt>. Building tcspecial, <tt class="docutils literal">make
+test</tt>, <tt class="docutils literal">make check</tt> and flying the examples need none of it, and a plain
+<tt class="docutils literal">cargo test</tt> leaves these tests out, as ignored, since their devices need
+root to make.</p>
 <p>The tests make their devices in a throwaway virtual machine, never on this
-one, so nothing asks for a password or changes this machine:</p>
+one, so nothing asks for a password or changes this machine. The virtual
+machine boots a kernel of our own: a recent long-term kernel from
+kernel.org, 6.18, built with what the tests need, among it the IIO dummy's
+buffer, which stock distribution kernels leave out. It is built once, as
+you, in <tt class="docutils literal"><span class="pre">~/.cache/tcspecial/kernel-dummies</span></tt>.</p>
 <ol class="arabic">
-<li><p class="first">Install virtme-ng, which boots this machine's own kernel in a virtual
-machine that sees this machine's files read-only, and QEMU, which it
-runs. <tt class="docutils literal">make <span class="pre">install-tools</span></tt> installs both, with what else tcspecial
-needs (see <a class="reference internal" href="#the-tools">The tools</a>); or, alone, on a 64-bit Intel or AMD machine:</p>
+<li><p class="first">Install what this needs: virtme-ng, which boots a kernel in a virtual
+machine that sees this machine's files read-only; QEMU, which it runs;
+and what building a kernel needs. <tt class="docutils literal">make <span class="pre">install-tools</span></tt> installs them,
+with what else tcspecial needs (see <a class="reference internal" href="#the-tools">The tools</a>); or, alone, on a
+64-bit Intel or AMD machine:</p>
 <pre class="code console literal-block">
-<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>apt<span class="whitespace"> </span>install<span class="whitespace"> </span>virtme-ng<span class="whitespace"> </span>qemu-system-x86<span class="whitespace">      </span><span class="comment single"># Debian, Ubuntu
-</span><span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>dnf<span class="whitespace"> </span>install<span class="whitespace"> </span>virtme-ng<span class="whitespace"> </span>qemu-system-x86<span class="whitespace">      </span><span class="comment single"># Fedora</span>
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>apt<span class="whitespace"> </span>install<span class="whitespace"> </span>virtme-ng<span class="whitespace"> </span>qemu-system-x86<span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>flex<span class="whitespace"> </span>bison<span class="whitespace"> </span>bc<span class="whitespace"> </span>libelf-dev<span class="whitespace"> </span>libssl-dev<span class="whitespace">               </span><span class="comment single"># Debian, Ubuntu
+</span><span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>dnf<span class="whitespace"> </span>install<span class="whitespace"> </span>virtme-ng<span class="whitespace"> </span>qemu-system-x86<span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>flex<span class="whitespace"> </span>bison<span class="whitespace"> </span>bc<span class="whitespace"> </span>elfutils-libelf-devel<span class="whitespace"> </span>openssl-devel<span class="whitespace"> </span><span class="comment single"># Fedora</span>
 </pre>
 <p>On a 64-bit Arm machine, QEMU is <tt class="docutils literal"><span class="pre">qemu-system-arm</span></tt> on Debian and
 Ubuntu, and <tt class="docutils literal"><span class="pre">qemu-system-aarch64</span></tt> on Fedora.</p>
@@ -5484,46 +5496,49 @@ again:</p>
 <span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>usermod<span class="whitespace"> </span>-aG<span class="whitespace"> </span>kvm<span class="whitespace"> </span><span class="name variable">$USER</span>
 </pre>
 </li>
-<li><p class="first">On Ubuntu, let virtme-ng read the kernel it boots, this machine's own.
-Ubuntu installs each kernel image, <tt class="docutils literal"><span class="pre">/boot/vmlinuz-VERSION</span></tt>, readable by
-root alone, to keep it from an unprivileged attacker; the same image is
-in Ubuntu's archive for anyone to download, so making it readable gives
-little away. For the kernel running now, in a way that lasts through its
-package's upgrades:</p>
-<pre class="code console literal-block">
-<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>dpkg-statoverride<span class="whitespace"> </span>--update<span class="whitespace"> </span>--add<span class="whitespace"> </span>root<span class="whitespace"> </span>root<span class="whitespace"> </span><span class="literal number">0644</span><span class="whitespace"> </span><span class="literal string escape">\
-</span><span class="whitespace">      </span>/boot/vmlinuz-<span class="keyword">$(</span>uname<span class="whitespace"> </span>-r<span class="keyword">)</span>
-</pre>
-<p>For every kernel installed from now on, a hook the kernel's packages run
-as each is installed does the same:</p>
-<pre class="code console literal-block">
-<span class="generic prompt">$ </span><span class="name builtin">printf</span><span class="whitespace"> </span><span class="literal string single">'#!/bin/sh\nchmod 0644 &quot;/boot/vmlinuz-$1&quot;\n'</span><span class="whitespace"> </span><span class="punctuation">|</span><span class="whitespace">
-</span><span class="generic output">      sudo tee /etc/kernel/postinst.d/zz-vmlinuz-readable
-</span><span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>chmod<span class="whitespace"> </span><span class="literal number">0755</span><span class="whitespace"> </span>/etc/kernel/postinst.d/zz-vmlinuz-readable
-</pre>
-<p><tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt> checks first, and says what to run where
-the image cannot be read. Fedora's are readable already.</p>
-</li>
 <li><p class="first">Run the tests:</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>make<span class="whitespace"> </span>kernel-dummies-test
 </pre>
-<p>It builds the tests, boots the virtual machine, makes there every dummy
-device the kernel can, as the virtual machine's root, runs the tests as
-you, and removes the devices. The last lines say which tests passed. A
-test whose device could not be made fails, naming the device and why.</p>
+<p>The first time, it fetches the kernel's source, about 150 MB, checks it
+against the SHA-256 the Makefile pins, and builds it, which takes some
+minutes and a few gigabytes; <tt class="docutils literal">make <span class="pre">kernel-dummies-kernel</span></tt> does that
+step alone. Then it builds the tests, boots the virtual machine, makes
+there every dummy device the kernel can, as the virtual machine's root,
+runs the tests as you, and removes the devices. The last lines say which
+tests passed. A test whose device could not be made fails, naming the
+device and why.</p>
 </li>
-<li><p class="first">Where the kernel cannot make a kind -- IIO, on a distribution kernel
-built without the dummy's buffer -- leave it out by name, and its test
-passes, saying it was left out:</p>
+<li><p class="first">To leave a kind out -- one the kernel cannot make -- name it, and its
+test passes, saying it was left out:</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>make<span class="whitespace"> </span>kernel-dummies-test<span class="whitespace"> </span><span class="name variable">LEFT_OUT</span><span class="operator">=</span>iio
 </pre>
 <p><tt class="docutils literal">LEFT_OUT</tt> takes a comma-separated list: <tt class="docutils literal">can</tt>, <tt class="docutils literal">gpio</tt>, <tt class="docutils literal">iio</tt>.</p>
 </li>
 </ol>
-<p>A plain <tt class="docutils literal">cargo test</tt> leaves these tests out, as ignored, since their
-devices need root to make.</p>
+<p>To boot this machine's own kernel instead, and build none, give
+<tt class="docutils literal">KERNEL=host</tt>. A stock distribution kernel has no IIO dummy buffer, so
+give <tt class="docutils literal">LEFT_OUT=iio</tt> with it. On Ubuntu, virtme-ng must also be let read
+the kernel's image, <tt class="docutils literal"><span class="pre">/boot/vmlinuz-VERSION</span></tt>, which Ubuntu installs
+readable by root alone to keep it from an unprivileged attacker; the same
+image is in Ubuntu's archive for anyone to download, so making it readable
+gives little away. For the kernel running now, in a way that lasts through
+its package's upgrades:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>dpkg-statoverride<span class="whitespace"> </span>--update<span class="whitespace"> </span>--add<span class="whitespace"> </span>root<span class="whitespace"> </span>root<span class="whitespace"> </span><span class="literal number">0644</span><span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>/boot/vmlinuz-<span class="keyword">$(</span>uname<span class="whitespace"> </span>-r<span class="keyword">)</span><span class="whitespace">
+</span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>kernel-dummies-test<span class="whitespace"> </span><span class="name variable">KERNEL</span><span class="operator">=</span>host<span class="whitespace"> </span><span class="name variable">LEFT_OUT</span><span class="operator">=</span>iio
+</pre>
+<p>For every kernel installed from then on, a hook the kernel's packages run
+as each is installed does the same:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span><span class="name builtin">printf</span><span class="whitespace"> </span><span class="literal string single">'#!/bin/sh\nchmod 0644 &quot;/boot/vmlinuz-$1&quot;\n'</span><span class="whitespace"> </span><span class="punctuation">|</span><span class="whitespace">
+</span><span class="generic output">      sudo tee /etc/kernel/postinst.d/zz-vmlinuz-readable
+</span><span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>chmod<span class="whitespace"> </span><span class="literal number">0755</span><span class="whitespace"> </span>/etc/kernel/postinst.d/zz-vmlinuz-readable
+</pre>
+<p><tt class="docutils literal">make <span class="pre">kernel-dummies-test</span> KERNEL=host</tt> checks first, and says what to run
+where the image cannot be read. Fedora's images are readable already.</p>
 </div>
 <div class="section" id="making-them-on-this-machine">
 <h3><a class="toc-backref" href="#toc-entry-90">Making Them on This Machine</a></h3>
@@ -7711,9 +7726,10 @@ tcs-helpers' checks need, and the two checkouts below.</p>
 <span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools<span class="whitespace"> </span><span class="name variable">DRY_RUN</span><span class="operator">=</span><span class="literal number">1</span><span class="whitespace">
 </span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools
 </pre>
-<p>Among what it installs for testing are virtme-ng and QEMU, which <tt class="docutils literal">make
-<span class="pre">kernel-dummies-test</span></tt> makes the kernel's dummy devices with, in a virtual
-machine (see <a class="reference internal" href="#running-the-tests-on-dummy-devices">Running the Tests on Dummy Devices</a>):</p>
+<p>Among what it installs are virtme-ng, QEMU and what building a kernel
+needs, used only by <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt>, which makes the kernel's
+dummy devices in a virtual machine on a kernel it builds (see <a class="reference internal" href="#running-the-tests-on-dummy-devices">Running the
+Tests on Dummy Devices</a>):</p>
 <table border="1" class="docutils">
 <caption>What make kernel-dummies-test needs installed</caption>
 <colgroup>
@@ -7743,6 +7759,18 @@ on 64-bit Arm</td>
 <td><tt class="docutils literal"><span class="pre">qemu-system-x86</span></tt>;
 <tt class="docutils literal"><span class="pre">qemu-system-aarch64</span></tt>
 on 64-bit Arm</td>
+</tr>
+<tr><td>What building the
+kernel needs, beside a
+C compiler</td>
+<td><tt class="docutils literal">flex</tt>, <tt class="docutils literal">bison</tt>,
+<tt class="docutils literal">bc</tt>,
+<tt class="docutils literal"><span class="pre">libelf-dev</span></tt> and
+<tt class="docutils literal"><span class="pre">libssl-dev</span></tt></td>
+<td><tt class="docutils literal">flex</tt>, <tt class="docutils literal">bison</tt>,
+<tt class="docutils literal">bc</tt>,
+<tt class="docutils literal"><span class="pre">elfutils-libelf-devel</span></tt>
+and <tt class="docutils literal"><span class="pre">openssl-devel</span></tt></td>
 </tr>
 </tbody>
 </table>

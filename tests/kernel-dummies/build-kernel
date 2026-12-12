@@ -1,0 +1,116 @@
+#!/bin/bash
+#
+# Build the kernel make kernel-dummies-test boots, which it runs:
+#
+#   tests/kernel-dummies/build-kernel VERSION SHA256 DIRECTORY
+#
+# VERSION is a kernel.org release, such as 6.18.67; SHA256 the SHA-256 of
+# its tarball, linux-VERSION.tar.xz, as kernel.org's signed sha256sums.asc
+# gives it, which the Makefile pins beside the version; DIRECTORY where the
+# tarball and the build are kept, ~/.cache/tcspecial/kernel-dummies by
+# default. The build is DIRECTORY/linux-VERSION, which the runner boots.
+#
+# Why a kernel of our own rather than this machine's: a stock distribution
+# kernel builds iio_dummy without the buffer tcspecial reads, so the IIO
+# test cannot pass on one, and Ubuntu's kernel image is readable by root
+# alone. This one has everything tests/kernel-dummies/kernel.config names,
+# on top of virtme-ng's own minimal configuration, and nothing here needs
+# root. Building it takes some minutes and some gigabytes, once; the
+# Makefile builds it again only when the version or the configuration
+# changes.
+
+set -euo pipefail
+
+me="build-kernel"
+
+if [ "$#" -ne 3 ]; then
+	echo "$me: give the kernel's version, its tarball's SHA-256 and the" \
+		"directory to build in: $0 VERSION SHA256 DIRECTORY" >&2
+	exit 2
+fi
+version="$1"
+sha256="$2"
+dir="$3"
+here="$(cd -- "$(dirname -- "$0")" && pwd)"
+fragment="$here/kernel.config"
+
+if ! command -v vng > /dev/null; then
+	echo "$me: virtme-ng's vng, which configures and builds the kernel," \
+		"is not installed: install it with make install-tools" >&2
+	exit 1
+fi
+missing=()
+for tool in flex bison bc make gcc; do
+	command -v "$tool" > /dev/null || missing+=("$tool")
+done
+if [ ! -e /usr/include/libelf.h ] && [ ! -e /usr/include/gelf.h ]; then
+	missing+=("libelf's headers (libelf-dev, or elfutils-libelf-devel)")
+fi
+if [ ! -e /usr/include/openssl/ssl.h ]; then
+	missing+=("OpenSSL's headers (libssl-dev, or openssl-devel)")
+fi
+if [ "${#missing[@]}" -gt 0 ]; then
+	echo "$me: building a kernel needs what this machine lacks:" \
+		"${missing[*]}. Install them with make install-tools" >&2
+	exit 1
+fi
+
+# The major version's directory on kernel.org, such as v6.x.
+major="${version%%.*}"
+tarball="linux-$version.tar.xz"
+url="https://cdn.kernel.org/pub/linux/kernel/v$major.x/$tarball"
+tree="$dir/linux-$version"
+mkdir -p "$dir"
+
+# The tarball, fetched once and checked every time against the SHA-256
+# pinned in the Makefile: a download that is not the release is refused,
+# and removed, rather than built.
+if [ ! -e "$dir/$tarball" ]; then
+	echo "$me: fetching $url"
+	curl -fL --proto '=https' -o "$dir/$tarball.part" "$url"
+	mv "$dir/$tarball.part" "$dir/$tarball"
+fi
+got="$(sha256sum "$dir/$tarball" | cut -d' ' -f1)"
+if [ "$got" != "$sha256" ]; then
+	rm -f "$dir/$tarball"
+	echo "$me: $tarball's SHA-256 is $got, not the $sha256 the Makefile" \
+		"pins for it, so it is not the release and was removed. Run" \
+		"this again to fetch it anew; if it differs again, check the" \
+		"pinned SHA-256 against kernel.org's signed sha256sums.asc" >&2
+	exit 1
+fi
+
+# The source, unpacked afresh, so that nothing of an earlier build or
+# configuration is left in it.
+rm -rf "$tree"
+echo "$me: unpacking $tarball"
+tar -C "$dir" -xJf "$dir/$tarball"
+
+# virtme-ng's minimal configuration, with the fragment on top. vng also
+# reads ~/.config/virtme-ng/kernel.config where there is one, which may add
+# but not take away what the check below asks for.
+cd "$tree"
+vng --kconfig --config "$fragment"
+
+# Kconfig leaves out an option whose dependencies are not met, and says
+# nothing: every one the fragment asks for must be in .config as asked.
+absent=()
+while IFS= read -r line; do
+	case "$line" in
+	CONFIG_*=*)
+		grep -qxF "$line" .config || absent+=("$line")
+		;;
+	esac
+done < "$fragment"
+if [ "${#absent[@]}" -gt 0 ]; then
+	echo "$me: the kernel's configuration leaves out what" \
+		"tests/kernel-dummies/kernel.config asks for: ${absent[*]}." \
+		"Each needs an option it depends on, which the kernel's" \
+		"Kconfig files name: add that to kernel.config" >&2
+	exit 1
+fi
+
+echo "$me: building linux $version with $(nproc) jobs; this takes some" \
+	"minutes"
+vng --build
+echo "$me: built $tree"

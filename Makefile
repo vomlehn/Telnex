@@ -210,8 +210,10 @@ help:
 		"see cfs/Makefile)"
 	@echo "  make kernel-dummies-test - Run tcspecial against the" \
 		"kernel's vcan, gpio-sim and iio_dummy"
-	@echo "                     in a virtual machine (needs" \
-		"virtme-ng; LEFT_OUT=iio leaves a kind out)"
+	@echo "                     in a virtual machine, on a long-term" \
+		"kernel it builds once"
+	@echo "                     (KERNEL=host boots this machine's;" \
+		"LEFT_OUT=iio leaves a kind out)"
 	@echo "  make check       - cargo check, clippy, a format check," \
 		"the spellings"
 	@echo "                     compared, the names checked and an" \
@@ -1872,8 +1874,8 @@ cfs-test:
 # Fly tcspecial against the kernel's dummy devices for a CAN bus, a GPIO chip
 # and an IIO sensor, playing each device's far end through the kernel: see
 # tcspecial/tests/kernel-dummies.rs. Plain cargo test leaves these tests out,
-# since their devices need root to make. This builds them, then boots this
-# machine's kernel in a throwaway virtual machine (virtme-ng's vng), whose
+# since their devices need root to make. This builds them, then boots a
+# kernel in a throwaway virtual machine (virtme-ng's vng), whose
 # root makes the devices with tcs-helpers' mk-kernel-dummies, runs them, and
 # removes the devices: see tests/kernel-dummies/kernel-dummies-test. Nothing
 # asks for sudo, or changes this machine. A test whose device could not be
@@ -1881,11 +1883,52 @@ cfs-test:
 # lets those this kernel cannot make pass instead, as LEFT_OUT=iio for a
 # distribution kernel built without the IIO dummy's buffer. The tests bind
 # no fixed port, so they take no lock.
+#
+# The kernel booted is one of our own, built once by kernel-dummies-kernel
+# below; KERNEL=host boots this machine's own instead, on which the IIO test
+# cannot pass where it is a stock distribution kernel, and which Ubuntu
+# installs readable by root alone.
+#
+# Ours is a recent long-term kernel from kernel.org. The SHA-256 is of
+# linux-VERSION.tar.xz, from kernel.org's sha256sums.asc, whose signature by
+# its checksum autosigner, key B8868C80BA62A1FF FAF5FDA9 632D3A06589DA6B1,
+# was checked when it was pinned: a download that differs is refused. To
+# move to a newer kernel, change both together.
+KERNEL_DUMMIES_VERSION := 6.18.67
+KERNEL_DUMMIES_SHA256 := \
+	5101aecb9198c8153f6915b5f5186333b8e5f01b7f19ae465f39c14dc3a0a54c
+KERNEL_DUMMIES_CACHE ?= $(HOME)/.cache/tcspecial/kernel-dummies
+KERNEL_DUMMIES_TREE := \
+	$(KERNEL_DUMMIES_CACHE)/linux-$(KERNEL_DUMMIES_VERSION)
 LEFT_OUT ?=
+KERNEL ?= built
+ifeq ($(KERNEL),host)
+KERNEL_DUMMIES_BOOT := host
+KERNEL_DUMMIES_NEEDS :=
+else ifeq ($(KERNEL),built)
+KERNEL_DUMMIES_BOOT := $(KERNEL_DUMMIES_TREE)
+KERNEL_DUMMIES_NEEDS := $(KERNEL_DUMMIES_TREE)/vmlinux
+else
+$(error KERNEL is "$(KERNEL)", and is either built, the default, or host)
+endif
 .PHONY: kernel-dummies-test
-kernel-dummies-test: tcs-helpers
+kernel-dummies-test: tcs-helpers $(KERNEL_DUMMIES_NEEDS)
 	cd $(RUST) && tests/kernel-dummies/kernel-dummies-test \
-		$(TCS_HELPERS) '$(LEFT_OUT)'
+		$(TCS_HELPERS) $(KERNEL_DUMMIES_BOOT) '$(LEFT_OUT)'
+
+# The kernel kernel-dummies-test boots, with what
+# tests/kernel-dummies/kernel.config adds -- the IIO dummy's buffer above
+# all, which stock distribution kernels leave out -- built by
+# tests/kernel-dummies/build-kernel in ~/.cache/tcspecial, as the user, with
+# no root. Built once, and again when the version or the configuration
+# changes; it takes some minutes and some gigabytes.
+$(KERNEL_DUMMIES_TREE)/vmlinux: tests/kernel-dummies/kernel.config \
+		tests/kernel-dummies/build-kernel
+	tests/kernel-dummies/build-kernel $(KERNEL_DUMMIES_VERSION) \
+		$(KERNEL_DUMMIES_SHA256) $(KERNEL_DUMMIES_CACHE)
+
+.PHONY: kernel-dummies-kernel
+kernel-dummies-kernel: $(KERNEL_DUMMIES_TREE)/vmlinux
 
 # Format code
 .PHONY: format
