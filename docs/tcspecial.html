@@ -5453,13 +5453,12 @@ checkout beside this one. Each refuses to run while anyone but you can read,
 write or run any of them, which a fresh checkout allows, so make them yours
 alone once, from the tcspecial checkout:</p>
 <pre class="code console literal-block">
-<span class="generic prompt">$ </span>chmod<span class="whitespace"> </span><span class="name variable">go</span><span class="operator">=</span><span class="whitespace"> </span>../tcs-helpers/bin/mk-kernel-dummies<span class="whitespace"> </span><span class="literal string escape">\
-</span><span class="whitespace">      </span>../tcs-helpers/bin/rm-kernel-dummies<span class="whitespace"> </span><span class="literal string escape">\
-</span><span class="whitespace">      </span>../tcs-helpers/bin/kernel-dummies-guard<span class="whitespace"> </span><span class="literal string escape">\
-</span><span class="whitespace">      </span>../tcs-helpers/bin/mk<span class="operator">{</span>gpio,i2c,iio,uinput,vcan<span class="operator">}</span><span class="whitespace"> </span><span class="literal string escape">\
-</span><span class="whitespace">      </span>../tcs-helpers/bin/rm<span class="operator">{</span>gpio,i2c,iio,uinput,vcan<span class="operator">}</span><span class="whitespace"> </span><span class="literal string escape">\
-</span><span class="whitespace">      </span>../tcs-helpers/bin/uinput-rule
+<span class="generic prompt">$ </span><span class="operator">(</span><span class="name builtin">cd</span><span class="whitespace"> </span>../tcs-helpers/bin<span class="whitespace"> </span><span class="operator">&amp;&amp;</span><span class="whitespace"> </span>chmod<span class="whitespace"> </span><span class="name variable">go</span><span class="operator">=</span><span class="whitespace"> </span>mk-kernel-dummies<span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>rm-kernel-dummies<span class="whitespace"> </span>kernel-dummies-guard<span class="whitespace"> </span>mkgpio<span class="whitespace"> </span>mki2c<span class="whitespace"> </span>mkiio<span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>mkuinput<span class="whitespace"> </span>mkvcan<span class="whitespace"> </span>rmgpio<span class="whitespace"> </span>rmi2c<span class="whitespace"> </span>rmiio<span class="whitespace"> </span>rmuinput<span class="whitespace"> </span>rmvcan<span class="whitespace"> </span>uinput-rule<span class="operator">)</span>
 </pre>
+<p>They are in tcs-helpers 0.21.0 and later; with an older checkout, <tt class="docutils literal">chmod</tt>
+says it cannot find them, and <tt class="docutils literal">git pull</tt> there brings them.</p>
 <div class="section" id="running-the-tests-on-dummy-devices">
 <h3><a class="toc-backref" href="#toc-entry-89">Running the Tests on Dummy Devices</a></h3>
 <p>The tests make their devices in a throwaway virtual machine, never on this

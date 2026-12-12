@@ -5044,12 +5044,12 @@ alone once, from the tcspecial checkout:
 
 .. code-block:: console
 
-   $ chmod go= ../tcs-helpers/bin/mk-kernel-dummies \
-         ../tcs-helpers/bin/rm-kernel-dummies \
-         ../tcs-helpers/bin/kernel-dummies-guard \
-         ../tcs-helpers/bin/mk{gpio,i2c,iio,uinput,vcan} \
-         ../tcs-helpers/bin/rm{gpio,i2c,iio,uinput,vcan} \
-         ../tcs-helpers/bin/uinput-rule
+   $ (cd ../tcs-helpers/bin && chmod go= mk-kernel-dummies \
+         rm-kernel-dummies kernel-dummies-guard mkgpio mki2c mkiio \
+         mkuinput mkvcan rmgpio rmi2c rmiio rmuinput rmvcan uinput-rule)
+
+They are in tcs-helpers 0.21.0 and later; with an older checkout, ``chmod``
+says it cannot find them, and ``git pull`` there brings them.
 
 Running the Tests on Dummy Devices
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
