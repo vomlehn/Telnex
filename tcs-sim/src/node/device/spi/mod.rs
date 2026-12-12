@@ -216,8 +216,11 @@ mod tests {
             }
         }
 
-        let stats = simulated.stats();
+        // Stopped first: the device counts what it wrote after writing it,
+        // so the bytes can be read here before they are counted. Stopping
+        // waits for its thread, and the count with it.
         simulated.stop();
+        let stats = simulated.stats();
 
         assert!(got.len() >= 12, "only {} bytes arrived", got.len());
         assert!(

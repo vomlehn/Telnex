@@ -404,7 +404,12 @@ impl SimulatedDevice {
         self.config.attachment.as_ref()
     }
 
-    /// Stop the device simulation
+    /// Stops the device's simulation, and waits for its thread to end.
+    ///
+    /// A packet is counted once the whole of it has been written, which can
+    /// be a moment after the other end has read it. Once this returns
+    /// everything that was written has been counted, so what is to be held
+    /// to [`Self::stats`] asks for them after it.
     pub fn stop(&mut self) {
         self.running.store(false, Ordering::SeqCst);
         if let Some(handle) = self.thread_handle.take() {

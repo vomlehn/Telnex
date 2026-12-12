@@ -343,8 +343,9 @@ mod tests {
             datagrams.push((n, Instant::now()));
         }
 
-        let stats = device.stats();
+        // Stopped first, which waits for its count: see `stop`.
         device.stop();
+        let stats = device.stats();
 
         let sizes: Vec<usize> = datagrams.iter().map(|(n, _)| *n).collect();
 
@@ -725,8 +726,9 @@ mod tests {
         // Many packet intervals' worth of waiting.
         let mut buf = [0u8; 64];
         let heard = handler.recv_from(&mut buf);
-        let stats = device.stats();
+        // Stopped first, which waits for its count: see `stop`.
         device.stop();
+        let stats = device.stats();
 
         assert!(
             heard.is_err(),
@@ -806,8 +808,9 @@ mod tests {
             .set_read_timeout(Some(Duration::from_millis(400)))
             .expect("a read timeout");
         let after = handler.recv_from(&mut buf);
-        let stats = device.stats();
+        // Stopped first, which waits for its count: see `stop`.
         device.stop();
+        let stats = device.stats();
 
         assert!(
             after.is_err(),

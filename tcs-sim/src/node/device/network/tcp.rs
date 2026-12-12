@@ -320,8 +320,9 @@ mod tests {
             "a triggered device answered a request it was not sent"
         );
 
-        let stats = device.stats();
+        // Stopped first, which waits for its count: see `stop`.
         device.stop();
+        let stats = device.stats();
         assert_eq!(stats.packets_sent, 1, "one request, one packet");
         assert!(stats.packets_recv >= 1, "the request was not counted");
     }

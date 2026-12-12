@@ -608,16 +608,12 @@ mod tests {
             got.extend_from_slice(&buf[..n]);
         }
 
-        // The device counts a packet once the whole of it has been written,
-        // which can be a moment after its last byte has arrived here: the
-        // count is waited for, not read the instant the bytes are in.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let mut stats = device.stats();
-        while stats.bytes_sent < 12 && Instant::now() < deadline {
-            tcsos::thread::sleep(Duration::from_millis(5));
-            stats = device.stats();
-        }
+        // Stopped first: the device counts a packet once the whole of it has
+        // been written, which can be a moment after its last byte has
+        // arrived here. Stopping waits for its thread, and the count with
+        // it.
         device.stop();
+        let stats = device.stats();
 
         assert!(got.len() >= 12, "only {} bytes arrived", got.len());
         assert!(stats.bytes_sent >= 12, "{} bytes counted", stats.bytes_sent);
