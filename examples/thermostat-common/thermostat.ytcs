@@ -17,7 +17,7 @@ exports:
 
 device_groups:
   - name: "zone_temps"
-    interval: "1 s"
+    polling_interval: "1 s"
 
 vehicle:
   - type compute:

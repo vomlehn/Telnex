@@ -2226,7 +2226,7 @@ taken off again rather than emptied. A field whose devices disagree says so,
 because typing into it will overwrite several different values with one.
 
 Two attributes are never propagated. ``group`` is the group itself, and
-``interval`` belongs to the group rather than to its members -- a member
+``polling_interval`` belongs to the group rather than to its members -- a member
 stating one is a fault the flight reader refuses -- so it is the group's own
 field and goes nowhere else. Renaming a group renames it on every node in it,
 as one edit, for the same reason: a rename that left the members behind would

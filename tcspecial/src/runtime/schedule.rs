@@ -78,7 +78,7 @@ impl Schedule {
         let mut index: BTreeMap<String, usize> = BTreeMap::new();
 
         for group in &graph.groups {
-            let Ok(interval) = group.interval() else {
+            let Ok(interval) = group.polling_interval() else {
                 continue;
             };
             index.insert(group.name.clone(), groups.len());
@@ -385,7 +385,7 @@ mod tests {
         let mut graph = thermostat();
         graph.groups.push(tcsprotocol::graph::Group {
             name: "slow".to_string(),
-            interval: "10 s".to_string(),
+            polling_interval: "10 s".to_string(),
         });
 
         let start = Instant::now();
@@ -412,7 +412,7 @@ mod tests {
         let mut graph = thermostat();
         graph.groups.push(tcsprotocol::graph::Group {
             name: "other".to_string(),
-            interval: "1 s".to_string(),
+            polling_interval: "1 s".to_string(),
         });
 
         let start = Instant::now();

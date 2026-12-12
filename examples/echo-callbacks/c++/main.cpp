@@ -82,7 +82,7 @@ public:
 	{
 		(void)at;
 		return echo::piece(echo_group(format_, g.name.c_str(),
-		                              g.interval.c_str()));
+		                              g.polling_interval.c_str()));
 	}
 
 	/** Echoes a node.

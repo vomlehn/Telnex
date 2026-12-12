@@ -896,7 +896,7 @@ mod tests {
               - device: inside
                 address: \"0x48\"
                 path: /dev/i2c-1
-                poll_interval: \"1 s\"
+                polling_interval: \"1 s\"
                 world-out: [average.inside]
 vehicle:
   - type compute:

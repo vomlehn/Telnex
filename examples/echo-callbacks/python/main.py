@@ -91,7 +91,7 @@ class YamlEcho(yaml.Handler):
         Returns:
             Its echo.
         """
-        return echo.group("yaml", parts.name, parts.interval)
+        return echo.group("yaml", parts.name, parts.polling_interval)
 
     def node(self, parts):
         """Echoes a node, keeping its maker and part for its type's method.
@@ -225,7 +225,7 @@ class XmlEcho(xml.Handler):
         Returns:
             Its echo.
         """
-        return echo.group("xml", parts.name, parts.interval)
+        return echo.group("xml", parts.name, parts.polling_interval)
 
     def node(self, parts):
         """Echoes a node, keeping its maker and part for its type's method.

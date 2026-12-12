@@ -475,14 +475,14 @@ char *echo_group(echo_format format, const char *name, const char *interval)
 	if (format == ECHO_YAML) {
 		add(&t, "- name: ");
 		add_quoted(&t, name);
-		add(&t, "\n  interval: ");
+		add(&t, "\n  polling_interval: ");
 		add_quoted(&t, interval);
 		add(&t, "\n");
 	} else {
 		text inner = {NULL, 0, 0};
 		char *s;
 		add_element(&inner, "name", name);
-		add_element(&inner, "interval", interval);
+		add_element(&inner, "polling_interval", interval);
 		s = done(&inner);
 		add_holding(&t, "device_groups", "device_groups", s);
 		free(s);

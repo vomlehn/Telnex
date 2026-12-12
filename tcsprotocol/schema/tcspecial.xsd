@@ -233,17 +233,13 @@
       <!-- What a device is set to as the vehicle opens it, written as a
            trigger is. -->
       <xs:element name="init" type="xs:string"/>
-      <!-- How a node that is asked is driven, and how one that is not.
-           `trigger_interval` is how often the trigger goes out and
-           `read_delay` how long the part takes to answer, both of which go
-           with a `trigger` and mean nothing without one. `poll_interval` is
-           the least time between one read of a node nothing asks and the
-           next: a floor rather than a cadence, there being no telling how
-           soon a descriptor will have anything. A node in a group states none
-           of the rates: its group says when it is read. -->
-      <xs:element name="trigger_interval" type="xs:string"/>
+      <!-- How often a node is polled: from the start of one read to the
+           start of the next and, where it has a `trigger`, how often that
+           is sent. A node in a group states none: its group says when it is
+           polled. `read_delay` is how long a part that is asked takes to
+           answer, and means nothing without a `trigger`. -->
+      <xs:element name="polling_interval" type="xs:string"/>
       <xs:element name="read_delay" type="xs:string"/>
-      <xs:element name="poll_interval" type="xs:string"/>
       <xs:element name="max_length" type="xs:string"/>
       <xs:element name="read_timeout" type="xs:string"/>
       <xs:element name="terminators" type="xs:string"/>
@@ -480,7 +476,7 @@
   <xs:complexType name="device_group">
     <xs:all>
       <xs:element name="name" type="xs:string"/>
-      <xs:element name="interval" type="xs:string"/>
+      <xs:element name="polling_interval" type="xs:string"/>
     </xs:all>
   </xs:complexType>
 

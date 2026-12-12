@@ -298,13 +298,14 @@ pub struct SettingParts {
     pub at: Position,
 }
 
-/// A `<device_groups>`, which is one group: its `<name>` and `<interval>`.
+/// A `<device_groups>`, which is one group: its `<name>` and
+/// `<polling_interval>`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupParts {
     /// The `<name>`'s text.
     pub name: String,
-    /// The `<interval>`'s text, as written.
-    pub interval: String,
+    /// The `<polling_interval>`'s text, as written.
+    pub polling_interval: String,
     /// Where it starts.
     pub at: Position,
 }
@@ -603,7 +604,7 @@ impl Handler for Tree {
     fn group(&mut self, parts: GroupParts) -> Made<Group> {
         Ok(Group {
             name: parts.name,
-            interval: parts.interval,
+            polling_interval: parts.polling_interval,
         })
     }
 
@@ -1532,12 +1533,20 @@ impl<'t> Reader<'t> {
                     parts.tcspecial = Some(r.tcspecial(h, &section)?)
                 }
                 "device_groups" => {
-                    let (name, interval) =
-                        r.pair(&section, "a device group", "name", "interval")?;
+                    let (name, polling_interval) = r.pair(
+                        &section,
+                        "a device group",
+                        "name",
+                        "polling_interval",
+                    )?;
                     let at = r.at(section.offset);
                     parts.device_groups.push(
-                        h.group(GroupParts { name, interval, at })
-                            .map_err(|why| section.fail(why))?,
+                        h.group(GroupParts {
+                            name,
+                            polling_interval,
+                            at,
+                        })
+                        .map_err(|why| section.fail(why))?,
                     );
                 }
                 "gateways" => {
@@ -1713,7 +1722,7 @@ impl<'t> Reader<'t> {
     }
 
     /// Reads an element of exactly two elements of text: a
-    /// `<device_groups>`'s `<name>` and `<interval>`, a `<commands>`'s
+    /// `<device_groups>`'s `<name>` and `<polling_interval>`, a `<commands>`'s
     /// `<from>` and `<sets>`.
     ///
     /// # Arguments

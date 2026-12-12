@@ -68,8 +68,8 @@ class GroupParts:
 
     #: The ``name`` scalar.
     name: str
-    #: The ``interval`` scalar, as written.
-    interval: str
+    #: The ``polling_interval`` scalar, as written.
+    polling_interval: str
 
 
 @dataclass
@@ -364,7 +364,7 @@ class Tree(Handler):
         Returns:
             The group.
         """
-        return _tree.Group(parts.name, parts.interval)
+        return _tree.Group(parts.name, parts.polling_interval)
 
     def node(self, parts):
         """Makes a node.
@@ -530,7 +530,7 @@ class _Group(ctypes.Structure):
     """``tcs_yaml_group``."""
 
     _fields_ = [("name", ctypes.c_char_p),  # the name
-                ("interval", ctypes.c_char_p)]  # the interval
+                ("polling_interval", ctypes.c_char_p)]  # the polling_interval
 
 
 class _Node(ctypes.Structure):
@@ -638,7 +638,7 @@ _SLOTS = (
          _c.text(s.key), _c.text(s.value) if s.kind == SCALAR else None,
          _c.pairs(s.mapping) if s.kind == MAPPING else None)),
     ("group", _Group,
-     lambda r, s: GroupParts(_c.text(s.name), _c.text(s.interval))),
+     lambda r, s: GroupParts(_c.text(s.name), _c.text(s.polling_interval))),
     ("node", _Node,
      lambda r, s: NodeParts(
          _c.SECTIONS[s.section], _c.text(s.node_type), _c.text(s.name),

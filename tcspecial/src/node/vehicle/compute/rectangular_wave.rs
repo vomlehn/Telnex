@@ -15,7 +15,7 @@ use crate::runtime::fabric::{Arriving, Port, Taken};
 /// the value its settings give for the moment it is read.
 ///
 /// Read like a device nothing asks, by the scheduler, on its
-/// `poll_interval` or on every pass: see `system::is_polled`. What the value
+/// `polling_interval` or on every pass: see `system::is_polled`. What the value
 /// is at an instant is tcsprotocol's
 /// [`RectangularWaveParams::value_at`](tcsprotocol::node::vehicle::compute::RectangularWaveParams::value_at),
 /// the one statement of it, counted from when the port opened on the

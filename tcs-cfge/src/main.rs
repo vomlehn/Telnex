@@ -12616,7 +12616,7 @@ mod tests {
         let path = where_.path().join("vehicle.ytcs");
         std::fs::write(
             &path,
-            "device_groups:\n  - name: idle\n    interval: 3 s\n\
+            "device_groups:\n  - name: idle\n    polling_interval: 3 s\n\
              devices:\n  - type i2c:\n      - manufacturer unknown:\n          \
              - part unk-1:\n              - device: a\n                \
              world-out: gateway.a\n\
@@ -16701,7 +16701,7 @@ mod tests {
         // the file rather than written empty, and a `tcspecial:` with nothing
         // under it would read back as no section at all.
         let written = std::fs::read_to_string(&path).expect("the file");
-        assert!(written.contains("interval: \"1 s\""), "{written}");
+        assert!(written.contains("default_interval: \"1 s\""), "{written}");
         for unanswered in ["tcs_cmd", "device_telemetry", "log"] {
             assert!(
                 !written.contains(unanswered),
@@ -18551,7 +18551,7 @@ mod tests {
         let path = where_.path().join("vehicle.ytcs");
         std::fs::write(
             &path,
-            "device_groups:\n  - name: idle\n    interval: 3 s\n",
+            "device_groups:\n  - name: idle\n    polling_interval: 3 s\n",
         )
         .expect("a configuration with a group nothing is in");
         let editor = Rc::new(RefCell::new(
@@ -18673,7 +18673,7 @@ mod tests {
         let path = where_.path().join("vehicle.ytcs");
         std::fs::write(
             &path,
-            "device_groups:\n  - name: idle\n    interval: 3 s\n",
+            "device_groups:\n  - name: idle\n    polling_interval: 3 s\n",
         )
         .expect("a configuration with a group nothing is in");
         let editor = Rc::new(RefCell::new(
@@ -18720,7 +18720,7 @@ mod tests {
         let path = where_.path().join("vehicle.ytcs");
         std::fs::write(
             &path,
-            "device_groups:\n  - name: idle\n    interval: 3 s\n",
+            "device_groups:\n  - name: idle\n    polling_interval: 3 s\n",
         )
         .expect("a configuration with a group nothing is in");
         let editor = Rc::new(RefCell::new(
@@ -18770,7 +18770,7 @@ mod tests {
         let path = where_.path().join("vehicle.ytcs");
         std::fs::write(
             &path,
-            "device_groups:\n  - name: idle\n    interval: 3 s\n",
+            "device_groups:\n  - name: idle\n    polling_interval: 3 s\n",
         )
         .expect("a configuration with a group nothing is in");
         let editor = Rc::new(RefCell::new(

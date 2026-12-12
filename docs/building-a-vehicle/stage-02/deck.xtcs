@@ -88,7 +88,7 @@
                          for its temperature with T?, it answers two bytes,
                          signed, most significant first, in sixteenths of a
                          degree Celsius. It is asked once a second, by its
-                         own trigger_interval. It is node 0, the first
+                         own polling_interval. It is node 0, the first
                          name sorted, so the ground hears it on
                          127.0.0.35:6100. -->
                     <device name="regolith_thermometer">
@@ -100,7 +100,7 @@
                         <read_timeout>none</read_timeout>
                         <stop_bits>1</stop_bits>
                         <trigger>"T?\r"</trigger>
-                        <trigger_interval>1 s</trigger_interval>
+                        <polling_interval>1 s</polling_interval>
                         <world-out-type>i16</world-out-type>
                     </device>
                 </part>

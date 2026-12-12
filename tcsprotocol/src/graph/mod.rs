@@ -707,13 +707,13 @@ pub struct Group {
     /// How often the group is read: a whole number with a unit, `500 ms` or
     /// `3 s`. The same grammar a timeout uses, so that a reader who has
     /// learned one has learned the other.
-    pub interval: String,
+    pub polling_interval: String,
 }
 
 impl Group {
     /// The interval as a duration, or what is wrong with it.
-    pub fn interval(&self) -> Result<Duration, String> {
-        parse_interval(&self.interval)
+    pub fn polling_interval(&self) -> Result<Duration, String> {
+        parse_interval(&self.polling_interval)
     }
 }
 
@@ -2296,7 +2296,7 @@ mod tests {
         );
         assert_eq!(yaml.groups.len(), 1, "the three sensors share one group");
         assert_eq!(
-            yaml.group("zone_temps").map(|g| g.interval()),
+            yaml.group("zone_temps").map(|g| g.polling_interval()),
             // Ten times a second, which is what holds the band: the heaters
             // move the mass several kelvin a second, so a loop that acted
             // once a second would overshoot the band every time.

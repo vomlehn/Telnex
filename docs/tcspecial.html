@@ -3592,7 +3592,7 @@ disagree with the one being flown.</p>
 <p>The devices are a section of the tcspecial configuration file: a
 description, the <tt class="docutils literal">tcspecial</tt> section, an optional section of groups, and the
 data handlers themselves. A group is a rate and nothing else: the devices in
-it are read together, every <tt class="docutils literal">interval</tt> of the group, and each device states
+it are read together, every <tt class="docutils literal">polling_interval</tt> of the group, and each device states
 the rest of what it is for itself.</p>
 <pre class="code text literal-block">
 description    free text
@@ -3770,12 +3770,12 @@ for a file that leaves it out.</p>
 <tr><td><tt class="docutils literal">trigger</tt></td>
 <td>what to send to make it answer, as one or more parts: text as a quoted C
 string, bytes in hexadecimal in square brackets. The device is asked, as
-often as its group is read or as its trigger_interval says</td>
+often as its group is read or as its polling_interval says</td>
 </tr>
 </tbody>
 </table>
 <p>A device with a <tt class="docutils literal">trigger</tt> is asked, so the trigger is the question and the
-group, or the device's own <tt class="docutils literal">trigger_interval</tt>, is the clock.</p>
+group, or the device's own <tt class="docutils literal">polling_interval</tt>, is the clock.</p>
 <p>A device with no <tt class="docutils literal">trigger</tt> sends on its own, or holds a value to be read,
 so there is nothing to send it. A simulated one that sends is driven at the
 rate its simulator configuration gives it, which is how fast tcs-sim
@@ -3799,8 +3799,8 @@ figure is in the simulator configuration.</p>
 <p><strong>triggered</strong> -- tcspecial sends a request and the device answers. It states
 the <tt class="docutils literal">trigger</tt> to send, because tcspecial does the sending and what to send
 comes from the device's interface document, and how often the trigger goes
-out is the <tt class="docutils literal">interval</tt> of the device group it is in, or, in no group, its
-own <tt class="docutils literal">trigger_interval</tt>. Its entry in the simulator configuration states no
+out is the <tt class="docutils literal">polling_interval</tt> of the device group it is in, or, in no
+group, its own. Its entry in the simulator configuration states no
 interval at all, packet or segment: such a device sends when it is asked, so
 a rate there would govern nothing.</p>
 <p>So each type states its timing in one place and the other type's place is
@@ -3960,26 +3960,25 @@ gateway interface, so the data that arrives is the question. Neither states a
 trigger.</p>
 <p><strong>When tcspecial reads.</strong> The main loop works in passes.</p>
 <ul class="simple">
-<li>A device <strong>in a group</strong> is read when the group is due, every <tt class="docutils literal">interval</tt>
-of the group, and every device in the group is read in the same pass, one
+<li>A device <strong>in a group</strong> is read when the group is due, every
+<tt class="docutils literal">polling_interval</tt> of the group, and every device in the group is read in the same pass, one
 after another, so readings that will be compared are taken as close
 together as the hardware allows. Every group is due as the vehicle starts.
 The next time is counted from when the group was due, not from when the
 reads finished, so a group does not drift.</li>
-<li>A device <strong>in no group</strong> is polled, and may state how often:<ul>
-<li><tt class="docutils literal">trigger_interval</tt>, for one that is asked, is a rate, counted from when
-it was due as a group's interval is, so it does not drift. On a part that
-originates nothing -- I<sup>2</sup>C, SPI, a device file -- it
-times the whole exchange: ask, wait any <tt class="docutils literal">read_delay</tt>, read. On a part
-that sends -- a socket, a line, a bus of peers -- it times the trigger
-alone, and the part is read on every pass, its answers being taken as
-they arrive.</li>
-<li><tt class="docutils literal">poll_interval</tt>, for one that is not asked, is a floor rather than a
-rate: the least time between one read and the next, counted from the
-read. Only a part that originates nothing states one. A part that sends
-and is not asked is read as its data arrives, and a <tt class="docutils literal">poll_interval</tt> on
-one is refused: nothing aboard decides when its data exists.</li>
-<li>One that states neither is read on every pass, and a pass is then made at
+<li>A device <strong>in no group</strong> states how often itself, as <tt class="docutils literal">polling_interval</tt>:
+the time from the start of one read to the start of the next, counted from
+when the read was due as a group's is, so it does not drift.<ul>
+<li>On a part that originates nothing -- I<sup>2</sup>C, SPI, a
+device file -- it times the read and, where the part is asked, the whole
+exchange: ask, wait any <tt class="docutils literal">read_delay</tt>, read.</li>
+<li>On a part that sends -- a socket, a line, a bus of peers -- and is asked,
+it times the trigger alone, and the part is read on every pass, its
+answers being taken as they arrive.</li>
+<li>A part that sends and is not asked is read as its data arrives, and a
+<tt class="docutils literal">polling_interval</tt> on one is refused: nothing aboard decides when its
+data exists.</li>
+<li>One that states none is read on every pass, and a pass is then made at
 least every 20 ms.</li>
 </ul>
 </li>
@@ -4018,7 +4017,7 @@ with it, so keep the delay as short as the part allows.</li>
 </thead>
 <tbody valign="top">
 <tr><td><tt class="docutils literal">group</tt></td>
-<td>Read when the group is due, every <tt class="docutils literal">interval</tt> of the group</td>
+<td>Read when the group is due, every <tt class="docutils literal">polling_interval</tt> of the group</td>
 <td>Any device except a program</td>
 </tr>
 <tr><td><tt class="docutils literal">trigger</tt></td>
@@ -4029,13 +4028,9 @@ with it, so keep the delay as short as the part allows.</li>
 <td>How long to wait between asking and reading</td>
 <td>Only with <tt class="docutils literal">trigger</tt></td>
 </tr>
-<tr><td><tt class="docutils literal">trigger_interval</tt></td>
-<td>How often a device in no group is asked: a rate</td>
-<td>Only with <tt class="docutils literal">trigger</tt>, and only in no group</td>
-</tr>
-<tr><td><tt class="docutils literal">poll_interval</tt></td>
-<td>The least time between reads of a device nothing asks: a floor</td>
-<td>Only without <tt class="docutils literal">trigger</tt>, only in no group, and only on a part that originates nothing: I<sup>2</sup>C, SPI or a device file</td>
+<tr><td><tt class="docutils literal">polling_interval</tt></td>
+<td>How often a device in no group is polled: read, asked, or both</td>
+<td>Only in no group. With a <tt class="docutils literal">trigger</tt>, any device that may have one; without, only a part that originates nothing: I<sup>2</sup>C, SPI or a device file</td>
 </tr>
 <tr><td><tt class="docutils literal">state_interval</tt></td>
 <td>How often a GPIO input's levels are reported</td>
@@ -4043,12 +4038,11 @@ with it, so keep the delay as short as the part allows.</li>
 </tr>
 </tbody>
 </table>
-<p>A device in a group states neither <tt class="docutils literal">trigger_interval</tt> nor
-<tt class="docutils literal">poll_interval</tt> -- the group's <tt class="docutils literal">interval</tt> is its rate -- and the two are
-never stated together. A device that is read and has a link <em>into</em> it
+<p>A device in a group states no <tt class="docutils literal">polling_interval</tt>: the group's is its rate.
+A device that is read and has a link <em>into</em> it
 must state a <tt class="docutils literal">trigger</tt>: what is written to it is the question it answers.
 A device that is only written -- a heater, a valve -- states none.</p>
-<p>A device in no group that states neither is read on every pass: an asked
+<p>A device in no group that states none is read on every pass: an asked
 one is asked on every pass, and an I<sup>2</sup>C or SPI one is a bus
 transaction on every pass. Give such a device a group or a rate.</p>
 <p><strong>The device types compared.</strong></p>
@@ -4168,10 +4162,10 @@ it was told, every <tt class="docutils literal">state_interval</tt></td>
 <td><tt class="docutils literal">trigger</tt>, in a group: asked each interval, each reading answering the last interval's ask</td>
 </tr>
 <tr><td>Answers a request, at a rate of its own</td>
-<td><tt class="docutils literal">trigger</tt> and <tt class="docutils literal">trigger_interval</tt>, in no group: asked every <tt class="docutils literal">trigger_interval</tt>, and, on a part that sends, its answers taken on every pass</td>
+<td><tt class="docutils literal">trigger</tt> and <tt class="docutils literal">polling_interval</tt>, in no group: asked every <tt class="docutils literal">polling_interval</tt>, and, on a part that sends, its answers taken on every pass</td>
 </tr>
 <tr><td>A bus register or a device file, read at a rate of its own</td>
-<td><tt class="docutils literal">poll_interval</tt>, in no group: read at most every <tt class="docutils literal">poll_interval</tt></td>
+<td><tt class="docutils literal">polling_interval</tt>, in no group: read every <tt class="docutils literal">polling_interval</tt></td>
 </tr>
 <tr><td>Answers a request after a known delay</td>
 <td><tt class="docutils literal">trigger</tt> and <tt class="docutils literal">read_delay</tt>, in a group: asked, waited for and read in one pass</td>
@@ -4267,7 +4261,7 @@ attribute, in the node description tree, as its <tt class="docutils literal">kin
 <pre class="code yaml literal-block">
 <span class="name tag">device_groups</span><span class="punctuation">:</span><span class="whitespace">
   </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">name</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">every_half_second</span><span class="whitespace">
-    </span><span class="name tag">interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;500</span><span class="name variable"> </span><span class="literal string">ms&quot;</span><span class="whitespace">
+    </span><span class="name tag">polling_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;500</span><span class="name variable"> </span><span class="literal string">ms&quot;</span><span class="whitespace">
 
 </span><span class="name tag">devices</span><span class="punctuation">:</span><span class="whitespace">
   </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">type network</span><span class="punctuation">:</span><span class="whitespace">
@@ -4290,10 +4284,12 @@ attribute, in the node description tree, as its <tt class="docutils literal">kin
         </span><span class="name tag">trigger</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">'&quot;READ\r&quot;'</span><span class="whitespace">      </span><span class="comment single"># text, so a C string</span>
 </pre>
 <p>A file that gives one device two clocks is refused rather than run: a
-device in a group that states a <tt class="docutils literal">trigger_interval</tt> as well, or a device
-that states both a <tt class="docutils literal">trigger</tt> and a <tt class="docutils literal">poll_interval</tt>, has not said which
-rate it is read at, and either guess would operate it in a way nobody asked
-for.</p>
+device in a group that states a <tt class="docutils literal">polling_interval</tt> as well has not said
+which rate it is read at, and either guess would operate it in a way nobody
+asked for.</p>
+<p>A configuration from 0.4.0 or before says <tt class="docutils literal">interval</tt> in a device group, and
+<tt class="docutils literal">trigger_interval</tt> or <tt class="docutils literal">poll_interval</tt> on a node. All three are
+<tt class="docutils literal">polling_interval</tt> now: rename them. The old names are refused, saying so.</p>
 <p>A datagram device -- <tt class="docutils literal">udp</tt> or <tt class="docutils literal">unix_dgram</tt> -- may be triggered. Its
 trigger goes to the address the node states, and the answer comes back to the
 handler's own socket, so the device is asked before it has said anything.</p>
@@ -5683,12 +5679,10 @@ has said something about the device that nothing would act on.</li>
 <tt class="docutils literal">devices</tt>, and a file whose only section is misspelled describes no
 devices at all.</li>
 <li><strong>Two clocks on one device</strong>. A device in a group is read when its group
-is, so one that states a <tt class="docutils literal">trigger_interval</tt> as well has said two rates;
-a device with a <tt class="docutils literal">trigger</tt> is read when it has been asked, so one that
-states a <tt class="docutils literal">poll_interval</tt> as well has said two ways of being read. Either
-guess would run something nobody asked for, and the refusal says which
-rate the device has: <tt class="docutils literal">&quot;both&quot; states poll_interval and a trigger: a node
-that is asked is read when it has been asked, so say trigger_interval</tt>.</li>
+is, so one that states a <tt class="docutils literal">polling_interval</tt> as well has said two rates.
+Either guess would run something nobody asked for, and the refusal says
+which rate the device has: <tt class="docutils literal">&quot;both&quot; states polling_interval and is in group
+&quot;temps&quot;, which says when it is read</tt>.</li>
 <li><strong>A number a value could not carry</strong>. An <tt class="docutils literal">offset</tt> on a conversion is a
 number in the conversion's unit, and a <tt class="docutils literal">setpoint</tt> or a <tt class="docutils literal">half_band</tt> on a
 thermostat one in the unit of what the thermostat reads; a value carries
@@ -5747,7 +5741,7 @@ which is what a panel in the MOC shows.</p>
 <pre class="code yaml literal-block">
 <span class="name tag">device_groups</span><span class="punctuation">:</span><span class="whitespace">
   </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">name</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;zone_temps&quot;</span><span class="whitespace">
-    </span><span class="name tag">interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;100</span><span class="name variable"> </span><span class="literal string">ms&quot;</span><span class="whitespace">
+    </span><span class="name tag">polling_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;100</span><span class="name variable"> </span><span class="literal string">ms&quot;</span><span class="whitespace">
 
 </span><span class="name tag">devices</span><span class="punctuation">:</span><span class="whitespace">
   </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">type gpio_out</span><span class="punctuation">:</span><span class="whitespace">
@@ -6359,7 +6353,7 @@ it.</p>
 I<sup>2</sup>C bus, read as &quot;Reading a chip register by register&quot;
 under An I<sup>2</sup>C Device describes.
 Each time it is opened its <tt class="docutils literal">setup</tt> writes its configuration register, and
-every <tt class="docutils literal">poll_interval</tt>, 500 ms, it is read for its bus voltage register: two
+every <tt class="docutils literal">polling_interval</tt>, 500 ms, it is read for its bus voltage register: two
 bytes, 1.25 millivolts a count, which <tt class="docutils literal">bus_volts</tt> -- a <tt class="docutils literal">to_value</tt> node in
 volts -- makes the bus's voltage.
 <tt class="docutils literal">shunt</tt>, the shunt in the battery's lead, is the far end of a UDP socket
@@ -7170,8 +7164,8 @@ may not be longer than the time high or the time low.</dd>
 <dd>Where in the cycle it starts, in degrees from where the rising edge crosses
 halfway between the states, such as <tt class="docutils literal">90 deg</tt>: at least 0 and less than
 360, and <tt class="docutils literal">0 deg</tt> where it says none.</dd>
-<dt><tt class="docutils literal">poll_interval</tt></dt>
-<dd>How often it is read, each read sending the value for that moment. Read
+<dt><tt class="docutils literal">polling_interval</tt></dt>
+<dd>How often it is polled, each read sending the value for that moment. Read
 on every pass where it says none.</dd>
 </dl>
 <p>On an edge, the value is the nearest whole number to the straight line

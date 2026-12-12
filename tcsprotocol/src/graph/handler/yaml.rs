@@ -286,13 +286,14 @@ pub struct SettingParts {
     pub value: Setting,
 }
 
-/// An entry of `device_groups`: `- { name: zone_temps, interval: 1 s }`.
+/// An entry of `device_groups`:
+/// `- { name: zone_temps, polling_interval: 1 s }`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupParts {
     /// The `name` scalar.
     pub name: String,
-    /// The `interval` scalar, as written.
-    pub interval: String,
+    /// The `polling_interval` scalar, as written.
+    pub polling_interval: String,
 }
 
 /// A node: a mapping under its type's entry, `- device: temp_1` and the
@@ -553,7 +554,7 @@ impl Handler for Tree {
     fn group(&mut self, parts: GroupParts) -> Made<Group> {
         Ok(Group {
             name: parts.name,
-            interval: parts.interval,
+            polling_interval: parts.polling_interval,
         })
     }
 
@@ -1813,12 +1814,15 @@ impl<'de, H: Handler> Visitor<'de> for GroupsSeed<'_, H> {
         while let Some(parts) = seq.next_element_seed(Pair {
             what: "a device group",
             first: "name",
-            second: "interval",
+            second: "polling_interval",
         })? {
-            let (name, interval) = parts;
+            let (name, polling_interval) = parts;
             all.push(
                 self.0
-                    .group(GroupParts { name, interval })
+                    .group(GroupParts {
+                        name,
+                        polling_interval,
+                    })
                     .map_err(refuse)?,
             );
         }
@@ -1872,7 +1876,7 @@ impl<'de, H: Handler> Visitor<'de> for CommandsSeed<'_, H> {
 }
 
 /// A mapping of exactly two keys, each with a scalar: a device group's
-/// `name` and `interval`, a command's `from` and `sets`.
+/// `name` and `polling_interval`, a command's `from` and `sets`.
 struct Pair {
     /// What the mapping is, for the messages.
     what: &'static str,
@@ -1898,7 +1902,7 @@ impl Pair {
     ///
     /// # Returns
     ///
-    /// `- { name: ..., interval: ... }`.
+    /// `- { name: ..., polling_interval: ... }`.
     fn spelled(&self) -> String {
         format!("`- {{ {}: ..., {}: ... }}`", self.first, self.second)
     }

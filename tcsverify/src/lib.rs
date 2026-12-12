@@ -1840,7 +1840,7 @@ mod tests {
     recv: \"127.0.0.1:5650\"
 device_groups:
   - name: temps
-    interval: \"3 s\"
+    polling_interval: \"3 s\"
 devices:
   - type i2c:
       - manufacturer unknown:
@@ -1966,7 +1966,7 @@ gateways:
             ".ytcs",
             "device_groups:
   - name: temps
-    interval: soon
+    polling_interval: soon
 devices:
   - type i2c:
       - manufacturer unknown:

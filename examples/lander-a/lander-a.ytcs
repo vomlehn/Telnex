@@ -73,7 +73,7 @@ vehicle:
         low_state: "0"
         period: "1 s"
         phase: "0 deg"
-        poll_interval: "100 ms"
+        polling_interval: "100 ms"
         type-out: "boolean"
         moc-out:
           - lights.strobes

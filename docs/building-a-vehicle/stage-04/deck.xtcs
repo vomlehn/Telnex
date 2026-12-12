@@ -166,7 +166,7 @@
                          for its temperature with T?, it answers two bytes,
                          signed, most significant first, in sixteenths of a
                          degree Celsius. It is asked once a second, by its
-                         own trigger_interval. Its readings go to
+                         own polling_interval. Its readings go to
                          regolith_kelvin and not to the ground, which is
                          sent the temperature instead of the bytes. -->
                     <device name="regolith_thermometer">
@@ -178,7 +178,7 @@
                         <read_timeout>none</read_timeout>
                         <stop_bits>1</stop_bits>
                         <trigger>"T?\r"</trigger>
-                        <trigger_interval>1 s</trigger_interval>
+                        <polling_interval>1 s</polling_interval>
                         <world-out-type>i16</world-out-type>
                         <world-out>regolith_kelvin.regolith_thermometer</world-out>
                     </device>

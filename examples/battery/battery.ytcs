@@ -115,7 +115,7 @@ devices:
                 address: "0x40"
                 moc-in-optional: "true"
                 path: "/tmp/tcs-battery-i2c"
-                poll_interval: "500 ms"
+                polling_interval: "500 ms"
                 setup:
                   - { register: "0x00", bytes: 2, value: "0x4127" }
                 reads:

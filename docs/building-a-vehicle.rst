@@ -135,7 +135,7 @@ Stage 2: a second device, and where ports come from
 ====================================================
 The regolith thermometer is a probe on a serial line: asked ``T?``, it
 answers two bytes, a signed temperature in sixteenths of a degree Celsius.
-It is asked once a second, by its own ``trigger_interval``.
+It is asked once a second, by its own ``polling_interval``.
 
 .. include:: building-a-vehicle/stage-02/deck.ytcs
    :literal:
@@ -287,7 +287,7 @@ shared by its members, so that readings to be compared are taken together:
    :end-before: gateways:
 
 The seismometer and the thermometer join ``science_readings``, and the
-thermometer gives up its own ``trigger_interval``: a device has one clock,
+thermometer gives up its own ``polling_interval``: a device has one clock,
 its group's or its own, never both.
 
 A rate costs link. Each device read on a schedule sends that many data a

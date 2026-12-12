@@ -462,7 +462,7 @@ reported there.
 
 .. figure:: shots/tcs-cfge-field-tip.png
    :target: shots/tcs-cfge-field-tip.png
-   :alt: Part of the same window: the fields trigger_interval to timeout,
+   :alt: Part of the same window: the fields polling_interval to timeout,
          and under the name read_size a pale yellow box saying How many
          bytes a reading is, at most.
 
@@ -501,7 +501,7 @@ cannot be read, as when a field is empty or wrong.
          rectangular_wave, type-out u16, high_state 4000, low_state 100,
          period 2 s, pulse_duration showing 500 ms in grey, duty_factor
          25 %, rise_time and fall_time 100 ms, phase 90 deg and
-         poll_interval 50 ms. Below them the caption two cycles, from where
+         polling_interval 50 ms. Below them the caption two cycles, from where
          the rising edge crosses halfway; dotted, where it starts, and a
          picture with 1 and 0 at its left: a line that is high for a short
          part of each of two cycles, its edges sloping, and a dotted
@@ -823,7 +823,7 @@ device groups: choose a group, or make one with **New**, and set its name,
 its interval, and which devices are in it. Below those are the attributes
 every device of the group declares; a value typed there is written to every
 device in the group as one edit, and a field whose devices disagree says
-so. ``group`` and ``interval`` are never written to the members. Renaming a
+so. ``group`` and ``polling_interval`` are never written to the members. Renaming a
 group renames it on every node in it. **Remove this group** removes it.
 
 **Edit -> Edit tcspecial parameters** opens the configuration's ``tcspecial``

@@ -171,7 +171,7 @@ fn walk(format: ConfigFormat, file: &GraphFile) -> String {
             device_groups: file
                 .device_groups
                 .iter()
-                .map(|g| echo::group(format, &g.name, &g.interval))
+                .map(|g| echo::group(format, &g.name, &g.polling_interval))
                 .collect(),
             gateways: section(format, Section::Gateway, &file.gateways),
             vehicle: section(format, Section::Vehicle, &file.vehicle),

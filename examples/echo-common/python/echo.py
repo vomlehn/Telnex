@@ -244,9 +244,11 @@ def group(language, name, interval):
         The echo.
     """
     if language == "yaml":
-        return f"- name: {quoted(name)}\n  interval: {quoted(interval)}\n"
+        return (f"- name: {quoted(name)}\n"
+                f"  polling_interval: {quoted(interval)}\n")
     return holding("device_groups", "device_groups",
-                   element("name", name) + element("interval", interval))
+                   element("name", name)
+                   + element("polling_interval", interval))
 
 
 def fields(record):

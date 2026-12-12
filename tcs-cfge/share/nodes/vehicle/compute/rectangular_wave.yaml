@@ -58,9 +58,9 @@ attributes:
       Where in the cycle it starts, in degrees from where the rising edge
       crosses halfway between the states, such as 90 deg: at least 0 and
       less than 360. 0 deg where it says none.
-  - name: poll_interval
+  - name: polling_interval
     required: false
     kind: interval
     about: >
-      How often it is read, each read sending the value for that moment, such
+      How often it is polled, each read sending the value for that moment, such
       as 50 ms. Read on every pass where it says none.

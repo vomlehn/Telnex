@@ -87,7 +87,7 @@ def walk(language, tree):
                   for i in tree.include],
         exports_=exports,
         tcspecial=tcspecial,
-        device_groups=[echo.group(language, g.name, g.interval)
+        device_groups=[echo.group(language, g.name, g.polling_interval)
                        for g in tree.device_groups],
         gateways=section(language, tree.gateways),
         vehicle=section(language, tree.vehicle),

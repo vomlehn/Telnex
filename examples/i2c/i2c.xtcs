@@ -89,7 +89,7 @@
                         <address>0x40</address>
                         <moc-in-optional>true</moc-in-optional>
                         <path>/dev/i2c-1</path>
-                        <poll_interval>500 ms</poll_interval>
+                        <polling_interval>500 ms</polling_interval>
                         <setup>
                             <register>0x00</register>
                             <bytes>2</bytes>
@@ -115,7 +115,7 @@
                         <address>0x48</address>
                         <moc-in-optional>true</moc-in-optional>
                         <path>/dev/i2c-1</path>
-                        <poll_interval>1 s</poll_interval>
+                        <polling_interval>1 s</polling_interval>
                         <read_size>2</read_size>
                         <world-out-type>i16</world-out-type>
                         <world-out>kelvin.sensor</world-out>

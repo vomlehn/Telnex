@@ -133,12 +133,8 @@ pub enum Problem {
         group: String,
         attribute: &'static str,
     },
-    /// A node that says how often it is asked and has nothing to ask with.
-    TriggerIntervalWithoutTrigger { node: String },
     /// A node that says how long to wait for an answer and asks nothing.
     ReadDelayWithoutTrigger { node: String },
-    /// A node that is asked and says how often it is simply read.
-    PollIntervalWithTrigger { node: String },
     /// A device that sends of its own accord, is not asked, and states a
     /// rate anyway.
     ///
@@ -147,8 +143,6 @@ pub enum Problem {
     /// something nobody controls: its data is taken as it arrives. Which types
     /// send is `crate::graph::interface::sends`.
     RateOnASender { node: String, node_type: String },
-    /// A node that says both how often it is asked and how often it is read.
-    TwoRates { node: String },
     /// Two links arriving at one input of one node.
     InputBoundTwice { node: String, input: String },
     /// A link end naming a terminal its node does not have, or naming one at
@@ -605,11 +599,8 @@ impl Problem {
             Problem::SelfLink { node } => About::Node(node.clone()),
             Problem::NoSuchGroup { node, .. } => About::Node(node.clone()),
             Problem::IntervalInAGroup { node, .. } => About::Node(node.clone()),
-            Problem::TriggerIntervalWithoutTrigger { node }
-            | Problem::ReadDelayWithoutTrigger { node }
-            | Problem::PollIntervalWithTrigger { node }
-            | Problem::TwoRates { node } => About::Node(node.clone()),
-            Problem::RateOnASender { node, .. } => About::Node(node.clone()),
+            Problem::ReadDelayWithoutTrigger { node }
+            | Problem::RateOnASender { node, .. } => About::Node(node.clone()),
             Problem::InputBoundTwice { node, .. } => About::Node(node.clone()),
             // And so is a terminal's problem, and a crossed link's.
             Problem::BadTerminal { from, .. } => About::Node(from.clone()),
@@ -828,29 +819,16 @@ impl Problem {
                 "\"{node}\" states {attribute} and is in group \"{group}\", \
                  which says when it is read"
             ),
-            Problem::TriggerIntervalWithoutTrigger { node } => format!(
-                "\"{node}\" states trigger_interval and has no trigger: that \
-                 is how often the trigger goes out, and there is nothing to \
-                 send"
-            ),
             Problem::ReadDelayWithoutTrigger { node } => format!(
                 "\"{node}\" states read_delay and has no trigger: that is how \
                  long to wait between asking and reading, and nothing asks it"
             ),
-            Problem::PollIntervalWithTrigger { node } => format!(
-                "\"{node}\" states poll_interval and a trigger: a node that is \
-                 asked is read when it has been asked, so say trigger_interval"
-            ),
             Problem::RateOnASender { node, node_type } => format!(
-                "\"{node}\" states poll_interval, and a {node_type} device \
-                 sends when it has something: nothing aboard decides when its \
-                 data exists, so it is read as the data arrives and states no \
-                 rate"
-            ),
-            Problem::TwoRates { node } => format!(
-                "\"{node}\" states both trigger_interval and poll_interval: a \
-                 node is asked or it is read, and the one it is says which \
-                 rate it has"
+                "\"{node}\" states polling_interval and has no trigger, and a \
+                 {node_type} device sends when it has something: its data is \
+                 read as it arrives, so there is nothing to poll. Take \
+                 polling_interval out or, if the device has to be asked, \
+                 state a trigger as well"
             ),
             Problem::InputBoundTwice { node, input } => {
                 format!("two links arrive at \"{node}.{input}\"")
@@ -1514,7 +1492,7 @@ impl Graph {
         let mut groups: BTreeMap<&str, usize> = BTreeMap::new();
         for group in &self.groups {
             *groups.entry(group.name.as_str()).or_insert(0) += 1;
-            if let Err(why) = group.interval() {
+            if let Err(why) = group.polling_interval() {
                 problems.push(Problem::BadInterval {
                     group: group.name.clone(),
                     why,
@@ -1551,7 +1529,7 @@ impl Graph {
                     group: group.clone(),
                 });
             }
-            for rate in ["interval", "trigger_interval", "poll_interval"] {
+            for rate in ["interval", "polling_interval"] {
                 if node.attributes.contains_key(rate) {
                     problems.push(Problem::IntervalInAGroup {
                         node: node.name.clone(),
@@ -1562,58 +1540,52 @@ impl Graph {
             }
         }
 
-        // How a node is driven, which it says in one of two ways: a trigger,
-        // with how often it goes out and how long the part takes to answer;
-        // or a poll interval, which is how often a node nothing asks is
-        // simply read. The two are exclusive, and each of the attributes that
-        // goes with a trigger means nothing without one.
+        // How often a node is polled, whether it is asked, having a trigger,
+        // or simply read; and how long an asked one takes to answer, which
+        // means nothing without a trigger.
         for node in &self.nodes {
             let said = |name: &str| node.attributes.contains_key(name);
             let asked = said("trigger");
 
-            // Each rate is a length of time, read as every interval is: one
+            // The rate is a length of time, read as every interval is: one
             // that does not read would otherwise be taken as no rate at all,
             // and the node read on every pass.
-            for rate in ["trigger_interval", "poll_interval"] {
-                let Some(value) = node.attributes.get(rate) else {
-                    continue;
-                };
-                if let Err(why) = crate::graph::parse_interval(value.as_str()) {
+            if let Some(Err(why)) = node
+                .attributes
+                .get("polling_interval")
+                .map(|value| crate::graph::parse_interval(value.as_str()))
+            {
+                problems.push(Problem::BadNode {
+                    node: node.name.clone(),
+                    why: format!(
+                        "\"{}\": polling_interval: {why}; write a length of \
+                         time as a number, a space and a unit, such as 100 ms",
+                        node.name
+                    ),
+                });
+            }
+
+            // The names it had when there were two of it, said by name
+            // rather than as words nothing reads.
+            for old in ["poll_interval", "trigger_interval"] {
+                if said(old) {
                     problems.push(Problem::BadNode {
                         node: node.name.clone(),
                         why: format!(
-                            "\"{}\": {rate}: {why}; write a length of time \
-                             as a number, a space and a unit, such as 100 ms",
+                            "\"{}\": {old} is polling_interval now: rename it",
                             node.name
                         ),
                     });
                 }
             }
 
-            if said("trigger_interval") && said("poll_interval") {
-                problems.push(Problem::TwoRates {
-                    node: node.name.clone(),
-                });
-            }
-            if said("trigger_interval") && !asked {
-                problems.push(Problem::TriggerIntervalWithoutTrigger {
-                    node: node.name.clone(),
-                });
-            }
             if said("read_delay") && !asked {
                 problems.push(Problem::ReadDelayWithoutTrigger {
                     node: node.name.clone(),
                 });
             }
-            if said("poll_interval") && asked {
-                problems.push(Problem::PollIntervalWithTrigger {
-                    node: node.name.clone(),
-                });
-            }
             // And a part that sends, not being asked, has no rate to state.
-            // One that is asked has `trigger_interval`, which times the
-            // asking; a `poll_interval` beside a trigger is refused above.
-            if said("poll_interval")
+            if said("polling_interval")
                 && !asked
                 && node.is_device()
                 && crate::graph::interface::sends(&node.node_type)
@@ -4752,10 +4724,10 @@ mod tests {
             .any(|p| matches!(p, Problem::DuplicateNode { .. })));
     }
 
-    /// A part that sends and is not asked states no rate: a `poll_interval`
-    /// on one is refused, naming the type. The same on a part that
-    /// originates nothing is a floor and is taken, and a part that sends and
-    /// is asked times its asking with `trigger_interval`, which is taken too.
+    /// A part that sends and is not asked states no rate: a
+    /// `polling_interval` on one is refused, naming the type. The same is
+    /// taken on a part that originates nothing, and on one that sends and is
+    /// asked.
     #[test]
     fn a_part_that_sends_states_no_rate() {
         let paced = |node_type: &str, pairs: &[(&str, &str)]| {
@@ -4783,7 +4755,7 @@ mod tests {
         for sender in [
             "network", "serial", "hdlc", "can", "rpmsg", "iio", "gpio_in",
         ] {
-            let found = paced(sender, &[("poll_interval", "1 s")]);
+            let found = paced(sender, &[("polling_interval", "1 s")]);
             assert!(refused(&found), "{sender}: {found:?}");
             let said = found
                 .iter()
@@ -4791,33 +4763,32 @@ mod tests {
                 .expect("the refusal")
                 .describe();
             assert!(
-                said.contains(sender) && said.contains("poll_interval"),
+                said.contains(sender) && said.contains("polling_interval"),
                 "{said}"
             );
 
             // Asked on a timer of its own, it is not refused for that.
             let found = paced(
                 sender,
-                &[("trigger", "[55]"), ("trigger_interval", "1 s")],
+                &[("trigger", "[55]"), ("polling_interval", "1 s")],
             );
             assert!(!refused(&found), "{sender} asked: {found:?}");
         }
         for quiet in ["i2c", "spi", "device-file"] {
             assert!(
-                !refused(&paced(quiet, &[("poll_interval", "1 s")])),
+                !refused(&paced(quiet, &[("polling_interval", "1 s")])),
                 "{quiet}"
             );
         }
     }
 
-    /// A node says how it is driven in one way, and the words that go with a
-    /// trigger mean nothing without one.
+    /// A node states one rate, asked or not, and a `read_delay` means nothing
+    /// without a trigger.
     ///
-    /// `trigger_interval` is how often the trigger goes out and `read_delay`
-    /// how long the part takes to answer, so neither says anything about a
-    /// node nothing asks; `poll_interval` is how often a node nothing asks is
-    /// read, so it says nothing about one that is asked. A node with both
-    /// rates has said it is asked and that it is not.
+    /// `polling_interval` is how often a node is polled, asked or not;
+    /// `read_delay` is how long the part takes to answer, so it says nothing
+    /// about a node nothing asks. The two names `polling_interval` had are
+    /// refused, each saying what it is now.
     #[test]
     fn a_node_is_asked_or_it_is_polled() {
         let driven = |pairs: &[(&str, &str)]| {
@@ -4834,49 +4805,35 @@ mod tests {
             besides_terminals(g.check())
         };
 
-        // Each of the three on its own, with what it belongs to.
         assert_eq!(
-            driven(&[("trigger", "[55]"), ("trigger_interval", "1 s")]),
+            driven(&[("trigger", "[55]"), ("polling_interval", "1 s")]),
             Vec::new()
         );
-        assert_eq!(driven(&[("poll_interval", "1 s")]), Vec::new());
+        assert_eq!(driven(&[("polling_interval", "1 s")]), Vec::new());
         assert_eq!(
             driven(&[
                 ("trigger", "[55]"),
-                ("trigger_interval", "1 s"),
+                ("polling_interval", "1 s"),
                 ("read_delay", "2 ms")
             ]),
             Vec::new()
         );
 
-        // And each of the four ways of saying something that does not hold
-        // together.
-        for (pairs, wanted) in [
-            (
-                vec![("trigger_interval", "1 s")],
-                Problem::TriggerIntervalWithoutTrigger { node: "a".into() },
-            ),
-            (
-                vec![("read_delay", "2 ms")],
-                Problem::ReadDelayWithoutTrigger { node: "a".into() },
-            ),
-            (
-                vec![("trigger", "[55]"), ("poll_interval", "1 s")],
-                Problem::PollIntervalWithTrigger { node: "a".into() },
-            ),
-            (
-                vec![
-                    ("trigger", "[55]"),
-                    ("trigger_interval", "1 s"),
-                    ("poll_interval", "1 s"),
-                ],
-                Problem::TwoRates { node: "a".into() },
-            ),
-        ] {
-            let found = driven(&pairs);
+        let found = driven(&[("read_delay", "2 ms")]);
+        assert!(
+            found.contains(&Problem::ReadDelayWithoutTrigger {
+                node: "a".into()
+            }),
+            "{found:?}"
+        );
+
+        // The old names, each refused with the new one.
+        for old in ["poll_interval", "trigger_interval"] {
+            let found = driven(&[("trigger", "[55]"), (old, "1 s")]);
+            let wanted = format!("{old} is polling_interval now");
             assert!(
-                found.contains(&wanted),
-                "{pairs:?} should be refused with {wanted:?}: {found:?}"
+                found.iter().any(|p| p.describe().contains(&wanted)),
+                "{old}: {found:?}"
             );
         }
     }
@@ -4898,7 +4855,7 @@ mod tests {
 
         g.groups.push(Group {
             name: "temps".to_string(),
-            interval: "3 s".to_string(),
+            polling_interval: "3 s".to_string(),
         });
         assert_eq!(besides_terminals(g.check()), Vec::new());
 
@@ -4914,9 +4871,9 @@ mod tests {
             .iter()
             .any(|p| matches!(p, Problem::IntervalInAGroup { .. })));
 
-        // Nor a rate of either of the other two spellings: a group says
-        // when the nodes in it are read, however they are driven.
-        for rate in ["trigger_interval", "poll_interval"] {
+        // Nor `polling_interval`, asked or not: a group says when the nodes
+        // in it are read, however they are driven.
+        for asked in [false, true] {
             let mut g = graph(
                 vec![node("a", "i2c"), node("b", "gateway_radio")],
                 vec![link("a", &["b"])],
@@ -4924,13 +4881,13 @@ mod tests {
             g.nodes[0].group = Some("temps".to_string());
             g.groups.push(Group {
                 name: "temps".to_string(),
-                interval: "3 s".to_string(),
+                polling_interval: "3 s".to_string(),
             });
             g.nodes[0].attributes.insert(
-                rate.to_string(),
+                "polling_interval".to_string(),
                 crate::endpoint_config::Scalar::of("1 s"),
             );
-            if rate == "trigger_interval" {
+            if asked {
                 g.nodes[0].attributes.insert(
                     "trigger".to_string(),
                     crate::endpoint_config::Scalar::of("[55]"),
@@ -4941,9 +4898,9 @@ mod tests {
                 found.iter().any(|p| matches!(
                     p,
                     Problem::IntervalInAGroup { attribute, .. }
-                        if *attribute == rate
+                        if *attribute == "polling_interval"
                 )),
-                "{rate} in a group should be refused: {found:?}"
+                "asked {asked}, in a group, should be refused: {found:?}"
             );
         }
 
@@ -4951,7 +4908,7 @@ mod tests {
         let mut g = graph(Vec::new(), Vec::new());
         g.groups.push(Group {
             name: "temps".to_string(),
-            interval: "soon".to_string(),
+            polling_interval: "soon".to_string(),
         });
         assert!(g
             .check()
@@ -4968,7 +4925,7 @@ mod tests {
         );
         g.groups.push(Group {
             name: "temps".to_string(),
-            interval: "3 s".to_string(),
+            polling_interval: "3 s".to_string(),
         });
         let problems = besides_terminals(g.check());
         assert_eq!(
@@ -6079,14 +6036,11 @@ mod tests {
                 group: "g".into(),
                 attribute: "interval",
             },
-            Problem::TriggerIntervalWithoutTrigger { node: "a".into() },
             Problem::ReadDelayWithoutTrigger { node: "a".into() },
-            Problem::PollIntervalWithTrigger { node: "a".into() },
             Problem::RateOnASender {
                 node: "a".into(),
                 node_type: "network".into(),
             },
-            Problem::TwoRates { node: "a".into() },
             Problem::InputBoundTwice {
                 node: "m".into(),
                 input: "in0".into(),
@@ -6447,30 +6401,28 @@ mod tests {
     /// every pass.
     #[test]
     fn a_rate_that_is_not_a_length_of_time_is_refused() {
-        for (rate, value) in [
-            ("poll_interval", "100ms"),
-            ("poll_interval", "often"),
-            ("trigger_interval", "1 m"),
-        ] {
+        for value in ["100ms", "often", "1 m"] {
             let mut n = node("n", "i2c");
-            n.attributes.insert(rate.into(), Scalar::of(value));
+            n.attributes
+                .insert("polling_interval".into(), Scalar::of(value));
             let problems = graph(vec![n], Vec::new()).check();
             assert!(
                 problems.iter().any(|p| matches!(
                     p,
-                    Problem::BadNode { why, .. } if why.contains(rate)
+                    Problem::BadNode { why, .. }
+                        if why.contains("polling_interval:")
                 )),
-                "{rate}: {value} passed: {problems:?}"
+                "{value} passed: {problems:?}"
             );
         }
         let mut n = node("n", "i2c");
         n.attributes
-            .insert("poll_interval".into(), Scalar::of("100 ms"));
+            .insert("polling_interval".into(), Scalar::of("100 ms"));
         let problems = graph(vec![n], Vec::new()).check();
         assert!(
             !problems.iter().any(|p| matches!(
                 p,
-                Problem::BadNode { why, .. } if why.contains("poll_interval")
+                Problem::BadNode { why, .. } if why.contains("polling_interval")
             )),
             "{problems:?}"
         );

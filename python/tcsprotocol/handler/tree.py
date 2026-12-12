@@ -43,7 +43,7 @@ class Group:
     #: Its name.
     name: str
     #: Its interval, as written.
-    interval: str
+    polling_interval: str
 
 
 @dataclass

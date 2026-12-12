@@ -1022,7 +1022,7 @@ fn a_devices_window(out: &Path, work: &Path) {
     let window = session.node_window(node);
     drawn(window.window(), (520, 960));
     window.window().dispatch_event(PointerMoved {
-        position: LogicalPosition::new(60.0, 422.0),
+        position: LogicalPosition::new(60.0, 386.0),
     });
     Shot {
         name: "field-tip",

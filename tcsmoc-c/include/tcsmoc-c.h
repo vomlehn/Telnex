@@ -316,7 +316,7 @@ typedef struct tcs_yaml_setting {
 /* An entry of device_groups: `- { name: zone_temps, interval: 1 s }`. */
 typedef struct tcs_yaml_group {
 	const char *name;     /* the name scalar */
-	const char *interval; /* the interval scalar, as written */
+	const char *polling_interval; /* the scalar, as written */
 } tcs_yaml_group;
 
 /* A node: a mapping under its type's entry, `- device: temp_1` and the
@@ -469,7 +469,7 @@ typedef struct tcs_xml_setting {
 /* A <device_groups>, which is one group. */
 typedef struct tcs_xml_group {
 	const char *name;     /* the <name>'s text */
-	const char *interval; /* the <interval>'s text, as written */
+	const char *polling_interval; /* the element's text, as written */
 	tcs_position at;      /* where it starts */
 } tcs_xml_group;
 
@@ -647,7 +647,7 @@ typedef struct tcs_config_setting {
 /* A device group. */
 typedef struct tcs_config_group {
 	const char *name;     /* its name */
-	const char *interval; /* its interval, as written */
+	const char *polling_interval; /* as written */
 } tcs_config_group;
 
 /* A node. */
@@ -2044,7 +2044,7 @@ struct Setting {
 /* A device group. */
 struct Group {
 	std::string name;     /* its name */
-	std::string interval; /* its interval, as written */
+	std::string polling_interval; /* as written */
 };
 
 /* A node. */
@@ -2280,7 +2280,7 @@ inline File file(const tcs_config &c)
 	}
 	for (std::size_t i = 0; i < c.device_group_count; i++)
 		f.device_groups.push_back(Group{c.device_groups[i].name,
-		                                c.device_groups[i].interval});
+				c.device_groups[i].polling_interval});
 	f.gateways = types(c.gateways, c.gateway_count);
 	f.vehicle = types(c.vehicle, c.vehicle_count);
 	f.devices = types(c.devices, c.device_count);
@@ -2507,7 +2507,8 @@ void fill(Table &table)
 	};
 	table.group = [](void *c, const GroupP *p, void **made) {
 		return calling<H>(c, made, [p](H &h) {
-			return h.group(config::Group{p->name, p->interval},
+			return h.group(config::Group{p->name,
+			                             p->polling_interval},
 			               at_of(*p, 0));
 		});
 	};

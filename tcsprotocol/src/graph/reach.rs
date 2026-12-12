@@ -731,9 +731,10 @@ fn take(
         }
         // When it is read, which is the schedule's business and not
         // this one's: the group it is read with, or the rate it states
-        // for itself -- `trigger_interval` where it is asked and
-        // `poll_interval` where it is simply read.
-        "group" | "interval" | "trigger_interval" | "poll_interval" => {}
+        // for itself. The names that rate had are here so that they are
+        // refused once, by the check, which says what they are now.
+        "group" | "interval" | "polling_interval" | "trigger_interval"
+        | "poll_interval" => {}
         // How long to wait between asking and reading, which is this
         // one's: it belongs to the part rather than to the schedule.
         "read_delay" => {

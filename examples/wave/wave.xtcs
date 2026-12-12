@@ -65,7 +65,7 @@
                 <rise_time>100 ms</rise_time>
                 <fall_time>100 ms</fall_time>
                 <phase>90 deg</phase>
-                <poll_interval>50 ms</poll_interval>
+                <polling_interval>50 ms</polling_interval>
                 <moc-out>scope.pattern</moc-out>
             </compute>
             <!-- A heartbeat: a boolean, true for half a second in every
@@ -78,7 +78,7 @@
                 <low_state>0</low_state>
                 <period>1 s</period>
                 <pulse_duration>500 ms</pulse_duration>
-                <poll_interval>250 ms</poll_interval>
+                <polling_interval>250 ms</polling_interval>
                 <moc-out>lamp.heartbeat</moc-out>
             </compute>
         </type>

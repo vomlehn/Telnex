@@ -36,13 +36,13 @@ attributes:
       What to send to make it answer: "READ\r", [55], or parts of both one
       after another, "AT" [0D 0A]. A device with none is one the
       configuration describes as only read.
-  - name: trigger_interval
+  - name: polling_interval
     required: false
     kind: interval
     about: >
-      How often the trigger goes out, which is how often this device is
-      asked: 500 ms, 3 s. Said by a device that has a trigger and is in no
-      group; a device in one is asked when its group is read.
+      How often it is polled, from the start of one read to the start of the
+      next: 500 ms, 3 s. Where it has a trigger, how often that is sent. Said
+      by a device in no group; one in a group is polled when its group is.
   - name: read_delay
     required: false
     kind: interval
@@ -51,14 +51,6 @@ attributes:
       takes to answer: 2 ms, 200 us. With one, a pass asks, waits and reads
       the answer to the question it asked; with none, a pass reads what the
       last ask produced and asks again. Only beside a trigger.
-  - name: poll_interval
-    required: false
-    kind: interval
-    about: >
-      The least time between one read of it and the next, for a device
-      nothing asks: 1 s, 500 ms. A floor rather than a rate -- nothing says
-      how soon there will be anything to read -- said by a device with no
-      trigger that is in no group, and never beside a trigger.
   - name: read_size
     required: false
     kind: whole

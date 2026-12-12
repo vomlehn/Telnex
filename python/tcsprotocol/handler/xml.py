@@ -84,8 +84,8 @@ class GroupParts:
 
     #: The ``<name>``'s text.
     name: str
-    #: The ``<interval>``'s text, as written.
-    interval: str
+    #: The ``<polling_interval>``'s text, as written.
+    polling_interval: str
     #: Where it starts.
     at: Position
 
@@ -399,7 +399,7 @@ class Tree(Handler):
         Returns:
             The group.
         """
-        return _tree.Group(parts.name, parts.interval)
+        return _tree.Group(parts.name, parts.polling_interval)
 
     def node(self, parts):
         """Makes a node.
@@ -577,7 +577,7 @@ class _Group(ctypes.Structure):
     """``tcs_xml_group``."""
 
     _fields_ = [("name", ctypes.c_char_p),  # the <name>'s text
-                ("interval", ctypes.c_char_p),  # the <interval>'s text
+                ("polling_interval", ctypes.c_char_p),  # its interval's text
                 ("at", _Position)]  # where it starts
 
 
@@ -708,7 +708,8 @@ _SLOTS = (
          _c.text(s.element), _c.text(s.value) if s.kind == TEXT else None,
          _c.pairs(s.elements) if s.kind == ELEMENTS else None, _at(s))),
     ("group", _Group,
-     lambda r, s: GroupParts(_c.text(s.name), _c.text(s.interval), _at(s))),
+     lambda r, s: GroupParts(_c.text(s.name),
+                             _c.text(s.polling_interval), _at(s))),
     ("node", _Node,
      lambda r, s: NodeParts(
          _c.SECTIONS[s.section], _c.text(s.node_type), _c.text(s.name),

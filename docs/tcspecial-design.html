@@ -1103,7 +1103,7 @@ told which of the two to believe.</dd>
 devices yet is one somebody is partway through, and <tt class="docutils literal">devices:</tt> with
 nothing under it reads back as nothing anyway.</dd>
 </dl>
-<p>The sets of devices that share a sampling interval are <tt class="docutils literal">device_groups</tt>,
+<p>The sets of devices that share a polling interval are <tt class="docutils literal">device_groups</tt>,
 which is what the simulator's file calls them too: one vocabulary for the two
 languages, so a reader who has learned one has learned the other.</p>
 </div>
@@ -4240,7 +4240,7 @@ a node states none</td>
 crosses halfway between the states: <tt class="docutils literal">90 deg</tt>, and <tt class="docutils literal">0 deg</tt> where a
 node states none</td>
 </tr>
-<tr><td><tt class="docutils literal">poll_interval</tt></td>
+<tr><td><tt class="docutils literal">polling_interval</tt></td>
 <td>how often it is read, as for any node that is read: on every pass
 where it states none</td>
 </tr>
@@ -4251,7 +4251,7 @@ where it states none</td>
     </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="punctuation indicator">{</span><span class="name tag"> compute</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">square</span><span class="punctuation indicator">,</span><span class="name tag"> function</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">rectangular_wave</span><span class="punctuation indicator">,</span><span class="name tag"> type-out</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">u16</span><span class="punctuation indicator">,</span><span class="whitespace">
 </span><span class="name tag">        high_state</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">4000</span><span class="punctuation indicator">,</span><span class="name tag"> low_state</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">100</span><span class="punctuation indicator">,</span><span class="name tag"> period</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">2 s</span><span class="punctuation indicator">,</span><span class="whitespace">
 </span><span class="name tag">        duty_factor</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">25 %</span><span class="punctuation indicator">,</span><span class="name tag"> rise_time</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">100 ms</span><span class="punctuation indicator">,</span><span class="name tag"> fall_time</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">100 ms</span><span class="punctuation indicator">,</span><span class="whitespace">
-</span><span class="name tag">        phase</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">90 deg</span><span class="punctuation indicator">,</span><span class="name tag"> poll_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">50 ms</span><span class="whitespace"> </span><span class="punctuation indicator">}</span>
+</span><span class="name tag">        phase</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">90 deg</span><span class="punctuation indicator">,</span><span class="name tag"> polling_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">50 ms</span><span class="whitespace"> </span><span class="punctuation indicator">}</span>
 </pre>
 <dl class="docutils">
 <dt>Requirement</dt>
@@ -4289,7 +4289,7 @@ refused: a one-bit value has no level between its two, and a slope it
 cannot draw would be a setting that does nothing.</dd>
 <dt>Requirement</dt>
 <dd>A rectangular wave is read like a device that is not asked: on its
-<tt class="docutils literal">poll_interval</tt>, or on every pass where it states none, or when its
+<tt class="docutils literal">polling_interval</tt>, or on every pass where it states none, or when its
 group is due. Each read sends the value at that instant. Nothing arrives
 at it, so it never produces because something did, and the scheduler is
 the only thing that reads it.</dd>
@@ -4986,18 +4986,18 @@ refreshes -- a register on a bus, a device file, a peripheral on a clocked
 link. Nothing arrives at the vehicle unless the vehicle reads, so a periodic
 timer drives the reading:</p>
 <ul class="simple">
-<li>with no trigger, the action is the read itself, no oftener than
-<tt class="docutils literal">poll_interval</tt>;</li>
+<li>with no trigger, the action is the read itself;</li>
 <li>with a trigger, the action is the whole exchange: send the trigger, wait
-<tt class="docutils literal">read_delay</tt>, read what came back. Every <tt class="docutils literal">trigger_interval</tt>.</li>
+<tt class="docutils literal">read_delay</tt>, read what came back.</li>
 </ul>
+<p>Either way it happens every <tt class="docutils literal">polling_interval</tt>.</p>
 <p>A <strong>part that sends</strong> puts data on the interface when it has some -- a socket,
 a line, a channel, a set of discrete lines. The vehicle does not decide when:</p>
 <ul class="simple">
 <li>with no trigger, data arrives when it arrives and the vehicle takes it as it
 becomes readable. There is no rate to state and none to state it with;</li>
 <li>with a trigger, a periodic timer drives the trigger alone, every
-<tt class="docutils literal">trigger_interval</tt>, and the answer arrives when it arrives. There is no
+<tt class="docutils literal">polling_interval</tt>, and the answer arrives when it arrives. There is no
 <tt class="docutils literal">read_delay</tt>, because nothing waits: the answer is taken on the pass it
 becomes readable on, like any other arrival.</li>
 </ul>
@@ -5007,28 +5007,26 @@ becomes readable on, like any other arrival.</li>
 configuration states. The clock runs from when an action was <em>due</em> and not
 from when it finished, so a pass that ran late does not push the next one
 later: a reading every three seconds stays every three seconds rather than
-drifting by the cost of the work. That is the rule for a group's interval
-and for <tt class="docutils literal">trigger_interval</tt>, which are rates somebody chose.</dd>
+drifting by the cost of the work.</dd>
 <dt>Requirement</dt>
-<dd><tt class="docutils literal">poll_interval</tt> is a floor and not a rate: the least time between
-issuing one read and issuing the next. It is not a cadence because the
-data is not on one -- nothing says how soon a descriptor will have
-something, so a vehicle that promised a reading every so often would be
-promising on the part's behalf. What the interval does is keep a
-descriptor with nothing on it from being read again immediately, which is
-a pass spent on a question already answered.</dd>
-<dt>Requirement</dt>
-<dd><tt class="docutils literal">poll_interval</tt> is for a part the vehicle must read and is not asked:
-a register that sits unchanged until it is read, and a device file, where
-there is no telling how soon anything will be there. It says nothing
-about a part that is asked, which is read because it was asked.</dd>
+<dd>Everything a timer polls states how often under one name,
+<tt class="docutils literal">polling_interval</tt>: a device group, a part that originates nothing
+whether or not it is asked, a part that sends and is asked, and a
+rectangular wave. It is the time from the start of one read to the start
+of the next -- or, for a part that sends, from one trigger to the next --
+so one name always means one thing. Network monitoring and the Linux
+kernel use the term in the same sense. It was three: a group's
+<tt class="docutils literal">interval</tt>, a <tt class="docutils literal">trigger_interval</tt>, and a <tt class="docutils literal">poll_interval</tt> that was
+counted from the last read and so drifted. An interval that times
+sending, such as a beacon's or a simulated device's <tt class="docutils literal">packet_interval</tt>,
+polls nothing and keeps its own name.</dd>
 <dt>Requirement</dt>
 <dd><tt class="docutils literal">read_delay</tt> is for a part that originates nothing and is asked. It is
 the time that part takes to answer, which its interface document states;
 a part that sends answers when it answers, and a vehicle that waited a
 stated time for it would be guessing at a link's latency.</dd>
 <dt>Requirement</dt>
-<dd><tt class="docutils literal">trigger_interval</tt> is for any part that is asked, whichever kind of
+<dd>A part that is asked states <tt class="docutils literal">polling_interval</tt> whichever kind of
 interface it has. What the timer does differs -- an exchange for one, a
 write for the other -- and how often the question goes out does not.</dd>
 <dt>Requirement</dt>
@@ -6275,7 +6273,7 @@ addresses are its own. What is here is checked as it stands, with a
 <span class="name tag">description</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">Zone thermostat</span><span class="whitespace">
 
 </span><span class="name tag">device_groups</span><span class="punctuation">:</span><span class="whitespace">
-  </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="punctuation indicator">{</span><span class="name tag"> name</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">zone_temps</span><span class="punctuation indicator">,</span><span class="name tag"> interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;100</span><span class="name variable"> </span><span class="literal string">ms&quot;</span><span class="whitespace"> </span><span class="punctuation indicator">}</span><span class="whitespace">
+  </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="punctuation indicator">{</span><span class="name tag"> name</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">zone_temps</span><span class="punctuation indicator">,</span><span class="name tag"> polling_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;100</span><span class="name variable"> </span><span class="literal string">ms&quot;</span><span class="whitespace"> </span><span class="punctuation indicator">}</span><span class="whitespace">
 
 </span><span class="name tag">gateways</span><span class="punctuation">:</span><span class="whitespace">
   </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">type gateway_radio</span><span class="punctuation">:</span><span class="whitespace">
@@ -10492,10 +10490,9 @@ states no interval at all, packet or segment, and takes none from the
 group it names: it sends when it is asked, so a rate there would govern
 nothing and the segments of one answer go as fast as they can.</dd>
 <dt>Requirement</dt>
-<dd>How often a triggered device is asked is the <tt class="docutils literal">interval</tt> of the
-device group it is in, or, for a device in no group, its own
-<tt class="docutils literal">trigger_interval</tt>. Devices read on one schedule are what a group is,
-so a device in a group that states a <tt class="docutils literal">trigger_interval</tt> beside it is
+<dd>How often a triggered device is asked is the <tt class="docutils literal">polling_interval</tt> of
+the device group it is in, or, for a device in no group, its own. Devices read on one schedule are what a group is,
+so a device in a group that states one beside it is
 refused, and told that the rate belongs to its group.</dd>
 <dt>Requirement</dt>
 <dd>A name this language no longer has is refused with the name it has now,
@@ -10993,8 +10990,8 @@ for. What the ground wants is what the lines are now, so a vehicle that
 was busy sends one report late rather than several together. The first
 is due as the node opens.</dd>
 <dt>Requirement</dt>
-<dd><tt class="docutils literal">poll_interval</tt> is not a GPIO word. It is the least time between reads
-of a descriptor whose data appears because the vehicle reads -- see
+<dd><tt class="docutils literal">polling_interval</tt> is not a GPIO word. It is the time between reads
+of a part whose data appears because the vehicle reads -- see
 <a class="reference internal" href="#how-a-node-is-driven">How a node is driven</a>. What a set of lines states instead is
 <tt class="docutils literal">state_interval</tt>, which is a cadence and says so.</dd>
 <dt>Requirement</dt>

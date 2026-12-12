@@ -109,7 +109,8 @@ static int yaml_group(void *context, const tcs_yaml_group *parts, void **made)
 {
 	(void)context;
 	return made_of(made,
-	               echo_group(ECHO_YAML, parts->name, parts->interval));
+	               echo_group(ECHO_YAML, parts->name,
+	                          parts->polling_interval));
 }
 
 /** Echoes a node as its piece.
@@ -315,7 +316,8 @@ static int xml_group(void *context, const tcs_xml_group *parts, void **made)
 {
 	(void)context;
 	return made_of(made,
-	               echo_group(ECHO_XML, parts->name, parts->interval));
+	               echo_group(ECHO_XML, parts->name,
+	                          parts->polling_interval));
 }
 
 /** Echoes a node.

@@ -552,7 +552,7 @@ impl DHType {
     ///
     /// A file written against the older spelling is told the name the thing
     /// has now rather than being told its word is not a kind, which is what
-    /// `trigger_interval_ms` is told about `packet_interval_ms`: the author of
+    /// `polling_interval_ms` is told about `packet_interval_ms`: the author of
     /// such a file wrote something that was right once, and the useful answer
     /// is the new word and not a list of nine.
     ///

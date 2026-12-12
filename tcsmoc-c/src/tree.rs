@@ -82,7 +82,7 @@ pub struct tcs_config_group {
     /// Its name.
     name: *const c_char,
     /// Its interval, as written.
-    interval: *const c_char,
+    polling_interval: *const c_char,
 }
 
 /// A node, as the header's `tcs_config_node`.
@@ -532,7 +532,7 @@ impl yaml::Handler for Building {
     ) -> yaml::Made<tcs_config_group> {
         Ok(tcs_config_group {
             name: self.said.text(&parts.name)?,
-            interval: self.said.text(&parts.interval)?,
+            polling_interval: self.said.text(&parts.polling_interval)?,
         })
     }
 
@@ -663,7 +663,7 @@ impl xml::Handler for Building {
     fn group(&mut self, parts: xml::GroupParts) -> xml::Made<tcs_config_group> {
         Ok(tcs_config_group {
             name: self.said.text(&parts.name)?,
-            interval: self.said.text(&parts.interval)?,
+            polling_interval: self.said.text(&parts.polling_interval)?,
         })
     }
 
@@ -930,7 +930,11 @@ mod tests {
             ));
         }
         for g in slice(file.device_groups, file.device_group_count) {
-            out.push(format!("group {} {}", text(g.name), text(g.interval)));
+            out.push(format!(
+                "group {} {}",
+                text(g.name),
+                text(g.polling_interval)
+            ));
         }
         for (typed, count) in [
             (file.gateways, file.gateway_count),

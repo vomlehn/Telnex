@@ -455,7 +455,7 @@ pub fn handlers_in(
                     .group
                     .as_deref()
                     .and_then(|g| graph.group(g))
-                    .and_then(|g| parse_interval(&g.interval).ok())
+                    .and_then(|g| parse_interval(&g.polling_interval).ok())
                     .unwrap_or_default();
                 DHMode::Triggered { trigger, interval }
             }

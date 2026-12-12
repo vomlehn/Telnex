@@ -382,14 +382,14 @@ pub fn setting(format: ConfigFormat, key: &str, said: &SettingSaid) -> String {
 pub fn group(format: ConfigFormat, name: &str, interval: &str) -> String {
     match format {
         ConfigFormat::Yaml => format!(
-            "- name: {}\n  interval: {}\n",
+            "- name: {}\n  polling_interval: {}\n",
             quoted(name),
             quoted(interval)
         ),
         ConfigFormat::Xml => holding(
             "device_groups",
             "device_groups",
-            &(element("name", name) + &element("interval", interval)),
+            &(element("name", name) + &element("polling_interval", interval)),
         ),
     }
 }

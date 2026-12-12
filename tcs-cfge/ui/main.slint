@@ -3149,14 +3149,14 @@ export component GroupWindow inherits Window {
         }
 
         Text {
-            text: "interval";
+            text: "polling_interval";
             font-size: Type.small;
             color: Colors.step-6;
         }
         Field {
             text: root.interval;
             read-only: Session.read-only;
-            hint: "500ms, 3s";
+            hint: "500 ms, 3 s";
             font-size: Fonts.window;
             edited => { root.interval-set(self.text); }
         }

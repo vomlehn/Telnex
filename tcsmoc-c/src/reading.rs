@@ -591,7 +591,7 @@ pub struct tcs_yaml_group {
     /// The name.
     name: *const c_char,
     /// The interval, as written.
-    interval: *const c_char,
+    polling_interval: *const c_char,
 }
 
 /// The parts of `node`, as the header's `tcs_yaml_node`.
@@ -789,7 +789,7 @@ impl yaml::Handler for Calling<'_, tcs_yaml_handler> {
         self.maybe(self.table.group, |said| {
             Ok(tcs_yaml_group {
                 name: said.text(&parts.name)?,
-                interval: said.text(&parts.interval)?,
+                polling_interval: said.text(&parts.polling_interval)?,
             })
         })
     }
@@ -1005,8 +1005,8 @@ pub struct tcs_xml_setting {
 pub struct tcs_xml_group {
     /// The `<name>`'s text.
     name: *const c_char,
-    /// The `<interval>`'s text.
-    interval: *const c_char,
+    /// The `<polling_interval>`'s text.
+    polling_interval: *const c_char,
     /// Where it starts.
     at: tcs_position,
 }
@@ -1226,7 +1226,7 @@ impl xml::Handler for Calling<'_, tcs_xml_handler> {
         self.maybe(self.table.group, |said| {
             Ok(tcs_xml_group {
                 name: said.text(&parts.name)?,
-                interval: said.text(&parts.interval)?,
+                polling_interval: said.text(&parts.polling_interval)?,
                 at: parts.at.into(),
             })
         })

@@ -2,8 +2,8 @@
 //! for someone adding up what a vehicle sends the ground.
 //!
 //! A node read on a schedule sends as often as the schedule says: its
-//! group's `interval`, its `trigger_interval`, at most once a
-//! `poll_interval`, or a set of discrete lines' `state_interval`. Any other
+//! group's `polling_interval`, its own `polling_interval`, or a set of
+//! discrete lines' `state_interval`. Any other
 //! node sends at most one datum for each that arrives at it -- a
 //! computation answers each arrival, a tee passes each on -- so its rate is
 //! at most the sum of what is linked into it. A node that is read on no
@@ -43,14 +43,10 @@ pub struct Rate {
 ///
 /// # Returns
 ///
-/// The interval, whether it is a least time between reads rather than the
-/// time between them, and the words that state it; `None` for a node read
+/// The interval and the words that state it; `None` for a node read
 /// on no schedule, or one whose interval does not read, which the check
 /// says.
-pub fn scheduled(
-    graph: &Graph,
-    node: &Node,
-) -> Option<(Duration, bool, String)> {
+pub fn scheduled(graph: &Graph, node: &Node) -> Option<(Duration, String)> {
     let said = |name: &str| {
         node.attributes.get(name).and_then(|value| {
             super::parse_interval(value.as_str().trim())
@@ -59,21 +55,20 @@ pub fn scheduled(
         })
     };
     if let Some(group) = node.group.as_deref().and_then(|g| graph.group(g)) {
-        let every = group.interval().ok()?;
+        let every = group.polling_interval().ok()?;
         return Some((
             every,
-            false,
-            format!("group {} interval {}", group.name, group.interval),
+            format!(
+                "group {} polling_interval {}",
+                group.name, group.polling_interval
+            ),
         ));
     }
-    if let Some((every, text)) = said("trigger_interval") {
-        return Some((every, false, format!("trigger_interval {text}")));
-    }
-    if let Some((every, text)) = said("poll_interval") {
-        return Some((every, true, format!("poll_interval {text}")));
+    if let Some((every, text)) = said("polling_interval") {
+        return Some((every, format!("polling_interval {text}")));
     }
     if let Some((every, text)) = said("state_interval") {
-        return Some((every, false, format!("state_interval {text}")));
+        return Some((every, format!("state_interval {text}")));
     }
     None
 }
@@ -154,10 +149,10 @@ fn rate_of(
             at_most: false,
             how: "what the ground sends".to_string(),
         }
-    } else if let Some((every, at_most, how)) = scheduled(graph, node) {
+    } else if let Some((every, how)) = scheduled(graph, node) {
         Rate {
             per_second: per_second(every),
-            at_most,
+            at_most: false,
             how,
         }
     } else {

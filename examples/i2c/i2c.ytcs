@@ -78,7 +78,7 @@ devices:
                 address: "0x40"
                 moc-in-optional: "true"
                 path: "/dev/i2c-1"
-                poll_interval: "500 ms"
+                polling_interval: "500 ms"
                 setup:
                   - { register: "0x00", bytes: 2, value: "0x4127" }
                 reads:
@@ -98,7 +98,7 @@ devices:
                 address: "0x48"
                 moc-in-optional: "true"
                 path: "/dev/i2c-1"
-                poll_interval: "1 s"
+                polling_interval: "1 s"
                 read_size: "2"
                 world-out-type: "i16"
                 world-out:

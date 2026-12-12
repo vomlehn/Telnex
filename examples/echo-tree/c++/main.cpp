@@ -88,7 +88,7 @@ static std::string echo_tree(echo_format format, const File &file)
 	}
 	for (const tcs::config::Group &g : file.device_groups)
 		pieces.device_groups.push_back(echo::piece(echo_group(
-			format, g.name.c_str(), g.interval.c_str())));
+			format, g.name.c_str(), g.polling_interval.c_str())));
 	pieces.gateways = section_pieces(format, file.gateways);
 	pieces.vehicle = section_pieces(format, file.vehicle);
 	pieces.devices = section_pieces(format, file.devices);

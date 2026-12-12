@@ -532,7 +532,7 @@ configuration it runs, and a panel for the seismometer.</p>
 <h1><a class="toc-backref" href="#toc-entry-4">Stage 2: a second device, and where ports come from</a></h1>
 <p>The regolith thermometer is a probe on a serial line: asked <tt class="docutils literal">T?</tt>, it
 answers two bytes, a signed temperature in sixteenths of a degree Celsius.
-It is asked once a second, by its own <tt class="docutils literal">trigger_interval</tt>.</p>
+It is asked once a second, by its own <tt class="docutils literal">polling_interval</tt>.</p>
 <pre class="literal-block">
 
       - manufacturer unknown:
@@ -541,7 +541,7 @@ It is asked once a second, by its own <tt class="docutils literal">trigger_inter
               # the lander, on a serial line. Asked for its temperature with T?,
               # it answers two bytes, signed, most significant first, in
               # sixteenths of a degree Celsius. It is asked once a second, by
-              # its own trigger_interval. It is node 0, the first name sorted,
+              # its own polling_interval. It is node 0, the first name sorted,
               # so the ground hears it on 127.0.0.35:6100.
               - device: regolith_thermometer
                 byte_length: &quot;8&quot;
@@ -552,7 +552,7 @@ It is asked once a second, by its own <tt class="docutils literal">trigger_inter
                 read_timeout: &quot;none&quot;
                 stop_bits: &quot;1&quot;
                 trigger: '&quot;T?\r&quot;'
-                trigger_interval: &quot;1 s&quot;
+                polling_interval: &quot;1 s&quot;
                 world-out-type: &quot;i16&quot;
 
 
@@ -746,12 +746,12 @@ shared by its members, so that readings to be compared are taken together:</p>
   # seismometer's readings mean most beside the temperature taken at the same
   # moment.
   - name: &quot;science_readings&quot;
-    interval: &quot;1 s&quot;
+    polling_interval: &quot;1 s&quot;
 
 
 </pre>
 <p>The seismometer and the thermometer join <tt class="docutils literal">science_readings</tt>, and the
-thermometer gives up its own <tt class="docutils literal">trigger_interval</tt>: a device has one clock,
+thermometer gives up its own <tt class="docutils literal">polling_interval</tt>: a device has one clock,
 its group's or its own, never both.</p>
 <p>A rate costs link. Each device read on a schedule sends that many data a
 second, each node fed by it at most as many, and the beacon one every

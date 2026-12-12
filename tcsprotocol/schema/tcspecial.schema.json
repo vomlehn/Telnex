@@ -264,17 +264,8 @@
             "null"
           ]
         },
-        "trigger_interval": {
-          "description": "How often the trigger goes out, as a length of time: how often this device is asked. For a device that states a trigger and is in no group -- a device in one is asked when its group is read. A device with no trigger has nothing to send, and states `poll_interval` instead.",
-          "type": [
-            "string",
-            "number",
-            "boolean",
-            "null"
-          ]
-        },
-        "poll_interval": {
-          "description": "The least time between issuing one read of this node and issuing the next, as a length of time: a floor on the reading of a part nothing asks, not a cadence -- there is no telling how soon a descriptor will have anything, and what the interval prevents is reading again immediately for an answer already given. For a node in no group, and never beside a `trigger` -- a node that is asked is read because it was asked, which is `trigger_interval`.",
+        "polling_interval": {
+          "description": "How often this node is polled, as a length of time: from the start of one read to the start of the next. Where it states a `trigger`, it is how often the trigger is sent, and so how often the device is asked. For a node in no group: one in a group is polled when its group is. A device that sends on its own and is not asked states none, its data being read as it arrives.",
           "type": [
             "string",
             "number",
@@ -1042,17 +1033,8 @@
             "null"
           ]
         },
-        "trigger_interval": {
-          "description": "How often the trigger goes out, as a length of time: how often this device is asked. For a device that states a trigger and is in no group -- a device in one is asked when its group is read. A device with no trigger has nothing to send, and states `poll_interval` instead.",
-          "type": [
-            "string",
-            "number",
-            "boolean",
-            "null"
-          ]
-        },
-        "poll_interval": {
-          "description": "The least time between issuing one read of this node and issuing the next, as a length of time: a floor on the reading of a part nothing asks, not a cadence -- there is no telling how soon a descriptor will have anything, and what the interval prevents is reading again immediately for an answer already given. For a node in no group, and never beside a `trigger` -- a node that is asked is read because it was asked, which is `trigger_interval`.",
+        "polling_interval": {
+          "description": "How often this node is polled, as a length of time: from the start of one read to the start of the next. Where it states a `trigger`, it is how often the trigger is sent, and so how often the device is asked. For a node in no group: one in a group is polled when its group is. A device that sends on its own and is not asked states none, its data being read as it arrives.",
           "type": [
             "string",
             "number",
@@ -1909,17 +1891,8 @@
             "$ref": "#/$defs/registerRead"
           }
         },
-        "trigger_interval": {
-          "description": "How often the trigger goes out, as a length of time: how often this device is asked. For a device that states a trigger and is in no group -- a device in one is asked when its group is read. A device with no trigger has nothing to send, and states `poll_interval` instead.",
-          "type": [
-            "string",
-            "number",
-            "boolean",
-            "null"
-          ]
-        },
-        "poll_interval": {
-          "description": "The least time between issuing one read of this node and issuing the next, as a length of time: a floor on the reading of a part nothing asks, not a cadence -- there is no telling how soon a descriptor will have anything, and what the interval prevents is reading again immediately for an answer already given. For a node in no group, and never beside a `trigger` -- a node that is asked is read because it was asked, which is `trigger_interval`.",
+        "polling_interval": {
+          "description": "How often this node is polled, as a length of time: from the start of one read to the start of the next. Where it states a `trigger`, it is how often the trigger is sent, and so how often the device is asked. For a node in no group: one in a group is polled when its group is. A device that sends on its own and is not asked states none, its data being read as it arrives.",
           "type": [
             "string",
             "number",
@@ -3034,7 +3007,7 @@
           "name": {
             "type": "string"
           },
-          "interval": {
+          "polling_interval": {
             "type": [
               "string",
               "number",
@@ -3046,7 +3019,7 @@
         },
         "required": [
           "name",
-          "interval"
+          "polling_interval"
         ],
         "additionalProperties": false
       }

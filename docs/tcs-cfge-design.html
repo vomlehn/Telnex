@@ -2463,7 +2463,7 @@ there -- including the devices that had nothing, which have the attribute
 taken off again rather than emptied. A field whose devices disagree says so,
 because typing into it will overwrite several different values with one.</p>
 <p>Two attributes are never propagated. <tt class="docutils literal">group</tt> is the group itself, and
-<tt class="docutils literal">interval</tt> belongs to the group rather than to its members -- a member
+<tt class="docutils literal">polling_interval</tt> belongs to the group rather than to its members -- a member
 stating one is a fault the flight reader refuses -- so it is the group's own
 field and goes nowhere else. Renaming a group renames it on every node in it,
 as one edit, for the same reason: a rename that left the members behind would

@@ -85,7 +85,7 @@
                 <low_state>0</low_state>
                 <period>1 s</period>
                 <phase>0 deg</phase>
-                <poll_interval>100 ms</poll_interval>
+                <polling_interval>100 ms</polling_interval>
                 <type-out>boolean</type-out>
                 <moc-out>lights.strobes</moc-out>
             </compute>

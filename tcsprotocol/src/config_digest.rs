@@ -464,10 +464,17 @@ pub fn interpretation_of_graph(
         .map(|(from, to)| json!({ "from": from, "to": to }))
         .collect();
     let mut groups: Vec<&crate::graph::Group> = graph.groups.iter().collect();
-    groups.sort_by(|a, b| (&a.name, &a.interval).cmp(&(&b.name, &b.interval)));
+    groups.sort_by(|a, b| {
+        (&a.name, &a.polling_interval).cmp(&(&b.name, &b.polling_interval))
+    });
     let groups: Vec<Value> = groups
         .into_iter()
-        .map(|group| json!({ "name": group.name, "interval": group.interval }))
+        .map(|group| {
+            json!({
+                "name": group.name,
+                "polling_interval": group.polling_interval,
+            })
+        })
         .collect();
     let mut commands: Vec<(&str, &str)> = graph
         .commands
@@ -873,8 +880,8 @@ mod tests {
             dir.path(),
             "one.ytcs",
             "include:\n  - subdiagram: a\n    path: a\n  - subdiagram: b\n    path: b\n\
-             device_groups:\n  - { name: g1, interval: 1 s }\n  \
-             - { name: g2, interval: 2 s }\n\
+             device_groups:\n  - { name: g1, polling_interval: 1 s }\n  \
+             - { name: g2, polling_interval: 2 s }\n\
              vehicle:\n  - type compute:\n      - compute: v\n        \
              function: vote\n        world-in: [in0, in1, in2]\n        \
              world-out:\n          - x.v\n          - y.v\n  \
@@ -909,8 +916,8 @@ mod tests {
              world-out:\n          - x.v\n          \
              - y.v\n        world-in: [in0, in1, in2]\n        \
              function: vote\n\
-             device_groups:\n  - { name: g2, interval: 2 s }\n  \
-             - { name: g1, interval: 1 s }\n\
+             device_groups:\n  - { name: g2, polling_interval: 2 s }\n  \
+             - { name: g1, polling_interval: 1 s }\n\
              include:\n  - subdiagram: b\n    path: b\n  - subdiagram: a\n    path: a\n",
         );
         written(

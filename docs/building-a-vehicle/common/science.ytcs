@@ -21,7 +21,7 @@ device_groups:
   # seismometer's readings mean most beside the temperature taken at the same
   # moment.
   - name: "science_readings"
-    interval: "1 s"
+    polling_interval: "1 s"
 
 vehicle:
   - type compute:
@@ -99,7 +99,7 @@ devices:
               # it answers two bytes, signed, most significant first, in
               # sixteenths of a degree Celsius. It is asked each time the
               # science_readings group is read, rather than by a
-              # trigger_interval of its own: a device has one clock or the
+              # polling_interval of its own: a device has one clock or the
               # other, never both. Its readings go to regolith_kelvin and not to
               # the ground, which is sent the temperature instead of the bytes.
               - device: regolith_thermometer

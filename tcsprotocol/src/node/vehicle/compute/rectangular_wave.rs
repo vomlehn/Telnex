@@ -37,7 +37,7 @@ pub const ATTRIBUTES: &[&str] = &[
     "rise_time",
     "fall_time",
     "phase",
-    "poll_interval",
+    "polling_interval",
 ];
 
 /// The longest period, in nanoseconds: 2^61, about 73 years. The

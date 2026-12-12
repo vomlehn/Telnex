@@ -122,7 +122,7 @@
                         <address>0x40</address>
                         <moc-in-optional>true</moc-in-optional>
                         <path>/tmp/tcs-battery-i2c</path>
-                        <poll_interval>500 ms</poll_interval>
+                        <polling_interval>500 ms</polling_interval>
                         <setup>
                             <register>0x00</register>
                             <bytes>2</bytes>

@@ -605,9 +605,7 @@ impl System {
             }
             match pace {
                 // Read, and asked if it is asked, only when due.
-                Pace::Exchange(_) | Pace::Floor(_) => {
-                    is_due.then_some((node.as_str(), Read::Take))
-                }
+                Pace::Poll(_) => is_due.then_some((node.as_str(), Read::Take)),
                 // Read on every pass, taking what has arrived; asked only
                 // when due.
                 Pace::Ask(_) if is_due => {
@@ -680,10 +678,7 @@ impl System {
         let due = [groups, paced, consolidated].into_iter().flatten().min();
         // Only a node read on every pass needs the pause.
         let every_pass = self.polled.iter().any(|node| {
-            !matches!(
-                self.paced.get(node),
-                Some((Pace::Exchange(_) | Pace::Floor(_), _))
-            )
+            !matches!(self.paced.get(node), Some((Pace::Poll(_), _)))
         });
         match (due, every_pass) {
             (Some(due), true) => due.min(POLL_PAUSE),
@@ -940,29 +935,23 @@ impl std::fmt::Debug for System {
 /// `tcsprotocol::graph::interface` -- and on whether the node is asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Pace {
-    /// A `trigger_interval` on a part that originates nothing: the whole
-    /// exchange -- ask, wait the `read_delay`, read -- every interval, counted
-    /// from when it was due so that it does not drift.
-    Exchange(Duration),
-    /// A `trigger_interval` on a part that sends: the trigger alone every
-    /// interval, counted from when it was due. Its answers arrive when they
-    /// arrive and are taken on the pass they do, so the node is read on every
-    /// pass without being asked.
+    /// On a part that originates nothing: the read every interval, with all
+    /// that goes with one where it is asked -- the trigger, then the
+    /// `read_delay`.
+    Poll(Duration),
+    /// On a part that sends: the trigger alone every interval. Its answers
+    /// arrive when they arrive and are taken on the pass they do, so the node
+    /// is read on every pass without being asked.
     Ask(Duration),
-    /// A `poll_interval`: a floor and not a rate, the least time between one
-    /// read and the next. Counted from the read, since nothing says how soon
-    /// there will be anything to read and a read that came late has still
-    /// just looked.
-    Floor(Duration),
 }
 
 impl Pace {
     /// Says when a node read or asked at `now`, having been due at `due`, is
     /// next due.
     ///
-    /// A rate from when it was due, so it does not drift -- and one so far
+    /// Counted from when it was due, so it does not drift -- and one so far
     /// behind that the next time is already past is put an interval from now
-    /// rather than left due for ever. A floor from now.
+    /// rather than left due for ever.
     ///
     /// # Arguments
     ///
@@ -973,52 +962,40 @@ impl Pace {
     ///
     /// When it is next due.
     fn next(self, due: Instant, now: Instant) -> Instant {
-        match self {
-            Pace::Exchange(interval) | Pace::Ask(interval) => {
-                let then = due + interval;
-                if then <= now {
-                    now + interval
-                } else {
-                    then
-                }
-            }
-            Pace::Floor(interval) => now + interval,
+        let (Pace::Poll(interval) | Pace::Ask(interval)) = self;
+        let then = due + interval;
+        if then <= now {
+            now + interval
+        } else {
+            then
         }
     }
 }
 
 /// Says how a polled node is paced, where it says how often: see [`Pace`].
 ///
-/// The graph is checked before this -- `Graph::check` refuses both intervals
-/// on one node, either in a group, and a value that is not a length of time
+/// The graph is checked before this -- `Graph::check` refuses a
+/// `polling_interval` in a group, and a value that is not a length of time
 /// -- so a value that will not read here is a node read on every pass rather
 /// than a vehicle that stops.
 ///
 /// # Arguments
 ///
-/// * `node` - The node, whose `trigger_interval` or `poll_interval` is read.
+/// * `node` - The node, whose `polling_interval` is read.
 ///
 /// # Returns
 ///
-/// Its pace: a `trigger_interval` is [`Pace::Ask`] on a part that sends and
-/// [`Pace::Exchange`] otherwise, a `poll_interval` is [`Pace::Floor`];
-/// `None` is a node read on every pass.
+/// Its pace: [`Pace::Ask`] on a part that sends and [`Pace::Poll`]
+/// otherwise; `None` is a node read on every pass.
 fn pace_of(node: &tcsprotocol::graph::Node) -> Option<Pace> {
-    let read = |name: &str| {
-        node.attributes.get(name).and_then(|said| {
-            tcsprotocol::graph::parse_interval(said.as_str().trim()).ok()
-        })
-    };
-    if let Some(interval) = read("trigger_interval") {
-        return Some(
-            if tcsprotocol::graph::interface::sends(&node.node_type) {
-                Pace::Ask(interval)
-            } else {
-                Pace::Exchange(interval)
-            },
-        );
-    }
-    read("poll_interval").map(Pace::Floor)
+    let said = node.attributes.get("polling_interval")?;
+    let interval =
+        tcsprotocol::graph::parse_interval(said.as_str().trim()).ok()?;
+    Some(if tcsprotocol::graph::interface::sends(&node.node_type) {
+        Pace::Ask(interval)
+    } else {
+        Pace::Poll(interval)
+    })
 }
 
 /// Says whether this node is read by being asked on every pass.
@@ -1829,9 +1806,9 @@ mod tests {
     type Counts = BTreeMap<String, (Tally, Tally)>;
 
     /// Devices in no group, each sending to the ground and each paced every
-    /// 100 ms in one of the three ways -- `exchanged`, an I2C part that is
-    /// asked; `asked`, a socket that is asked; `floored`, a socket with a poll
-    /// interval -- and, where `every_pass`, `always`, which states no interval.
+    /// 100 ms -- `exchanged`, an I2C part that is asked; `polled`, one that is
+    /// not; `asked`, a socket that is asked -- and, where `every_pass`,
+    /// `always`, which states no interval.
     ///
     /// # Arguments
     ///
@@ -1854,7 +1831,7 @@ mod tests {
   - type gateway_radio:
       - gateway: ground
         ground_base: \"127.0.0.1:5100\"
-        world-in: [exchanged, asked, floored, always]
+        world-in: [exchanged, asked, polled, always]
 devices:
   - type i2c:
       - manufacturer unknown:
@@ -1863,20 +1840,20 @@ devices:
                 address: \"0x48\"
                 path: \"/dev/i2c-1\"
                 trigger: \"55\"
-                trigger_interval: \"100 ms\"
+                polling_interval: \"100 ms\"
                 world-out: [ground.exchanged]
+              - device: polled
+                address: \"0x49\"
+                path: \"/dev/i2c-1\"
+                polling_interval: \"100 ms\"
+                world-out: [ground.polled]
   - type network:
       - device: asked
         address: \"127.0.0.1:7002\"
         protocol: udp
         trigger: \"55\"
-        trigger_interval: \"100 ms\"
+        polling_interval: \"100 ms\"
         world-out: [ground.asked]
-      - device: floored
-        address: \"127.0.0.1:7001\"
-        poll_interval: \"100 ms\"
-        protocol: udp
-        world-out: [ground.floored]
 ",
         );
         if every_pass {
@@ -2200,9 +2177,9 @@ devices:
     }
 
     /// A part that originates nothing and is asked has the whole exchange
-    /// every `trigger_interval`, counted from when it was due.
+    /// every `polling_interval`, counted from when it was due.
     #[test]
-    fn a_quiet_part_is_asked_and_read_every_trigger_interval() {
+    fn a_quiet_part_is_asked_and_read_every_polling_interval() {
         let start = Instant::now();
         let (mut system, counts) = paced(start, false);
         let reads = || counts["exchanged"].0.load(Ordering::Relaxed);
@@ -2229,7 +2206,7 @@ devices:
     }
 
     /// A part that sends and is asked has its trigger alone every
-    /// `trigger_interval`, and is read on every pass, its answers being
+    /// `polling_interval`, and is read on every pass, its answers being
     /// taken as they arrive.
     #[test]
     fn a_sending_part_is_asked_on_its_timer_and_read_on_every_pass() {
@@ -2256,27 +2233,26 @@ devices:
         );
     }
 
-    /// A `poll_interval` is a floor: the least time between one read and the
-    /// next, counted from the read.
+    /// A part that originates nothing and is not asked is read every
+    /// `polling_interval`, counted from when it was due, as an asked one is.
     #[test]
-    fn a_poll_interval_is_the_least_time_between_reads() {
+    fn a_part_nothing_asks_is_read_every_polling_interval() {
         let start = Instant::now();
         let (mut system, counts) = paced(start, false);
-        let reads = || counts["floored"].0.load(Ordering::Relaxed);
+        let reads = || counts["polled"].0.load(Ordering::Relaxed);
 
         system.pass(start);
         system.pass(start + Duration::from_millis(99));
         assert_eq!(reads(), 1);
-        // Read late, at 130: the next is a whole interval after that, where a
-        // rate would have made it 200.
+        // Read late, at 130, and the next still at 200.
         system.pass(start + Duration::from_millis(130));
         assert_eq!(reads(), 2);
-        system.pass(start + Duration::from_millis(200));
+        system.pass(start + Duration::from_millis(199));
         assert_eq!(reads(), 2);
-        system.pass(start + Duration::from_millis(230));
+        system.pass(start + Duration::from_millis(200));
         assert_eq!(reads(), 3);
         // Never asked: it has no trigger.
-        assert_eq!(counts["floored"].1.load(Ordering::Relaxed), 0);
+        assert_eq!(counts["polled"].1.load(Ordering::Relaxed), 0);
     }
 
     /// A node that states no interval is read on every pass.
@@ -2297,8 +2273,8 @@ devices:
     fn the_loop_waits_for_the_next_node_that_is_due() {
         let start = Instant::now();
 
-        // A configuration of only a quiet part on a timer and a floored one:
-        // the wait is until the next is due.
+        // A configuration of only an asked part and a polled one: the wait
+        // is until the next is due.
         let where_ = tempfile::tempdir().expect("a directory");
         let path = where_.path().join("quiet.ytcs");
         tcsos::fs::write(
@@ -2307,7 +2283,7 @@ devices:
   - type gateway_radio:
       - gateway: ground
         ground_base: \"127.0.0.1:5100\"
-        world-in: [exchanged, floored]
+        world-in: [exchanged, polled]
 devices:
   - type i2c:
       - manufacturer unknown:
@@ -2316,14 +2292,13 @@ devices:
                 address: \"0x48\"
                 path: \"/dev/i2c-1\"
                 trigger: \"55\"
-                trigger_interval: \"100 ms\"
+                polling_interval: \"100 ms\"
                 world-out: [ground.exchanged]
-  - type network:
-      - device: floored
-        address: \"127.0.0.1:7001\"
-        poll_interval: \"300 ms\"
-        protocol: udp
-        world-out: [ground.floored]
+              - device: polled
+                address: \"0x49\"
+                path: \"/dev/i2c-1\"
+                polling_interval: \"300 ms\"
+                world-out: [ground.polled]
 ",
         )
         .expect("written");
@@ -2385,7 +2360,7 @@ devices:
         address: \"127.0.0.1:7005\"
         protocol: udp
         trigger: \"55\"
-        trigger_interval: \"100 ms\"
+        polling_interval: \"100 ms\"
         world-out: [average.asked]
 vehicle:
   - type compute:
@@ -2508,7 +2483,7 @@ vehicle:
         address: \"127.0.0.1:7009\"
         protocol: udp
         trigger: \"55\"
-        trigger_interval: \"100 ms\"
+        polling_interval: \"100 ms\"
         world-out: [average.asked]
 vehicle:
   - type compute:
@@ -2648,7 +2623,7 @@ vehicle:
         address: \"127.0.0.1:7010\"
         protocol: udp
         trigger: \"[55]\"
-        trigger_interval: \"100 ms\"
+        polling_interval: \"100 ms\"
         world-out: [average.asked]
 vehicle:
   - type compute:
@@ -2717,7 +2692,7 @@ vehicle:
         low_state: \"0\"
         period: \"1 s\"
         phase: \"0 deg\"
-        poll_interval: \"100 ms\"
+        polling_interval: \"100 ms\"
         type-out: \"boolean\"
 ",
         )
@@ -2790,7 +2765,7 @@ vehicle:
   - type network:
       - device: asked
         address: \"127.0.0.1:7006\"
-        poll_interval: \"100 ms\"
+        polling_interval: \"100 ms\"
         protocol: udp
         world-out: [average.asked]
 vehicle:
@@ -2884,7 +2859,7 @@ vehicle:
   - type network:
       - device: asked
         address: \"127.0.0.1:7007\"
-        poll_interval: \"100 ms\"
+        polling_interval: \"100 ms\"
         protocol: udp
         world-out: [average.asked]
 vehicle:

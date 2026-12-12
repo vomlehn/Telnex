@@ -2576,9 +2576,9 @@ impl Document {
     ///
     /// Two attributes are left out whatever the types say. `group` is the
     /// group itself, and a field that renamed every member's group one node at
-    /// a time is a different thing from renaming the group. `interval` belongs
-    /// to the group and not to its members -- a member stating one is a fault
-    /// the flight reader refuses -- so it is offered as the group's own value
+    /// a time is a different thing from renaming the group. `polling_interval`
+    /// belongs to the group and not to its members -- a member stating one is
+    /// a fault the flight reader refuses -- so it is offered as the group's own value
     /// and never propagated.
     ///
     /// # Arguments
@@ -2607,7 +2607,7 @@ impl Document {
 
         let mut shared: Vec<&'static str> = declared(devices[0])
             .into_iter()
-            .filter(|name| !matches!(*name, "group" | "interval"))
+            .filter(|name| !matches!(*name, "group" | "polling_interval"))
             .collect();
         for node in &devices[1..] {
             let theirs = declared(node);
@@ -3824,7 +3824,7 @@ impl Document {
                     escape(name)
                 ));
                 out.push_str(&format!(
-                    "        <interval>{}</interval>\n",
+                    "        <polling_interval>{}</polling_interval>\n",
                     escape(interval)
                 ));
                 out.push_str("    </device_groups>\n");
@@ -4184,7 +4184,7 @@ impl Document {
             out.push_str("\ndevice_groups:\n");
             for (name, interval) in groups {
                 out.push_str(&format!(
-                    "  - name: {}\n    interval: {}\n",
+                    "  - name: {}\n    polling_interval: {}\n",
                     quoted(name),
                     quoted(interval)
                 ));
@@ -5895,7 +5895,7 @@ mod tests {
             assert!(!offered.contains(&theirs.to_string()), "{offered:?}");
         }
         // Never these two.
-        for never in ["group", "interval"] {
+        for never in ["group", "polling_interval"] {
             assert!(!offered.contains(&never.to_string()), "{offered:?}");
         }
 

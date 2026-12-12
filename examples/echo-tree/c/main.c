@@ -166,7 +166,8 @@ static char *echo_tree(echo_format format, const tcs_config *file)
 	for (i = 0; i < file->device_group_count; i++) {
 		const tcs_config_group *g = &file->device_groups[i];
 		groups.items[i] =
-			echo_piece_of(echo_group(format, g->name, g->interval));
+			echo_piece_of(echo_group(format, g->name,
+			                         g->polling_interval));
 	}
 	gateways = section_pieces(format, file->gateways, file->gateway_count);
 	vehicle = section_pieces(format, file->vehicle, file->vehicle_count);

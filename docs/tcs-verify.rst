@@ -66,7 +66,7 @@ the file, the line and what is wrong there:
 .. code-block:: console
 
    $ cargo run --bin tcs-verify -- /tmp/draft.ytcs
-   /tmp/draft.ytcs:33: error: "both" states poll_interval and a trigger: a node that is asked is read when it has been asked, so say trigger_interval
+   /tmp/draft.ytcs:33: error: "both" states polling_interval and is in group "temps", which says when it is read
    /tmp/draft.ytcs:23: warning: "udp-steady": read_size must be more than nought -- a read of no bytes is not a read, and a node that is not read says nothing about it
    /tmp/draft.ytcs:29: warning: "random-device" is a device-file node, so port does not locate it: it is located by path
 
@@ -209,9 +209,8 @@ nodes sees it in one place:
 * **Rates to the ground**: for each source's link, how many data a second
   it carries, the bytes of each datum where its type gives them, and the
   bytes a second; the beacon's; and the total. A node read on a schedule --
-  its group's ``interval``, its ``trigger_interval``, its ``poll_interval``
-  (at most), or a set of lines' ``state_interval`` -- sends as often as
-  that. Any other node sends at most one datum for each that arrives at
+  its group's ``polling_interval``, its own ``polling_interval``, or a set
+  of lines' ``state_interval`` -- sends as often as that. Any other node sends at most one datum for each that arrives at
   it, shown as ``<=``; one with no schedule and nothing linked into it
   sends when it has something, which no file says, shown as ``?`` and left
   out of the total, which says how many were. The bytes are the data's

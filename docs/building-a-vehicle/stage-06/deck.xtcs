@@ -76,7 +76,7 @@
          at the same moment. -->
     <device_groups>
         <name>science_readings</name>
-        <interval>1 s</interval>
+        <polling_interval>1 s</polling_interval>
     </device_groups>
     <!-- The hull's three sensors, read together so that the vote compares
          readings of one moment. Every five seconds, because a hull's
@@ -84,7 +84,7 @@
          bytes on the link that say nothing new. -->
     <device_groups>
         <name>hull_readings</name>
-        <interval>5 s</interval>
+        <polling_interval>5 s</polling_interval>
     </device_groups>
     <gateways>
         <type name="gateway_radio">
@@ -296,7 +296,7 @@
                          signed, most significant first, in sixteenths of a
                          degree Celsius. It is asked each time the
                          science_readings group is read, rather than by a
-                         trigger_interval of its own: a device has one
+                         polling_interval of its own: a device has one
                          clock or the other, never both. Its readings go to
                          regolith_kelvin and not to the ground, which is
                          sent the temperature instead of the bytes. -->

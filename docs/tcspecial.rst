@@ -3320,7 +3320,7 @@ The Device Configuration
 The devices are a section of the tcspecial configuration file: a
 description, the ``tcspecial`` section, an optional section of groups, and the
 data handlers themselves. A group is a rate and nothing else: the devices in
-it are read together, every ``interval`` of the group, and each device states
+it are read together, every ``polling_interval`` of the group, and each device states
 the rest of what it is for itself.
 
 .. code-block:: text
@@ -3490,10 +3490,10 @@ for a file that leaves it out.
    * - ``trigger``
      - what to send to make it answer, as one or more parts: text as a quoted C
        string, bytes in hexadecimal in square brackets. The device is asked, as
-       often as its group is read or as its trigger_interval says
+       often as its group is read or as its polling_interval says
 
 A device with a ``trigger`` is asked, so the trigger is the question and the
-group, or the device's own ``trigger_interval``, is the clock.
+group, or the device's own ``polling_interval``, is the clock.
 
 A device with no ``trigger`` sends on its own, or holds a value to be read,
 so there is nothing to send it. A simulated one that sends is driven at the
@@ -3520,8 +3520,8 @@ figure is in the simulator configuration.
 **triggered** -- tcspecial sends a request and the device answers. It states
 the ``trigger`` to send, because tcspecial does the sending and what to send
 comes from the device's interface document, and how often the trigger goes
-out is the ``interval`` of the device group it is in, or, in no group, its
-own ``trigger_interval``. Its entry in the simulator configuration states no
+out is the ``polling_interval`` of the device group it is in, or, in no
+group, its own. Its entry in the simulator configuration states no
 interval at all, packet or segment: such a device sends when it is asked, so
 a rate there would govern nothing.
 
@@ -3695,27 +3695,26 @@ trigger.
 
 **When tcspecial reads.** The main loop works in passes.
 
-* A device **in a group** is read when the group is due, every ``interval``
-  of the group, and every device in the group is read in the same pass, one
+* A device **in a group** is read when the group is due, every
+  ``polling_interval`` of the group, and every device in the group is read in the same pass, one
   after another, so readings that will be compared are taken as close
   together as the hardware allows. Every group is due as the vehicle starts.
   The next time is counted from when the group was due, not from when the
   reads finished, so a group does not drift.
-* A device **in no group** is polled, and may state how often:
+* A device **in no group** states how often itself, as ``polling_interval``:
+  the time from the start of one read to the start of the next, counted from
+  when the read was due as a group's is, so it does not drift.
 
-  * ``trigger_interval``, for one that is asked, is a rate, counted from when
-    it was due as a group's interval is, so it does not drift. On a part that
-    originates nothing -- I\ :superscript:`2`\ C, SPI, a device file -- it
-    times the whole exchange: ask, wait any ``read_delay``, read. On a part
-    that sends -- a socket, a line, a bus of peers -- it times the trigger
-    alone, and the part is read on every pass, its answers being taken as
-    they arrive.
-  * ``poll_interval``, for one that is not asked, is a floor rather than a
-    rate: the least time between one read and the next, counted from the
-    read. Only a part that originates nothing states one. A part that sends
-    and is not asked is read as its data arrives, and a ``poll_interval`` on
-    one is refused: nothing aboard decides when its data exists.
-  * One that states neither is read on every pass, and a pass is then made at
+  * On a part that originates nothing -- I\ :superscript:`2`\ C, SPI, a
+    device file -- it times the read and, where the part is asked, the whole
+    exchange: ask, wait any ``read_delay``, read.
+  * On a part that sends -- a socket, a line, a bus of peers -- and is asked,
+    it times the trigger alone, and the part is read on every pass, its
+    answers being taken as they arrive.
+  * A part that sends and is not asked is read as its data arrives, and a
+    ``polling_interval`` on one is refused: nothing aboard decides when its
+    data exists.
+  * One that states none is read on every pass, and a pass is then made at
     least every 20 ms.
 * Between passes the loop waits until the next group or device is due, so a
   configuration in which every device has a group or a rate wakes only when
@@ -3746,7 +3745,7 @@ time it is read, in one of two orders:
      - Means
      - Allowed
    * - ``group``
-     - Read when the group is due, every ``interval`` of the group
+     - Read when the group is due, every ``polling_interval`` of the group
      - Any device except a program
    * - ``trigger``
      - The bytes that ask the device to answer
@@ -3754,23 +3753,19 @@ time it is read, in one of two orders:
    * - ``read_delay``
      - How long to wait between asking and reading
      - Only with ``trigger``
-   * - ``trigger_interval``
-     - How often a device in no group is asked: a rate
-     - Only with ``trigger``, and only in no group
-   * - ``poll_interval``
-     - The least time between reads of a device nothing asks: a floor
-     - Only without ``trigger``, only in no group, and only on a part that originates nothing: I\ :superscript:`2`\ C, SPI or a device file
+   * - ``polling_interval``
+     - How often a device in no group is polled: read, asked, or both
+     - Only in no group. With a ``trigger``, any device that may have one; without, only a part that originates nothing: I\ :superscript:`2`\ C, SPI or a device file
    * - ``state_interval``
      - How often a GPIO input's levels are reported
      - GPIO inputs
 
-A device in a group states neither ``trigger_interval`` nor
-``poll_interval`` -- the group's ``interval`` is its rate -- and the two are
-never stated together. A device that is read and has a link *into* it
+A device in a group states no ``polling_interval``: the group's is its rate.
+A device that is read and has a link *into* it
 must state a ``trigger``: what is written to it is the question it answers.
 A device that is only written -- a heater, a valve -- states none.
 
-A device in no group that states neither is read on every pass: an asked
+A device in no group that states none is read on every pass: an asked
 one is asked on every pass, and an I\ :superscript:`2`\ C or SPI one is a bus
 transaction on every pass. Give such a device a group or a rate.
 
@@ -3859,9 +3854,9 @@ transaction on every pass. Give such a device a group or a rate.
    * - Answers a request, quickly
      - ``trigger``, in a group: asked each interval, each reading answering the last interval's ask
    * - Answers a request, at a rate of its own
-     - ``trigger`` and ``trigger_interval``, in no group: asked every ``trigger_interval``, and, on a part that sends, its answers taken on every pass
+     - ``trigger`` and ``polling_interval``, in no group: asked every ``polling_interval``, and, on a part that sends, its answers taken on every pass
    * - A bus register or a device file, read at a rate of its own
-     - ``poll_interval``, in no group: read at most every ``poll_interval``
+     - ``polling_interval``, in no group: read every ``polling_interval``
    * - Answers a request after a known delay
      - ``trigger`` and ``read_delay``, in a group: asked, waited for and read in one pass
    * - A bus sensor that holds its last value (I\ :superscript:`2`\ C, SPI)
@@ -3934,7 +3929,7 @@ attribute, in the node description tree, as its ``kind``: ``interval`` or
 
    device_groups:
      - name: every_half_second
-       interval: "500 ms"
+       polling_interval: "500 ms"
 
    devices:
      - type network:
@@ -3957,10 +3952,13 @@ attribute, in the node description tree, as its ``kind``: ``interval`` or
            trigger: '"READ\r"'      # text, so a C string
 
 A file that gives one device two clocks is refused rather than run: a
-device in a group that states a ``trigger_interval`` as well, or a device
-that states both a ``trigger`` and a ``poll_interval``, has not said which
-rate it is read at, and either guess would operate it in a way nobody asked
-for.
+device in a group that states a ``polling_interval`` as well has not said
+which rate it is read at, and either guess would operate it in a way nobody
+asked for.
+
+A configuration from 0.4.0 or before says ``interval`` in a device group, and
+``trigger_interval`` or ``poll_interval`` on a node. All three are
+``polling_interval`` now: rename them. The old names are refused, saying so.
 
 A datagram device -- ``udp`` or ``unix_dgram`` -- may be triggered. Its
 trigger goes to the address the node states, and the answer comes back to the
@@ -5284,12 +5282,10 @@ otherwise produces a device that looks configured and is not:
   ``devices``, and a file whose only section is misspelled describes no
   devices at all.
 * **Two clocks on one device**. A device in a group is read when its group
-  is, so one that states a ``trigger_interval`` as well has said two rates;
-  a device with a ``trigger`` is read when it has been asked, so one that
-  states a ``poll_interval`` as well has said two ways of being read. Either
-  guess would run something nobody asked for, and the refusal says which
-  rate the device has: ``"both" states poll_interval and a trigger: a node
-  that is asked is read when it has been asked, so say trigger_interval``.
+  is, so one that states a ``polling_interval`` as well has said two rates.
+  Either guess would run something nobody asked for, and the refusal says
+  which rate the device has: ``"both" states polling_interval and is in group
+  "temps", which says when it is read``.
 * **A number a value could not carry**. An ``offset`` on a conversion is a
   number in the conversion's unit, and a ``setpoint`` or a ``half_band`` on a
   thermostat one in the unit of what the thermostat reads; a value carries
@@ -5350,7 +5346,7 @@ which is what a panel in the MOC shows.
 
    device_groups:
      - name: "zone_temps"
-       interval: "100 ms"
+       polling_interval: "100 ms"
 
    devices:
      - type gpio_out:
@@ -5969,7 +5965,7 @@ it.
 I\ :superscript:`2`\ C bus, read as "Reading a chip register by register"
 under An I\ :superscript:`2`\ C Device describes.
 Each time it is opened its ``setup`` writes its configuration register, and
-every ``poll_interval``, 500 ms, it is read for its bus voltage register: two
+every ``polling_interval``, 500 ms, it is read for its bus voltage register: two
 bytes, 1.25 millivolts a count, which ``bus_volts`` -- a ``to_value`` node in
 volts -- makes the bus's voltage.
 ``shunt``, the shunt in the battery's lead, is the far end of a UDP socket
@@ -6883,8 +6879,8 @@ simulated nor real. Its settings are a function generator's, as IEEE Std
    Where in the cycle it starts, in degrees from where the rising edge crosses
    halfway between the states, such as ``90 deg``: at least 0 and less than
    360, and ``0 deg`` where it says none.
-``poll_interval``
-   How often it is read, each read sending the value for that moment. Read
+``polling_interval``
+   How often it is polled, each read sending the value for that moment. Read
    on every pass where it says none.
 
 On an edge, the value is the nearest whole number to the straight line

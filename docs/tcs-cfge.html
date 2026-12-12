@@ -806,7 +806,7 @@ reported there.</p>
 </div>
 <div class="figure">
 <a class="reference external image-reference" href="shots/tcs-cfge-field-tip.png">
-<img alt="Part of the same window: the fields trigger_interval to timeout, and under the name read_size a pale yellow box saying How many bytes a reading is, at most." src="shots/tcs-cfge-field-tip.png" />
+<img alt="Part of the same window: the fields polling_interval to timeout, and under the name read_size a pale yellow box saying How many bytes a reading is, at most." src="shots/tcs-cfge-field-tip.png" />
 </a>
 <p class="caption">The pointer resting on a field's name: what the description tree says
 of it, here <tt class="docutils literal">read_size</tt>'s.</p>
@@ -832,7 +832,7 @@ the editor, and is not drawn. Nothing is drawn while the wave's settings
 cannot be read, as when a field is empty or wrong.</p>
 <div class="figure">
 <a class="reference external image-reference" href="shots/tcs-cfge-wave.png">
-<img alt="The window of the wave example's node pattern: function rectangular_wave, type-out u16, high_state 4000, low_state 100, period 2 s, pulse_duration showing 500 ms in grey, duty_factor 25 %, rise_time and fall_time 100 ms, phase 90 deg and poll_interval 50 ms. Below them the caption two cycles, from where the rising edge crosses halfway; dotted, where it starts, and a picture with 1 and 0 at its left: a line that is high for a short part of each of two cycles, its edges sloping, and a dotted vertical line where the first falling edge crosses halfway." src="shots/tcs-cfge-wave.png" />
+<img alt="The window of the wave example's node pattern: function rectangular_wave, type-out u16, high_state 4000, low_state 100, period 2 s, pulse_duration showing 500 ms in grey, duty_factor 25 %, rise_time and fall_time 100 ms, phase 90 deg and polling_interval 50 ms. Below them the caption two cycles, from where the rising edge crosses halfway; dotted, where it starts, and a picture with 1 and 0 at its left: a line that is high for a short part of each of two cycles, its edges sloping, and a dotted vertical line where the first falling edge crosses halfway." src="shots/tcs-cfge-wave.png" />
 </a>
 <p class="caption">The wave example's <tt class="docutils literal">pattern</tt>: a duty factor of 25 % stated, and the
 pulse duration it comes to, 500 ms, shown greyed.</p>
@@ -1108,7 +1108,7 @@ device groups: choose a group, or make one with <strong>New</strong>, and set it
 its interval, and which devices are in it. Below those are the attributes
 every device of the group declares; a value typed there is written to every
 device in the group as one edit, and a field whose devices disagree says
-so. <tt class="docutils literal">group</tt> and <tt class="docutils literal">interval</tt> are never written to the members. Renaming a
+so. <tt class="docutils literal">group</tt> and <tt class="docutils literal">polling_interval</tt> are never written to the members. Renaming a
 group renames it on every node in it. <strong>Remove this group</strong> removes it.</p>
 <p><strong>Edit -&gt; Edit tcspecial parameters</strong> opens the configuration's <tt class="docutils literal">tcspecial</tt>
 section: where commands are taken, where beacons go, where the log is

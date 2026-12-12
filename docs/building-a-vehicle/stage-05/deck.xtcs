@@ -77,7 +77,7 @@
          at the same moment. -->
     <device_groups>
         <name>science_readings</name>
-        <interval>1 s</interval>
+        <polling_interval>1 s</polling_interval>
     </device_groups>
     <gateways>
         <type name="gateway_radio">
@@ -188,7 +188,7 @@
                          signed, most significant first, in sixteenths of a
                          degree Celsius. It is asked each time the
                          science_readings group is read, rather than by a
-                         trigger_interval of its own: a device has one
+                         polling_interval of its own: a device has one
                          clock or the other, never both. Its readings go to
                          regolith_kelvin and not to the ground, which is
                          sent the temperature instead of the bytes. -->

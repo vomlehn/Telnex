@@ -40,7 +40,7 @@ tcspecial:
 
 device_groups:
   - name: "power"
-    interval: "500 ms"
+    polling_interval: "500 ms"
 
 gateways:
   - type gateway_radio:

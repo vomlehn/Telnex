@@ -47,7 +47,7 @@
     </tcspecial>
     <device_groups>
         <name>power</name>
-        <interval>500 ms</interval>
+        <polling_interval>500 ms</polling_interval>
     </device_groups>
     <gateways>
         <type name="gateway_radio">

@@ -61,7 +61,8 @@ fn an_iio_device_is_flown_at_its_sim_address() {
 #[test]
 fn an_i2c_temperature_sensor_is_flown_at_its_sim_address() {
     let (tcs_sim, at) = tcs_sim();
-    let polled = "path: \"/dev/i2c-1\"\n                poll_interval: \"1 s\"";
+    let polled =
+        "path: \"/dev/i2c-1\"\n                polling_interval: \"1 s\"";
     let given = format!("{polled}\n                sim_address: \"{at}\"");
     // The example's other chip, the power monitor, is left out: it has no
     // sim_address, so under simulate: all it is opened on the bus the

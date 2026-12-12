@@ -79,7 +79,7 @@ pub fn read(path: &Path) -> Result<Document, String> {
     for group in &graph.groups {
         document
             .groups
-            .insert(group.name.clone(), group.interval.clone());
+            .insert(group.name.clone(), group.polling_interval.clone());
     }
 
     // Which file each node came from, which is what says whether it is in the

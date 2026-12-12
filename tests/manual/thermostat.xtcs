@@ -32,7 +32,7 @@
     </tcspecial>
     <device_groups>
         <name>zone_temps</name>
-        <interval>100 ms</interval>
+        <polling_interval>100 ms</polling_interval>
     </device_groups>
     <gateways>
         <type name="gateway_radio">

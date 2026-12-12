@@ -27,7 +27,7 @@
          bytes on the link that say nothing new. -->
     <device_groups>
         <name>hull_readings</name>
-        <interval>5 s</interval>
+        <polling_interval>5 s</polling_interval>
     </device_groups>
     <vehicle>
         <type name="compute">

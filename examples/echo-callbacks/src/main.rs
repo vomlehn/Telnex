@@ -123,7 +123,7 @@ impl yaml::Handler for YamlEcho {
         Ok(echo::group(
             ConfigFormat::Yaml,
             &parts.name,
-            &parts.interval,
+            &parts.polling_interval,
         ))
     }
 
@@ -244,7 +244,11 @@ impl xml::Handler for XmlEcho {
 
     /// Echoes a `<device_groups>`.
     fn group(&mut self, parts: xml::GroupParts) -> Made<String> {
-        Ok(echo::group(ConfigFormat::Xml, &parts.name, &parts.interval))
+        Ok(echo::group(
+            ConfigFormat::Xml,
+            &parts.name,
+            &parts.polling_interval,
+        ))
     }
 
     /// Echoes a node, keeping its maker and part for its type's callback.

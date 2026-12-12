@@ -56,7 +56,7 @@ vehicle:
         rise_time: "100 ms"
         fall_time: "100 ms"
         phase: "90 deg"
-        poll_interval: "50 ms"
+        polling_interval: "50 ms"
         moc-out: [scope.pattern]
       # A heartbeat: a boolean, true for half a second in every second, read
       # every 250 ms, flashing a lamp. Square edges, which are all a boolean
@@ -68,7 +68,7 @@ vehicle:
         low_state: "0"
         period: "1 s"
         pulse_duration: "500 ms"
-        poll_interval: "250 ms"
+        polling_interval: "250 ms"
         moc-out: [lamp.heartbeat]
 
 devices:

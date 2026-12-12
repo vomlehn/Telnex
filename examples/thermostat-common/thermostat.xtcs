@@ -24,7 +24,7 @@
     </exports>
     <device_groups>
         <name>zone_temps</name>
-        <interval>1 s</interval>
+        <polling_interval>1 s</polling_interval>
     </device_groups>
     <vehicle>
         <type name="compute">

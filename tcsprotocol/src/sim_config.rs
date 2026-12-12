@@ -455,7 +455,7 @@ impl fmt::Display for SimConfigError {
                     "simulated device \"{}\" is triggered, so it sends when \
                  tcspecial asks and has no timing of its own: {} belongs to a \
                  device that sends on its own, and the rate a triggered one \
-                 is asked at is trigger_interval in the device configuration",
+                 is asked at is polling_interval in the device configuration",
                     device, setting
                 )
             }
@@ -5285,7 +5285,7 @@ simulated_devices:
                 format!("{}", file.resolve(&[triggered("DH0")]).unwrap_err());
             assert!(
                 said.contains(named)
-                    && said.contains("trigger_interval in the device"),
+                    && said.contains("polling_interval in the device"),
                 "{stated}: {said}"
             );
 
@@ -5304,7 +5304,7 @@ simulated_devices:
                 format!("{}", file.resolve(&[triggered("DH0")]).unwrap_err());
             assert!(
                 said.contains(named)
-                    && said.contains("trigger_interval in the device"),
+                    && said.contains("polling_interval in the device"),
                 "{stated}, inherited: {said}"
             );
         }

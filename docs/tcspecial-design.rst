@@ -560,7 +560,7 @@ Requirement
     devices yet is one somebody is partway through, and ``devices:`` with
     nothing under it reads back as nothing anyway.
 
-The sets of devices that share a sampling interval are ``device_groups``,
+The sets of devices that share a polling interval are ``device_groups``,
 which is what the simulator's file calls them too: one vocabulary for the two
 languages, so a reader who has learned one has learned the other.
 
@@ -3799,7 +3799,7 @@ that an engineer reads a node the way they read the instrument:
      - where in the cycle it starts, in degrees from where the rising edge
        crosses halfway between the states: ``90 deg``, and ``0 deg`` where a
        node states none
-   * - ``poll_interval``
+   * - ``polling_interval``
      - how often it is read, as for any node that is read: on every pass
        where it states none
 
@@ -3809,7 +3809,7 @@ that an engineer reads a node the way they read the instrument:
        - { compute: square, function: rectangular_wave, type-out: u16,
            high_state: 4000, low_state: 100, period: 2 s,
            duty_factor: 25 %, rise_time: 100 ms, fall_time: 100 ms,
-           phase: 90 deg, poll_interval: 50 ms }
+           phase: 90 deg, polling_interval: 50 ms }
 
 Requirement
     A rectangular wave sends a ``boolean``, a ``u8``, a ``u16``, a ``u32`` or
@@ -3851,7 +3851,7 @@ Requirement
 
 Requirement
     A rectangular wave is read like a device that is not asked: on its
-    ``poll_interval``, or on every pass where it states none, or when its
+    ``polling_interval``, or on every pass where it states none, or when its
     group is due. Each read sends the value at that instant. Nothing arrives
     at it, so it never produces because something did, and the scheduler is
     the only thing that reads it.
@@ -4609,10 +4609,11 @@ refreshes -- a register on a bus, a device file, a peripheral on a clocked
 link. Nothing arrives at the vehicle unless the vehicle reads, so a periodic
 timer drives the reading:
 
-* with no trigger, the action is the read itself, no oftener than
-  ``poll_interval``;
+* with no trigger, the action is the read itself;
 * with a trigger, the action is the whole exchange: send the trigger, wait
-  ``read_delay``, read what came back. Every ``trigger_interval``.
+  ``read_delay``, read what came back.
+
+Either way it happens every ``polling_interval``.
 
 A **part that sends** puts data on the interface when it has some -- a socket,
 a line, a channel, a set of discrete lines. The vehicle does not decide when:
@@ -4620,7 +4621,7 @@ a line, a channel, a set of discrete lines. The vehicle does not decide when:
 * with no trigger, data arrives when it arrives and the vehicle takes it as it
   becomes readable. There is no rate to state and none to state it with;
 * with a trigger, a periodic timer drives the trigger alone, every
-  ``trigger_interval``, and the answer arrives when it arrives. There is no
+  ``polling_interval``, and the answer arrives when it arrives. There is no
   ``read_delay``, because nothing waits: the answer is taken on the pass it
   becomes readable on, like any other arrival.
 
@@ -4629,23 +4630,20 @@ Requirement
     configuration states. The clock runs from when an action was *due* and not
     from when it finished, so a pass that ran late does not push the next one
     later: a reading every three seconds stays every three seconds rather than
-    drifting by the cost of the work. That is the rule for a group's interval
-    and for ``trigger_interval``, which are rates somebody chose.
+    drifting by the cost of the work.
 
 Requirement
-    ``poll_interval`` is a floor and not a rate: the least time between
-    issuing one read and issuing the next. It is not a cadence because the
-    data is not on one -- nothing says how soon a descriptor will have
-    something, so a vehicle that promised a reading every so often would be
-    promising on the part's behalf. What the interval does is keep a
-    descriptor with nothing on it from being read again immediately, which is
-    a pass spent on a question already answered.
-
-Requirement
-    ``poll_interval`` is for a part the vehicle must read and is not asked:
-    a register that sits unchanged until it is read, and a device file, where
-    there is no telling how soon anything will be there. It says nothing
-    about a part that is asked, which is read because it was asked.
+    Everything a timer polls states how often under one name,
+    ``polling_interval``: a device group, a part that originates nothing
+    whether or not it is asked, a part that sends and is asked, and a
+    rectangular wave. It is the time from the start of one read to the start
+    of the next -- or, for a part that sends, from one trigger to the next --
+    so one name always means one thing. Network monitoring and the Linux
+    kernel use the term in the same sense. It was three: a group's
+    ``interval``, a ``trigger_interval``, and a ``poll_interval`` that was
+    counted from the last read and so drifted. An interval that times
+    sending, such as a beacon's or a simulated device's ``packet_interval``,
+    polls nothing and keeps its own name.
 
 Requirement
     ``read_delay`` is for a part that originates nothing and is asked. It is
@@ -4654,7 +4652,7 @@ Requirement
     stated time for it would be guessing at a link's latency.
 
 Requirement
-    ``trigger_interval`` is for any part that is asked, whichever kind of
+    A part that is asked states ``polling_interval`` whichever kind of
     interface it has. What the timer does differs -- an exchange for one, a
     write for the other -- and how often the question goes out does not.
 
@@ -6045,7 +6043,7 @@ addresses are its own. What is here is checked as it stands, with a
    description: Zone thermostat
 
    device_groups:
-     - { name: zone_temps, interval: "100 ms" }
+     - { name: zone_temps, polling_interval: "100 ms" }
 
    gateways:
      - type gateway_radio:
@@ -10201,10 +10199,9 @@ Requirement
     nothing and the segments of one answer go as fast as they can.
 
 Requirement
-    How often a triggered device is asked is the ``interval`` of the
-    device group it is in, or, for a device in no group, its own
-    ``trigger_interval``. Devices read on one schedule are what a group is,
-    so a device in a group that states a ``trigger_interval`` beside it is
+    How often a triggered device is asked is the ``polling_interval`` of
+    the device group it is in, or, for a device in no group, its own. Devices read on one schedule are what a group is,
+    so a device in a group that states one beside it is
     refused, and told that the rate belongs to its group.
 
 Requirement
@@ -10754,8 +10751,8 @@ Requirement
     is due as the node opens.
 
 Requirement
-    ``poll_interval`` is not a GPIO word. It is the least time between reads
-    of a descriptor whose data appears because the vehicle reads -- see
+    ``polling_interval`` is not a GPIO word. It is the time between reads
+    of a part whose data appears because the vehicle reads -- see
     `How a node is driven`_. What a set of lines states instead is
     ``state_interval``, which is a cadence and says so.
 

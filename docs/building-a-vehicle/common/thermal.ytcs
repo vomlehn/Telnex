@@ -20,7 +20,7 @@ device_groups:
   # over minutes and a reading more often would be bytes on the link that say
   # nothing new.
   - name: "hull_readings"
-    interval: "5 s"
+    polling_interval: "5 s"
 
 vehicle:
   - type compute:
