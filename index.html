@@ -313,9 +313,12 @@ it:</p>
  make install-tools
  make                 # build tcspecial, then run every test
  make check           # cargo check, clippy, rustfmt, and the rest</code></pre>
-<p><code>make install-tools</code> also installs virtme-ng, QEMU, flex,
+<p><code>make install-tools</code> leaves out virtme-ng, QEMU, flex,
 bison and libelf-dev, which only the tests on the kernel’s dummy devices
-need: you need none of them unless you run those tests. See <a
+need, unless you choose to run those tests: it asks, and keeps your
+answer in <code>~/.tcs/tcspecial/settings.yaml</code>. You need none of
+them unless you run those tests. To install them later, run
+<code>make install-tools KERNEL_DUMMIES=on</code>. See <a
 href="https://vomlehn.github.io/tcspecial/docs/tcspecial.html#only-for-the-tests-on-dummy-devices">Only
 for the tests on dummy devices</a>.</p>
 <p><a

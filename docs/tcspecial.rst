@@ -5068,9 +5068,16 @@ you, in ``~/.cache/tcspecial/kernel-dummies``.
 
 1. Install what this needs: virtme-ng, which boots a kernel in a virtual
    machine that sees this machine's files read-only; QEMU, which it runs;
-   and what building a kernel needs. ``make install-tools`` installs them,
-   with what else tcspecial needs (see `The tools`_); or, alone, on a
-   64-bit Intel or AMD machine:
+   and what building a kernel needs. ``make install-tools`` installs them
+   only where you have chosen to run these tests (see `The Setting for the
+   Tests on Dummy Devices`_). To install them now, with what else
+   tcspecial needs, whatever the setting says:
+
+   .. code-block:: console
+
+      $ make install-tools KERNEL_DUMMIES=on
+
+   or install them alone, on a 64-bit Intel or AMD machine:
 
    .. code-block:: console
 
@@ -5142,6 +5149,53 @@ as each is installed does the same:
 
 ``make kernel-dummies-test KERNEL=host`` checks first, and says what to run
 where the image cannot be read. Fedora's images are readable already.
+
+The Setting for the Tests on Dummy Devices
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Whether you will run the tests on dummy devices is kept in one file, for
+every checkout of tcspecial you have:
+
+.. code-block:: text
+
+   ~/.tcs/tcspecial/settings.yaml
+
+It holds one line for this, ``kernel-dummies:``, followed by one of:
+
+.. table:: The values of kernel-dummies
+
+   +---------+----------------------------------------------------------+
+   | Value   | What it means                                            |
+   +=========+==========================================================+
+   | ``ask`` | Ask each time, saying what a dummy device is, and that   |
+   |         | only these tests need one. The default, and what a       |
+   |         | missing file or line means.                              |
+   +---------+----------------------------------------------------------+
+   | ``on``  | You will run them: ``make install-tools`` installs what  |
+   |         | they need.                                               |
+   +---------+----------------------------------------------------------+
+   | ``off`` | You will not: ``make install-tools`` leaves out what     |
+   |         | they need.                                               |
+   +---------+----------------------------------------------------------+
+
+When asked, answer ``on`` or ``off``, which is kept in the file, so that you
+are not asked again; or ``ask``, which leaves the file as it is and skips
+them this time. Where there is no one to ask, as in CI or a container, they
+are skipped, and that is said. To change your mind, edit the file, or remove
+it to be asked again. Anything in it other than ``ask``, ``on`` or ``off``
+is refused, naming the file.
+
+For one run, whatever the file says, give ``KERNEL_DUMMIES=on`` or
+``KERNEL_DUMMIES=off`` to ``make``; the file is left as it is.
+
+To install what the tests need later, after skipping it, run:
+
+.. code-block:: console
+
+   $ make install-tools KERNEL_DUMMIES=on
+
+or set ``kernel-dummies: on`` in the file and run ``make install-tools``
+again. ``bin/install-tools --kernel-dummies`` does the same as the first.
 
 Making Them on This Machine
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -7444,10 +7498,11 @@ Building and testing
 
       $ make install-tools
 
-   Among them are virtme-ng, QEMU, flex, bison and libelf-dev, which
-   only the tests on the kernel's dummy devices need: if you will not run
-   those, you need none of the five (see `Only for the tests on dummy
-   devices`_).
+   It leaves out virtme-ng, QEMU, flex, bison and libelf-dev, which only
+   the tests on the kernel's dummy devices need, unless you choose to run
+   those tests: it asks, and says how to install them later (see `Only for
+   the tests on dummy devices`_). If you will not run them, you need none
+   of the five.
 
 3. Build, test and check:
 
@@ -7534,7 +7589,11 @@ no hardware behind it: a virtual CAN bus, a GPIO chip, an I2C bus, an IIO
 sensor. A few of tcspecial's tests fly it on them, with ``make
 kernel-dummies-test``, making them in a throwaway virtual machine on a
 kernel they build for it (see `Running the Tests on Dummy Devices`_). Those
-tests need these, which ``make install-tools`` installs with the rest:
+tests need these, which ``make install-tools`` installs only where you have
+chosen to run them, by ``kernel-dummies`` in
+``~/.tcs/tcspecial/settings.yaml`` (see `The Setting for the Tests on Dummy
+Devices`_). Where it leaves them out, it says so as it ends, and how to
+install them later:
 
 .. table:: What only the tests on dummy devices need installed
 
@@ -7554,6 +7613,15 @@ tests need these, which ``make install-tools`` installs with the rest:
    | C compiler             | ``libelf-dev`` and   | ``elfutils-libelf-devel``|
    |                        | ``libssl-dev``       | and ``openssl-devel``    |
    +------------------------+----------------------+--------------------------+
+
+To install them later, after skipping them:
+
+.. code-block:: console
+
+   $ make install-tools KERNEL_DUMMIES=on
+
+or set ``kernel-dummies: on`` in ``~/.tcs/tcspecial/settings.yaml`` and run
+``make install-tools`` again.
 
 The virtual machine also needs ``/dev/kvm``, which no package gives you. A
 desktop gives it to whoever is logged in at the machine's own screen, so

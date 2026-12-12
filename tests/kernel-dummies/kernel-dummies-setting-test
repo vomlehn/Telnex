@@ -1,0 +1,104 @@
+#!/bin/bash
+#
+# Tests tests/kernel-dummies/kernel-dummies-setting: what it decides from
+# ~/.tcs/tcspecial/settings.yaml, KERNEL_DUMMIES and the answers given, and
+# what it stores. Each case has a home of its own, and a file that stands in
+# for the terminal, holding the answers typed; `make
+# kernel-dummies-setting-test` runs it, as `make check` does.
+
+set -uo pipefail
+
+here="$(cd -- "$(dirname -- "$0")" && pwd)"
+setting="$here/kernel-dummies-setting"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+failed=0
+n=0
+
+# Runs the script in a home of its own and checks what it decides, its
+# status, what it says, and what the file holds afterwards.
+#
+# Arguments: what the case is; the file's text before, or "-" for none;
+# the answers typed, or "-" for no terminal; KERNEL_DUMMIES, or "" for
+# unset; the status wanted; the decision wanted, or "" for none; a text
+# wanted in what it said, or ""; the file's setting wanted afterwards, or
+# "-" for no file.
+case_() {
+	local name="$1" before="$2" typed="$3" override="$4" status="$5"
+	local decision="$6" said_wanted="$7" after="$8"
+	n=$((n + 1))
+	local home="$work/home$n" terminal="$work/tty$n"
+	local file="$home/.tcs/tcspecial/settings.yaml"
+	mkdir -p "$home"
+	if [ "$before" != - ]; then
+		mkdir -p "$home/.tcs/tcspecial"
+		printf '%s\n' "$before" > "$file"
+	fi
+	if [ "$typed" = - ]; then
+		terminal="$work/no-such-terminal"
+	else
+		printf '%b' "$typed" > "$terminal"
+	fi
+	local out err got
+	out="$(HOME="$home" KERNEL_DUMMIES="$override" python3 -I "$setting" \
+		--terminal "$terminal" 2> "$work/err$n")"
+	got=$?
+	err="$(cat "$work/err$n"; [ -f "$terminal" ] && cat "$terminal")"
+	local now=-
+	if [ -f "$file" ]; then
+		now="$(sed -n 's/^kernel-dummies: //p' "$file")"
+	fi
+	if [ "$got" -ne "$status" ] || [ "$out" != "$decision" ] ||
+		[[ "$err" != *"$said_wanted"* ]] || [ "$now" != "$after" ]; then
+		echo "FAIL: $name: status $got (wanted $status), decided" \
+			"'$out' (wanted '$decision'), file '$now' (wanted" \
+			"'$after'); said: $err"
+		failed=1
+	else
+		echo "ok: $name"
+	fi
+}
+
+case_ "no file and no terminal: skipped, and said" - - "" 0 off \
+	"there is no terminal" -
+case_ "on in the file" "kernel-dummies: on" - "" 0 on "" on
+case_ "off in the file" "kernel-dummies: off" - "" 0 off "" off
+case_ "asked, on: stored" - 'on\n' "" 0 on "A dummy device is" on
+case_ "asked, off: stored" - 'off\n' "" 0 off "Kept as kernel-dummies" off
+case_ "asked, ask: skipped and not stored" - 'ask\n' "" 0 off \
+	"Left as ask" -
+case_ "asked, a wrong word, then on" - 'yes\non\n' "" 0 on \
+	"'yes' is not one of" on
+case_ "ask in the file, asked, off" "kernel-dummies: ask" 'off\n' "" 0 \
+	off "" off
+case_ "other settings are kept" "other: 1" 'on\n' "" 0 on "" on
+case_ "KERNEL_DUMMIES decides one run, file untouched" \
+	"kernel-dummies: off" - on 0 on "" off
+case_ "KERNEL_DUMMIES that is not on or off is refused" - - maybe 1 "" \
+	"KERNEL_DUMMIES is 'maybe'" -
+case_ "a value not one of the three is refused" "kernel-dummies: yes" - \
+	"" 1 "" "should be one of ask, on, off" "yes"
+case_ "a file that is not settings is refused" "- a list" - "" 1 "" \
+	"should hold settings" ""
+case_ "only wrong answers: asking stops, skipped" - 'yes\nno\nmaybe\n' "" 0 \
+	off "in 3 tries" -
+
+# A terminal that is not there is never made: the fault this guards
+# against made it, then read its own prompts back as answers without end.
+if [ -e "$work/no-such-terminal" ]; then
+	echo "FAIL: a missing terminal was made"
+	failed=1
+else
+	echo "ok: a missing terminal is not made"
+fi
+
+if [ -f "$work/home9/.tcs/tcspecial/settings.yaml" ] &&
+	! grep -qx "other: 1" "$work/home9/.tcs/tcspecial/settings.yaml"; then
+	echo "FAIL: other settings are kept: other: 1 is gone"
+	failed=1
+fi
+
+if [ "$failed" -ne 0 ]; then
+	exit 1
+fi
+echo "kernel-dummies-setting: every case holds"

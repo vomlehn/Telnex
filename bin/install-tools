@@ -3,11 +3,13 @@
 # packaging tcspecial needs, on a machine or in a container that has none of
 # it, with apt-get or dnf, under sudo unless it is run as root.
 #
-#   bin/install-tools [--dry-run] [--no-packaging]
+#   bin/install-tools [--dry-run] [--no-packaging] [--kernel-dummies]
 #
 # --dry-run shows each command and runs none; --no-packaging leaves out the
-# tools only `make packages` and `make lint-packages` need. `make
-# install-tools` runs it, and DRY_RUN=1 and PACKAGING=0 there give the two.
+# tools only `make packages` and `make lint-packages` need; --kernel-dummies
+# installs what only the tests on the kernel's dummy devices need, whatever
+# the setting below says. `make install-tools` runs it, and DRY_RUN=1,
+# PACKAGING=0 and KERNEL_DUMMIES=on there give the three.
 #
 # Only what tcspecial needs is here. How it is installed is the same for every
 # TCS project, and is tcs-helpers' packaging/install-tools.sh, which this
@@ -32,33 +34,12 @@ APT_BUILD="build-essential binutils pkg-config libfontconfig-dev python3
 DNF_BUILD="gcc gcc-c++ make binutils pkgconf-pkg-config fontconfig-devel
 	python3 python3-pip python3-setuptools python3-pyyaml python3-tkinter
 	python3-docutils pandoc libxml2 curl ca-certificates git"
-# make kernel-dummies-test: virtme-ng, which boots this machine's own kernel
-# in a throwaway virtual machine to make the kernel's dummy devices in, and
-# the QEMU it runs, for this machine's own processor.
-case "$(uname -m)" in
-aarch64 | arm64)
-	APT_QEMU=qemu-system-arm
-	DNF_QEMU=qemu-system-aarch64
-	;;
-*)
-	APT_QEMU=qemu-system-x86
-	DNF_QEMU=qemu-system-x86
-	;;
-esac
-APT_BUILD="$APT_BUILD virtme-ng $APT_QEMU"
-DNF_BUILD="$DNF_BUILD virtme-ng $DNF_QEMU"
-# And the kernel it boots, which tests/kernel-dummies/build-kernel builds:
-# what building a kernel needs beyond a C compiler.
-APT_BUILD="$APT_BUILD flex bison bc libelf-dev libssl-dev"
-DNF_BUILD="$DNF_BUILD flex bison bc elfutils-libelf-devel openssl-devel"
 APT_RUST="rustup"
 DNF_RUST="cargo rust rustfmt clippy"
 RUST_COMPONENTS="rustfmt clippy"
 CARGO_TOOLS=""
 PIPX_TOOLS=""
 CHECKOUTS="tcs-helpers tcs-xtce"
-# The device make kernel-dummies-test's virtual machine runs on.
-DEVICES="/dev/kvm"
 # The packaging tools: make packages and make lint-packages.
 APT_PACKAGING="dpkg-dev rpm lintian rpmlint shellcheck gzip"
 DNF_PACKAGING="dpkg dpkg-dev rpm-build lintian rpmlint ShellCheck gzip"
@@ -66,6 +47,81 @@ DNF_PACKAGING="dpkg dpkg-dev rpm-build lintian rpmlint ShellCheck gzip"
 # The rest is tcs-helpers', from TCS_HELPERS, as make gives it, or the
 # checkout beside this one.
 top=$(cd "$(dirname "$0")/.." && pwd)
+
+# What only the tests on the kernel's dummy devices need, make
+# kernel-dummies-test, is installed only where whoever runs the tests has
+# chosen to run them: --kernel-dummies, KERNEL_DUMMIES=on or off for one run,
+# or kernel-dummies in ~/.tcs/tcspecial/settings.yaml, as tests/
+# kernel-dummies/kernel-dummies-setting decides, asking where it is ask. The
+# flag is taken out here, since tcs-helpers' script does not know it.
+force=0
+for arg in "$@"; do
+	shift
+	if [ "$arg" = --kernel-dummies ]; then
+		force=1
+	else
+		set -- "$@" "$arg"
+	fi
+done
+settings_file=$HOME/.tcs/tcspecial/settings.yaml
+# Says, as the run ends, that what only the tests on the kernel's dummy
+# devices need was skipped, and how to install it later; said only where the
+# run succeeded, keeping its exit status.
+skipped_notice() {
+	status=$?
+	if [ "$status" -eq 0 ]; then
+		echo
+		echo "install-tools: skipped what only the tests on the"
+		echo "  kernel's dummy devices need: virtme-ng, QEMU, flex, bison"
+		echo "  and libelf-dev. You need them only to run those tests, make"
+		echo "  kernel-dummies-test. To install them later, run"
+		echo "      make install-tools KERNEL_DUMMIES=on"
+		echo "  or set kernel-dummies: on in"
+		echo "      $settings_file"
+		echo "  and run make install-tools again."
+	fi
+	exit "$status"
+}
+if [ "$force" = 1 ]; then
+	dummies=on
+elif [ "${KERNEL_DUMMIES:-}" = on ] || [ "${KERNEL_DUMMIES:-}" = off ]; then
+	dummies=$KERNEL_DUMMIES
+elif ! python3 -I -c 'import yaml' 2> /dev/null; then
+	# Deciding reads the settings file with Python's YAML module, which
+	# this installs: until it is there, they are left out, and the
+	# notice says how to install them later.
+	dummies=off
+elif ! dummies=$(python3 -I \
+	"$top/tests/kernel-dummies/kernel-dummies-setting"); then
+	exit 1
+fi
+if [ "$dummies" = on ]; then
+	# virtme-ng, which boots a kernel in a throwaway virtual machine to
+	# make the kernel's dummy devices in, and the QEMU it runs, for this
+	# machine's own processor.
+	case "$(uname -m)" in
+	aarch64 | arm64)
+		APT_QEMU=qemu-system-arm
+		DNF_QEMU=qemu-system-aarch64
+		;;
+	*)
+		APT_QEMU=qemu-system-x86
+		DNF_QEMU=qemu-system-x86
+		;;
+	esac
+	APT_BUILD="$APT_BUILD virtme-ng $APT_QEMU"
+	DNF_BUILD="$DNF_BUILD virtme-ng $DNF_QEMU"
+	# And the kernel it boots, which tests/kernel-dummies/build-kernel
+	# builds: what building a kernel needs beyond a C compiler.
+	APT_BUILD="$APT_BUILD flex bison bc libelf-dev libssl-dev"
+	DNF_BUILD="$DNF_BUILD flex bison bc elfutils-libelf-devel openssl-devel"
+	# The device the virtual machine runs on, which no package gives.
+	DEVICES="/dev/kvm"
+else
+	# Said last, after the package manager's output, where it is seen,
+	# and only where the run succeeded.
+	trap skipped_notice EXIT
+fi
 helpers=${TCS_HELPERS:-$top/../tcs-helpers}
 if [ ! -r "$helpers/packaging/install-tools.sh" ]; then
 	echo "install-tools: $PROJECT needs a checkout of tcs-helpers" \

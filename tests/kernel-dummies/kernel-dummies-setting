@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Decide whether this run of the tests flies tcspecial on dummy devices.
+
+Prints ``on`` or ``off`` on standard output, for ``make test``, ``make``
+and ``make test-all`` to act on, from the setting ``kernel-dummies`` in
+``~/.tcs/tcspecial/settings.yaml``:
+
+- ``off``: skip the tests on the kernel's dummy devices;
+- ``on``: run them, building the kernel they boot the first time;
+- ``ask``, the default, and what a missing file or setting means: say what
+  a dummy device is and that only these tests need one, and ask -- on, off,
+  or leave it as ask and skip them this time. On or off is stored in the
+  file. Where there is no terminal to ask on, as in CI, they are skipped,
+  and that is said.
+
+``KERNEL_DUMMIES``, set to on or off, decides one run and leaves the file
+as it is. Usage::
+
+    tests/kernel-dummies/kernel-dummies-setting [--terminal PATH]
+
+``--terminal`` names what to ask on, ``/dev/tty`` by default; the tests of
+this script give it a file.
+"""
+
+import argparse
+import contextlib
+import os
+import sys
+
+import yaml
+
+# The setting's name in the file, and the values it may have.
+KEY = "kernel-dummies"
+VALUES = ("ask", "on", "off")
+
+class TextDumper(yaml.SafeDumper):
+    """Writes YAML whose every scalar is text, as the file is read.
+
+    PyYAML follows YAML 1.1, in which a bare on or off is a boolean, and
+    so quotes the text "on" as 'on', as it quotes "1" lest it be a number.
+    The file is read with every value as text, as YAML 1.2 reads on and
+    off, so no value needs telling from another type: the rules that guess
+    a type are taken out, and values are written bare, as a person would
+    write them.
+    """
+
+
+TextDumper.yaml_implicit_resolvers = {}
+
+# How many answers that are none of the three are taken before asking
+# stops, as though there were no one to ask: whatever is at the other end,
+# the asking ends.
+TRIES = 3
+
+# What the person is told before being asked.
+GUIDANCE = """\
+Tests on the kernel's dummy devices
+-----------------------------------
+A dummy device is one the Linux kernel makes under a real device's name,
+with no hardware behind it: a virtual CAN bus, a GPIO chip, an I2C bus, an
+IIO sensor. Some of tcspecial's tests fly it on them. Only those tests need
+them: building tcspecial, its other tests and its examples do not.
+
+Running them builds, once, a Linux kernel for a throwaway virtual machine
+to make the devices in -- some minutes and a few gigabytes, in
+~/.cache/tcspecial -- and needs virtme-ng and QEMU. "Running the Tests on
+Dummy Devices" in docs/tcspecial.rst says what they need and how.
+
+This choice is kept as {key} in {path}.
+  on    run them, now and from now on
+  off   skip them, now and from now on
+  ask   leave it as ask: skip them this time, and ask again next time
+"""
+
+
+def settings_path():
+    """Find the file the setting is kept in.
+
+    Returns:
+        ``~/.tcs/tcspecial/settings.yaml``, under the person's home.
+    """
+    return os.path.join(os.path.expanduser("~"), ".tcs", "tcspecial",
+                        "settings.yaml")
+
+
+def read_setting(path):
+    """Read the setting from the file.
+
+    Args:
+        path: The settings file.
+
+    Returns:
+        A tuple: the file's whole mapping, kept so that writing it back
+        loses nothing, and the setting, "ask" where the file or the
+        setting is missing.
+
+    Raises:
+        SystemExit: Where the file is not a mapping, or the setting is not
+            one of its values.
+    """
+    try:
+        with open(path, encoding="utf-8") as stream:
+            # Every value as text, as YAML 1.2 reads on and off, and
+            # not as YAML 1.1's booleans.
+            loaded = yaml.load(stream, Loader=yaml.BaseLoader)
+    except FileNotFoundError:
+        return {}, "ask"
+    except yaml.YAMLError as error:
+        sys.exit(f"{path} is not YAML: {error}. Correct it, or remove it "
+                 f"to be asked again")
+    if loaded is None or loaded == "":
+        return {}, "ask"
+    if not isinstance(loaded, dict):
+        sys.exit(f"{path} should hold settings, each as 'name: value', "
+                 f"such as '{KEY}: ask', and holds something else: "
+                 f"correct it, or remove it to be asked again")
+    value = loaded.get(KEY, "ask")
+    if value not in VALUES:
+        sys.exit(f"{path}: {KEY} is {value!r}, and should be one of "
+                 f"{', '.join(VALUES)}: correct it, or remove the line to "
+                 f"be asked again")
+    return loaded, value
+
+
+def store(path, settings, value):
+    """Store the setting, keeping whatever else the file holds.
+
+    Args:
+        path:     The settings file.
+        settings: The file's mapping as read.
+        value:    The setting to store.
+    """
+    settings = dict(settings)
+    settings[KEY] = value
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    partial = path + ".part"
+    with open(partial, "w", encoding="utf-8") as stream:
+        stream.write("# tcspecial's settings for whoever runs its tests: "
+                     "see\n# docs/tcspecial.rst.\n")
+        yaml.dump(settings, stream, Dumper=TextDumper,
+                  default_flow_style=False)
+    os.replace(partial, path)
+
+
+def ask(terminal, path, settings):
+    """Ask the person on the terminal, storing on or off.
+
+    Args:
+        terminal: What to ask on.
+        path:     The settings file.
+        settings: The file's mapping as read.
+
+    Returns:
+        "on" or "off", for this run; None where there is no terminal, or
+        no answer that is one of the three.
+    """
+    # Opened for reading first, and for writing without being made: a
+    # terminal that is not there is no one to ask, and is never created.
+    with contextlib.ExitStack() as opened:
+        try:
+            answers = opened.enter_context(
+                open(terminal, encoding="utf-8"))
+            out = opened.enter_context(os.fdopen(
+                os.open(terminal, os.O_WRONLY | os.O_APPEND), "w",
+                encoding="utf-8"))
+        except OSError:
+            return None
+        return converse(answers, out, path, settings)
+
+
+def converse(answers, out, path, settings):
+    """Give the guidance and take answers until one is on, off or ask.
+
+    Args:
+        answers:  The terminal, read for answers.
+        out:      The terminal, written to.
+        path:     The settings file.
+        settings: The file's mapping as read.
+
+    Returns:
+        "on" or "off", for this run; None where no answer is one of the
+        three.
+    """
+    out.write(GUIDANCE.format(key=KEY, path=path))
+    for _ in range(TRIES):
+        out.write("Run the tests on dummy devices? [on/off/ask]: ")
+        out.flush()
+        line = answers.readline()
+        if line == "":
+            out.write("\n")
+            return None
+        answer = line.rstrip("\n")
+        if answer in ("on", "off"):
+            store(path, settings, answer)
+            out.write(f"Kept as {KEY}: {answer} in {path}.\n")
+            return answer
+        if answer == "ask":
+            out.write("Left as ask: skipped this time.\n")
+            return "off"
+        out.write(f"{answer!r} is not one of on, off and ask: type "
+                  f"one of the three words.\n")
+    out.write(f"No answer was one of on, off and ask in {TRIES} "
+              f"tries.\n")
+    return None
+
+
+def main():
+    """Print on or off for this run, as the setting decides."""
+    parser = argparse.ArgumentParser(
+        description="Decide whether this run flies tcspecial on dummy "
+                    "devices, from ~/.tcs/tcspecial/settings.yaml.")
+    parser.add_argument("--terminal", default="/dev/tty",
+                        help="what to ask on (default: /dev/tty)")
+    args = parser.parse_args()
+
+    override = os.environ.get("KERNEL_DUMMIES", "")
+    if override:
+        if override not in ("on", "off"):
+            sys.exit(f"KERNEL_DUMMIES is {override!r}, and should be on or "
+                     f"off, deciding this run alone; leave it unset to "
+                     f"follow {settings_path()}")
+        print(override)
+        return
+
+    path = settings_path()
+    settings, value = read_setting(path)
+    if value != "ask":
+        print(value)
+        return
+    decided = ask(args.terminal, path, settings)
+    if decided is None:
+        print(f"Running the tests on the kernel's dummy devices was not "
+              f"chosen: {KEY} is ask in {path}, and there is no terminal "
+              f"to ask on, or no answer that was one of on, off and "
+              f"ask. Set it to on or off there, or give KERNEL_DUMMIES=on "
+              f"for one run; see \"Choosing Whether to Run Them\" in "
+              f"docs/tcspecial.rst.", file=sys.stderr)
+        decided = "off"
+    print(decided)
+
+
+if __name__ == "__main__":
+    main()
