@@ -178,6 +178,41 @@ fn write_basic(
     Ok(())
 }
 
+/// Reads a floating-point number, refusing what is not a finite one of
+/// its type: infinity and NaN, written or reached by being too large for
+/// it, as a whole number too large for its type is refused.
+///
+/// # Arguments
+///
+/// * `said`  - The text.
+/// * `what`  - What it is the value of, for a message.
+/// * `basic` - The type, for a message.
+///
+/// # Returns
+///
+/// The number.
+///
+/// # Errors
+///
+/// A message saying what was wrong and what to write instead.
+fn finite<F>(said: &str, what: &str, basic: Basic) -> Result<F, String>
+where
+    F: std::str::FromStr + Into<f64> + Copy,
+{
+    let number: F = said
+        .parse()
+        .ok()
+        .filter(|n: &F| (*n).into().is_finite())
+        .ok_or_else(|| {
+        format!(
+            "{what}: \"{said}\" is not a number an {} holds: write a \
+                 finite number, as 1.5 or -2e3",
+            basic.name()
+        )
+    })?;
+    Ok(number)
+}
+
 /// Reads one of `types.xtce`'s types from text: see [`read_text`].
 ///
 /// # Arguments
@@ -221,16 +256,12 @@ fn read_basic(
             Ok(1)
         }
         Basic::F32 => {
-            let number: f32 = said.trim().parse().map_err(|_| {
-                format!("{what}: \"{said}\" is not a number, as 1.5 or -2e3")
-            })?;
+            let number: f32 = finite(said, what, basic)?;
             out[..4].copy_from_slice(&number.to_be_bytes());
             Ok(4)
         }
         Basic::F64 => {
-            let number: f64 = said.trim().parse().map_err(|_| {
-                format!("{what}: \"{said}\" is not a number, as 1.5 or -2e3")
-            })?;
+            let number: f64 = finite(said, what, basic)?;
             out[..8].copy_from_slice(&number.to_be_bytes());
             Ok(8)
         }
@@ -387,6 +418,11 @@ mod tests {
             ("u16", "many"),
             ("f32", "one and a half"),
             ("f64", ""),
+            // Not a finite number of the type.
+            ("f32", "1e40"),
+            ("f32", "inf"),
+            ("f64", "NaN"),
+            ("f64", "-infinity"),
             ("x: i16, y: i16", "x=1"),
             ("x: i16, y: i16", "x=1 x=2 y=3"),
             ("x: i16, y: i16", "x=1 y=2 z=3"),

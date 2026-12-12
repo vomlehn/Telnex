@@ -467,6 +467,17 @@ impl System {
                     }
                     match fabric.try_hold(&node.name, port) {
                         Ok(()) => note_built(&fabric, &node.name, before),
+                        Err(why) if ends_without_thread(&node.node_type) => {
+                            log::error!(
+                                "\"{}\": {why}; the ground could not see the \
+                                 vehicle without this ping node, so the \
+                                 vehicle ends",
+                                node.name
+                            );
+                            crate::runtime::memory::ran_out(
+                                crate::runtime::thread::stack(),
+                            )
+                        }
                         Err(why) => {
                             without_thread(&states, &node.name, &why);
                             threadless.insert(node.name.clone());
@@ -825,16 +836,19 @@ impl System {
             say_threadless(&self.threadless);
             return Err(why);
         }
+        // Enabled only once it is open, and in that order: a node marked
+        // enabled over a port that is not there would be read by the next
+        // pass and refused by it.
+        self.enable(name);
+        // And no longer said to be without its thread only once enabled: a
+        // QUERY_NODE between the two would otherwise find it disabled with
+        // nothing wrong, which is what a node the ground stopped looks like.
         if self.threadless.remove(name) {
             if let Some(state) = self.states.named(name) {
                 state.set_threadless(false);
             }
             say_threadless(&self.threadless);
         }
-        // Enabled only once it is open, and in that order: a node marked
-        // enabled over a port that is not there would be read by the next
-        // pass and refused by it.
-        self.enable(name);
         Ok(())
     }
 
@@ -1343,6 +1357,25 @@ impl Port for Downlink {
     fn ready(&self) -> bool {
         self.inner.ready()
     }
+}
+
+/// Says whether a node whose thread cannot be started ends the vehicle,
+/// rather than being left disabled for the ground to enable again.
+///
+/// A node the ground may not start or stop -- a ping node, which is how the
+/// ground knows the vehicle is there -- could never be enabled again, and
+/// the ground would lose sight of the vehicle: so it ends, as the beacons
+/// and commands threads do.
+///
+/// # Arguments
+///
+/// * `node_type` - The node's type, as its configuration gives it.
+///
+/// # Returns
+///
+/// `true` where the vehicle ends.
+fn ends_without_thread(node_type: &str) -> bool {
+    !tcsprotocol::graph::starts_and_stops(node_type)
 }
 
 /// Leaves a node whose thread could not be started disabled, and says so.
@@ -2653,6 +2686,15 @@ vehicle:
         );
         system.pass(start + Duration::from_millis(100));
         assert_eq!(counts("asked").strangers, 3, "and each is counted once");
+    }
+
+    /// A ping node whose thread cannot be started ends the vehicle, since
+    /// the ground may not enable it again; any other is left for the ground.
+    #[test]
+    fn a_ping_node_without_its_thread_ends_the_vehicle() {
+        assert!(super::ends_without_thread("ping"));
+        assert!(!super::ends_without_thread("rectangular_wave"));
+        assert!(!super::ends_without_thread("compute"));
     }
 
     /// A node whose thread cannot be started is left disabled, the vehicle

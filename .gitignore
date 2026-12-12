@@ -27,6 +27,7 @@ build.out
 
 # Resume command written by the SessionEnd hook
 claude-resume
+claude-resume-*
 
 # What tcs-cfge keeps beside a configuration it is editing: the history that
 # makes undo survive a crash. Of a moment rather than of a configuration, so

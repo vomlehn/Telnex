@@ -231,6 +231,9 @@ fn a_beacons_or_commands_thread_it_cannot_have_ends_the_child() {
         .and_then(|kib| kib.parse().ok())
         .unwrap_or_else(|| panic!("what it maps: {said}"));
 
+    // How many steps a thread failed at: none would mean the limits missed
+    // every thread, and the test below checked nothing.
+    let mut failed = 0;
     for step in 0..24u64 {
         let limit = (mapped + 32 * step) * 1024;
         let said = until_running(limit);
@@ -243,6 +246,7 @@ fn a_beacons_or_commands_thread_it_cannot_have_ends_the_child() {
         // The standard library may panic in a thread it cannot start; what
         // matters is that tcspecial then says why and ends the child.
         if said.contains("panicked") || said.contains("cannot be started") {
+            failed += 1;
             assert!(
                 said.contains("memory ran out")
                     && said.contains("the most it may lock is"),
@@ -250,6 +254,11 @@ fn a_beacons_or_commands_thread_it_cannot_have_ends_the_child() {
             );
         }
     }
+    assert!(
+        failed > 0,
+        "no limit from {mapped} KiB up made a thread fail, so nothing was \
+         tested: start the steps nearer what tcspecial maps"
+    );
 }
 
 /// Runs tcspecial with a limit on locked memory until it says it takes

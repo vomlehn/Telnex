@@ -28,7 +28,6 @@ include ../pandoc.mk
 DISTRO   ?= kubuntu
 PROJECT  ?= ..
 PACKAGES ?=
-TCS_HELPERS ?= ../../tcs-helpers
 
 TCS_CONTAINER = bin/tcs-container --distro $(DISTRO)
 FORMAT = $(if $(filter fedora,$(DISTRO)),rpm,deb)

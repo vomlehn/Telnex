@@ -12,7 +12,8 @@ A statement written over several lines counts once for each line.
 - anything under a directory named tests, test, testing, benches or fuzz;
 - files named as tests: test_*.py, *_test.*, *_tests.*, test-*, conftest.py;
 - in Rust, every item marked #[cfg(test)] or #[cfg(all(test, ...))], such
-  as a file's `mod tests`;
+  as a file's `mod tests`, and the file such a `mod tests;` is kept in,
+  with every module below it;
 - generated code, whose first lines say @generated, since nobody writes it.
 
 Another project's software is left out too, written for it or generated
@@ -24,8 +25,9 @@ software and is not TCS software itself. See OTHER_PROJECTS.
 A file with no extension is a shell or Python script as its first line,
 its #! line, says.
 
-Only files git tracks are read, so build output is never counted, and
-symbolic links are not followed, so a file one project links from another
+Only files git tracks, or would track once added, are read: what
+.gitignore leaves out, such as build output, is never counted. Symbolic
+links are not followed, so a file one project links from another
 is counted once, where it lives.
 
 A project is a ../tcs* git checkout whose name is letters, digits and
@@ -141,6 +143,68 @@ CHAR = re.compile(r"'(\\(u\{[0-9a-fA-F]+\}|x..|.)|[^\\'\n])'")
 
 # The attributes that make a Rust item test-only.
 CFG_TEST = re.compile(r"#\s*\[\s*cfg\s*\(\s*(test\s*\)|all\s*\(\s*test\b)")
+
+#: A module kept in a file of its own, `mod tests;`, and whether a test-only
+#: attribute comes before it, with any other attributes between.
+MOD_FILE = re.compile(
+    r"((?:#\s*\[[^\]]*\]\s*)*)(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+(\w+)\s*;")
+
+
+def test_module_files(project, files):
+    """Finds the Rust files that hold only test code because a test-only
+    `mod name;` names them, and the files of every module below those.
+
+    Args:
+        project: The project's directory.
+        files:   Each file's path within the project, as listed() gives.
+
+    Returns:
+        The set of such files' paths within the project.
+    """
+    present = set(files)
+
+    def children(relative, test_only):
+        """Lists the files of the modules one Rust file declares.
+
+        Args:
+            relative:  The file's path within the project.
+            test_only: Whether to list only those marked test-only.
+
+        Returns:
+            The paths, within the project, of those that exist.
+        """
+        try:
+            code = c_like((project / relative).read_text(
+                encoding="utf-8", errors="replace"), rust=True)
+        except OSError:
+            return []
+        # A module's files are beside a lib.rs, main.rs or mod.rs, and in a
+        # directory named for the file anywhere else.
+        if relative.name in ("lib.rs", "main.rs", "mod.rs"):
+            base = relative.parent
+        else:
+            base = relative.parent / relative.stem
+        found = []
+        for m in MOD_FILE.finditer(code):
+            if test_only and not CFG_TEST.search(m.group(1)):
+                continue
+            for candidate in (base / f"{m.group(2)}.rs",
+                              base / m.group(2) / "mod.rs"):
+                if candidate in present:
+                    found.append(candidate)
+        return found
+
+    tests = set()
+    for relative in files:
+        if relative.suffix == ".rs":
+            tests.update(children(relative, test_only=True))
+    waiting = list(tests)
+    while waiting:
+        for child in children(waiting.pop(), test_only=False):
+            if child not in tests:
+                tests.add(child)
+                waiting.append(child)
+    return tests
 
 
 def language(path):
@@ -569,10 +633,13 @@ def count(project, rules):
     dirs = subprojects(project, files)
     listing = project / "categories.toml"
     table = rules.read_categories(listing) if listing.is_file() else None
+    tests = test_module_files(project, files)
     counts = {}
     for relative in files:
         path = project / relative
         if path.is_symlink() or not path.is_file() or is_test(relative):
+            continue
+        if relative in tests:
             continue
         if is_other_project(relative):
             continue

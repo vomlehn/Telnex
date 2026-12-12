@@ -1456,13 +1456,15 @@ Requirement
     ``supervisor::SHORT``, which the supervisor takes as it takes a bad
     one; and the beacons' or the commands' thread that cannot start does
     the same, rather than a panic or a vehicle flying on that cannot be
-    reached. Any other thread that cannot start leaves the vehicle running
+    reached, and so does a ping node's, which the ground may not enable
+    again and without which it cannot see the vehicle. Any other thread
+    that cannot start leaves the vehicle running
     without it, with less to do, and says so in its status (see `The
     vehicle's status`_): a node's leaves that node disabled until the ground
     enables it, which tries the thread again, and never runs it on another
     thread; the signals thread's gives SIGINT and SIGTERM back their
     default action, so that either still ends tcspecial, at once rather
-    than in order; segsend's leaves the filled log segments where they are,
+    than in order, and nothing later puts a handler back in its place; segsend's leaves the filled log segments where they are,
     as a ``segsend`` that is missing does. Whether tcspecial can start at
     all is a higher layer's to handle. A thread that the system makes but
     that ends before it runs -- the standard library's start-up in it failing, for
@@ -1478,11 +1480,13 @@ Requirement
     **Built** (2026-11-15): ``runtime::memory::Allocator``, the global
     allocator, and ``runtime::memory::ran_out``; the supervisor starts the
     bottom's next child with ``--no-memlock`` after a ``SHORT``, until a
-    RESTART. ``runtime::thread::spawn_or_end`` (2026-12-11), every thread
-    tcspecial starts being started by it; before, the beacons thread
-    panicked and the commands thread could die unseen, which
-    ``tests/memlock.rs`` holds tcspecial to with limits stepped from just
-    above what it maps as it locks.
+    RESTART. ``runtime::thread::spawn_or_end`` (2026-12-11), which starts
+    the beacons and commands threads; before, the beacons thread panicked
+    and the commands thread could die unseen, which ``tests/memlock.rs``
+    holds tcspecial to with limits stepped from just above what it maps as
+    it locks. Every other thread is started by ``runtime::thread::spawn``,
+    whose failure its starter handles as above; a ping node's ends the
+    child from ``runtime::system`` (2026-12-12).
 
 Requirement
     Under ``simulate: some`` or ``all`` -- a desk, a test bench -- memory
@@ -3843,7 +3847,7 @@ Requirement
     Nothing it does reaches past the vehicle's own memory and clock.
 
 Requirement
-    Its one terminal is ``world-out``, and that is always optional (see
+    Its one terminal is ``moc-out``, and that is always optional (see
     `Terminals: where a link is attached`_): a wave set up and not yet linked
     to anything is a configuration somebody is part-way through, not a
     mistake to warn about.

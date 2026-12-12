@@ -161,7 +161,19 @@ pub fn params_of(
             let duty = percent(said.as_str())?;
             // As a whole number of nanoseconds, rounded: the clock's step is
             // as fine as anything can be timed here.
-            (period as f64 * duty / 100.0).round() as u128
+            let pulse = (period as f64 * duty / 100.0).round() as u128;
+            // A share too small for the period rounds to no pulse at all, a
+            // wave that is always low.
+            if pulse == 0 {
+                return Err(format!(
+                    "duty_factor is {}, and of a period of {} that is less \
+                     than the clock's step of 1 ns: give a larger duty \
+                     factor or a longer period",
+                    said.as_str().trim(),
+                    shown(period)
+                ));
+            }
+            pulse
         }
     };
 
@@ -484,11 +496,18 @@ fn edge(
     let Some(said) = attributes.get(name) else {
         return Ok(0);
     };
-    // A number of nought in any unit: the interval reader refuses a
-    // length of nothing, which everywhere else is a mistake.
-    let text = said.as_str().trim();
+    // A number of nought in a unit of time: the interval reader refuses a
+    // length of nothing, which everywhere else is a mistake. The unit is
+    // held to what the reader takes, by reading one of it, so that `0 m`
+    // and `0 bananas` are refused as any other length in them would be,
+    // with the reader's own word on what to write.
+    let text = said.as_str();
     let number = text.trim_end_matches(|c: char| c.is_alphabetic()).trim();
-    if number.parse::<f64>().is_ok_and(|n| n == 0.0) && number != text {
+    let unit = &text[number.len()..];
+    if number.parse::<f64>().is_ok_and(|n| n == 0.0)
+        && !unit.is_empty()
+        && crate::graph::parse_interval(&format!("1{unit}")).is_ok()
+    {
         return Ok(0);
     }
     Ok(time(attributes, name)?.unwrap_or(0))
@@ -787,6 +806,29 @@ mod tests {
             wave(&[("rise_time", "0 s"), ("fall_time", "0 ms")]).unwrap(),
             wave(&[]).unwrap()
         );
+    }
+
+    /// A nought is read only in a unit of time the reader knows, as any
+    /// other length is: a nought in no unit, a made-up one or an ambiguous
+    /// one is refused.
+    #[test]
+    fn a_nought_edge_in_no_known_unit_is_refused() {
+        for said in ["0 bananas", "0 m", "0ms", "0", "0 µs"] {
+            let refused = wave(&[("rise_time", said)]);
+            assert!(refused.is_err(), "{said:?} was taken: {refused:?}");
+        }
+        let hint = wave(&[("rise_time", "0 m")]).unwrap_err();
+        assert!(hint.contains("min"), "{hint}");
+    }
+
+    /// A duty factor too small for its period, which would round to no
+    /// pulse at all, is refused, as a pulse_duration of nought is.
+    #[test]
+    fn a_duty_factor_that_rounds_to_no_pulse_is_refused() {
+        let refused =
+            wave(&[("period", "1 us"), ("duty_factor", "0.01 %")]).unwrap_err();
+        assert!(refused.contains("duty_factor"), "{refused}");
+        assert!(wave(&[("period", "1 us"), ("duty_factor", "99.99 %")]).is_ok());
     }
 
     #[test]

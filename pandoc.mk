@@ -16,6 +16,19 @@ include $(dir $(lastword $(MAKEFILE_LIST)))beside.mk
 TCS_HELPERS ?= $(BESIDE)/tcs-helpers
 PANDOC_HEAD = $(TCS_HELPERS)/pages/pandoc-head.html
 
+# A tcs-helpers without the head -- missing, or older than 0.20 -- would
+# otherwise stop the build with make's own words, "No rule to make target",
+# which do not say what to do.
+# Stated only while it is missing, so that make -B, which remakes every
+# target with a rule, never runs this one over a head that is there.
+ifeq ($(wildcard $(PANDOC_HEAD)),)
+$(PANDOC_HEAD):
+	@echo "$@ is not there: the pages need tcs-helpers 0.20 or later" \
+		"beside this tree, or TCS_HELPERS=<its checkout>; update it" \
+		"with git -C $(TCS_HELPERS) pull" >&2
+	@false
+endif
+
 # The command that makes a page of its own from a markdown file: pandoc's
 # --standalone, so that it carries its own head and styling and reads the
 # same wherever it is copied to, with the head above; the source's first

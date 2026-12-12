@@ -45,6 +45,11 @@ static SIGNALLED: tcsos::local::Local<AtomicBool> =
 static LISTENING: tcsos::local::Local<AtomicBool> =
     tcsos::local::Local::new(AtomicBool::new(false), || AtomicBool::new(false));
 
+/// Whether [`start`] could not start the thread, and gave the two signals
+/// back their default action instead, which nothing after may take away.
+static GIVEN_BACK: tcsos::local::Local<AtomicBool> =
+    tcsos::local::Local::new(AtomicBool::new(false), || AtomicBool::new(false));
+
 /// Whether the thread is to end.
 static ENDING: tcsos::local::Local<AtomicBool> =
     tcsos::local::Local::new(AtomicBool::new(false), || AtomicBool::new(false));
@@ -84,6 +89,7 @@ pub fn start(stop: fn()) {
             // stop ends the process at once: abruptly, but it ends. The
             // ground is told by the vehicle's status.
             tcsos::signals::default_and_unblock();
+            GIVEN_BACK.store(true, Ordering::SeqCst);
             crate::runtime::vehicle_status::set_signals(
                 tcsprotocol::status::ErrorNumber::NoThread,
             );
@@ -124,12 +130,16 @@ fn take(stop: fn()) {
 ///
 /// # Returns
 ///
-/// Whether the signals are being taken here at all: `false` where
-/// [`start`] was never called, as in a test, for the caller to handle them
-/// another way.
+/// Whether [`start`] has settled how the signals are taken: `false` only
+/// where it was never called, as in a test, for the caller to handle them
+/// another way. Where it could not start the thread it is `true` all the
+/// same, and the default action it gave them back stays: a handler put in
+/// its place would take a stop asked for while a RESTART is ending the
+/// child, and the child would exit for the restart rather than stop.
 pub fn listening() -> bool {
     LISTENING.store(true, Ordering::SeqCst);
-    THREAD.lock().map(|held| held.is_some()).unwrap_or(false)
+    GIVEN_BACK.load(Ordering::SeqCst)
+        || THREAD.lock().map(|held| held.is_some()).unwrap_or(false)
 }
 
 /// Ends the thread that takes the signals, so that nothing takes one from
@@ -225,6 +235,9 @@ mod tests {
                 crate::runtime::vehicle_status::now().signals,
                 tcsprotocol::status::ErrorNumber::NoThread
             );
+            // And once the loop listens, which must leave the default
+            // action alone rather than put a handler in its place.
+            assert!(listening(), "the signals are settled");
             tcsos::signals::terminate_this_thread();
             tcsos::process::exit(LOST);
         }

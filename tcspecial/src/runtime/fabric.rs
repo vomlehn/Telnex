@@ -761,10 +761,80 @@ struct Shared {
     /// The datum [`Fabric::deliver`] was given, copied here so that every
     /// thread can read it.
     origin: RwLock<Vec<u8>>,
-    /// How many threads of the stage under way have not finished, and what
-    /// the conductor waits on for it to reach nought.
-    remaining: Mutex<usize>,
+    /// The jobs given to node threads and the jobs they have finished,
+    /// which the conductor waits on to be even.
+    tally: Tally,
+}
+
+/// The jobs given to node threads since the fabric was made, and the jobs
+/// they have finished, kept as running totals.
+///
+/// Totals, and not a count of what is left that each stage sets afresh: a
+/// job is put in a node's mailbox before its stage is counted, and a thread
+/// that finds it there may finish it first. A count set afresh would then
+/// forget that finish, and the conductor would wait for ever for a thread
+/// that has already said it is done.
+struct Tally {
+    /// What has been given and what finished: (given, finished).
+    counts: Mutex<(u64, u64)>,
+    /// Told whenever a job finishes.
     finished: Condvar,
+}
+
+impl Tally {
+    /// Makes a tally of nothing given and nothing finished.
+    ///
+    /// # Returns
+    ///
+    /// The tally.
+    fn new() -> Tally {
+        Tally {
+            counts: Mutex::new((0, 0)),
+            finished: Condvar::new(),
+        }
+    }
+
+    /// Counts jobs given to node threads.
+    ///
+    /// # Arguments
+    ///
+    /// * `jobs` - How many were given.
+    fn give(&self, jobs: usize) {
+        locked(&self.counts).0 += jobs as u64;
+    }
+
+    /// Counts one job finished, and tells the conductor if it was the last
+    /// given.
+    fn finish(&self) {
+        let mut counts = locked(&self.counts);
+        counts.1 += 1;
+        if counts.1 >= counts.0 {
+            self.finished.notify_all();
+        }
+    }
+
+    /// Says whether every job given has finished: for a test, which must
+    /// ask without waiting, where the conductor only ever waits.
+    ///
+    /// # Returns
+    ///
+    /// `true` when none is still to finish.
+    #[cfg(test)]
+    fn even(&self) -> bool {
+        let counts = locked(&self.counts);
+        counts.1 >= counts.0
+    }
+
+    /// Waits until every job given has finished.
+    fn wait(&self) {
+        let mut counts = locked(&self.counts);
+        while counts.1 < counts.0 {
+            counts = self
+                .finished
+                .wait(counts)
+                .unwrap_or_else(|e| e.into_inner());
+        }
+    }
 }
 
 /// A lock, taken whether or not a thread panicked holding it.
@@ -841,8 +911,7 @@ impl Fabric {
                 watch: RwLock::new(Arc::new(Unwatched)),
                 buffer,
                 origin: RwLock::new(vec![0; buffer]),
-                remaining: Mutex::new(0),
-                finished: Condvar::new(),
+                tally: Tally::new(),
             }),
             index: BTreeMap::new(),
             held: 0,
@@ -1445,7 +1514,7 @@ impl Fabric {
             .filter(|&&at| workers[at].as_ref().is_some_and(|w| w.threaded))
             .count();
 
-        *locked(&shared.remaining) = threaded;
+        shared.tally.give(threaded);
         for &at in &self.busy {
             match &workers[at] {
                 Some(worker) if worker.threaded => worker.wake.notify_one(),
@@ -1464,13 +1533,7 @@ impl Fabric {
             }
         }
 
-        let mut left = locked(&shared.remaining);
-        while *left > 0 {
-            left = shared
-                .finished
-                .wait(left)
-                .unwrap_or_else(|e| e.into_inner());
-        }
+        shared.tally.wait();
     }
 
     /// Applies a command from the ground.
@@ -1721,12 +1784,7 @@ fn serve(worker: &Worker, shared: &Shared) {
             perform(worker, shared, &mut mail, job);
         }
         drop(mail);
-
-        let mut left = locked(&shared.remaining);
-        *left = left.saturating_sub(1);
-        if *left == 0 {
-            shared.finished.notify_all();
-        }
+        shared.tally.finish();
     }
 }
 
@@ -2046,6 +2104,27 @@ fn give(
 
 #[cfg(test)]
 mod tests {
+    /// A thread that finishes the next stage's job before that stage is
+    /// counted -- it finds the job in its mailbox the moment the last stage
+    /// ends -- is still counted, and the stage does not wait for it again.
+    #[test]
+    fn a_job_finished_before_its_stage_is_counted_still_counts() {
+        let tally = super::Tally::new();
+        tally.give(2);
+        tally.finish();
+        tally.finish();
+        assert!(tally.even());
+
+        // The next stage: one of its two threads is quicker than the
+        // conductor.
+        tally.finish();
+        tally.give(2);
+        assert!(!tally.even(), "one of the two is still at work");
+        tally.finish();
+        assert!(tally.even(), "both have finished");
+        tally.wait();
+    }
+
     use super::*;
     use crate::runtime::node_state::Abandon;
 

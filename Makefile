@@ -1669,6 +1669,11 @@ endif
 # that left a test failing while all of the above passed has been pushed,
 # when an example was changed and a test elsewhere still expected the old
 # one.
+# The tests of the Python tools in tools/, such as ntss.py.
+.PHONY: tools-test
+tools-test:
+	python3 -m unittest discover -s tools/tests
+
 .PHONY: check
 check:
 	@$(MAKE) --no-print-directory rust-current
@@ -1692,6 +1697,7 @@ check:
 		--test visual
 	cd $(RUST) && cargo fmt -- --check
 	$(MAKE) --no-print-directory comparespellings
+	$(MAKE) --no-print-directory tools-test
 	$(MAKE) --no-print-directory xtce-check
 	$(MAKE) --no-print-directory wasm-check
 	$(MAKE) --no-print-directory operational-names

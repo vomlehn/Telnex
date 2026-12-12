@@ -1571,6 +1571,25 @@ impl Graph {
             let said = |name: &str| node.attributes.contains_key(name);
             let asked = said("trigger");
 
+            // Each rate is a length of time, read as every interval is: one
+            // that does not read would otherwise be taken as no rate at all,
+            // and the node read on every pass.
+            for rate in ["trigger_interval", "poll_interval"] {
+                let Some(value) = node.attributes.get(rate) else {
+                    continue;
+                };
+                if let Err(why) = crate::graph::parse_interval(value.as_str()) {
+                    problems.push(Problem::BadNode {
+                        node: node.name.clone(),
+                        why: format!(
+                            "\"{}\": {rate}: {why}; write a length of time \
+                             as a number, a space and a unit, such as 100 ms",
+                            node.name
+                        ),
+                    });
+                }
+            }
+
             if said("trigger_interval") && said("poll_interval") {
                 problems.push(Problem::TwoRates {
                     node: node.name.clone(),
@@ -6421,6 +6440,40 @@ mod tests {
         let problems =
             graph(vec![wave(Some("world-out-optional"))], Vec::new()).check();
         assert!(!problems.is_empty(), "a mark on no terminal is refused");
+    }
+
+    /// A rate that is not a length of time is refused, naming the node and
+    /// the attribute, rather than taken as no rate and the node read on
+    /// every pass.
+    #[test]
+    fn a_rate_that_is_not_a_length_of_time_is_refused() {
+        for (rate, value) in [
+            ("poll_interval", "100ms"),
+            ("poll_interval", "often"),
+            ("trigger_interval", "1 m"),
+        ] {
+            let mut n = node("n", "i2c");
+            n.attributes.insert(rate.into(), Scalar::of(value));
+            let problems = graph(vec![n], Vec::new()).check();
+            assert!(
+                problems.iter().any(|p| matches!(
+                    p,
+                    Problem::BadNode { why, .. } if why.contains(rate)
+                )),
+                "{rate}: {value} passed: {problems:?}"
+            );
+        }
+        let mut n = node("n", "i2c");
+        n.attributes
+            .insert("poll_interval".into(), Scalar::of("100 ms"));
+        let problems = graph(vec![n], Vec::new()).check();
+        assert!(
+            !problems.iter().any(|p| matches!(
+                p,
+                Problem::BadNode { why, .. } if why.contains("poll_interval")
+            )),
+            "{problems:?}"
+        );
     }
 
     /// A mark is true or false, names a terminal the node has, and is not
