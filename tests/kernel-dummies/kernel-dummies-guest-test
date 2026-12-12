@@ -36,13 +36,13 @@ chmod 755 "$work/helpers/bin/"* "$work/path/setpriv" "$work/passes" \
 # Runs the guest's part and checks its status, and that the devices were
 # made and removed.
 #
-# Arguments: what the case is; the status wanted; the unit-test binary; the
-# kernel-dummies test binary.
+# Arguments: what the case is; the status wanted; tcspecial's unit-test
+# binary; the kernel-dummies test binary; tcs-sim's unit-test binary.
 case_() {
-	local name="$1" wanted="$2" lib="$3" dummies="$4" said got
+	local name="$1" wanted="$2" lib="$3" dummies="$4" sim="$5" said got
 	rm -f "$work"/*.ran
 	said="$(PATH="$work/path:$PATH" "$script" --inside "$(id -un)" \
-		"$(id -u)" "$(id -g)" "$work/helpers" "" "$lib" "$dummies" 2>&1)"
+		"$(id -u)" "$(id -g)" "$work/helpers" "" "$lib" "$dummies" "$sim" 2>&1)"
 	got=$?
 	if [ "$got" -ne "$wanted" ]; then
 		echo "FAIL: $name: status $got (wanted $wanted); said: $said"
@@ -59,11 +59,13 @@ case_() {
 }
 
 case_ "tests that pass: status 0, the devices removed" 0 \
-	"$work/passes" "$work/passes"
+	"$work/passes" "$work/passes" "$work/passes"
 case_ "a unit test that fails: status 1, the devices removed" 1 \
-	"$work/fails" "$work/passes"
+	"$work/fails" "$work/passes" "$work/passes"
 case_ "a dummy-device test that fails: status 1, the devices removed" 1 \
-	"$work/passes" "$work/fails"
+	"$work/passes" "$work/fails" "$work/passes"
+case_ "a tcs-sim test that fails: status 1, the devices removed" 1 \
+	"$work/passes" "$work/passes" "$work/fails"
 
 if [ "$failed" -ne 0 ]; then
 	exit 1

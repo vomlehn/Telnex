@@ -10608,8 +10608,10 @@ Requirement
     files a user owns have from the machine's other users is their mode.
 
 Requirement
-    The tests flown on dummy devices are ignored by a plain ``cargo test``,
-    and ``make kernel-dummies-test`` runs them: it builds them, boots a
+    The tests flown on dummy devices, and tcs-sim's test of its I2C
+    simulation on the stub bus, which is its half of the bus a desk's run
+    shares with tcspecial, are ignored by a plain ``cargo test``, and
+    ``make kernel-dummies-test`` runs them: it builds them, boots a
     kernel under virtme-ng, makes every dummy device the kernel can there as
     the guest's root, runs the tests as the user, and removes the devices.
     The kernel is a recent long-term kernel from kernel.org, pinned by

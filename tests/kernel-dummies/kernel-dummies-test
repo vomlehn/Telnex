@@ -40,15 +40,20 @@ me="kernel-dummies-test"
 # run with it.
 LIB_TEST="node::device::can::tests::a_frame_carries_a_packet_over_a_virtual_bus"
 
+# The unit test among tcs-sim's own that simulates a device on a dummy
+# device: its half of the stub bus a desk's run shares with tcspecial.
+SIM_TEST="node::device::i2c::tests::"
+SIM_TEST+="the_i2c_examples_power_monitor_is_simulated_on_the_stub_bus"
+
 # In the guest, as its root: make the devices, run the tests as the user who
 # started this, and remove the devices whatever the tests did.
 #
 # Arguments: the user's name, number and group number; the tcs-helpers
 # checkout; the kinds left out; tcspecial's unit-test binary; the
-# kernel-dummies test binary.
+# kernel-dummies test binary; tcs-sim's unit-test binary.
 inside() {
 	local user="$1" uid="$2" gid="$3" helpers="$4" left_out="$5"
-	local lib="$6" dummies="$7" status=0
+	local lib="$6" dummies="$7" sim="$8" status=0
 
 	# mk-kernel-dummies gives what it makes to SUDO_USER, the user who runs
 	# the tests, as it would under sudo.
@@ -67,6 +72,8 @@ inside() {
 	"${as_user[@]}" "$lib" --ignored --exact "$LIB_TEST" --nocapture ||
 		status=1
 	"${as_user[@]}" "$dummies" --ignored --nocapture || status=1
+	"${as_user[@]}" "$sim" --ignored --exact "$SIM_TEST" --nocapture ||
+		status=1
 	return "$status"
 }
 
@@ -131,35 +138,39 @@ if [ "$kernel_dir" = host ] && [ ! -r "$kernel" ]; then
 	exit 1
 fi
 
-# The two test binaries, as cargo builds them: tcspecial's unit tests and
-# tests/kernel-dummies.rs.
+# The three test binaries, as cargo builds them: tcspecial's unit tests,
+# tests/kernel-dummies.rs and tcs-sim's unit tests.
 built="$(cargo test -p tcspecial --lib --test kernel-dummies --no-run \
-	--message-format=json)"
+	--message-format=json &&
+	cargo test -p tcs-sim --lib --no-run --message-format=json)"
 binaries="$(python3 -I -c '
 import json, sys
-lib = dummies = None
+lib = dummies = sim = None
 for line in sys.stdin:
     message = json.loads(line)
     if message.get("reason") != "compiler-artifact":
         continue
     target = message["target"]
-    if message.get("executable") is None or target["name"] not in (
-            "tcspecial", "kernel-dummies"):
+    if message.get("executable") is None:
         continue
-    if "lib" in target["kind"]:
+    if target["name"] == "tcspecial" and "lib" in target["kind"]:
         lib = message["executable"]
-    elif target["kind"] == ["test"]:
+    elif target["name"] == "kernel-dummies" and target["kind"] == ["test"]:
         dummies = message["executable"]
-if lib is None or dummies is None:
-    sys.exit("cargo built no test binary for tcspecial'"'"'s unit tests or "
-             "for tests/kernel-dummies.rs")
+    elif target["name"] == "tcs_sim" and "lib" in target["kind"]:
+        sim = message["executable"]
+if lib is None or dummies is None or sim is None:
+    sys.exit("cargo built no test binary for tcspecial'"'"'s unit tests, "
+             "for tests/kernel-dummies.rs or for tcs-sim'"'"'s unit tests")
 print(lib)
 print(dummies)
+print(sim)
 ' <<< "$built")"
 lib="$(sed -n 1p <<< "$binaries")"
 dummies="$(sed -n 2p <<< "$binaries")"
+sim="$(sed -n 3p <<< "$binaries")"
 
 inner="$(printf '%q ' "$(cd -- "$(dirname -- "$0")" && pwd)/${0##*/}" \
 	--inside "$(id -un)" "$(id -u)" "$(id -g)" "$helpers" "$left_out" \
-	"$lib" "$dummies")"
+	"$lib" "$dummies" "$sim")"
 exec vng "${vng_kernel[@]}" --user root --exec "$inner"

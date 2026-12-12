@@ -2691,6 +2691,11 @@ opened, so the configuration that flies is the one that was tested:
                    clock_type: external
                    sim_address: "127.0.0.1:7950"
 
+``tcspecial/tests/simulated-devices.rs`` flies ``examples/iio`` and
+``examples/i2c`` so, each device given a ``sim_address`` and the test
+playing tcs-sim there, and checks that what the device sends reaches the
+ground; a plain ``cargo test`` runs it, since nothing in it needs root.
+
 The Makefiles' run targets give no mode: each program reads it from the
 simulator file, so a run in another mode is a simulator file that states it,
 named by ``TCSPECIAL_SIM_FILE`` or ``DEVICE_SIM_YAML``:
@@ -7364,7 +7369,10 @@ reads them. The configuration names ``/dev/i2c-1``, which is what the stub is
 on a host with one bus of its own; write the number the script printed.
 ``make -C examples run-i2c`` runs tcs-moc on the example, and
 ``tcspecial/tests/kernel-dummies.rs`` flies it, writing and reading the chips'
-registers itself. Every port is in the thirty-two to thirty-seven hundreds,
+registers itself, and ``tcspecial/tests/simulated-devices.rs`` flies its
+sensor at a ``sim_address``. tcs-sim's own half, the monitor's registers as it
+writes them, is tested in the same virtual machine by a test of its own,
+beside its I2C simulation. Every port is in the thirty-two to thirty-seven hundreds,
 ending in 60 or 70.
 
 The iio example

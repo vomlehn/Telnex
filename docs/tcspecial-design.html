@@ -10858,8 +10858,10 @@ owner, and, on a machine that is not a virtual machine, unless
 desk. Why: they load kernel modules as root, and the one protection
 files a user owns have from the machine's other users is their mode.</dd>
 <dt>Requirement</dt>
-<dd><p class="first">The tests flown on dummy devices are ignored by a plain <tt class="docutils literal">cargo test</tt>,
-and <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt> runs them: it builds them, boots a
+<dd><p class="first">The tests flown on dummy devices, and tcs-sim's test of its I2C
+simulation on the stub bus, which is its half of the bus a desk's run
+shares with tcspecial, are ignored by a plain <tt class="docutils literal">cargo test</tt>, and
+<tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt> runs them: it builds them, boots a
 kernel under virtme-ng, makes every dummy device the kernel can there as
 the guest's root, runs the tests as the user, and removes the devices.
 The kernel is a recent long-term kernel from kernel.org, pinned by
