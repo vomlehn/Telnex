@@ -1,11 +1,15 @@
 // A button drawn as the Tk windows draw theirs: a light grey face that stands
 // off a white window, darker under the pointer and darker again pressed, in a
 // one-pixel frame darker than the face. The colours are tcs_ui.theme's in
-// Python, so that a button looks the same in either kind of window.
+// Python, so that a button looks the same in either kind of window, and are
+// steps of the window's theme (colors.slint), so that on a dark window the
+// face stands off it as far as on a light one.
 //
 // Imported by path, as the panels are:
 //
 //     import { PlainButton } from "../../tcs-ui/ui/button.slint";
+
+import { Colors } from "colors.slint";
 
 export component PlainButton {
     in property <string> text;
@@ -26,9 +30,9 @@ export component PlainButton {
 
     face := Rectangle {
         background: touch.pressed
-            ? #d3d9df
-            : touch.has-hover ? #e2e6ea : #f1f3f5;
-        border-color: #9aa1a9;
+            ? Colors.step-4
+            : touch.has-hover ? Colors.step-3 : Colors.step-2;
+        border-color: Colors.step-5;
         border-width: 1px;
 
         label := Text {

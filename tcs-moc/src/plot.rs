@@ -1495,7 +1495,10 @@ pub fn show(
                         said: SharedString::new(),
                         commands: SharedString::new(),
                         dots: SharedString::new(),
-                        colour: colour(TRACE_COLOURS[i % TRACE_COLOURS.len()]),
+                        colour: colour(trace_colour(
+                            i,
+                            tcs_ui::settings::theme(),
+                        )),
                     })
                     .collect::<Vec<_>>(),
             )),
@@ -1652,6 +1655,27 @@ pub fn show(
     timer
 }
 
+/// A trace's colour in a theme: [`TRACE_COLOURS`]' own, but for black,
+/// which on a dark window is drawn white, as it would otherwise vanish
+/// (1.2 to 1). The other four stand at least 3 to 1 from the dark window,
+/// as WCAG asks of a line that must be seen.
+///
+/// # Arguments
+///
+/// * `i`     - The trace's place among the values, which picks its
+///             colour, round again past the last.
+/// * `theme` - The theme the window is drawn in.
+///
+/// # Returns
+///
+/// The colour, as `0xRRGGBB`.
+fn trace_colour(i: usize, theme: tcs_ui::settings::Theme) -> u32 {
+    match TRACE_COLOURS[i % TRACE_COLOURS.len()] {
+        0x000000 if theme == tcs_ui::settings::Theme::Dark => 0xFFFFFF,
+        rgb => rgb,
+    }
+}
+
 /// One of [`TRACE_COLOURS`] as Slint takes it.
 fn colour(rgb: u32) -> Color {
     Color::from_rgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
@@ -1660,6 +1684,21 @@ fn colour(rgb: u32) -> Color {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// The black trace is white on a dark window, and every trace keeps its
+    /// colour in the other themes.
+    #[test]
+    fn the_black_trace_is_white_on_a_dark_window() {
+        use tcs_ui::settings::Theme;
+        assert_eq!(trace_colour(4, Theme::Dark), 0xFFFFFF);
+        assert_eq!(trace_colour(9, Theme::Dark), 0xFFFFFF);
+        assert_eq!(trace_colour(0, Theme::Dark), 0x0072B2);
+        for theme in [Theme::Light, Theme::HighContrast] {
+            for (i, &rgb) in TRACE_COLOURS.iter().enumerate() {
+                assert_eq!(trace_colour(i, theme), rgb);
+            }
+        }
+    }
     use std::path::Path;
 
     /// An example's configuration, as shipped.

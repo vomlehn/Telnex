@@ -18,11 +18,14 @@
 
 import { Fonts } from "fonts.slint";
 import { TitledBox } from "titled.slint";
+import { Colors } from "colors.slint";
 
 export component BeaconPanel inherits TitledBox {
     // The indicator's colour, which says how stale the last beacon is. Grey
     // before any has arrived and never after: once one has, the dark half of
-    // a blink is white. See `tcs_ui::indicator`.
+    // a blink is white. See `tcs_ui::indicator`. The light is a safety
+    // indicator, and keeps its colours in every theme; only the panel round
+    // it follows the window's.
     in property <color> indicator-color: #c0c0c0;
     // When the last beacon arrived, as a time of day, and the placeholder
     // until one has.
@@ -91,7 +94,7 @@ export component BeaconPanel inherits TitledBox {
                     height: self.width;
                     border-radius: self.width / 2;
                     background: indicator-color;
-                    border-color: #808080;
+                    border-color: Colors.edge;
                     border-width: 1px;
                 }
                 if root.stage != "": Text {
@@ -106,7 +109,7 @@ export component BeaconPanel inherits TitledBox {
                 if root.shows-restart: Rectangle {
                     min-width: widest-restart.preferred-width + 12px;
                     horizontal-stretch: 0;
-                    border-color: #808080;
+                    border-color: Colors.edge;
                     border-width: 1px;
                     border-radius: 2px;
                     HorizontalLayout {

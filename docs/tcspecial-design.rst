@@ -9918,6 +9918,29 @@ Requirement
     (``Colors.concern``), each darkened for words on white and never the only
     sign.
 
+.. _themes:
+
+Requirement
+    Every TCS window a person works in -- tcs-moc's, tcs-sim's, tcs-cfge's,
+    tcs-verify's start-up window and the examples' -- is drawn in the theme
+    the person chooses, ``light`` (the default), ``dark`` or
+    ``high_contrast``, in which every kind of text stands at least 7 to 1
+    from the window, WCAG 2.2's AAA. The theme is the person's, not the
+    configuration's, so that two people reading one configuration may each
+    read it in their own: it is read from ``settings.yaml`` in the ``tcs``
+    directory of the person's configuration directory (``$XDG_CONFIG_HOME``,
+    or ``~/.config``), one file for every program, as each starts. The file
+    is read as pickily as a configuration: a key that is not a setting, or a
+    value that is not one of its values, stops the program before a window
+    opens, naming the file and the line; a file that is missing or says
+    nothing is the defaults. Every colour of every theme is stated once, in
+    tcs-ui's ``colors.slint``, and the reader once, in tcs-ui's
+    ``settings``. The beacon's light, an error's and a concern's fills, and
+    the colours that tell a plot's lines and the kinds of node apart are the
+    same in every theme. tcspecial's visual window is drawn light: tcspecial
+    is operational code, and reads nothing of a person's own. See
+    `Accessibility <accessibility.html>`__, "Themes".
+
 tcsmoc
 ----------
 The TCSpecial library has a set of operations for global control and status

@@ -12,11 +12,13 @@ import { Button } from "std-widgets.slint";
 import {
     LanderPicture, LanderScene, Joystick34, Values,
 } from "../../../tcs-sim/ui/lander.slint";
-import { Colors } from "../../../tcs-ui/ui/colors.slint";
+import { Colors, ThemeFollower } from "../../../tcs-ui/ui/colors.slint";
 import { Fonts } from "../../../tcs-ui/ui/fonts.slint";
 import { PoweredBy } from "../../../tcs-ui/ui/powered.slint";
 
 export { LanderScene }
+// Exported so that the program can set the window's theme.
+export { Colors, Theme } from "../../../tcs-ui/ui/colors.slint";
 
 // What one node's panel says: its name, and when its value last came down
 // and what it was, or for a device the station commands, when it was last
@@ -41,9 +43,9 @@ export struct NodeBox {
 component NodePanel inherits Rectangle {
     in property <string> name;
     in property <string> line;
-    background: #f0f0f0;
+    background: Colors.step-2;
     border-width: 1px;
-    border-color: #808080;
+    border-color: Colors.edge;
     VerticalLayout {
         padding: 4px;
         spacing: 1px;
@@ -82,6 +84,9 @@ export component StationWindow inherits Window {
     default-font-size: Fonts.window;
     title: "TCS Lander Station";
     background: Colors.window;
+    // Slint's own widgets drawn in the window's theme. The landscape is a
+    // picture of the lander's world, and stays as it is in every theme.
+    ThemeFollower { }
     // The display's height over its width, which the landscape keeps.
     property <float> ratio: LanderScene.world-height / LanderScene.world-width;
 
@@ -120,12 +125,14 @@ export component StationWindow inherits Window {
             Rectangle {
                 height: 14px;
                 border-width: 1px;
-                border-color: #374151;
+                border-color: Colors.step-8;
                 Rectangle {
                     x: 0;
                     width: parent.width
                         * Math.max(0, Math.min(1, LanderScene.fuel));
                     height: parent.height;
+                    // Okabe-Ito's bluish green, a gauge's fill rather
+                    // than the window's: the same in every theme.
                     background: #009E73;
                 }
             }
@@ -218,7 +225,7 @@ export component StationWindow inherits Window {
         // inside at its top left, its panels three across.
         for b in Said.boxes: Rectangle {
             border-width: 1px;
-            border-color: #808080;
+            border-color: Colors.edge;
             VerticalLayout {
                 padding: 4px;
                 spacing: 2px;

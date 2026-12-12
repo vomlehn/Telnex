@@ -1704,7 +1704,9 @@ Colours
 -------
 
 tcs-sim's colours are tcs-ui's, which every TCS window shares
-(``tcs-ui/ui/colors.slint``).
+(``tcs-ui/ui/colors.slint``), in the theme the person chooses, light, dark
+or high contrast: see the requirement in `the tcspecial design
+<tcspecial-design.html#themes>`__.
 
 Requirement
     Red is kept for what is safety-critical, as IEC 60073 and EN 60204-1 keep

@@ -5,7 +5,9 @@ import {
 import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
 import { SimFonts } from "sim-fonts.slint";
-import { Colors } from "../../tcs-ui/ui/colors.slint";
+import { Colors, ThemeFollower } from "../../tcs-ui/ui/colors.slint";
+// Exported so that the program can set the window's theme.
+export { Colors, Theme } from "../../tcs-ui/ui/colors.slint";
 import { PoweredBy } from "../../tcs-ui/ui/powered.slint";
 // The lander's pane, at the left of the panels when the world has a lander.
 import { LanderPane, LanderScene } from "lander.slint";
@@ -95,8 +97,8 @@ component DevicePanel inherits Rectangle {
 
     callback transfer-clicked();
 
-    background: #f0f0f0;
-    border-color: #808080;
+    background: Colors.step-2;
+    border-color: Colors.edge;
     border-width: 1px;
     // Drawn into a layer of its own and drawn again only when something in
     // it changes: the window is drawn whole every frame while the lander
@@ -117,8 +119,8 @@ component DevicePanel inherits Rectangle {
             close-policy: close-on-click-outside;
 
             Rectangle {
-                background: white;
-                border-color: #808080;
+                background: Colors.window;
+                border-color: Colors.edge;
                 border-width: 1px;
 
                 VerticalLayout {
@@ -199,7 +201,8 @@ component DevicePanel inherits Rectangle {
                 font-size: SimFonts.window;
                 font-weight: device-status == "Running" ? 400 : 700;
                 vertical-alignment: top;
-                color: device-status == "Running" ? black : Colors.error-text;
+                color: device-status == "Running" ? Colors.step-11
+                    : Colors.error-text;
             }
         }
 
@@ -451,6 +454,7 @@ export component MainWindow inherits Window {
     default-font-size: SimFonts.window;
     title: "TCS Sensor/Actuator Simulator";
     background: Colors.window;
+    ThemeFollower { }
 
     // One row of panels and the chrome, which is the least the window is ever
     // opened at -- a tcspecial configuration of one device. How much more it
@@ -615,7 +619,7 @@ export component MainWindow inherits Window {
                     spacing: root.box-spacing;
                     for g in root.groups: Rectangle {
                         border-width: root.boxed ? 1px : 0px;
-                        border-color: #808080;
+                        border-color: Colors.edge;
                         VerticalLayout {
                             padding: root.box-inset;
                             spacing: 2px;

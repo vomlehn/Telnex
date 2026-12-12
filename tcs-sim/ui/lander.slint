@@ -83,27 +83,27 @@ export component Joystick34 inherits Rectangle {
         y: root.reach - root.thick / 2;
         width: 2 * root.reach;
         height: root.thick;
-        background: #e5e7eb;
+        background: Colors.step-3;
         border-width: 1px;
-        border-color: #6b7280;
+        border-color: Colors.step-6;
     }
     Rectangle {
         x: root.reach - root.thick / 2;
         y: 0;
         width: root.thick;
         height: root.reach + root.thick / 2;
-        background: #e5e7eb;
+        background: Colors.step-3;
         border-width: 1px;
-        border-color: #6b7280;
+        border-color: Colors.step-6;
     }
     Rectangle {
         x: root.arm;
         y: root.arm;
         width: root.square;
         height: root.square;
-        background: root.beckon && root.beckon-lit ? #E69F00 : #f3f4f6;
+        background: root.beckon && root.beckon-lit ? #E69F00 : Colors.step-2;
         border-width: 1px;
-        border-color: #374151;
+        border-color: Colors.step-8;
     }
     // Beckoning: a ring round the square, lit as the square is, so that so
     // small a square is seen to flash; and the note, and its arrow pointing
@@ -125,7 +125,7 @@ export component Joystick34 inherits Rectangle {
         y: root.arm - 62px;
         // Two lines, so that it stays within the pane.
         text: "Click or tap, and drag,\nto control";
-        color: #111827;
+        color: Colors.step-10;
     }
     if root.beckon: Path {
         // From the note's left, half way down its two lines, to just above
@@ -160,7 +160,7 @@ export component Joystick34 inherits Rectangle {
             + " M " + self.h1x + " " + self.h1y
             + " L " + self.tip-x + " " + self.tip-y
             + " L " + self.h2x + " " + self.h2y;
-        stroke: #374151;
+        stroke: Colors.step-8;
         stroke-width: 1.5px;
     }
     // The hatchmarks, outside each rectangle along both its long sides: a
@@ -175,14 +175,14 @@ export component Joystick34 inherits Rectangle {
             y: root.reach - root.thick / 2 - parent.long;
             width: 1px;
             height: parent.long;
-            background: #374151;
+            background: Colors.step-8;
         }
         Rectangle {
             x: root.reach - parent.along;
             y: root.reach + root.thick / 2;
             width: 1px;
             height: parent.long;
-            background: #374151;
+            background: Colors.step-8;
         }
         // Right, above and below.
         Rectangle {
@@ -190,14 +190,14 @@ export component Joystick34 inherits Rectangle {
             y: root.reach - root.thick / 2 - parent.long;
             width: 1px;
             height: parent.long;
-            background: #374151;
+            background: Colors.step-8;
         }
         Rectangle {
             x: root.reach + parent.along - 1px;
             y: root.reach + root.thick / 2;
             width: 1px;
             height: parent.long;
-            background: #374151;
+            background: Colors.step-8;
         }
         // Up, left and right.
         Rectangle {
@@ -205,14 +205,14 @@ export component Joystick34 inherits Rectangle {
             y: root.reach - parent.along;
             width: parent.long;
             height: 1px;
-            background: #374151;
+            background: Colors.step-8;
         }
         Rectangle {
             x: root.reach + root.thick / 2;
             y: root.reach - parent.along;
             width: parent.long;
             height: 1px;
-            background: #374151;
+            background: Colors.step-8;
         }
     }
     // At rest, a plus across the dead zone, the square.
@@ -221,14 +221,14 @@ export component Joystick34 inherits Rectangle {
         y: root.reach - 0.5px;
         width: root.square;
         height: 1px;
-        background: #0072B2;
+        background: Colors.accent;
     }
     if !root.showing: Rectangle {
         x: root.reach - 0.5px;
         y: root.arm;
         width: 1px;
         height: root.square;
-        background: #0072B2;
+        background: Colors.accent;
     }
     // Held, a line across the level rectangles at the pointer's place from
     // side to side, and one across the upright rectangle at its height.
@@ -237,14 +237,14 @@ export component Joystick34 inherits Rectangle {
         y: root.reach - root.thick / 2;
         width: 2px;
         height: root.thick;
-        background: #0072B2;
+        background: Colors.accent;
     }
     if root.showing: Rectangle {
         x: root.reach - root.thick / 2;
         y: root.reach + root.dot-y - 1px;
         width: root.thick;
         height: 2px;
-        background: #0072B2;
+        background: Colors.accent;
     }
     TouchArea {
         pointer-event(e) => {
@@ -278,8 +278,8 @@ export component Values inherits HorizontalLayout {
     in property <string> second;
     // The values' colour, each said in words as well: see Touchdown in
     // lander_view.rs.
-    in property <color> first-colour: #000000;
-    in property <color> second-colour: #000000;
+    in property <color> first-colour: Colors.step-11;
+    in property <color> second-colour: Colors.step-11;
     // Whether the values are set in bold, as a warning is.
     in property <bool> bold;
     spacing: 6px;
@@ -377,9 +377,9 @@ export global LanderScene {
     in-out property <string> thrust-y: "-";
     // How each axis's speed stands against its touchdown limit, in words
     // -- "ok", "close", "too fast" -- and in the colour that goes with
-    // them, which the velocity is shown in too: bluish green when ok, a
-    // concern's yellow when close and an error's orange when too fast,
-    // darkened to be read on white. Not red: red is kept for what is
+    // them, which the velocity is shown in too: green when ok, a concern's
+    // yellow when close and an error's orange when too fast, each darkened
+    // to be read on the window. Not red: red is kept for what is
     // safety-critical, and a simulated lander is not.
     in-out property <string> touchdown-x: "ok";
     in-out property <string> touchdown-y: "ok";
@@ -393,7 +393,7 @@ export global LanderScene {
         if said == "close" {
             return Colors.concern-text;
         }
-        return #009E73;
+        return Colors.ok-text;
     }
     // Where the joystick's dot is: set by Rust.
     in-out property <length> dot-x;
@@ -443,9 +443,12 @@ export global LanderScene {
 // screen reader: the lines and shapes are, as Slint hides every one, and
 // the two pictures are marked so.
 export component LanderPicture inherits Rectangle {
+    // The sky, and all drawn in it, as it is whatever the window's theme:
+    // a picture of a place, which a dark window does not change. Its frame
+    // follows the window.
     background: #000000;
     border-width: 1px;
-    border-color: #6b7280;
+    border-color: Colors.step-6;
     Image {
         width: 100%;
         height: 100%;
@@ -754,7 +757,7 @@ export component LanderPane inherits Rectangle {
             Rectangle {
                 height: 14px;
                 border-width: 1px;
-                border-color: #374151;
+                border-color: Colors.step-8;
                 Rectangle {
                     x: 0;
                     width: parent.width

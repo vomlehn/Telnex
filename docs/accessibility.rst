@@ -24,7 +24,8 @@ screen, as most people do. In particular:
    ISO 3864 on safety signs, so that red is never seen for less.
 4. **Text can be read.** Words in a colour are darkened until they have
    at least the contrast WCAG 2.2 asks of text on the window's white
-   (4.5 to 1), and text can be made larger (see `Text size`_).
+   (4.5 to 1), text can be made larger (see `Text size`_), and the windows
+   can be drawn dark, or in high contrast (see `Themes`_).
 5. **tcs-sim's controls can be worked without a mouse and heard by a
    screen reader.** See `The keyboard`_ and `Screen readers`_.
 
@@ -249,12 +250,68 @@ make every program's text larger. To make only the TCS windows larger:
    lines round them have all grown in step. If the window is then larger
    than the screen, choose a smaller factor.
 
-Not yet done
-============
+Themes
+======
 
-* A dark or high-contrast theme. The colours are stated once, in
-  ``tcs-ui/ui/colors.slint``; which theme a window uses is to be chosen in
-  a file of each person's own, ``~/.config/tcs/settings.yaml``.
+WCAG 2.2: 1.4.3 (contrast), 1.4.6 (enhanced contrast), 1.4.11 (non-text
+contrast).
+
+The windows can be drawn in three themes:
+
+.. list-table:: Table 5. The themes.
+   :header-rows: 1
+   :widths: 20 80
+
+   * - Theme
+     - What it is
+   * - ``light``
+     - Dark words on white: the default.
+   * - ``dark``
+     - Light words on a near-black, for a dark room.
+   * - ``high_contrast``
+     - Black words on white, every kind of text at least 7 to 1 from the
+       window, as WCAG's AAA level asks, and every edge black.
+
+Which one is a person's own choice, not the configuration's: two people
+reading one configuration may each read it in their own theme. It is chosen
+in one file for every TCS window:
+
+1. Make the directory, if it is not there::
+
+      mkdir -p ~/.config/tcs
+
+   Where ``XDG_CONFIG_HOME`` is set to a full path, the directory is
+   ``$XDG_CONFIG_HOME/tcs`` instead, as the XDG Base Directory
+   Specification says.
+2. Put the theme in ``settings.yaml`` there, on a line of its own::
+
+      theme: dark
+
+3. Start the program again: tcs-moc, tcs-sim or tcs-cfge. The theme is read
+   as each starts, and tcs-moc's tcs-sim reads the same file.
+4. Check: the window opens in the theme. Slint's own buttons and fields
+   follow it too.
+
+The file is read as carefully as a configuration is. A word that is not a
+setting, or a theme that is not one of the three -- ``theme: drak`` -- stops
+the program before a window opens, with a message naming the file and the
+line; take the line out, or put it right. A file that is not there, or that
+says nothing, is the light theme.
+
+What a theme does not change:
+
+* The beacon's light, whose colours say how the vehicle is, and are the
+  same in every theme, red among them.
+* An error's orange fill and a concern's yellow fill; their words are
+  darkened or lightened to be read on the window.
+* The colours of a plot's lines and of the kinds of node, which tell the
+  lines apart.
+* tcspecial's visual window, which is light: tcspecial is flight software,
+  and reads nothing of a person's own.
+
+The colours of every theme are stated once, in ``tcs-ui/ui/colors.slint``,
+as one scale of steps from the window to the strongest words, which a dark
+theme turns over, as Radix Colors' and Material Design's tonal scales do.
 
 Problems with any of this are bugs: open an issue at
 https://github.com/vomlehn/tcspecial/issues and say what you use -- the

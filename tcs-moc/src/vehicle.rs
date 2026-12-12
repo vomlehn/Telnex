@@ -69,10 +69,11 @@ use crate::oc_link::{Arrival, Arrivals};
 use crate::plot::{self, Plot, Plotted};
 use crate::{
     ask_for_the_edge, child_program, grid_shape, handle_close, handle_quit,
-    installed_directory, present, show_arrivals, stop, window_size, DHInfo,
-    Edge, MainWindow, MenuAction, PingWindow, PlotWindow, ProcessManager,
-    Sizes, CHILDREN, CONNECTED_STATUS, DISCONNECTED_STATUS, ERROR_STATUS,
-    NO_TRANSFER_TIME, PANEL_REFRESH_INTERVAL,
+    installed_directory, present, show_arrivals, stop, window_size, Colors,
+    DHInfo, Edge, MainWindow, MenuAction, PingWindow, PlotWindow,
+    ProcessManager, Sizes, Theme, CHILDREN, CONNECTED_STATUS,
+    DISCONNECTED_STATUS, ERROR_STATUS, NO_TRANSFER_TIME,
+    PANEL_REFRESH_INTERVAL,
 };
 
 /// What the window says of ARM Restart and Initiate restart pressed where
@@ -3612,6 +3613,8 @@ fn show_vehicle(vehicle: Vehicle, closed: tcs_ui::windows::Closed) {
     let sim_path = sim_path.as_deref();
 
     let ui = MainWindow::new().unwrap();
+    // In the person's theme; the tests' windows are left in the light one.
+    tcs_ui::themed!(ui);
     crate::remember_main_window(&ui);
     crate::remember_to_close(&ui);
     let _ = Sizes::settle(&ui);
@@ -3738,6 +3741,7 @@ fn show_vehicle(vehicle: Vehicle, closed: tcs_ui::windows::Closed) {
     // window of its own, opened by Ping node, that pings it and times the
     // answer. See `tcsmoc::ping`.
     let ping_window = PingWindow::new().unwrap();
+    tcs_ui::themed!(ping_window);
     crate::remember_to_close(&ping_window);
     let pings = match ping_node(&ui, &ping_window, &graph, &matched) {
         Ok(pings) => pings,
@@ -3755,6 +3759,7 @@ fn show_vehicle(vehicle: Vehicle, closed: tcs_ui::windows::Closed) {
     // by Plot, and redrawn by a timer of its own, kept for as long as the
     // window runs. See plot.rs.
     let plot_window = PlotWindow::new().unwrap();
+    tcs_ui::themed!(plot_window);
     crate::remember_to_close(&plot_window);
     let plot = Plot::of(&graph, |name| links.iter().any(|l| l.source == name))
         .map(|plot| plot.with_ambient(ambient_of(sim_path, mode)))

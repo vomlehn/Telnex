@@ -7,6 +7,16 @@
 //!
 //! Every colour is a hex string, `#rrggbb`. Each program turns one into its
 //! own toolkit's colour with [`rgb`].
+//!
+//! The same in every theme a person may choose for the windows (tcs-ui's
+//! settings): these are the drawing's own colours, which say what a node or
+//! a line is, not the window's. A body carries its marks in [`MARK`]
+//! whatever is under it; the lines stand at least three to one from the
+//! dark theme's window as from the light one's; and the panes' tints are
+//! bands that the words on them follow. What is the window's -- the sheet,
+//! its grid, a selection's ring -- is taken from tcs-ui's `Colors` in
+//! `diagram.slint`, and so follows the theme without this crate knowing of
+//! it.
 
 use crate::pane::{pane_of, Pane};
 use crate::style::{self, NodeType};

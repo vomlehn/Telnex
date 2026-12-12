@@ -3,7 +3,10 @@ import {
 } from "std-widgets.slint";
 import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
-import { Colors } from "../../tcs-ui/ui/colors.slint";
+import { Colors, ThemeFollower } from "../../tcs-ui/ui/colors.slint";
+// Exported so that the program can set each window's theme: see `session!`
+// in main.rs.
+export { Colors, Theme } from "../../tcs-ui/ui/colors.slint";
 // How a configuration is drawn, shared with tcspecial's visual window: the
 // node shapes, the link lines, the ground they are drawn on, and the globals
 // and structs they take. See tcs-diagram. Exported again from here so that
@@ -175,7 +178,7 @@ component SelectionPane inherits Rectangle {
     // this list are coloured against: a reader picking a shape out of a list
     // on a blush ground and putting it on a blush pane has been told where it
     // goes twice, by the colour of the shape and by the colour under it.
-    in property <color> ground: #f2f2f0;
+    in property <color> ground: Colors.step-2;
     // Whether anything here may be placed, and if not, why: the physical list
     // places into the simulator file, and a session given none has nowhere
     // to put a component. Greyed and said, rather than hidden: a list that
@@ -193,7 +196,7 @@ component SelectionPane inherits Rectangle {
 
     background: root.ground;
     border-width: 1px;
-    border-color: #d8d8d4;
+    border-color: Colors.step-4;
 
     ScrollView {
         VerticalLayout {
@@ -203,12 +206,17 @@ component SelectionPane inherits Rectangle {
                 text: root.heading;
                 font-size: Type.body;
                 font-weight: Type.bold;
+                // Black, not the window's words, which a dark theme makes
+                // light: it is on the pane's own tint, which stays light.
+                color: #000000;
                 height: 18px;
             }
             if !root.enabled && root.note != "": Text {
                 text: root.note;
                 font-size: Type.small;
                 font-italic: true;
+                // Literal, as the heading below is: these words are on the
+                // pane's own tint, which does not follow the theme.
                 color: #6b7280;
                 wrap: word-wrap;
             }
@@ -336,7 +344,7 @@ component FieldName inherits Rectangle {
         text: root.text;
         font-size: Type.small;
         font-italic: root.italic;
-        color: #6b7280;
+        color: Colors.step-6;
         vertical-alignment: center;
         overflow: elide;
     }
@@ -359,9 +367,9 @@ component FieldName inherits Rectangle {
         Rectangle {
             width: parent.width;
             height: parent.height;
-            background: #fffff0;
+            background: Colors.tip;
             border-width: 1px;
-            border-color: #6b7280;
+            border-color: Colors.step-6;
             border-radius: 3px;
             about-text := Text {
                 x: Space.step;
@@ -370,7 +378,7 @@ component FieldName inherits Rectangle {
                 text: root.about;
                 wrap: word-wrap;
                 font-size: Type.small;
-                color: #1f2937;
+                color: Colors.step-9;
             }
         }
     }
@@ -570,7 +578,8 @@ component ListDivider inherits Rectangle {
         x: 0;
         width: 100%;
         height: grip.has-hover || grip.pressed ? 2px : 1px;
-        background: grip.has-hover || grip.pressed ? #6b7280 : #cbcdd1;
+        background: grip.has-hover || grip.pressed
+            ? Colors.step-6 : Colors.step-4;
 
         // The handle: a grooved pill in the middle of the line, so that a line
         // which can be dragged does not look like one which cannot.
@@ -581,15 +590,16 @@ component ListDivider inherits Rectangle {
             height: 13px;
             border-radius: 6px;
             border-width: 1px;
-            border-color: grip.has-hover || grip.pressed ? #6b7280 : #b4b7bd;
-            background: grip.pressed ? #e8e9eb : white;
+            border-color: grip.has-hover || grip.pressed
+                ? Colors.step-6 : Colors.step-5;
+            background: grip.pressed ? Colors.step-3 : Colors.window;
 
             for groove in 3: Rectangle {
                 x: 14px + groove * 6px;
                 y: 4px;
                 width: 1px;
                 height: 5px;
-                background: #9ca3af;
+                background: Colors.step-5;
             }
         }
     }
@@ -633,7 +643,8 @@ component PaneDivider inherits Rectangle {
         y: 0;
         width: grip.has-hover || grip.pressed ? 2px : 1px;
         height: 100%;
-        background: grip.has-hover || grip.pressed ? #6b7280 : #cbcdd1;
+        background: grip.has-hover || grip.pressed
+            ? Colors.step-6 : Colors.step-4;
 
         // The handle: a grooved pill halfway down the line. A line that can be
         // dragged and one that cannot look identical without it, and a control
@@ -646,15 +657,16 @@ component PaneDivider inherits Rectangle {
             height: 40px;
             border-radius: 6px;
             border-width: 1px;
-            border-color: grip.has-hover || grip.pressed ? #6b7280 : #b4b7bd;
-            background: grip.pressed ? #e8e9eb : white;
+            border-color: grip.has-hover || grip.pressed
+                ? Colors.step-6 : Colors.step-5;
+            background: grip.pressed ? Colors.step-3 : Colors.window;
 
             for groove in 3: Rectangle {
                 x: 4px;
                 y: 14px + groove * 6px;
                 width: 5px;
                 height: 1px;
-                background: #9ca3af;
+                background: Colors.step-5;
             }
         }
     }
@@ -713,7 +725,7 @@ component Surface inherits Rectangle {
     // simulator file's and one world, so each page shows the same one and
     // joins its own devices to it. See tcs_diagram::pane.
     in property <length> physical-width: 0px;
-    in property <color> physical-ground: white;
+    in property <color> physical-ground: Colors.window;
     in property <[NodeView]> physical-nodes: [];
     in property <[LinkView]> physical-links: [];
     in property <int> physical-list-percent: 20;
@@ -732,9 +744,9 @@ component Surface inherits Rectangle {
     // two. From Rust -- see tcs_diagram::style::Ground -- for the reason the
     // tints come from there: what a colour means is a rule with tests on it,
     // and this file paints.
-    in property <color> gateway-ground: white;
-    in property <color> vehicle-ground: white;
-    in property <color> device-ground: white;
+    in property <color> gateway-ground: Colors.window;
+    in property <color> vehicle-ground: Colors.window;
+    in property <color> device-ground: Colors.window;
 
     // How deep undo currently goes, shown rather than guessed at: a person
     // about to abandon an afternoon's work deserves to know how much of it is
@@ -1293,8 +1305,8 @@ component Surface inherits Rectangle {
                     : unsaved ? "not saved"
                     : "saved";
                 color: trouble != "" ? Colors.error-text
-                    : unsaved && said == "" ? #333333
-                    : #2d6a4f;
+                    : unsaved && said == "" ? Colors.step-8
+                    : Colors.ok-text;
                 font-size: Type.body;
                 font-weight: trouble == "" ? 400 : 700;
                 vertical-alignment: center;
@@ -1495,9 +1507,9 @@ component Surface inherits Rectangle {
                         width: root.sheet-width;
                         height: root.working-height;
                         transform-scale: root.zoom;
-                        background: white;
+                        background: Colors.window;
                         border-width: 1px;
-                        border-color: #d8d8d4;
+                        border-color: Colors.step-4;
 
                         // What a line offers on a right click: being taken
                         // out. Shown by the TouchArea below at the point
@@ -1635,7 +1647,7 @@ component Surface inherits Rectangle {
                             "Click a node type on the left, or drag one here.";
                         font-size: Type.body;
                         font-italic: true;
-                        color: #9ca3af;
+                        color: Colors.step-5;
                     }
 
                     // Links under nodes, so a line never crosses a label.
@@ -1660,7 +1672,7 @@ component Surface inherits Rectangle {
                         viewbox-width: self.width / 1px;
                         viewbox-height: self.height / 1px;
                         commands: root.drawing-route;
-                        stroke: #6b7280;
+                        stroke: Colors.step-6;
                         stroke-width: 1.25px;
                         fill: transparent;
                     }
@@ -1742,16 +1754,16 @@ component Surface inherits Rectangle {
                                 : root.left + root.working-width;
                             width: root.edge-width;
                             height: root.working-height;
-                            background: #f3f4f6;
+                            background: Colors.step-2;
                             border-width: 1px;
-                            border-color: #d1d5db;
+                            border-color: Colors.step-4;
                             Text {
                                 x: (parent.width - self.width) / 2;
                                 y: 140px;
                                 text: "outside";
                                 font-size: Type.small;
                                 font-italic: true;
-                                color: #4b5563;
+                                color: Colors.step-7;
                             }
                         }
                         for edge in root.edge-terminals: Terminal {
@@ -1760,8 +1772,8 @@ component Surface inherits Rectangle {
                             rightward: edge.rightward;
                             sink: edge.terminal == "world-in"
                                 || edge.terminal == "moc-in";
-                            ink: #4b5563;
-                            mark: #374151;
+                            ink: Colors.step-7;
+                            mark: Colors.step-8;
                             grabbed => { root.edge-started(edge.terminal); }
                             dragged(x, y) => {
                                 root.link-moved(edge.x + x, edge.y + y);
@@ -1780,9 +1792,9 @@ component Surface inherits Rectangle {
                             y: min(ground.mouse-y, root.band-y);
                             width: abs(ground.mouse-x - root.band-x);
                             height: abs(ground.mouse-y - root.band-y);
-                            background: #0072B222;
+                            background: Colors.accent.with-alpha(0.133);
                             border-width: 1px;
-                            border-color: #0072B2;
+                            border-color: Colors.accent;
                         }
 
                         // While a line is in hand, every click on the sheet
@@ -1855,7 +1867,7 @@ component Surface inherits Rectangle {
                             height: asked.preferred-height;
                             background: Colors.window;
                             border-width: 1px;
-                            border-color: #6b7280;
+                            border-color: Colors.step-6;
                             border-radius: 4px;
                             drop-shadow-blur: 8px;
                             drop-shadow-color: #00000044;
@@ -1949,9 +1961,9 @@ component Surface inherits Rectangle {
                     y: self.at-y + self.height > parent.height
                         ? max(0px, self.at-y - 2 * Space.room - self.height)
                         : self.at-y;
-                    background: #fffff0;
+                    background: Colors.tip;
                     border-width: 1px;
-                    border-color: #6b7280;
+                    border-color: Colors.step-6;
                     border-radius: 3px;
                     tip-text := Text {
                         x: Space.step;
@@ -1960,7 +1972,7 @@ component Surface inherits Rectangle {
                         text: root.tip;
                         wrap: word-wrap;
                         font-size: Type.small;
-                        color: #1f2937;
+                        color: Colors.step-9;
                     }
                 }
 
@@ -2025,7 +2037,7 @@ component Surface inherits Rectangle {
                     height: told.preferred-height + Space.step;
                     background: Colors.window;
                     border-width: 1px;
-                    border-color: #6b7280;
+                    border-color: Colors.step-6;
                     border-radius: 4px;
                     told := Text {
                         text: root.join-hint;
@@ -2097,7 +2109,7 @@ component AlertPanel inherits Rectangle {
             // message says, nothing has been thrown away.
             text: root.advice;
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
             wrap: word-wrap;
         }
 
@@ -2134,7 +2146,7 @@ component ProblemsPanel inherits Rectangle {
     // and a warning behind the window waiting for it is one nobody finds.
     background: Colors.window;
     border-width: 1px;
-    border-color: #808080;
+    border-color: Colors.edge;
     border-radius: 4px;
     drop-shadow-blur: 16px;
     drop-shadow-color: #00000040;
@@ -2210,7 +2222,7 @@ component SpellingsPanel inherits Rectangle {
     // for the same reason.
     background: Colors.window;
     border-width: 1px;
-    border-color: #808080;
+    border-color: Colors.edge;
     border-radius: 4px;
     drop-shadow-blur: 16px;
     drop-shadow-color: #00000040;
@@ -2301,6 +2313,8 @@ component SpellingsPanel inherits Rectangle {
 
 export component MainWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     // Saying in the title bar when this session changes nothing, and which
     // file it is editing, which is where somebody looks to see what a window
     // is. The path is shortened to the window's width in Rust -- see
@@ -2408,7 +2422,7 @@ export component MainWindow inherits Window {
     // The physical list and the Physical pane: see Surface.
     in property <[PaletteEntry]> physical-palette: [];
     in property <length> physical-width: 0px;
-    in property <color> physical-ground: white;
+    in property <color> physical-ground: Colors.window;
     in property <[NodeView]> physical-nodes: [];
     in property <[LinkView]> physical-links: [];
     in property <int> physical-list-percent: 20;
@@ -2454,9 +2468,9 @@ export component MainWindow inherits Window {
     out property <length> carried-x: surface.group-x;
     out property <length> carried-y: surface.group-y;
     out property <length> narrowest: root.min-width;
-    in property <color> gateway-ground: white;
-    in property <color> vehicle-ground: white;
-    in property <color> device-ground: white;
+    in property <color> gateway-ground: Colors.window;
+    in property <color> vehicle-ground: Colors.window;
+    in property <color> device-ground: Colors.window;
     // Whether every edit is written as it is made: the File menu's
     // Autosave, and the setting of that name.
     in property <bool> autosave: true;
@@ -3047,7 +3061,7 @@ export component MainWindow inherits Window {
         y: 0;
         width: 100%;
         height: 100%;
-        background: #e5e7ebb3;
+        background: Colors.step-3.with-alpha(0.7);
 
         TouchArea { }
     }
@@ -3065,7 +3079,7 @@ export component MainWindow inherits Window {
         height: find-row.preferred-height + 2 * Space.step;
         background: Colors.window;
         border-width: 1px;
-        border-color: #6b7280;
+        border-color: Colors.step-6;
         border-radius: 4px;
         find-row := HorizontalLayout {
             padding: Space.step;
@@ -3136,7 +3150,7 @@ export component MainWindow inherits Window {
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
         border-width: 1px;
-        border-color: #808080;
+        border-color: Colors.edge;
         border-radius: 4px;
         drop-shadow-blur: 16px;
         drop-shadow-color: #00000040;
@@ -3163,6 +3177,8 @@ export component MainWindow inherits Window {
 // gesture and not the first of twelve consequences.
 export component GroupWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     title: "Group -- " + root.group;
     background: Colors.window;
     min-width: 360px;
@@ -3231,14 +3247,14 @@ export component GroupWindow inherits Window {
                                                 : " sensors/actuators")
                     + ": " + root.members-text;
             font-size: Type.small;
-            color: root.members.length == 0 ? Colors.error-text : #6b7280;
+            color: root.members.length == 0 ? Colors.error-text : Colors.step-6;
             wrap: word-wrap;
         }
 
         Text {
             text: "name";
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
         }
         LineEdit {
             text: root.group;
@@ -3254,7 +3270,7 @@ export component GroupWindow inherits Window {
         Text {
             text: "interval";
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
         }
         LineEdit {
             text: root.interval;
@@ -3269,7 +3285,7 @@ export component GroupWindow inherits Window {
                 + "of its own is refused.";
             font-size: Type.small;
             font-italic: true;
-            color: #9ca3af;
+            color: Colors.step-5;
             wrap: word-wrap;
         }
 
@@ -3284,7 +3300,7 @@ export component GroupWindow inherits Window {
                 + "are offered.";
             font-size: Type.small;
             font-italic: true;
-            color: #9ca3af;
+            color: Colors.step-5;
             wrap: word-wrap;
         }
 
@@ -3300,7 +3316,7 @@ export component GroupWindow inherits Window {
                         // and that is worth knowing before it happens.
                         text: f.differs ? f.name + " (they differ)" : f.name;
                         font-size: Type.small;
-                        color: #6b7280;
+                        color: Colors.step-6;
                         font-italic: f.differs;
                     }
                     LineEdit {
@@ -3354,6 +3370,8 @@ export component GroupWindow inherits Window {
 // answered -- so an unanswered one is a fault and not a blank.
 export component ParametersWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     title: "tcspecial parameters";
     background: Colors.window;
     min-width: 380px;
@@ -3393,7 +3411,7 @@ export component ParametersWindow inherits Window {
                 + "these: a graph says nothing about how any of it reaches "
                 + "the ground until it does.";
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
             wrap: word-wrap;
         }
         if root.complaint != "": Text {
@@ -3412,7 +3430,7 @@ export component ParametersWindow inherits Window {
                 + "what it asked for at leisure.";
             font-size: Type.small;
             font-italic: true;
-            color: #9ca3af;
+            color: Colors.step-5;
             wrap: word-wrap;
         }
 
@@ -3461,6 +3479,8 @@ export component ParametersWindow inherits Window {
 // would be the same drawing with numbers on it. See sim.rs.
 export component SimWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     title: root.editing;
     background: Colors.window;
     // As tall as what it holds, every setting in view, as a node's window.
@@ -3531,7 +3551,7 @@ export component SimWindow inherits Window {
         Text {
             text: root.about;
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
             wrap: word-wrap;
         }
 
@@ -3593,7 +3613,7 @@ export component SimWindow inherits Window {
                 : "Choose one above.";
             font-size: Type.small;
             font-italic: true;
-            color: #9ca3af;
+            color: Colors.step-5;
             vertical-stretch: 1;
         }
 
@@ -3642,6 +3662,8 @@ export component SimWindow inherits Window {
 // different ones.
 export component NodeWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     title: root.node == "" ? "a node" : root.node;
     background: Colors.window;
     // As tall as what it holds, every field in view: see the fields below.
@@ -3833,7 +3855,7 @@ export component NodeWindow inherits Window {
         Text {
             text: root.node-type;
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
         }
         // A device's part's datasheet, opened in the desktop's browser. A
         // part with no address known says so in words, rather than offering
@@ -3849,7 +3871,7 @@ export component NodeWindow inherits Window {
                 text: "No datasheet found";
                 font-size: Type.small;
                 font-italic: true;
-                color: #6b7280;
+                color: Colors.step-6;
             }
             Rectangle { }
         }
@@ -3946,7 +3968,7 @@ export component NodeWindow inherits Window {
                 text: "No part TCS knows that this node can be matches.";
                 font-size: Type.small;
                 font-italic: true;
-                color: #6b7280;
+                color: Colors.step-6;
                 wrap: word-wrap;
             }
             // In a scrolling box no taller than a dozen rows, so that a
@@ -4052,7 +4074,7 @@ export component NodeWindow inherits Window {
                     text: f.name;
                     font-size: Type.small;
                     font-weight: Type.bold;
-                    color: #6b7280;
+                    color: Colors.step-6;
                 }
             }
         }
@@ -4103,7 +4125,7 @@ export component NodeWindow inherits Window {
                 text: "two cycles, from where the rising edge crosses "
                     + "halfway; dotted, where it starts";
                 font-size: Type.small;
-                color: #6b7280;
+                color: Colors.step-6;
                 wrap: word-wrap;
             }
             HorizontalLayout {
@@ -4120,7 +4142,7 @@ export component NodeWindow inherits Window {
                         width: parent.width;
                         text: "1";
                         font-size: Type.small;
-                        color: #6b7280;
+                        color: Colors.step-6;
                         horizontal-alignment: right;
                     }
                     Text {
@@ -4128,7 +4150,7 @@ export component NodeWindow inherits Window {
                         width: parent.width;
                         text: "0";
                         font-size: Type.small;
-                        color: #6b7280;
+                        color: Colors.step-6;
                         horizontal-alignment: right;
                     }
                 }
@@ -4139,7 +4161,7 @@ export component NodeWindow inherits Window {
                     width: 400px;
                     height: 80px;
                     border-width: 1px;
-                    border-color: #d1d5db;
+                    border-color: Colors.step-4;
                     Path {
                         width: 100%;
                         height: 100%;
@@ -4148,6 +4170,9 @@ export component NodeWindow inherits Window {
                         viewbox-width: 200;
                         viewbox-height: 40;
                         commands: root.wave;
+                        // Okabe-Ito's blue as the plotted line's own
+                        // colour, not the window's accent: data, which
+                        // reads on the dark window too (3.4 to 1).
                         stroke: #0072B2;
                         stroke-width: 2px;
                     }
@@ -4159,7 +4184,7 @@ export component NodeWindow inherits Window {
                         viewbox-width: 200;
                         viewbox-height: 40;
                         commands: root.wave-start;
-                        fill: #000000;
+                        fill: Colors.step-11;
                     }
                 }
             }
@@ -4182,7 +4207,7 @@ export component NodeWindow inherits Window {
         Text {
             text: "comment";
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
         }
         TextEdit {
             read-only: Session.read-only;
@@ -4211,7 +4236,7 @@ export component NodeWindow inherits Window {
         Text {
             text: "about";
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
         }
         // Words and not a box: nothing is typed here, so Tab passes it by.
         // As tall as three lines, so the window does not change height as
@@ -4274,6 +4299,8 @@ export component NodeWindow inherits Window {
 // the same session.
 export component AlertWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     title: "tcs-cfge";
     background: Colors.window;
     min-width: 360px;
@@ -4314,6 +4341,8 @@ export component AlertWindow inherits Window {
 /// the same thing would be two windows to keep in step.
 export component ConcernsWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     title: "tcs-cfge";
     background: Colors.window;
     min-width: 420px;
@@ -4354,7 +4383,7 @@ export component ConcernsWindow inherits Window {
                     + "Set one aside, or mark a terminal optional, if it is "
                     + "what you meant.";
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
             wrap: word-wrap;
         }
 
@@ -4394,7 +4423,7 @@ export component ConcernsWindow inherits Window {
                         : "Nothing to look at.";
                     font-size: Type.body;
                     font-italic: true;
-                    color: #6b7280;
+                    color: Colors.step-6;
                 }
             }
         }
@@ -4420,6 +4449,8 @@ export component ConcernsWindow inherits Window {
 /// answer to a node that has gone and taken four lines with it.
 export component DeleteWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     title: "Delete a node";
     background: Colors.window;
     min-width: 320px;
@@ -4454,7 +4485,7 @@ export component DeleteWindow inherits Window {
         Copyable {
             text: "Undo takes it all back, with the attributes and the lines.";
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
             wrap: word-wrap;
         }
 
@@ -4484,6 +4515,8 @@ export component DeleteWindow inherits Window {
 // is answered.
 export component ReplaceWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     title: "Replace files";
     background: Colors.window;
     min-width: 360px;
@@ -4515,7 +4548,7 @@ export component ReplaceWindow inherits Window {
             text: "Each would hold this configuration's file of that name "
                 + "instead.";
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
             wrap: word-wrap;
         }
 
@@ -4542,6 +4575,8 @@ export component ReplaceWindow inherits Window {
 
 export component LeaveWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in.
+    ThemeFollower { }
     // What the offer is the way into: "leave", out of the editor, or
     // "close", of the configuration, for Close and for Open, which closes
     // this one to open another. The buttons say which.
@@ -4581,7 +4616,7 @@ export component LeaveWindow inherits Window {
             text: "Saving writes the configuration and, where this session "
                 + "was given one, the simulator's file beside it.";
             font-size: Type.small;
-            color: #6b7280;
+            color: Colors.step-6;
             wrap: word-wrap;
         }
 

@@ -4,12 +4,95 @@
 // reads -- tcs-moc's, tcs-sim's, tcs-cfge's, tcs-verify's startup window and
 // the beacon example's -- so that the programs look like one set. The Python
 // windows read the same white from tcs-ui/python/tcs_ui/theme.py.
+//
+// Each colour is given for each theme a person may choose in
+// ~/.config/tcs/settings.yaml (tcs-ui's settings.rs reads it): light, the
+// default; dark; and high contrast, in which every step of text stands at
+// least 7 to 1 from the window, WCAG's AAA. The program sets Colors.theme on
+// each window it opens, and every colour below follows it.
+
+import { Palette } from "std-widgets.slint";
+
+// A theme a person may choose.
+export enum Theme {
+    // Dark words on white: the default.
+    light,
+    // Light words on a near-black.
+    dark,
+    // Black words on white, every step of text at least 7 to 1 from the
+    // window, and every edge black.
+    high-contrast,
+}
 
 export global Colors {
+    // The theme every colour below is given in: set by the program, from
+    // the person's settings, as each window is opened.
+    in property <Theme> theme: Theme.light;
+    // Whether the theme is dark, for what is drawn differently on a dark
+    // window rather than only in other colours, such as Slint's own
+    // widgets (ThemeFollower).
+    out property <bool> dark: theme == Theme.dark;
+
     // A window's background: white. Not grey, which the beacon indicator
     // keeps for nothing heard yet, and not a near-white, so that every
     // window, Slint or Tk, is the same colour.
-    out property <color> window: #ffffff;
+    out property <color> window: step-0;
+
+    // The steps between the window and the strongest words, one scale that
+    // every grey is taken from, as Radix Colors' and Material's tonal
+    // scales are: step-0 is the window and step-11 stands furthest from it.
+    // A dark theme turns the scale over, so that a step stands as far from
+    // the window in every theme, and what was drawn on step 3 of a light
+    // window is drawn on step 3 of a dark one. The light steps are Tailwind's
+    // greys, which the windows were drawn in before there were themes.
+    //
+    // A panel set off from the window, a little.
+    out property <color> step-1:
+        dark ? #182130 : theme == Theme.high-contrast ? #ffffff : #f9fafb;
+    // A panel, a field's face.
+    out property <color> step-2:
+        dark ? #1f2937 : theme == Theme.high-contrast ? #f2f2f2 : #f3f4f6;
+    // A strip or a band behind something, a selection's fill.
+    out property <color> step-3:
+        dark ? #2b3544 : theme == Theme.high-contrast ? #e6e6e6 : #e5e7eb;
+    // A faint rule, a disabled field's face: in high contrast, a grey that
+    // black words still stand 11 to 1 from.
+    out property <color> step-4:
+        dark ? #374151 : theme == Theme.high-contrast ? #bfbfbf : #d1d5db;
+    // Words that need not be read, a faint edge: in high contrast, words
+    // still, at 7 to 1.
+    out property <color> step-5:
+        dark ? #6b7280 : theme == Theme.high-contrast ? #595959 : #9ca3af;
+    // An edge, such as a box's or a field's.
+    out property <color> edge:
+        dark ? #8b93a1 : theme == Theme.high-contrast ? #000000 : #808080;
+    // Words said aside: a hint, a unit, a label.
+    out property <color> step-6:
+        dark ? #9ca3af : theme == Theme.high-contrast ? #3d3d3d : #6b7280;
+    // Words, a little quieter than the main ones.
+    out property <color> step-7:
+        dark ? #b8bec8 : theme == Theme.high-contrast ? #262626 : #4b5563;
+    // Words, and a strong edge.
+    out property <color> step-8:
+        dark ? #d1d5db : theme == Theme.high-contrast ? #000000 : #374151;
+    // Strong words.
+    out property <color> step-9:
+        dark ? #e5e7eb : theme == Theme.high-contrast ? #000000 : #1f2937;
+    // A heading's words.
+    out property <color> step-10:
+        dark ? #f3f4f6 : theme == Theme.high-contrast ? #000000 : #111827;
+    // The furthest from the window: black on a light window.
+    out property <color> step-11:
+        dark ? #ffffff : #000000;
+    // The window itself, as step-0 of the scale.
+    out property <color> step-0:
+        dark ? #111827 : #ffffff;
+
+    // Something chosen or to be noticed, in Okabe-Ito's blue: lighter on a
+    // dark window, Okabe-Ito's sky blue, and darker in high contrast, so
+    // that it stands 7 to 1 from the window as words.
+    out property <color> accent:
+        dark ? #56b4e9 : theme == Theme.high-contrast ? #00507d : #0072b2;
 
     // What is wrong and what might be, from the Okabe-Ito palette, which a
     // colour-blind reader can tell apart. Red is not among them: red is kept
@@ -20,15 +103,57 @@ export global Colors {
     // these colours has an outline of its own as well.
     //
     // An error: something that must be put right, such as a node whose
-    // configuration is refused. Orange, filling a shape.
+    // configuration is refused. Orange, filling a shape, in every theme.
     out property <color> error: #E69F00;
     // An error's words, in the same orange darkened until it can be read on
-    // the window's white (5.4 to 1, as the red it replaced was).
-    out property <color> error-text: #a65300;
+    // the window's white (5.4 to 1, as the red it replaced was); on a dark
+    // window the orange itself, and darker still in high contrast (7.7 to
+    // 1).
+    out property <color> error-text:
+        dark ? #E69F00 : theme == Theme.high-contrast ? #7a3d00 : #a65300;
     // A concern: something that might be wrong, and might be meant, such as
     // a terminal nothing is linked to. Yellow, filling a shape.
     out property <color> concern: #F0E442;
     // A concern's words, in a yellow darkened until it can be read on white
-    // (6.3 to 1), and further from the error's orange than a brown would be.
-    out property <color> concern-text: #706000;
+    // (6.3 to 1), and further from the error's orange than a brown would be;
+    // on a dark window the yellow itself, and darker in high contrast (8.6
+    // to 1).
+    out property <color> concern-text:
+        dark ? #F0E442 : theme == Theme.high-contrast ? #574a00 : #706000;
+
+    // Words saying that something works as it should, such as tcs-moc's
+    // "Connected" and a node's "Active": green, never the only sign, since
+    // the words say it. On white the green the windows used before (5.1 to
+    // 1); on a dark window Okabe-Ito's bluish green (5.2 to 1); darker in
+    // high contrast (7.4 to 1).
+    out property <color> ok-text:
+        dark ? #009e73 : theme == Theme.high-contrast ? #006400 : #008000;
+
+    // A tip's face, such as tcs-cfge's for what a field means: ivory on a
+    // light window, as tips have long been, so that it is told from the
+    // panels under it; a panel's grey on a dark one; and white in high
+    // contrast, where its black edge sets it off. Its words are step-9.
+    out property <color> tip:
+        dark ? #1f2937 : theme == Theme.high-contrast ? #ffffff : #fffff0;
+}
+
+// Keeps Slint's own widgets -- buttons, fields, scroll bars -- in the
+// window's theme: Slint's Palette draws them light or dark, and is told
+// which here as the theme is set. Put one in each window, anywhere; it
+// draws nothing.
+export component ThemeFollower inherits Rectangle {
+    width: 0px;
+    height: 0px;
+    accessible-role: none;
+    // Followed, so that setting the theme after the window is made, as the
+    // program does, changes the palette too.
+    property <bool> dark: Colors.dark;
+    init => {
+        Palette.color-scheme = Colors.dark ? ColorScheme.dark
+            : ColorScheme.light;
+    }
+    changed dark => {
+        Palette.color-scheme = self.dark ? ColorScheme.dark
+            : ColorScheme.light;
+    }
 }

@@ -44,7 +44,9 @@ use tcsos::process::exit;
 use tcsos::thread;
 use tcsos::time::Duration;
 
-use crate::{notice_exit, prepare, show_on, wire, Vehicle, WatchWindow};
+use crate::{
+    notice_exit, prepare, show_on, wire, Colors, Theme, Vehicle, WatchWindow,
+};
 use tcs_ui::Shown;
 use tcsmoc::beacon::{Beacons, Schedule, STANDARD_INTERVAL};
 use tcsprotocol::config_digest::digest_of_file;
@@ -147,6 +149,8 @@ pub fn main() {
             exit(2);
         }
     };
+    // The person's theme, before a window is opened in it.
+    tcs_ui::settings::load_or_exit("beacon");
 
     let graph = match Graph::load(&path) {
         Ok(graph) => graph,
@@ -269,6 +273,7 @@ fn watch(
     let vehicle = Rc::new(RefCell::new(vehicle));
 
     let window = WatchWindow::new()?;
+    tcs_ui::themed!(window);
     prepare(&window);
     let weak = window.as_weak();
     wire(&window, Rc::clone(&vehicle));

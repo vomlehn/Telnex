@@ -8,8 +8,11 @@ import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
 import { BeaconPanel } from "../../tcs-ui/ui/beacon.slint";
 import { PingPanel } from "../../tcs-ui/ui/ping.slint";
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
-import { Colors } from "../../tcs-ui/ui/colors.slint";
+import { Colors, ThemeFollower } from "../../tcs-ui/ui/colors.slint";
 import { PoweredBy } from "../../tcs-ui/ui/powered.slint";
+
+// Exported so that the program can set each window's theme.
+export { Colors, Theme } from "../../tcs-ui/ui/colors.slint";
 
 // One data handler, as the tcspecial configuration file describes it plus what
 // tcspecial reports about it at run time.
@@ -100,8 +103,8 @@ component DHPanel inherits Rectangle {
     // about is the panel's, which the parent supplies when it connects this.
     callback set-clicked(string, string);
 
-    background: #f0f0f0;
-    border-color: #808080;
+    background: Colors.step-2;
+    border-color: Colors.edge;
     border-width: 1px;
 
 
@@ -136,9 +139,9 @@ component DHPanel inherits Rectangle {
                 // A node stopped because its thread could not be started
                 // is an error to put right: the error colour, with its own
                 // words and bold as the cues beside it.
-                color: dh-status == "Active" ? #008000
+                color: dh-status == "Active" ? Colors.ok-text
                     : dh-status == "No thread" ? Colors.error-text
-                    : #808080;
+                    : Colors.step-6;
                 font-weight: dh-status == "No thread" ? 700 : 400;
             }
         }
@@ -220,8 +223,8 @@ component DHPanel inherits Rectangle {
             close-policy: close-on-click-outside;
 
             Rectangle {
-                background: white;
-                border-color: #808080;
+                background: Colors.window;
+                border-color: Colors.edge;
                 border-width: 1px;
 
                 parameters-layout := VerticalLayout {
@@ -399,7 +402,7 @@ export enum MenuAction {
 component DiffersPanel inherits Rectangle {
     background: Colors.window;
     border-width: 1px;
-    border-color: #808080;
+    border-color: Colors.edge;
     border-radius: 4px;
     drop-shadow-blur: 16px;
     drop-shadow-color: #00000040;
@@ -434,7 +437,7 @@ component DiffersPanel inherits Rectangle {
             text: "The panels may show what the vehicle does not send, "
                 + "or not as it sends it. Continue anyway?";
             font-size: Fonts.window;
-            color: #6b7280;
+            color: Colors.step-6;
         }
         HorizontalLayout {
             spacing: 8px;
@@ -467,7 +470,7 @@ component DiffersPanel inherits Rectangle {
 component NoticePanel inherits Rectangle {
     background: Colors.window;
     border-width: 1px;
-    border-color: #808080;
+    border-color: Colors.edge;
     border-radius: 4px;
     drop-shadow-blur: 16px;
     drop-shadow-color: #00000040;
@@ -553,6 +556,8 @@ export component MainWindow inherits Window {
     // opens at is Rust's to say: see rows_of_room() in main.rs.
     min-height: 706px;
     background: Colors.window;
+    // Slint's own widgets drawn in the window's theme.
+    ThemeFollower { }
 
     // Whether this window takes no presses: true while a question is waiting
     // to be answered -- see DiffersPanel, and `ask_whether_to_continue` in
@@ -782,7 +787,7 @@ export component MainWindow inherits Window {
 
                     Rectangle {
                         border-width: 1px;
-                        border-color: #808080;
+                        border-color: Colors.edge;
                         border-radius: 4px;
 
                         VerticalLayout {
@@ -835,7 +840,7 @@ export component MainWindow inherits Window {
                                 Text {
                                     text: "Status: " + ci-status;
                                     color: ci-status == "Connected"
-                                        ? #008000
+                                        ? Colors.ok-text
                                         : Colors.error-text;
                                     vertical-alignment: center;
                                 }
@@ -876,8 +881,8 @@ export component MainWindow inherits Window {
                         height: 250px;
 
                         Rectangle {
-                            background: white;
-                            border-color: gray;
+                            background: Colors.window;
+                            border-color: Colors.edge;
                             border-width: 1px;
 
                             VerticalLayout {
@@ -969,8 +974,8 @@ export component MainWindow inherits Window {
                         close-policy: close-on-click-outside;
 
                         Rectangle {
-                            background: white;
-                            border-color: #808080;
+                            background: Colors.window;
+                            border-color: Colors.edge;
                             border-width: 1px;
 
                             threads-layout := VerticalLayout {
@@ -1152,7 +1157,7 @@ export component MainWindow inherits Window {
         y: 0;
         width: 100%;
         height: 100%;
-        background: #e5e7ebb3;
+        background: Colors.step-3.with-alpha(0.7);
 
         TouchArea { }
     }
@@ -1315,8 +1320,9 @@ component PlotLegend inherits FlexboxLayout {
 // where a switch is a strip under them with "on" written in it.
 //
 // A thermostat's band is drawn behind its panel's traces in their yellow and
-// orange paled toward white -- 25% of #F0E442 and 25% of #E69F00 -- so pale
-// that every trace keeps most of the contrast it has on white: a concern's
+// orange paled toward the window -- 25% of #F0E442 and 25% of #E69F00 on a
+// light one -- so pale that every trace keeps most of the contrast it has on
+// the window: a concern's
 // yellow where the reading is off but near, an error's orange where it is too
 // high or too low. Not red, which is kept for what is safety-critical. A pale
 // yellow and a pale orange can look alike, so each region is said in words at
@@ -1327,6 +1333,8 @@ export component PlotWindow inherits Window {
     default-font-size: Fonts.window;
     title: "tcs-moc: plot";
     background: Colors.window;
+    // Slint's own widgets drawn in the window's theme.
+    ThemeFollower { }
     preferred-width: 820px;
     preferred-height: 620px;
     min-width: 520px;
@@ -1353,16 +1361,21 @@ export component PlotWindow inherits Window {
             / max(1, root.panels.length));
 
     property <color> switch-on: #009E73;
-    property <color> switch-off: #D4D8DD;
-    // Okabe and Ito's yellow and orange, paled toward white.
-    property <color> band-near: #FBF8D0;
-    property <color> band-far: #F9E7BF;
+    property <color> switch-off: Colors.step-4;
+    // Okabe and Ito's yellow and orange, paled toward the window: a quarter
+    // of each on a light one, and a tenth on a dark one, where the traces
+    // stand less far from the window to begin with and a quarter would take
+    // most of what is left (Okabe-Ito blue, 3.4 to 1 on the dark window,
+    // would fall to 2.0).
+    property <float> band-tint: Colors.dark ? 0.10 : 0.25;
+    property <color> band-near: #F0E442.mix(Colors.window, root.band-tint);
+    property <color> band-far: #E69F00.mix(Colors.window, root.band-tint);
     // A band's edges: darker than the ticks' rules, lighter and thinner
     // than a setpoint's.
-    property <color> band-edge: #A8A29E;
-    property <color> band-words: #4B5563;
-    property <color> rule: #E5E7EB;
-    property <color> edge: #9CA3AF;
+    property <color> band-edge: Colors.step-5;
+    property <color> band-words: Colors.step-7;
+    property <color> rule: Colors.step-3;
+    property <color> edge: Colors.step-5;
     property <length> axis-width: 92px;
     property <length> gap: 8px;
 
@@ -1459,20 +1472,20 @@ export component PlotWindow inherits Window {
                             y: 0;
                             width: root.plot-width;
                             height: root.panel-height;
-                            background: #ffffff;
+                            background: Colors.window;
                             border-width: 1px;
                             border-color: root.edge;
                             clip: true;
 
-                            // The band, behind everything else: white where the
-                            // reading is held, pale yellow a half band either
-                            // side, pale orange beyond, each region said in
-                            // words at the left and each edge a line. A stretch
-                            // for each setting the thermostat held, so that one
-                            // the ground sent is drawn about from when it was
-                            // sent, and none past now. A region too thin for
-                            // its words goes without them; the legend still
-                            // names the band.
+                            // The band, behind everything else: the window's
+                            // colour where the reading is held, pale yellow a
+                            // half band either side, pale orange beyond, each
+                            // region said in words at the left and each edge a
+                            // line. A stretch for each setting the
+                            // thermostat held, so that one the ground sent is
+                            // drawn about from when it was sent, and none past
+                            // now. A region too thin for its words goes
+                            // without them; the legend still names the band.
                             for piece in panel.band: Rectangle {
                                 x: piece.x * 1px;
                                 y: 0;
@@ -1578,14 +1591,14 @@ export component PlotWindow inherits Window {
                                 y: setpoint.y * 1px - 1px;
                                 width: setpoint.width * 1px;
                                 height: 2px;
-                                background: #6B7280;
+                                background: Colors.step-6;
                                 Text {
                                     x: parent.width - self.width - 4px;
                                     y: -self.height;
                                     visible: setpoint.said
                                         && parent.width >= self.width + 8px;
                                     text: "setpoint";
-                                    color: #4B5563;
+                                    color: Colors.step-7;
                                     font-italic: true;
                                 }
                             }
@@ -1607,13 +1620,13 @@ export component PlotWindow inherits Window {
                                 y: panel.ambient * 1px - 1px;
                                 width: 6px;
                                 height: 2px;
-                                background: #4B5563;
+                                background: Colors.step-7;
                             }
                             if panel.ambiented: Text {
                                 x: parent.width - self.width - 4px;
                                 y: panel.ambient * 1px + 2px;
                                 text: panel.ambient-said;
-                                color: #4B5563;
+                                color: Colors.step-7;
                                 font-italic: true;
                             }
 
@@ -1691,6 +1704,8 @@ export component PlotWindow inherits Window {
                             visible: span.on
                                      && parent.width >= self.width + 8px;
                             text: "on";
+                            // On the fill, so not the window's: black in
+                            // every theme.
                             color: #000000;
                             font-weight: 700;
                             vertical-alignment: center;
@@ -1731,6 +1746,8 @@ export component PingWindow inherits Window {
     default-font-size: Fonts.window;
     title: "tcs-moc: ping";
     background: Colors.window;
+    // Slint's own widgets drawn in the window's theme.
+    ThemeFollower { }
     in property <string> node: "ping";
     in property <string> sent;
     in property <string> sent-time;

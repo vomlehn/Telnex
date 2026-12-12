@@ -2409,6 +2409,13 @@ file and defaults to the first's stem with ``sim`` on the end, which is what
 the shipped sets are called. The simulator file is YAML whichever spelling the
 configuration is in, that being the one spelling it has.
 
+Themes
+------
+
+The windows are drawn in the theme the person chooses, light, dark or high
+contrast, as every TCS window is: see the requirement in `the tcspecial design
+<tcspecial-design.html#themes>`__.
+
 Screen readers
 --------------
 

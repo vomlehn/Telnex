@@ -637,7 +637,7 @@ export component NodeShape inherits Rectangle {
             width: parent.width + 8px;
             height: parent.height + 8px;
             border-width: 2px;
-            border-color: #333333;
+            border-color: Colors.step-8;
             border-radius: body.border-radius + 4px;
             background: transparent;
         }
@@ -948,7 +948,7 @@ export component LinkLine inherits Rectangle {
         viewbox-width: root.width / 1px;
         viewbox-height: root.height / 1px;
         commands: link.route;
-        stroke: #333333;
+        stroke: Colors.step-8;
         stroke-width: root.outline;
         fill: transparent;
     }
@@ -1017,7 +1017,7 @@ export component LinkLine inherits Rectangle {
         accessible-role: none;
         font-size: Type.small;
         font-italic: true;
-        color: #6b7280;
+        color: Colors.step-6;
     }
 }
 
@@ -1069,14 +1069,14 @@ export component SheetGround inherits Rectangle {
         y: 0;
         width: 1px;
         height: 100%;
-        background: #f3f4f6;
+        background: Colors.step-2;
     }
     for n in 127: Rectangle {
         x: 0;
         y: round(n * 5 * 96 / 25.4) * 1px;
         width: 100%;
         height: 1px;
-        background: #f3f4f6;
+        background: Colors.step-2;
     }
 
     // And which pane is which, left to right: a band at the top
@@ -1108,7 +1108,10 @@ export component SheetGround inherits Rectangle {
     // Light grey and italic, which is this window's way of saying
     // "not part of the drawing": a label in the colour and the
     // face of a node would read as something placed. The same grey
-    // as the hint below.
+    // as the hint below, but written here rather than taken from the
+    // window's theme: the words are on the band, whose tint is the
+    // pane's and stays light in every theme (see
+    // tcs_diagram::look::ground_of), so they follow the band.
     Rectangle {
         x: 0;
         y: 0;
@@ -1192,6 +1195,8 @@ export component PhysicalGround inherits Rectangle {
             x: Space.step;
             y: Space.tight;
             text: "Physical";
+            // On the band's tint, as SheetGround's headings are, and so
+            // the same grey in every theme.
             font-size: Type.small;
             font-italic: true;
             color: #9ca3af;
@@ -1206,6 +1211,6 @@ export component PhysicalGround inherits Rectangle {
         wrap: word-wrap;
         font-size: Type.small;
         font-italic: true;
-        color: #6b7280;
+        color: Colors.step-6;
     }
 }

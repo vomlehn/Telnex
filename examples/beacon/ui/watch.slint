@@ -11,16 +11,22 @@
 import { BeaconPanel } from "../../../tcs-ui/ui/beacon.slint";
 import { PlainButton } from "../../../tcs-ui/ui/button.slint";
 import { Fonts } from "../../../tcs-ui/ui/fonts.slint";
-import { Colors } from "../../../tcs-ui/ui/colors.slint";
+import { Colors, ThemeFollower } from "../../../tcs-ui/ui/colors.slint";
 import { PoweredBy } from "../../../tcs-ui/ui/powered.slint";
+
+// Exported so that the program can set the window's theme.
+export { Colors, Theme } from "../../../tcs-ui/ui/colors.slint";
 
 export component WatchWindow inherits Window {
     default-font-size: Fonts.window;
     // Named for the program, as the ping example's window is, rather than
     // for the one box in it, which says Beacon itself.
     title: "tcspecial beacon";
-    // White, as every window is: see tcs-ui/ui/colors.slint.
+    // The window's colour in the person's theme, as every window's is: see
+    // tcs-ui/ui/colors.slint.
     background: Colors.window;
+    // Slint's own widgets drawn in the window's theme.
+    ThemeFollower { }
     // Just large enough for what it holds -- the line saying what powers it,
     // the panel and the button below it -- and the border round them,
     // `content.padding`. The panel is as

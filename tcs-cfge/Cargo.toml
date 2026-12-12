@@ -20,6 +20,9 @@ tcs-diagram = { path = "../tcs-diagram" }
 # what it says about them is what tcs-verify, tcspecial, tcs-moc and tcs-sim
 # say: see `errors_of`.
 tcsverify = { path = "../tcsverify" }
+# The person's window settings, the theme every window is drawn in, read
+# as the editor starts as tcs-moc and tcs-sim read them: see `session!`.
+tcs-ui = { path = "../tcs-ui" }
 # 1.18 rather than 1.3: the menu bar is a builtin element and the earlier
 # versions have none. What the editor would otherwise need is a control of its
 # own in place of a menu, which is a menu that behaves like nothing else on

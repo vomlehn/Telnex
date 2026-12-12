@@ -4953,6 +4953,7 @@ dependencies = [
  "slint",
  "slint-build",
  "tcs-diagram",
+ "tcs-ui",
  "tcsos",
  "tcsprotocol",
  "tcsverify",
@@ -5038,11 +5039,14 @@ dependencies = [
 name = "tcs-ui"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_norway",
  "slint",
  "slint-build",
  "tcs-verify",
  "tcsmoc",
  "tcsos",
+ "tempfile",
 ]
 
 [[package]]

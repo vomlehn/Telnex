@@ -907,13 +907,18 @@ fn read_only() -> bool {
 }
 
 /// Tell a window whether this session may change anything, which is what
-/// greys the controls that would: see `Session` in the markup. Every window
-/// is told as it is made, a global being one per window rather than one per
-/// program.
+/// greys the controls that would: see `Session` in the markup; and draw it
+/// in the person's theme. Every window is told as it is made, a global being
+/// one per window rather than one per program.
+///
+/// The theme is the one `main` read from the person's settings; a window
+/// made before they are read, or with none read -- a test's, or the one
+/// Print draws its pages in -- is light, as paper is.
 macro_rules! session {
-    ($window:expr) => {
-        $window.global::<Session>().set_read_only(read_only())
-    };
+    ($window:expr) => {{
+        $window.global::<Session>().set_read_only(read_only());
+        tcs_ui::themed!($window);
+    }};
 }
 
 /// Put into a window the things that never change while it is open.
@@ -1141,6 +1146,11 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         }
     }
+    // The person's window settings, before any window is opened, so that a
+    // mistake in them is told before a window appears in a theme nobody
+    // chose. After Print, which draws on paper and so is always light, and
+    // has no need of them: see `session!`.
+    tcs_ui::settings::load_or_exit("tcs-cfge");
     let _ = READ_ONLY.set(asked.read_only);
     let mut files = asked.files.into_iter();
 

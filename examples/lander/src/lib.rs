@@ -221,6 +221,8 @@ pub fn main() {
             exit(2);
         }
     };
+    // The person's theme, before a window is opened in it.
+    tcs_ui::settings::load_or_exit("lander-station");
     if let Err(e) = run(&asked) {
         eprintln!("lander-station: {e}");
         exit(1);

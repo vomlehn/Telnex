@@ -17,9 +17,18 @@
 // from its pointer and the name set in bold, a constant's type from the
 // small letters after its value, an indicator light's state from its fill
 // and the words beside it, and a bar graph out of range from its stripes and arrow.
+//
+// What stands for a piece of hardware -- a switch's plate and lever, a
+// knob, a slider's groove and knob, a lamp's bezel and lens, a bar graph's
+// face, a constant's plate -- is drawn in its own colours whatever the
+// window's theme, as the thing itself would look, and the words engraved on
+// it follow its face. What is on the pane -- the names, the ticks and
+// scales engraved beside a control, the focus ring -- follows the window's
+// theme, so that it is read on a dark window as on a light one.
 
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
 import { SimFonts } from "sim-fonts.slint";
+import { Colors } from "../../tcs-ui/ui/colors.slint";
 
 // A label of a slider's or a bar graph's scale.
 export struct ScaleMark {
@@ -222,7 +231,7 @@ component ToggleSwitchView inherits Rectangle {
         width: root.width + 6px;
         height: root.height + 6px;
         border-radius: 6px;
-        border-color: #0072B2;
+        border-color: Colors.accent;
         border-width: ControlsScene.focus-ring;
     }
 
@@ -316,7 +325,7 @@ component SelectorSwitchView inherits Rectangle {
         width: 2 * root.knob + 6px;
         height: 2 * root.knob + 6px;
         border-radius: root.knob + 3px;
-        border-color: #0072B2;
+        border-color: Colors.accent;
         border-width: ControlsScene.focus-ring;
     }
     // The knob.
@@ -352,7 +361,7 @@ component SelectorSwitchView inherits Rectangle {
             height: root.height;
             viewbox-width: root.width / 1px;
             viewbox-height: root.height / 1px;
-            stroke: #1f2937;
+            stroke: Colors.step-9;
             stroke-width: 2px;
             commands: "M " + (root.mid-x / 1px
                     + root.tick-from / 1px * spot.dx)
@@ -382,7 +391,7 @@ component SelectorSwitchView inherits Rectangle {
             y: spot.row-y - self.height / 2;
             text: name;
             font-weight: spot.is-chosen ? 700 : 400;
-            color: spot.is-chosen ? #111827 : #374151;
+            color: spot.is-chosen ? Colors.step-10 : Colors.step-8;
             TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
@@ -442,7 +451,7 @@ component Scale inherits Rectangle {
             y: root.vertical ? parent.along - 0.5px : 0;
             width: root.vertical ? 4px : 1px;
             height: root.vertical ? 1px : 4px;
-            background: #374151;
+            background: Colors.step-8;
         }
         // Its label.
         Text {
@@ -454,7 +463,7 @@ component Scale inherits Rectangle {
                     parent.along - self.height / 2))
                 : 5px;
             text: mark.text;
-            color: #4b5563;
+            color: Colors.step-7;
             // One line, always: the labels are chosen to fit side by side
             // on one, and none is broken over two.
             wrap: no-wrap;
@@ -549,7 +558,7 @@ component SliderView inherits Rectangle {
         height: root.vertical ? root.least - root.most + 12px
             : root.reach + 6px;
         border-radius: 4px;
-        border-color: #0072B2;
+        border-color: Colors.accent;
         border-width: ControlsScene.focus-ring;
     }
     // The track: a groove.
@@ -717,7 +726,7 @@ export component IndicatorLightView inherits Rectangle {
         accessible-role: none;
         visible: root.look.show-labels;
         font-weight: root.lit ? 700 : 400;
-        color: root.lit ? #111827 : #4b5563;
+        color: root.lit ? Colors.step-10 : Colors.step-7;
         wrap: no-wrap;
     }
 }
@@ -947,7 +956,7 @@ component ControlRow inherits VerticalLayout {
             text: c.out;
             font-family: Fonts.mono;
             vertical-alignment: center;
-            color: #111827;
+            color: Colors.step-10;
         }
         if c.kind == "constant": ConstantView {
             value: c.out;
@@ -1011,8 +1020,8 @@ export component ControlsPane inherits Rectangle {
     // Whether it has its heading: only a picture of part of it has not.
     in property <bool> titled: true;
     width: self.pane-width;
-    background: #f9fafb;
-    border-color: #808080;
+    background: Colors.step-1;
+    border-color: Colors.edge;
     border-width: 1px;
 
     VerticalLayout {

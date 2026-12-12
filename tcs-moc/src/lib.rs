@@ -920,6 +920,8 @@ pub fn main() {
         return;
     }
     eprintln!("Tcs-moc running");
+    // The person's theme, before a window is opened in it.
+    tcs_ui::settings::load_or_exit("tcs-moc");
 
     // Read the device configuration before anything else, so a file the MOC
     // cannot read is reported before subprocesses are started and a window

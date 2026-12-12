@@ -11,13 +11,16 @@
 // stated, so that a window that works out its own size from what is round
 // its panels -- tcs-moc's and tcs-sim's chrome-height -- can count it.
 
+import { Colors } from "colors.slint";
+
 export component PoweredBy inherits Text {
     text: "Powered by TCSpecial";
     // Smaller than Fonts.window's 12pt: it says where the window comes from,
     // not anything about the vehicle.
     font-size: 9pt;
-    // The grey of a note, tcs_ui.theme's Note.TLabel.
-    color: #4b5563;
+    // The grey of a note, tcs_ui.theme's Note.TLabel, in the window's
+    // theme.
+    color: Colors.step-7;
     horizontal-alignment: center;
     vertical-alignment: center;
     height: 16px;

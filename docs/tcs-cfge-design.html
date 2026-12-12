@@ -424,13 +424,14 @@ ul.auto-toc {
 <li><a class="reference internal" href="#groups" id="toc-entry-43">Groups</a></li>
 <li><a class="reference internal" href="#the-tcspecial-parameters" id="toc-entry-44">The tcspecial parameters</a></li>
 <li><a class="reference internal" href="#the-simulator-s-file" id="toc-entry-45">The simulator's file</a></li>
-<li><a class="reference internal" href="#screen-readers" id="toc-entry-46">Screen readers</a></li>
+<li><a class="reference internal" href="#themes" id="toc-entry-46">Themes</a></li>
+<li><a class="reference internal" href="#screen-readers" id="toc-entry-47">Screen readers</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#the-editor-is-lazy" id="toc-entry-47">The Editor Is Lazy</a></li>
-<li><a class="reference internal" href="#the-description-tree" id="toc-entry-48">The Description Tree</a></li>
-<li><a class="reference internal" href="#schemas-beside-the-tree" id="toc-entry-49">Schemas Beside the Tree</a></li>
-<li><a class="reference internal" href="#see-also" id="toc-entry-50">See Also</a></li>
+<li><a class="reference internal" href="#the-editor-is-lazy" id="toc-entry-48">The Editor Is Lazy</a></li>
+<li><a class="reference internal" href="#the-description-tree" id="toc-entry-49">The Description Tree</a></li>
+<li><a class="reference internal" href="#schemas-beside-the-tree" id="toc-entry-50">Schemas Beside the Tree</a></li>
+<li><a class="reference internal" href="#see-also" id="toc-entry-51">See Also</a></li>
 </ul>
 </div>
 <p>How tcs-cfge, the configuration editor, works and why.</p>
@@ -2625,8 +2626,13 @@ file and defaults to the first's stem with <tt class="docutils literal">sim</tt>
 the shipped sets are called. The simulator file is YAML whichever spelling the
 configuration is in, that being the one spelling it has.</p>
 </div>
+<div class="section" id="themes">
+<h2><a class="toc-backref" href="#toc-entry-46">Themes</a></h2>
+<p>The windows are drawn in the theme the person chooses, light, dark or high
+contrast, as every TCS window is: see the requirement in <a class="reference external" href="tcspecial-design.html#themes">the tcspecial design</a>.</p>
+</div>
 <div class="section" id="screen-readers">
-<h2><a class="toc-backref" href="#toc-entry-46">Screen readers</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-47">Screen readers</a></h2>
 <dl class="docutils">
 <dt>Requirement</dt>
 <dd>Each node on the canvas, in tcs-cfge and in tcspecial's visual window,
@@ -2641,7 +2647,7 @@ and comment drawn beside a line, are not read a second time. See
 </div>
 </div>
 <div class="section" id="the-editor-is-lazy">
-<h1><a class="toc-backref" href="#toc-entry-47">The Editor Is Lazy</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-48">The Editor Is Lazy</a></h1>
 <p>It requires every value to be <strong>valid</strong> and requires none of them to be
 <strong>entered</strong>.</p>
 <p>An editor that insisted on a complete node before it would let you move on is
@@ -2672,7 +2678,7 @@ that said nothing at all passed every ground check and was found when the
 vehicle tried to open it.</p>
 </div>
 <div class="section" id="the-description-tree">
-<h1><a class="toc-backref" href="#toc-entry-48">The Description Tree</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-49">The Description Tree</a></h1>
 <p>What node types there are is data rather than code in the editor. A node type
 arrives as two files: Rust in tcspecial, and a description tcs-cfge reads
 (<tt class="docutils literal"><span class="pre">tcs_cfge::nodes</span></tt>). The shipped descriptions are under
@@ -2795,7 +2801,7 @@ somebody wrote. Two links to one directory are not a loop, and what they find
 twice is two descriptions of one name, refused as above.</p>
 </div>
 <div class="section" id="schemas-beside-the-tree">
-<h1><a class="toc-backref" href="#toc-entry-49">Schemas Beside the Tree</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-50">Schemas Beside the Tree</a></h1>
 <p><tt class="docutils literal">tcsprotocol/schema</tt> holds a schema for each file tcs-cfge edits, in each
 spelling: a JSON Schema for the YAML and an XML Schema for the XML, for the
 configuration -- YTCS and XTCS -- and for the simulator's file. They are
@@ -2902,7 +2908,7 @@ filesystem hierarchy standard puts it. <tt class="docutils literal"><span class=
 under one prefix, and are still read.</p>
 </div>
 <div class="section" id="see-also">
-<h1><a class="toc-backref" href="#toc-entry-50">See Also</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-51">See Also</a></h1>
 <dl class="docutils">
 <dt><a class="reference external" href="design.html">The TCSpecial design documents</a></dt>
 <dd>What each of TCSpecial's design documents covers.</dd>

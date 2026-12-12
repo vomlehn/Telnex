@@ -17,6 +17,7 @@ mod generated {
     slint::include_modules!();
 }
 
+use generated::{Colors, Theme};
 pub use generated::{StartupLine, StartupWindow};
 
 /// Says what was found as a program started, on stderr and in a window of
@@ -68,6 +69,7 @@ pub fn present(
                 error,
             })
             .collect();
+        crate::themed!(window);
         window.set_program(program.into());
         window.set_heading(heading.into());
         window.set_everything(everything.into());

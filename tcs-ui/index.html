@@ -203,6 +203,13 @@ tcs-moc and the desk tools use it; no operational code does. Its Tk
 panel, for Python windows, is <code>tcs-ui/python</code>; the
 indicator’s colours and their rule are
 <code>tcsmoc::beacon::Lamp</code>’s, so that both say the same.</p>
+<p>It also holds what every window is drawn in: the colours, stated once
+in <code>ui/colors.slint</code> for each theme – light, dark and high
+contrast – and the reader of the person’s own
+<code>~/.config/tcs/settings.yaml</code>, which says which theme
+(<code>src/settings.rs</code>). See <a
+href="https://vomlehn.github.io/tcspecial/docs/accessibility.html">Accessibility</a>,
+“Themes”.</p>
 <h1 id="building">Building</h1>
 <p>Cargo builds it from the repository’s root, as part of the
 workspace:</p>

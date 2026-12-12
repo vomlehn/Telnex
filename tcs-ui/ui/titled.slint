@@ -9,6 +9,8 @@
 // LabelFrame, which puts the title above the border, so this does too: the
 // two kinds of window then show one box the same way.
 
+import { Colors } from "colors.slint";
+
 export component TitledBox {
     in property <string> title;
 
@@ -22,7 +24,7 @@ export component TitledBox {
 
         Rectangle {
             border-width: 1px;
-            border-color: #808080;
+            border-color: Colors.edge;
             border-radius: 4px;
 
             VerticalLayout {

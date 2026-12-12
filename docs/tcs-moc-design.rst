@@ -949,6 +949,13 @@ Requirement
     thermostat's band follows the same rule, in their tints: pale yellow where
     the reading is off but near, pale orange where it is too high or too low.
 
+Themes
+------
+
+The windows are drawn in the theme the person chooses, light, dark or high
+contrast, as every TCS window is: see the requirement in `the tcspecial design
+<tcspecial-design.html#themes>`__.
+
 Screen readers
 --------------
 

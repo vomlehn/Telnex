@@ -10,7 +10,7 @@
 // window, raising, lowering and closing, it keeps, and closing it stops
 // tcspecial.
 import { ScrollView } from "std-widgets.slint";
-import { Colors } from "../../tcs-ui/ui/colors.slint";
+import { Colors, ThemeFollower } from "../../tcs-ui/ui/colors.slint";
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
 import {
     Session, NodeView, LinkView, NodeShape, LinkLine, SheetGround,
@@ -33,6 +33,12 @@ export struct EdgeView {
 
 export component VisualWindow inherits Window {
     default-font-size: Fonts.window;
+    // Keeps Slint's own widgets in the theme the window is drawn in. The
+    // markup is themed as tcs-cfge's is, so that the drawing is the
+    // editor's, but tcspecial never sets the theme: it is operational code,
+    // and reads nothing of a person's window settings (tcs-ui's settings.rs)
+    // nor depends on tcs-ui to, so this window is always light.
+    ThemeFollower { }
 
     // The configuration being flown, for the title, and the subdiagram this
     // window draws: empty for the top page.
@@ -90,9 +96,9 @@ export component VisualWindow inherits Window {
         canvas := Rectangle {
             width: root.sheet-width;
             height: root.working-height;
-            background: white;
+            background: Colors.window;
             border-width: 1px;
-            border-color: #d8d8d4;
+            border-color: Colors.step-4;
 
             // Right of the left margin, against the devices it joins, as
             // tcs-cfge draws it.
@@ -131,13 +137,13 @@ export component VisualWindow inherits Window {
                 x: root.device-divider;
                 width: 1px;
                 height: 100%;
-                background: #cbcdd1;
+                background: Colors.step-4;
             }
             Rectangle {
                 x: root.vehicle-divider;
                 width: 1px;
                 height: 100%;
-                background: #cbcdd1;
+                background: Colors.step-4;
             }
 
             // Links under nodes, as the editor draws them.
@@ -154,7 +160,7 @@ export component VisualWindow inherits Window {
                 x: root.left;
                 width: 1px;
                 height: 100%;
-                background: #cbcdd1;
+                background: Colors.step-4;
             }
             for n in physical-nodes: NodeShape {
                 node: n;
@@ -169,16 +175,16 @@ export component VisualWindow inherits Window {
                 x: side == 0 ? 0 : root.left + root.working-width;
                 width: root.edge-width;
                 height: root.working-height;
-                background: #f3f4f6;
+                background: Colors.step-2;
                 border-width: 1px;
-                border-color: #d1d5db;
+                border-color: Colors.step-4;
                 Text {
                     x: (parent.width - self.width) / 2;
                     y: 140px;
                     text: "outside";
                     font-size: Type.small;
                     font-italic: true;
-                    color: #4b5563;
+                    color: Colors.step-7;
                 }
             }
             for edge in root.edge-terminals: Terminal {
@@ -186,8 +192,8 @@ export component VisualWindow inherits Window {
                 y: edge.y;
                 rightward: edge.rightward;
                 sink: edge.terminal == "world-in" || edge.terminal == "moc-in";
-                ink: #4b5563;
-                mark: #374151;
+                ink: Colors.step-7;
+                mark: Colors.step-8;
             }
         }
     }

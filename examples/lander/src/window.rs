@@ -17,7 +17,7 @@ use tcsprotocol::node::physical::lander::Resolved;
 
 use crate::readings::{Readings, Sky, State};
 use crate::station::Station;
-use crate::{LanderScene, NodeBox, NodeLine, StationWindow};
+use crate::{Colors, LanderScene, NodeBox, NodeLine, StationWindow, Theme};
 use slint::{Model, ModelRc, VecModel};
 
 /// How often the window is brought up to what has come down: 20 times a
@@ -109,6 +109,7 @@ pub fn show(
     closed: Closed,
 ) -> Result<(), slint::PlatformError> {
     let ui = StationWindow::new()?;
+    tcs_ui::themed!(ui);
     let scene = ui.global::<LanderScene>();
     scene.set_world_width(figures.width as f32);
     scene.set_world_height(figures.height as f32);

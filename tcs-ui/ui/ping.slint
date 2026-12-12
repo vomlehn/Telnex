@@ -15,6 +15,7 @@
 // `PingShown`.
 import { Button } from "std-widgets.slint";
 import { TitledBox } from "titled.slint";
+import { Colors } from "colors.slint";
 
 // A heading over one part of the panel: what the rows under it are about.
 component Heading inherits Text {
@@ -139,7 +140,7 @@ export component PingPanel inherits TitledBox {
                 Text {
                     text: "Times are UTC. Each one-way time spans two clocks; "
                         + "the two add up to the round trip.";
-                    color: #4b5563;
+                    color: Colors.step-7;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }

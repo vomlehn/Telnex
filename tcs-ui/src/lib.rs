@@ -33,6 +33,7 @@
 //! [`startup::present`], since all of it -- markup and showing -- is the
 //! same in tcs-moc and tcs-sim.
 
+pub mod settings;
 pub mod startup;
 pub mod windows;
 

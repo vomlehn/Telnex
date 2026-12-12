@@ -1606,6 +1606,8 @@ pub fn main() {
         eprintln!("tcs-sim: {e}");
         process::exit(1);
     }
+    // The person's theme, before a window is opened in it.
+    tcs_ui::settings::load_or_exit("tcs-sim");
     let args = tcsprotocol::node::physical::provisional::take(args);
     let (waiting, args) = match take_wait(args) {
         Ok(taken) => taken,
@@ -1935,6 +1937,8 @@ fn show_panels(
 ) {
     let WorldPanes { lander, controls } = panes;
     let ui = MainWindow::new().unwrap();
+    // In the theme the person chose, before anything is measured or drawn.
+    tcs_ui::themed!(ui);
     // Room for the lander's pane, where the world has a lander, before the
     // window is measured: its chrome counts the pane.
     if lander.is_some() {
@@ -2648,10 +2652,13 @@ mod tests {
         );
 
         // The status line is coloured and weighted by the same status, so it
-        // and the button cannot come to disagree either.
+        // and the button cannot come to disagree either. Its expression is
+        // wrapped over two lines, so it is looked for with every run of
+        // white space read as one space.
+        let spaced = source.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(
-            source.contains(&format!(
-                "device-status == \"{}\" ? black : Colors.error-text",
+            spaced.contains(&format!(
+                "device-status == \"{}\" ? Colors.step-11 : Colors.error-text",
                 RUNNING_STATUS
             )),
             "{} does not colour the status line on {:?}",
