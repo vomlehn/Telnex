@@ -1,5 +1,5 @@
 import {
-    Button, GroupBox, LineEdit, ListView, GridBox, StandardListView,
+    Button, GroupBox, ListView, GridBox, StandardListView,
     ScrollView
 } from "std-widgets.slint";
 import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
@@ -285,7 +285,7 @@ component DHPanel inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: 4px;
-                            attribute-field := LineEdit {
+                            attribute-field := Field {
                                 text: setting;
                                 font-size: Fonts.window;
                                 min-width: 80px;
@@ -816,7 +816,7 @@ export component MainWindow inherits Window {
                                     text: "Address:";
                                     vertical-alignment: center;
                                 }
-                                LineEdit {
+                                Field {
                                     text <=> ci-address;
                                     min-width: 150px;
                                 }

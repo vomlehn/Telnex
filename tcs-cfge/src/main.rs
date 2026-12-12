@@ -16009,6 +16009,66 @@ mod tests {
         );
     }
 
+    /// In high contrast every text field of a node's window has a black
+    /// edge, its name and its comment among them, and in the other themes
+    /// the edge Slint gives it. Read from the window as it is drawn, since
+    /// Slint's own edge, which is too faint for high contrast, is set where
+    /// no property of ours shows it.
+    #[test]
+    fn every_text_field_has_a_black_edge_in_high_contrast() {
+        use i_slint_backend_testing::ElementHandle;
+
+        const SIZE: (u32, u32) = (600, 1000);
+        let where_ = tempfile::tempdir().expect("a directory");
+        let path = where_.path().join("vehicle.ytcs");
+        std::fs::write(
+            &path,
+            "devices:\n  - type app_dev:\n      - device: bay\n        \
+             executable: /bin/true\n",
+        )
+        .expect("a device that is a program");
+        let editor = Editor::open(&path, dividers()).expect("it opens");
+
+        // Slint keeps a platform for each thread, and a test has its own.
+        slint::platform::set_platform(Box::new(headless::Headless))
+            .expect("no other platform on this thread");
+        for theme in [Theme::HighContrast, Theme::Light, Theme::Dark] {
+            let window = NodeWindow::new().expect("a window");
+            window.global::<Colors>().set_theme(theme);
+            put_node(&window, &editor, "bay");
+            window.show().expect("the window shows");
+            // Once for the rows to be made, and once as they stand.
+            headless::drawn(window.window(), SIZE);
+            let pixels = headless::drawn(window.window(), SIZE);
+
+            let mut seen = [0, 0];
+            for (kind, name) in ["LineEdit", "TextEdit"].iter().enumerate() {
+                for field in
+                    ElementHandle::find_by_element_type_name(&window, name)
+                {
+                    let (at, size) = (field.absolute_position(), field.size());
+                    let (x, y) = (at.x.round(), at.y + size.height / 2.0);
+                    if y as u32 >= SIZE.1 || size.width == 0.0 {
+                        continue;
+                    }
+                    seen[kind] += 1;
+                    // The left edge, halfway down.
+                    let pixel = (y as usize * SIZE.0 as usize + x as usize) * 4;
+                    assert_eq!(
+                        pixels[pixel..pixel + 3] == [0, 0, 0],
+                        theme == Theme::HighContrast,
+                        "{theme:?}: the {name} at {x}, {y} has the edge {:?}",
+                        &pixels[pixel..pixel + 3]
+                    );
+                }
+            }
+            assert!(
+                seen[0] > 2 && seen[1] == 1,
+                "{theme:?}: too few fields drawn to judge by: {seen:?}"
+            );
+        }
+    }
+
     /// An inert main window has a veil over it that greys it and takes the
     /// presses, and the questions are in front of the veil.
     ///

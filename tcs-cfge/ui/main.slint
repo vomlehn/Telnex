@@ -1,8 +1,8 @@
 import {
-    Button, CheckBox, ComboBox, LineEdit, ScrollView, TextEdit
+    Button, CheckBox, ComboBox, ScrollView, TextEdit
 } from "std-widgets.slint";
 import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
-import { Field } from "../../tcs-ui/ui/field.slint";
+import { Field, FieldEdge } from "../../tcs-ui/ui/field.slint";
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
 import { Colors, ThemeFollower } from "../../tcs-ui/ui/colors.slint";
 // Exported so that the program can set each window's theme: see `session!`
@@ -525,7 +525,7 @@ component NameField inherits HorizontalLayout {
         field.text = root.name;
     }
 
-    field := LineEdit {
+    field := Field {
         text: root.name;
         read-only: Session.read-only;
         font-size: Fonts.window;
@@ -3258,7 +3258,7 @@ export component GroupWindow inherits Window {
             font-size: Type.small;
             color: Colors.step-6;
         }
-        LineEdit {
+        Field {
             text: root.group;
             read-only: Session.read-only;
             font-size: Fonts.window;
@@ -3446,7 +3446,7 @@ export component ParametersWindow inherits Window {
                         text: f.required ? f.name + " *" : f.name;
                         about: f.about;
                     }
-                    LineEdit {
+                    Field {
                         text: f.value;
                         read-only: Session.read-only;
                         font-size: Fonts.window;
@@ -4211,22 +4211,31 @@ export component NodeWindow inherits Window {
             font-size: Type.small;
             color: Colors.step-6;
         }
-        TextEdit {
-            read-only: Session.read-only;
+        Rectangle {
             height: 72px;
-            text: root.comment;
-            font-size: Fonts.window;
-            wrap: word-wrap;
-            // Several lines, so Enter is a new line and not done: taken on
-            // leaving it, on Close and when the window is closed.
-            edited => {
-                root.comment-draft = self.text;
-                root.comment-drafted = true;
-            }
-            changed has-focus => {
-                if (!self.has-focus) {
-                    root.take();
+            note := TextEdit {
+                read-only: Session.read-only;
+                width: 100%;
+                height: 100%;
+                text: root.comment;
+                font-size: Fonts.window;
+                wrap: word-wrap;
+                // Several lines, so Enter is a new line and not done: taken on
+                // leaving it, on Close and when the window is closed.
+                edited => {
+                    root.comment-draft = self.text;
+                    root.comment-drafted = true;
                 }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        root.take();
+                    }
+                }
+            }
+            FieldEdge {
+                width: 100%;
+                height: 100%;
+                focused: note.has-focus;
             }
         }
 

@@ -395,6 +395,30 @@ impl Scene {
     }
 }
 
+/// Draws a window into memory, as it stands.
+///
+/// # Arguments
+///
+/// * `window` - The window, at the size and scale it is to be drawn at.
+///
+/// # Returns
+///
+/// Its pixels, row by row, and how many there are across and down.
+fn rendered(
+    window: &MinimalSoftwareWindow,
+) -> (Vec<PremultipliedRgbaColor>, usize, usize) {
+    slint::platform::update_timers_and_animations();
+    window.request_redraw();
+
+    let size = window.size();
+    let (width, height) = (size.width as usize, size.height as usize);
+    let mut pixels = vec![PremultipliedRgbaColor::default(); width * height];
+    window.draw_if_needed(|renderer| {
+        renderer.render(&mut pixels, width);
+    });
+    (pixels, width, height)
+}
+
 /// Draws a window and writes part of it as a PNG.
 ///
 /// # Arguments
@@ -419,15 +443,7 @@ fn shoot(
         logical.width,
         logical.height,
     )));
-    slint::platform::update_timers_and_animations();
-    window.request_redraw();
-
-    let size = window.size();
-    let (width, height) = (size.width as usize, size.height as usize);
-    let mut pixels = vec![PremultipliedRgbaColor::default(); width * height];
-    window.draw_if_needed(|renderer| {
-        renderer.render(&mut pixels, width);
-    });
+    let (pixels, width, height) = rendered(window);
 
     let area = area.unwrap_or(Area {
         x: 0.0,
@@ -860,5 +876,78 @@ fn controls_screenshots() {
         probe.window().set_size(size);
         probe.show().unwrap();
         shoot(&window, size, &file, None, 2.0);
+    }
+}
+
+/// The words on a toggle switch's plate and a constant's are black in high
+/// contrast, which holds every word to 7 to 1, and the grey of an engraving
+/// in the other themes: the plates are the same in every theme, so nothing
+/// else darkens what is written on them.
+#[test]
+fn a_plates_words_are_black_in_high_contrast() {
+    use crate::Theme;
+
+    let windows = Windows::default();
+    slint::platform::set_platform(Box::new(Headless {
+        windows: windows.clone(),
+    }))
+    .expect("no other platform on this thread");
+
+    for theme in [Theme::HighContrast, Theme::Light, Theme::Dark] {
+        for kind in ["toggle_switch", "constant"] {
+            let made = windows.borrow().len();
+            let probe = crate::ControlsProbe::new().unwrap();
+            let window = windows.borrow()[made].clone();
+            probe.global::<crate::Colors>().set_theme(theme);
+            probe.global::<crate::ControlsScene>().set_controls(
+                Rc::new(VecModel::from(vec![crate::ControlView {
+                    kind: kind.into(),
+                    name: "gain".into(),
+                    value_type: "u16".into(),
+                    out: "1250".into(),
+                    ..Default::default()
+                }]))
+                .into(),
+            );
+            // Large, so that a letter's strokes are whole pixels.
+            window.dispatch_event(WindowEvent::ScaleFactorChanged {
+                scale_factor: 4.0,
+            });
+            window.set_size(slint::WindowSize::Logical(LogicalSize::new(
+                160.0, 160.0,
+            )));
+            probe.show().unwrap();
+            // Once for the pane to make its rows, and once as they stand.
+            rendered(&window);
+            let (pixels, width, _) = rendered(&window);
+
+            // The plate, by its colour, and the black on it.
+            let places = |red, green, blue| {
+                pixels
+                    .iter()
+                    .enumerate()
+                    .filter(move |(_, p)| {
+                        (p.red, p.green, p.blue) == (red, green, blue)
+                    })
+                    .map(move |(at, _)| (at % width, at / width))
+            };
+            let plate = || places(0xe5, 0xe7, 0xeb);
+            let left = plate().map(|p| p.0).min().expect("a plate");
+            let right = plate().map(|p| p.0).max().expect("a plate");
+            let top = plate().map(|p| p.1).min().expect("a plate");
+            let bottom = plate().map(|p| p.1).max().expect("a plate");
+            let black: Vec<(usize, usize)> = places(0, 0, 0)
+                .filter(|p| (left..=right).contains(&p.0))
+                .filter(|p| (top..=bottom).contains(&p.1))
+                .collect();
+
+            let wanted = theme == Theme::HighContrast;
+            assert_eq!(!black.is_empty(), wanted, "{theme:?}: a {kind}");
+            if wanted && kind == "toggle_switch" {
+                let middle = (top + bottom) / 2;
+                assert!(black.iter().any(|p| p.1 < middle), "ON is not black");
+                assert!(black.iter().any(|p| p.1 > middle), "OFF is not black");
+            }
+        }
     }
 }

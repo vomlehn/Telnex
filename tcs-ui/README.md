@@ -19,7 +19,9 @@ It also holds what every window is drawn in: the colours, stated once in
 the reader of the person's own `~/.tcs/tcs-ui/settings.yaml`, which says
 which theme (`src/settings.rs`); and `ui/field.slint`'s `Field`, a text
 field whose hint is drawn in the theme's colour rather than Slint's own
-pale grey, which falls short of high contrast's 7 to 1. See
+pale grey, which falls short of high contrast's 7 to 1, and whose edge is
+black in high contrast (`FieldEdge`, which a field of several lines is
+given on its own). See
 [Accessibility](https://vomlehn.github.io/tcspecial/docs/accessibility.html),
 "Themes".
 

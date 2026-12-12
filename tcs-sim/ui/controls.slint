@@ -28,7 +28,7 @@
 
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
 import { SimFonts } from "sim-fonts.slint";
-import { Colors } from "../../tcs-ui/ui/colors.slint";
+import { Colors, Theme } from "../../tcs-ui/ui/colors.slint";
 
 // A label of a slider's or a bar graph's scale.
 export struct ScaleMark {
@@ -124,6 +124,16 @@ export global ControlsScene {
     out property <length> focus-ring: 2px;
 }
 
+// What is written on a hardware plate, #e5e7eb in every theme: a toggle
+// switch's, and a constant's.
+global Plate {
+    // Its quieter words, such as ON and OFF: the dark grey of an engraving,
+    // 6.1 to 1 from the plate, and black in high contrast, which holds
+    // every word to 7 to 1.
+    out property <color> engraving:
+        Colors.theme == Theme.high-contrast ? #000000 : #4b5563;
+}
+
 // A toggle switch: a lever standing up from a round nut on a plate, up for
 // on and down for off, with the plate engraved ON above and OFF below as a
 // panel switch is, so that its position is read from the lever and the
@@ -170,14 +180,14 @@ component ToggleSwitchView inherits Rectangle {
         width: parent.width;
         horizontal-alignment: center;
         text: "ON";
-        color: #4b5563;
+        color: Plate.engraving;
     }
     Text {
         y: parent.height - self.height - 2px;
         width: parent.width;
         horizontal-alignment: center;
         text: "OFF";
-        color: #4b5563;
+        color: Plate.engraving;
     }
     // The nut, under the lever.
     Rectangle {
@@ -923,7 +933,7 @@ export component ConstantView inherits Rectangle {
                 }
                 Text {
                     text: root.value-type;
-                    color: #4b5563;
+                    color: Plate.engraving;
                     vertical-alignment: center;
                 }
             }

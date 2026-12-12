@@ -138,13 +138,12 @@ fn every_text_box_and_button_is_set_in_the_one_size() {
         let lines: Vec<&str> = text.lines().collect();
         for (at, line) in lines.iter().enumerate() {
             let code = line.split("//").next().unwrap_or("");
-            let opens =
-                ["Button {", "LineEdit {", "TextEdit {"]
-                    .iter()
-                    .any(|widget| {
-                        code.trim_start().starts_with(widget)
-                            || code.contains(&format!(":= {widget}"))
-                    });
+            let opens = ["Button {", "Field {", "LineEdit {", "TextEdit {"]
+                .iter()
+                .any(|widget| {
+                    code.trim_start().starts_with(widget)
+                        || code.contains(&format!(":= {widget}"))
+                });
             if !opens {
                 continue;
             }
@@ -315,5 +314,55 @@ fn no_hint_is_drawn_in_slints_own_grey() {
                 at + 1
             );
         }
+    }
+}
+
+/// Every text field has an edge that high contrast draws black.
+///
+/// Slint's own edge stands about 1.1 to 1 from a white window, which no
+/// setting reaches. `ui/field.slint`'s Field draws one over it, so every
+/// one-line field is a Field and not a bare LineEdit; a TextEdit, of several
+/// lines, is given a FieldEdge, so a file has as many of the one as of the
+/// other. Read from the files, so that a window added later is held to it
+/// without being named.
+#[test]
+fn every_text_field_has_the_themes_edge() {
+    let mut files = Vec::new();
+    slint_files(&root(), &mut Vec::new(), &mut files);
+
+    for file in &files {
+        // The wrapper itself, which has the one bare LineEdit.
+        if file.ends_with("tcs-ui/ui/field.slint") {
+            continue;
+        }
+        let text = tcsos::fs::read_to_string(file).expect("it reads");
+        let (mut areas, mut edges) = (0, 0);
+        for (at, line) in text.lines().enumerate() {
+            let code = line.split("//").next().unwrap_or("");
+            // As one word, so that no component whose name ends in one of
+            // these is taken for it.
+            let made = |widget: &str| {
+                code.trim_end()
+                    .strip_suffix('{')
+                    .and_then(|code| code.split_whitespace().last())
+                    == Some(widget)
+            };
+            assert!(
+                !made("LineEdit"),
+                "{}:{}: a LineEdit, whose edge high contrast cannot blacken; \
+                 use tcs-ui's Field (ui/field.slint)",
+                file.display(),
+                at + 1
+            );
+            areas += usize::from(made("TextEdit"));
+            edges += usize::from(made("FieldEdge"));
+        }
+        assert_eq!(
+            areas,
+            edges,
+            "{}: give each TextEdit a FieldEdge (tcs-ui's ui/field.slint) \
+             over it",
+            file.display()
+        );
     }
 }

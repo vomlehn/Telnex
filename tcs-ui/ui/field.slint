@@ -1,5 +1,7 @@
-// A text field whose hint -- what to type, shown while it is empty -- is
-// drawn in the window's theme, not in Slint's own grey.
+// A text field whose edge and hint -- what to type, shown while it is
+// empty -- are drawn in the window's theme, not in Slint's own greys.
+//
+// Use it for every one-line field, hint or no hint: its edge is why.
 //
 // Slint's LineEdit draws its placeholder text in its style's secondary
 // colour, about 5.7 to 1 on white, which no setting reaches: under the
@@ -18,7 +20,27 @@
 // what a field is used for here is passed through to it.
 
 import { LineEdit } from "std-widgets.slint";
-import { Colors } from "colors.slint";
+import { Colors, Theme } from "colors.slint";
+
+// The edge of a text field in high contrast: black, and twice as wide
+// while the field has the keyboard.
+//
+// Slint's own edge stands about 1.1 to 1 from a white window, which no
+// setting reaches, and high contrast promises every edge black. In the
+// other themes it draws nothing, and Slint's edge is what is seen. Put it
+// over a field, as wide and as tall as it: Field has one, and a TextEdit,
+// of several lines, is given its own.
+export component FieldEdge inherits Rectangle {
+    // Whether the field has the keyboard.
+    in property <bool> focused;
+
+    visible: Colors.theme == Theme.high-contrast;
+    border-width: root.focused ? 2px : 1px;
+    border-color: Colors.edge;
+    // As round as the Fluent style's own edge, which it covers.
+    border-radius: 4px;
+    accessible-role: none;
+}
 
 export component Field {
     // What is typed, as a LineEdit's.
@@ -78,5 +100,11 @@ export component Field {
         vertical-alignment: center;
         overflow: elide;
         accessible-role: none;
+    }
+
+    FieldEdge {
+        width: 100%;
+        height: 100%;
+        focused: root.has-focus;
     }
 }
