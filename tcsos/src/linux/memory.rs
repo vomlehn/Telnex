@@ -87,16 +87,7 @@ pub fn lock_limit() -> Option<u64> {
 /// The figures; a figure that cannot be read is nought.
 pub fn figures() -> Figures {
     let mut buffer = [0u8; 4096];
-    let mut filled = 0;
-    if let Ok(mut file) = std::fs::File::open("/proc/self/status") {
-        while filled < buffer.len() {
-            match file.read(&mut buffer[filled..]) {
-                Ok(0) | Err(_) => break,
-                Ok(got) => filled += got,
-            }
-        }
-    }
-    let status = &buffer[..filled];
+    let status = status(&mut buffer);
     let mut figures = Figures {
         mapped: field_of(status, b"VmSize:"),
         resident: field_of(status, b"VmRSS:"),
@@ -111,6 +102,44 @@ pub fn figures() -> Figures {
     figures.heap_free = heap.fordblks as u64;
     figures.large_blocks = heap.hblkhd as u64;
     figures
+}
+
+/// What this process has locked into RAM now, in bytes, without
+/// allocating: `/proc/self/status`'s `VmLck`, the figure the kernel holds
+/// against the limit [`lock_limit`] gives.
+///
+/// # Returns
+///
+/// The bytes, or `None` where the figure cannot be read.
+pub fn locked() -> Option<u64> {
+    let mut buffer = [0u8; 4096];
+    let status = status(&mut buffer);
+    status
+        .split(|&byte| byte == b'\n')
+        .any(|line| line.starts_with(b"VmLck:"))
+        .then(|| field_of(status, b"VmLck:"))
+}
+
+/// Reads `/proc/self/status` into a buffer, as much of it as fits.
+///
+/// # Arguments
+///
+/// * `buffer` - Where it is read: 4 KiB holds the whole of it.
+///
+/// # Returns
+///
+/// What was read; empty where the file cannot be opened.
+fn status(buffer: &mut [u8]) -> &[u8] {
+    let mut filled = 0;
+    if let Ok(mut file) = std::fs::File::open("/proc/self/status") {
+        while filled < buffer.len() {
+            match file.read(&mut buffer[filled..]) {
+                Ok(0) | Err(_) => break,
+                Ok(got) => filled += got,
+            }
+        }
+    }
+    &buffer[..filled]
 }
 
 /// Adds up what `/proc/self/maps` says is mapped of the program's own

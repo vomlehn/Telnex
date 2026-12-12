@@ -344,11 +344,14 @@ impl Commands {
 
         let malformed = Arc::new(AtomicU64::new(0));
         let serving = serving(malformed.clone());
+        // Made here rather than in the thread: see
+        // [`crate::runtime::thread::spawn`].
+        let buffer = vec![0u8; COMMAND_BYTES];
         let thread = crate::runtime::thread::spawn_or_end(
             tcsprotocol::ThreadRole::Commands,
             tcsprotocol::NO_NODE,
             "commands",
-            move || serving.run(spacecraft, nodes),
+            move || serving.run(spacecraft, nodes, buffer),
         );
 
         Ok(Commands {
@@ -533,9 +536,9 @@ impl Serving {
     ///
     /// * `spacecraft` - The spacecraft command link.
     /// * `nodes`      - The link commands about nodes arrive on.
-    fn run(mut self, spacecraft: Link, nodes: Link) {
+    /// * `buffer`     - Room for a datagram, [`COMMAND_BYTES`] long.
+    fn run(mut self, spacecraft: Link, nodes: Link, mut buffer: Vec<u8>) {
         let mut links = [spacecraft, nodes];
-        let mut buffer = vec![0u8; COMMAND_BYTES];
 
         while !self.stopping.load(Ordering::SeqCst) {
             // Every source here is owned by something that outlives the

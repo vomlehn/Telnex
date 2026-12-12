@@ -133,6 +133,21 @@ where
     Builder::new().spawn(run).expect("a thread can be started")
 }
 
+/// What starting a thread adds to what the page has locked: nothing, as a
+/// web page locks nothing.
+///
+/// # Arguments
+///
+/// * `stack` - The stack the thread is to be given, in bytes.
+///
+/// # Returns
+///
+/// Nought.
+pub fn locked_to_start(stack: usize) -> u64 {
+    let _ = stack;
+    0
+}
+
 /// Where the calling thread's stack is: a page does not say.
 ///
 /// # Returns

@@ -284,13 +284,26 @@ pub fn refusing<T>(f: impl FnOnce() -> T) -> T {
 ///
 /// # Errors
 ///
-/// Why the thread could not be started: the system would not make it, or it
-/// ended before it ran `f`. The second is the standard library's own
-/// start-up failing in the new thread -- the alternative stack it maps for
-/// a stack overflow's signal, which a locked process's limit can refuse --
-/// which panics there and would otherwise leave a service missing and
-/// nothing said. So the spawner waits until the thread has started, and a
-/// thread that ends first is an error like the other.
+/// Why the thread could not be started: what it would lock does not fit
+/// under the limit on locked memory (see [`room_to_lock`]), the system
+/// would not make it, or it ended before it ran `f`.
+///
+/// The first is checked before the thread is made because the standard
+/// library's own start-up in the new thread -- the alternative stack it
+/// maps there for a stack overflow's signal -- is refused by that limit
+/// after the thread exists, and fails in a way that ends the whole process
+/// at once, which no waiting here can catch: the child would end killed,
+/// rather than saying why as [`spawn_or_end`] and a node left without its
+/// thread do. The wait for the thread to run is kept for anything else
+/// that ends it first.
+///
+/// The check counts what is locked when it is made, so nothing may be
+/// locked between it and the new thread's start-up but what that start-up
+/// itself takes: `spawn` returns only once the thread has started and
+/// registered itself, and `f` must allocate nothing as it begins.
+/// Whatever it needs -- a buffer, a packer -- its starter makes and moves
+/// into it, for its starter may start another thread at once, whose
+/// check would not see what `f` was still taking.
 pub fn spawn<F, T>(
     role: ThreadRole,
     node: NodeId,
@@ -310,12 +323,17 @@ where
     } else {
         service_stack(role)
     };
+    room_to_lock(given)?;
     // Told when the thread runs; dropped unsent where it never does.
     let (started, running) = std::sync::mpsc::sync_channel::<()>(1);
     let thread = Builder::new().name(name.into()).stack_size(given).spawn(
         move || {
-            let _ = started.send(());
+            // Told only once what the thread allocates as it begins is
+            // had, so that the next thread's check sees it.
             let _watched = Watch::start(role, node, given);
+            #[cfg(test)]
+            WATCHED_YET.with(|yet| yet.set(true));
+            tell(&started);
             run(f)
         },
     )?;
@@ -326,6 +344,109 @@ where
              thread needs as it starts",
         )),
     }
+}
+
+/// Tells [`spawn`] that the thread calling this has started.
+///
+/// # Arguments
+///
+/// * `started` - Where it is told.
+fn tell(started: &std::sync::mpsc::SyncSender<()>) {
+    #[cfg(test)]
+    TOLD_WATCHED.with(|told| told.set(WATCHED_YET.with(Cell::get)));
+    let _ = started.send(());
+}
+
+/// Whether a thread with a stack of `given` bytes fits under the limit on
+/// what the process may lock, where it locks what it maps.
+///
+/// Reads the limit and what is locked now, and adds what the thread would
+/// lock ([`tcsos::thread::locked_to_start`]). A process that has locked
+/// nothing -- run without locking, or where locking was refused and it
+/// runs on -- and one with no limit, are never refused here. Two threads
+/// started at once from two threads could each see room for one; tcspecial
+/// starts its own threads one after another, and a node's from the
+/// commands thread alone, so they are not. A thread already running that
+/// allocated meanwhile could take the room too, which is why [`spawn`]
+/// waits for each thread's start-up and its function allocates nothing as
+/// it begins.
+///
+/// # Arguments
+///
+/// * `given` - The thread's stack, in bytes.
+///
+/// # Errors
+///
+/// What it would lock, what is left, and the limit, where it does not fit.
+fn room_to_lock(given: usize) -> std::io::Result<()> {
+    #[cfg(test)]
+    let (limit, locked) = LOCK_FIGURES
+        .with(std::cell::Cell::get)
+        .unwrap_or((tcsos::memory::lock_limit(), tcsos::memory::locked()));
+    #[cfg(not(test))]
+    let (limit, locked) =
+        (tcsos::memory::lock_limit(), tcsos::memory::locked());
+    let (Some(limit), Some(locked)) = (limit, locked) else {
+        return Ok(());
+    };
+    if limit == u64::MAX || locked == 0 {
+        return Ok(());
+    }
+    let needed = tcsos::thread::locked_to_start(given);
+    let left = limit.saturating_sub(locked);
+    if needed <= left {
+        return Ok(());
+    }
+    Err(std::io::Error::other(format!(
+        "it would lock {needed} bytes (its stack of {given}, and what the \
+         system adds to start a thread), and only {left} of the limit of \
+         {limit} on locked memory are left"
+    )))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Whether this thread, started by [`spawn`], has registered itself.
+    /// A Cell, as thread-local state no other thread can reach.
+    static WATCHED_YET: Cell<bool> = const { Cell::new(false) };
+
+    /// Whether, when [`spawn`] was told this thread had started, it had
+    /// registered itself: which a test reads from the thread's own
+    /// function. A Cell, as thread-local state no other thread can reach.
+    static TOLD_WATCHED: Cell<bool> = const { Cell::new(false) };
+}
+
+#[cfg(test)]
+use std::cell::Cell;
+
+#[cfg(test)]
+thread_local! {
+    /// The limit on locked memory and what is locked, as [`room_to_lock`]
+    /// reads them on this thread, where a test sets them: see
+    /// [`locking_as`]. A Cell, as thread-local state no other thread can
+    /// reach.
+    static LOCK_FIGURES: std::cell::Cell<Option<(Option<u64>, Option<u64>)>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Runs `f` with [`room_to_lock`] reading the figures given rather than
+/// the process's own, on the calling thread only.
+///
+/// # Arguments
+///
+/// * `limit`  - The limit on locked memory, `u64::MAX` for none.
+/// * `locked` - What is locked.
+/// * `f`      - What to run.
+///
+/// # Returns
+///
+/// What `f` returns.
+#[cfg(test)]
+fn locking_as<T>(limit: u64, locked: u64, f: impl FnOnce() -> T) -> T {
+    LOCK_FIGURES.with(|figures| figures.set(Some((Some(limit), Some(locked)))));
+    let done = f();
+    LOCK_FIGURES.with(|figures| figures.set(None));
+    done
 }
 
 /// Starts a thread as [`spawn`] does, and ends the child where it cannot:
@@ -592,6 +713,52 @@ mod tests {
             .filter(|thread| thread.node == node)
             .copied()
             .collect()
+    }
+
+    /// `spawn` hears that a thread has started only once it has
+    /// registered itself, which allocates: told before, it could start the
+    /// next thread while this one was still taking memory, which the next
+    /// one's check would not have seen.
+    #[test]
+    fn a_thread_is_told_started_only_once_it_has_registered() {
+        let thread = spawn(ThreadRole::Signals, NO_NODE, "registered", || {
+            TOLD_WATCHED.with(Cell::get)
+        })
+        .expect("started");
+        assert!(thread.join().expect("joined"), "told before registering");
+    }
+
+    /// A thread that would lock more than is left under the limit is
+    /// refused before it is made, saying the figures, and its function never
+    /// runs; one that fits is made, and so is any where nothing is locked or
+    /// there is no limit.
+    #[test]
+    fn a_thread_that_would_not_fit_under_the_lock_limit_is_never_made() {
+        let need = tcsos::thread::locked_to_start(SIGNALS_STACK);
+        let ran =
+            std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let told = ran.clone();
+        let refused = locking_as(1 << 30, (1 << 30) - need + 1, || {
+            spawn(ThreadRole::Signals, NO_NODE, "too-big", move || {
+                told.store(true, Ordering::Relaxed);
+            })
+        });
+        let why = refused.expect_err("refused").to_string();
+        assert!(why.contains("limit of 1073741824"), "{why}");
+        assert!(!ran.load(Ordering::Relaxed), "and it never ran");
+
+        for (limit, locked) in [
+            (1 << 30, (1 << 30) - need),
+            (u64::MAX, 1 << 40),
+            (1 << 20, 0),
+        ] {
+            locking_as(limit, locked, || {
+                spawn(ThreadRole::Signals, NO_NODE, "fits", || ())
+                    .expect("it fits")
+                    .join()
+                    .expect("it ran");
+            });
+        }
     }
 
     /// A thread's depth is told while it runs, goes up when it goes deeper,

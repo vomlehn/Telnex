@@ -240,11 +240,14 @@ impl SegSend {
         let shown = program.display().to_string();
         let dirs = Arc::new(Mutex::new(Dirs::default()));
         let theirs = dirs.clone();
+        // Made here rather than in the thread: see
+        // [`crate::runtime::thread::spawn`].
+        let joined = Joined::new();
         crate::runtime::thread::spawn(
             tcsprotocol::ThreadRole::Segsend,
             tcsprotocol::NO_NODE,
             SEGSEND,
-            move || send_each(&program_c, &shown, &theirs, waiting),
+            move || send_each(&program_c, &shown, &theirs, waiting, joined),
         )
         .map_err(|e| {
             (
@@ -508,13 +511,14 @@ fn left_pending(dir: &Path) -> Result<Vec<PathBuf>, String> {
 /// * `shown`   - Its path, for saying what went wrong with it.
 /// * `dirs`    - The log directories, which each name is in one of.
 /// * `waiting` - The queue the names arrive on.
+/// * `joined`  - Where each name's path is joined.
 fn send_each(
     program: &CStr,
     shown: &str,
     dirs: &Mutex<Dirs>,
     waiting: Receiver<Name>,
+    mut joined: Joined,
 ) {
-    let mut joined = Joined::new();
     while let Ok(name) = waiting.recv() {
         let path = {
             let dirs = dirs.lock().unwrap_or_else(|e| e.into_inner());

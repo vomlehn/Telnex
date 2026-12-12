@@ -376,11 +376,15 @@ impl BeaconSend {
             return;
         };
         let sender = self.clone();
+        // What each beacon is packed with, buffer and all, made once, and
+        // here rather than in the thread: see
+        // [`crate::runtime::thread::spawn`].
+        let packer = BeaconPacker::new();
         crate::runtime::thread::spawn_or_end(
             tcsprotocol::ThreadRole::Beacons,
             tcsprotocol::NO_NODE,
             "beacons",
-            move || sender.beacon_send(out),
+            move || sender.beacon_send(out, packer),
         );
     }
 
@@ -395,10 +399,9 @@ impl BeaconSend {
     ///
     /// # Arguments
     ///
-    /// * `out` - What beacons go out of.
-    fn beacon_send(&self, mut out: Out) {
-        // What each beacon is packed with, buffer and all, made once.
-        let mut packer = BeaconPacker::new();
+    /// * `out`    - What beacons go out of.
+    /// * `packer` - What each beacon is packed with.
+    fn beacon_send(&self, mut out: Out, mut packer: BeaconPacker) {
         let mut failing = Failing::default();
 
         let outcome = self.send_beacon(&mut out, &mut packer);

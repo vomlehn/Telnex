@@ -1466,12 +1466,16 @@ Requirement
     enables it, which tries the thread again, and never runs it on another
     thread; the signals thread's gives SIGINT and SIGTERM back their
     default action, so that either still ends tcspecial, at once rather
-    than in order, and nothing later puts a handler back in its place; segsend's leaves the filled log segments where they are,
-    as a ``segsend`` that is missing does. Whether tcspecial can start at
-    all is a higher layer's to handle. A thread that the system makes but
-    that ends before it runs -- the standard library's start-up in it failing, for
-    the alternative stack it maps for a stack overflow's signal -- is one
-    that cannot start. Where the memory is locked, what is said names the
+    than in order, and nothing later puts a handler back in its place;
+    segsend's leaves the filled log segments where they are, as a
+    ``segsend`` that is missing does. Whether tcspecial can start at
+    all is a higher layer's to handle. A thread that would not fit under
+    what is left of the limit on locked memory is one that cannot start,
+    and is never made: one the system made would be the standard
+    library's to start, and where the alternative stack it maps for a
+    stack overflow's signal cannot be had, it ends the whole process at
+    once, which nothing in tcspecial can catch or report. Where the
+    memory is locked, what is said names the
     limit on what may be locked and what to change. Ending the child is
     the load failing: a load that returned its failure would end the child
     with a bad status all the same, and every allocation that could fail
@@ -1488,7 +1492,20 @@ Requirement
     holds tcspecial to with limits stepped from just above what it maps as
     it locks. Every other thread is started by ``runtime::thread::spawn``,
     whose failure its starter handles as above; a ping node's ends the
-    child from ``runtime::system`` (2026-12-12).
+    child from ``runtime::system`` (2026-12-12). ``spawn`` checks first
+    (2026-12-12) that the thread's stack, the alternative stack, a guard
+    page for each, and what glibc may grow the heap by for the
+    allocations the standard library makes in the thread before it maps
+    the alternative stack (``M_TOP_PAD``'s default, 128 KiB, and a page)
+    fit under the limit less what is already locked (``VmLck``):
+    ``tcsos::thread::locked_to_start``. So that nothing else is locked
+    between the check and the thread's start-up, ``spawn`` returns only
+    once the thread has registered itself, and a thread's function
+    allocates nothing as it begins: the commands thread's buffer, the
+    beacons thread's packer and segsend's path are made by their
+    starters. Before, the standard library
+    ended about one run in three of ``tests/memlock.rs``'s with an abort,
+    and the child started again.
 
 Requirement
     Under ``simulate: some`` or ``all`` -- a desk, a test bench -- memory

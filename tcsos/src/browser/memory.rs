@@ -60,6 +60,16 @@ pub fn lock_limit() -> Option<u64> {
     None
 }
 
+/// What the page has locked into RAM: a web page locks nothing, and the
+/// figure is not there to read.
+///
+/// # Returns
+///
+/// `None`.
+pub fn locked() -> Option<u64> {
+    None
+}
+
 /// What the page has of memory now.
 ///
 /// # Returns

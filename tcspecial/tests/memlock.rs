@@ -23,12 +23,15 @@ const LIMIT: u64 = 1024 * 1024;
 ///
 /// # Returns
 ///
-/// Its path.
+/// Its path, and the socket its beacons are sent to, bound, so that a test
+/// can hear them.
 ///
 /// # Panics
 ///
 /// If it cannot be written.
-fn configuration(dir: &std::path::Path) -> std::path::PathBuf {
+fn configuration(
+    dir: &std::path::Path,
+) -> (std::path::PathBuf, std::net::UdpSocket) {
     let beacons = bound();
     let at = || format!("127.0.0.1:{}", free());
     let path = dir.join("vehicle.ytcs");
@@ -59,7 +62,7 @@ fn configuration(dir: &std::path::Path) -> std::path::PathBuf {
         ),
     )
     .expect("written");
-    path
+    (path, beacons)
 }
 
 /// The fixture simulator file that states only a mode.
@@ -102,7 +105,7 @@ fn sim(mode: &str) -> String {
 /// If it cannot be started.
 fn run(mode: Option<&str>, args: &[&str]) -> (bool, Option<i32>, String) {
     let dir = tempfile::tempdir().expect("a directory");
-    let path = configuration(dir.path());
+    let (path, _beacons) = configuration(dir.path());
     let mut command = Command::new(env!("CARGO_BIN_EXE_tcspecial"));
     command
         .args(args)
@@ -114,7 +117,7 @@ fn run(mode: Option<&str>, args: &[&str]) -> (bool, Option<i32>, String) {
     }
     tcsos::process::limit_locked_memory(&mut command, LIMIT);
     let (decisive, status, said) =
-        watch(command, |line| line.starts_with("commands: "));
+        watch(command, None, |line| line.starts_with("commands: "));
     (decisive.is_none(), status, said)
 }
 
@@ -128,6 +131,8 @@ fn run(mode: Option<&str>, args: &[&str]) -> (bool, Option<i32>, String) {
 /// # Arguments
 ///
 /// * `command`  - The command, its outputs not yet set.
+/// * `beacons`  - Where its beacons arrive, where the first ends the run
+///                too; `None` for a run ended by a line alone.
 /// * `decisive` - Whether a line it says ends the run.
 ///
 /// # Returns
@@ -140,6 +145,7 @@ fn run(mode: Option<&str>, args: &[&str]) -> (bool, Option<i32>, String) {
 /// If it cannot be started, or what it says cannot be read.
 fn watch(
     mut command: Command,
+    beacons: Option<std::net::UdpSocket>,
     decisive: impl Fn(&str) -> bool,
 ) -> (Option<String>, Option<i32>, String) {
     use std::io::{BufRead, Read};
@@ -151,6 +157,24 @@ fn watch(
     // Its ends of the pipe went with the command, so the reader sees the end
     // of what it says when it, and every child it starts, has ended.
     drop(command);
+    // The first datagram to the beacons' socket stops it: a beacon, which
+    // says its beacons thread runs, or the one sent below once the run has
+    // ended otherwise, which ends this thread. A stop to a run that has
+    // ended already reaches a process not yet waited for, and does nothing.
+    let pid = child.id();
+    let hearing = beacons.map(|socket| {
+        let at = socket.local_addr().expect("where the beacons go");
+        // Blocks until something arrives, as the datagram below makes sure
+        // something does.
+        socket.set_read_timeout(None).expect("no timeout");
+        let heard = tcsos::thread::spawn(move || {
+            let mut datagram = [0u8; 512];
+            if socket.recv(&mut datagram).is_ok() {
+                let _ = tcsos::process::terminate(pid);
+            }
+        });
+        (at, heard)
+    });
     let mut lines = std::io::BufReader::new(reader);
     let mut said = String::new();
     let mut found = None;
@@ -168,6 +192,11 @@ fn watch(
     if found.is_some() {
         // A child this test started.
         let _ = tcsos::process::terminate(child.id());
+    }
+    if let Some((at, heard)) = hearing {
+        let waker = std::net::UdpSocket::bind("127.0.0.1:0").expect("bound");
+        waker.send_to(b"done", at).expect("the hearer woken");
+        heard.join().expect("the hearer ends");
     }
     let status = child.wait().expect("it ends").code();
     let _ = lines.read_to_string(&mut said);
@@ -242,6 +271,11 @@ fn a_beacons_or_commands_thread_it_cannot_have_ends_the_child() {
                 !line.contains("panicked at tcspecial/"),
                 "limit {limit}: tcspecial panicked: {said}"
             );
+            assert!(
+                !line.contains(RESTARTED),
+                "limit {limit}: the child failed some other way than for \
+                 want of memory, and was to be started again: {said}"
+            );
         }
         // The standard library may panic in a thread it cannot start; what
         // matters is that tcspecial then says why and ends the child.
@@ -261,9 +295,21 @@ fn a_beacons_or_commands_thread_it_cannot_have_ends_the_child() {
     );
 }
 
-/// Runs tcspecial with a limit on locked memory until it says it takes
-/// commands, runs out of memory, panics in its own code or ends, and then
+/// What the supervisor says when a child that failed is to be started again
+/// after a pause: killed by the standard library's abort, say, as one whose
+/// thread cannot map what it needs to start is. One that ran short is
+/// started again unlocked instead, which is not this.
+const RESTARTED: &str = "starting it again in ";
+
+/// Runs tcspecial with a limit on locked memory until its first beacon
+/// arrives, it runs out of memory, panics in its own code or ends, and then
 /// stops it.
+///
+/// Not until it says it takes commands: the commands thread starts before
+/// the beacons thread, so a stop then could end the vehicle between the
+/// beacons thread's being refused and its saying so, and the refusal would
+/// look like one nothing ended. A beacon arrives only once the beacons
+/// thread runs.
 ///
 /// # Arguments
 ///
@@ -278,7 +324,7 @@ fn a_beacons_or_commands_thread_it_cannot_have_ends_the_child() {
 /// If it cannot be started.
 fn until_running(limit: u64) -> String {
     let dir = tempfile::tempdir().expect("a directory");
-    let path = configuration(dir.path());
+    let (path, beacons) = configuration(dir.path());
     let mut command = Command::new(env!("CARGO_BIN_EXE_tcspecial"));
     command
         .arg(&path)
@@ -287,13 +333,14 @@ fn until_running(limit: u64) -> String {
         // started again unlocked; a desk run stops instead.
         .env("DEVICE_SIM_YAML", sim("none"));
     tcsos::process::limit_locked_memory(&mut command, limit);
-    // Running, or ended for want of memory, or panicked in its own code --
-    // which without the fix the supervisor may start again and again, so
-    // that the output never ends.
-    let (_, _, said) = watch(command, |line| {
-        line.starts_with("commands: ")
-            || line.contains("memory ran out")
+    // Running, or ended for want of memory, or panicked in its own code,
+    // or failed some other way -- killed by the standard library's abort,
+    // say -- which the supervisor starts again after a pause that doubles,
+    // so that the output never ends.
+    let (_, _, said) = watch(command, Some(beacons), |line| {
+        line.contains("memory ran out")
             || line.contains("panicked at tcspecial/")
+            || line.contains(RESTARTED)
     });
     said
 }
