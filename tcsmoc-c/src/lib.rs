@@ -1504,6 +1504,52 @@ pub unsafe extern "C" fn tcs_signed_in(
     })
 }
 
+/// Reads a float of `width` bytes, IEEE 754, most significant byte first:
+/// an `f32` or an `f64` a node states it sends -- a slider's setting, say.
+///
+/// # Arguments
+///
+/// * `data`   - The datum's bytes.
+/// * `length` - How many bytes `data` holds.
+/// * `width`  - How many bytes the float is: 4 for an `f32`, 8 for an `f64`.
+/// * `value`  - Where the float is written, an `f32` widened, which is
+///              exact.
+///
+/// # Returns
+///
+/// 0, or -1 where the datum is not `width` bytes, `width` is neither of
+/// those, or an argument is NULL.
+///
+/// # Safety
+///
+/// As [`tcs_decision_on`].
+#[no_mangle]
+pub unsafe extern "C" fn tcs_float_in(
+    data: *const u8,
+    length: usize,
+    width: usize,
+    value: *mut f64,
+) -> c_int {
+    guard(-1, || {
+        let out = out_of(value, "value")?;
+        let data = bytes_of(data, length)?;
+        if ![4, 8].contains(&width) {
+            return Err(fail(format_args!(
+                "a float is 4 or 8 bytes, an f32 or an f64, and {width} was \
+                 asked for"
+            )));
+        }
+        // Its bits, read as a whole number is, then taken as a float's.
+        let bits = whole_of(data, width)?;
+        *out = if width == 4 {
+            f64::from(f32::from_bits(bits as u32))
+        } else {
+            f64::from_bits(bits)
+        };
+        Ok(0)
+    })
+}
+
 /// Reads the bytes of a whole number, most significant first.
 ///
 /// # Arguments
@@ -3299,6 +3345,39 @@ mod tests {
                     width,
                     &mut unsigned,
                 )
+            };
+            assert_eq!(read, -1, "{length} {width}");
+        }
+    }
+
+    /// A float reads as IEEE 754 lays it out, most significant byte first,
+    /// an f32 widened exactly; one of another width, or a width no float
+    /// has, is refused.
+    #[test]
+    fn a_float_reads_as_its_type_lays_it_out() {
+        use super::*;
+
+        let mut value = 0f64;
+        // SAFETY: readable bytes, and a writable number.
+        let read = unsafe {
+            tcs_float_in(1.5f32.to_be_bytes().as_ptr(), 4, 4, &mut value)
+        };
+        assert_eq!((read, value), (0, 1.5));
+        // SAFETY: as above.
+        let read = unsafe {
+            tcs_float_in(0.1f32.to_be_bytes().as_ptr(), 4, 4, &mut value)
+        };
+        assert_eq!((read, value), (0, f64::from(0.1f32)));
+        // SAFETY: as above.
+        let read = unsafe {
+            tcs_float_in((-2.25f64).to_be_bytes().as_ptr(), 8, 8, &mut value)
+        };
+        assert_eq!((read, value), (0, -2.25));
+
+        for (length, width) in [(4, 8), (8, 4), (2, 2)] {
+            // SAFETY: as above, eight readable bytes.
+            let read = unsafe {
+                tcs_float_in([0u8; 8].as_ptr(), length, width, &mut value)
             };
             assert_eq!(read, -1, "{length} {width}");
         }

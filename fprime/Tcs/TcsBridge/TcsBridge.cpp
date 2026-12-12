@@ -72,7 +72,7 @@ TcsBridge::TcsBridge(const char *name)
 	  m_open(false), m_heard(), m_stopping(false), m_tick(),
 	  m_connectedAt(0), m_connectedNs(0), m_connected(Connected::NEVER),
 	  m_datum(), m_cutShort(0), m_notValues(0),
-	  m_notDecisions(0), m_notWholes(0), m_said()
+	  m_notDecisions(0), m_notWholes(0), m_notFloats(0), m_said()
 {
 }
 
@@ -314,6 +314,22 @@ bool TcsBridge::asSigned(const tcs_datum &datum, size_t width, I64 &value)
 	return true;
 }
 
+bool TcsBridge::asFloat(const tcs_datum &datum, size_t width, F64 &value)
+{
+	// Read by tcsmoc-c, so that what a float is -- its width, its byte
+	// order -- is said once. One of another width is written to no
+	// channel.
+	double read = 0.0;
+	if (tcs_float_in(datum.data, datum.length, width, &read) != 0) {
+		m_notFloats++;
+		this->log_WARNING_LO_NotAFloat(Fw::String(datum.source),
+					       Fw::String(tcs_last_error()));
+		return false;
+	}
+	value = read;
+	return true;
+}
+
 void TcsBridge::connectIfDue(const Heard &heard)
 {
 	int listening = 0, commanding = 0;
@@ -393,6 +409,7 @@ void TcsBridge::writeChannels(const Heard &heard)
 	this->tlmWrite_DataNotValues(m_notValues);
 	this->tlmWrite_DataNotDecisions(m_notDecisions);
 	this->tlmWrite_DataNotWholes(m_notWholes);
+	this->tlmWrite_DataNotFloats(m_notFloats);
 }
 
 bool TcsBridge::open(const char *command, FwOpcodeType opCode, U32 cmdSeq)

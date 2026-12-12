@@ -128,6 +128,12 @@ pub const OWN_CHANNELS: &[Own] = &[
                 of its type's width, and went to no channel",
     },
     Own {
+        name: "DataNotFloats",
+        fpp_type: "U32",
+        about: "Data from a node that sends floats that were not one of its \
+                type's width, and went to no channel",
+    },
+    Own {
         name: "MemoryMapped",
         fpp_type: "U64",
         about: "Bytes the whole of tcspecial has mapped, as its last answer \
@@ -199,7 +205,7 @@ pub const OWN_CHANNELS: &[Own] = &[
 /// [`crate::node::vehicle::compute::from_decision`] -- is on or off; a whole
 /// number -- a sensor's reading, what a set of lines is -- is a number. So a
 /// value's channel is a number with its unit, a decision's is a `bool`, and
-/// every other channel is the bytes as they came.
+/// a float is a number, and every other channel is the bytes as they came.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Form {
     /// The bytes, as a `Datum`: the length and the first of them.
@@ -215,6 +221,10 @@ pub enum Form {
     /// as what a switch takes. F´'s channel for it is of that type, `U8`
     /// to `I64`, read by tcsmoc-c's `tcs_unsigned_in` or `tcs_signed_in`.
     Whole(Basic),
+    /// A float of this type, `f32` or `f64`, which a source states it
+    /// sends: a slider's setting, say. F´'s channel for it is `F32` or
+    /// `F64`, read by tcsmoc-c's `tcs_float_in`.
+    Float(Basic),
 }
 
 impl Form {
@@ -230,7 +240,8 @@ impl Form {
     /// What the source states it sends at its `world-out`, as `link_types`
     /// reads it: [`Form::Value`] for a value type, [`Form::Decision`] for a
     /// `boolean`, [`Form::Whole`] for a whole number -- what a set of GPIO
-    /// lines is, or a `gpio_inout`'s were told -- and [`Form::Datum`] for
+    /// lines is, or a `gpio_inout`'s were told -- [`Form::Float`] for an
+    /// `f32` or an `f64`, and [`Form::Datum`] for
     /// every other, and for a node that is not there or whose type cannot be
     /// read, which `Graph::check` refuses.
     pub fn of(graph: &Graph, source: &str) -> Form {
@@ -242,6 +253,7 @@ impl Form {
                 Basic::Value(unit) => Form::Value(unit),
                 Basic::Boolean => Form::Decision,
                 whole if whole.is_whole() => Form::Whole(whole),
+                Basic::F32 | Basic::F64 => Form::Float(basic),
                 _ => Form::Datum,
             },
             _ => Form::Datum,
@@ -252,7 +264,8 @@ impl Form {
     ///
     /// # Returns
     ///
-    /// `Datum`, the component's own struct, `F64` or `bool`.
+    /// `Datum`, the component's own struct, `F32`, `F64`, `bool`, or `U8`
+    /// to `I64`.
     pub fn fpp_type(self) -> &'static str {
         match self {
             Form::Datum => "Datum",
@@ -267,6 +280,8 @@ impl Form {
                 _ => "I64",
             },
             Form::Value(_) => "F64",
+            Form::Float(Basic::F32) => "F32",
+            Form::Float(_) => "F64",
             Form::Decision => "bool",
         }
     }
@@ -283,6 +298,7 @@ impl Form {
             Form::Value(unit) => format!("a value, in {}", unit.name()),
             Form::Decision => "a decision, true for on".to_string(),
             Form::Whole(basic) => format!("a whole number, a {}", basic.name()),
+            Form::Float(basic) => format!("a float, an {}", basic.name()),
         }
     }
 
@@ -784,6 +800,15 @@ impl Model {
                         Form::Whole(*basic).fpp_type()
                     )
                 }
+                Form::Float(basic) => writeln!(
+                    out,
+                    "\t\tF64 value = 0.0;\n\t\t\
+                     if (this->asFloat(datum, {}, value)) {{\n\t\t\t\
+                     this->tlmWrite_{}(static_cast<{}>(value));\n\t\t}}",
+                    basic.width().expect("a float's width"),
+                    channel.name,
+                    Form::Float(*basic).fpp_type()
+                ),
                 Form::Datum => writeln!(
                     out,
                     "\t\tthis->tlmWrite_{}(this->asDatum(datum));",
@@ -1098,9 +1123,37 @@ mod tests {
             "telemetry $DataNotValues: U32 id 14",
             "telemetry $DataNotDecisions: U32 id 15",
             "telemetry $DataNotWholes: U32 id 16",
+            "telemetry $DataNotFloats: U32 id 17",
         ] {
             assert!(fpp.contains(said), "{said} in:\n{fpp}");
         }
+    }
+
+    /// A source that states it sends an f32 or an f64 has an F32 or an F64
+    /// channel, which the C++ writes through the component's asFloat at
+    /// the float's width, not its bytes as a Datum.
+    #[test]
+    fn a_float_has_a_float_channel() {
+        let mut model = of(&example(), "fsw").expect("a model");
+        for (name, basic) in [("knob", Basic::F32), ("dial", Basic::F64)] {
+            model.data.push(Source {
+                channel: Channel {
+                    name: name.to_string(),
+                    local: 0,
+                    id: 0,
+                },
+                form: Form::Float(basic),
+            });
+        }
+        let cpp = model.cpp("x", "0123");
+        for (name, width, fpp) in [("knob", 4, "F32"), ("dial", 8, "F64")] {
+            let said = format!(
+                "if (this->asFloat(datum, {width}, value)) {{\n\t\t\t\
+                 this->tlmWrite_{name}(static_cast<{fpp}>(value));"
+            );
+            assert!(cpp.contains(&said), "{said} in:\n{cpp}");
+        }
+        assert_eq!(Form::Float(Basic::F32).about(), "a float, an f32");
     }
 
     /// The C++ writes each source's channel by its name, as its form says,
@@ -1180,8 +1233,8 @@ mod tests {
             "{}",
             refused.why
         );
-        assert!(of(&based_at("0xffffffe6"), "fsw").is_ok());
-        assert!(of(&based_at("0xffffffe7"), "fsw").is_err());
+        assert!(of(&based_at("0xffffffe5"), "fsw").is_ok());
+        assert!(of(&based_at("0xffffffe6"), "fsw").is_err());
     }
 
     /// Two bridges whose IDs overlap are refused, naming both and their
@@ -1248,6 +1301,8 @@ mod tests {
         assert_eq!(Form::of(&thermostat, "nobody"), Form::Datum);
         assert_eq!(Form::Value(Unit::Volt).fpp_type(), "F64");
         assert_eq!(Form::Datum.fpp_type(), "Datum");
+        assert_eq!(Form::Float(Basic::F32).fpp_type(), "F32");
+        assert_eq!(Form::Float(Basic::F64).fpp_type(), "F64");
         assert_eq!(Form::Decision.fpp_type(), "bool");
     }
 

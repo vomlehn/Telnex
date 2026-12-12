@@ -1523,9 +1523,8 @@ lines, what a thermostat drives a heater's switch with.</dd>
 as text as Rust writes them, the shortest that reads back the same.
 Added for tcs-sim's controls and displays (see <a class="reference external" href="tcs-sim-design.html#controls-and-displays">Controls and displays</a>), whose values a person
 sets and reads, and which a value in a unit's steps does not suit. A
-conversion reads neither, and the F´ bridge writes either to a
-<tt class="docutils literal">Datum</tt> channel, as its bytes, there being no channel of its own for
-one yet.</dd>
+conversion reads neither, and the F´ bridge writes each to a channel
+of its own, <tt class="docutils literal">F32</tt> or <tt class="docutils literal">F64</tt> (see <a class="reference internal" href="#f-gateway-fprime">F´: gateway_fprime</a>).</dd>
 <dt>One value type for each unit</dt>
 <dd><tt class="docutils literal">kelvin</tt>, <tt class="docutils literal">volt</tt>, <tt class="docutils literal">ampere</tt>, <tt class="docutils literal">watt</tt>, <tt class="docutils literal">metre</tt>,
 <tt class="docutils literal">metre_per_second</tt>, <tt class="docutils literal">metre_per_second_squared</tt>, <tt class="docutils literal">newton</tt>,
@@ -1784,8 +1783,9 @@ that took any of several, and nothing yet needs that.</dd>
 <dd>The F´ bridge writes each source to a channel of the source's type,
 from the type its terminal states rather than from what kind of node it
 is: an <tt class="docutils literal">F64</tt> in its unit for a value, <tt class="docutils literal">U8</tt> to <tt class="docutils literal">U64</tt> and their
-signed kinds for an integer, a <tt class="docutils literal">bool</tt> for a <tt class="docutils literal">boolean</tt>, and a
-<tt class="docutils literal">Datum</tt> for the rest. The cFS bridge publishes each datum as its type
+signed kinds for an integer, a <tt class="docutils literal">bool</tt> for a <tt class="docutils literal">boolean</tt>, an <tt class="docutils literal">F32</tt>
+or an <tt class="docutils literal">F64</tt> for an <tt class="docutils literal">f32</tt> or an <tt class="docutils literal">f64</tt>, and a <tt class="docutils literal">Datum</tt> for the
+rest. The cFS bridge publishes each datum as its type
 lays it out, which is what a cFS app reading it decodes.</dd>
 </dl>
 </div>
@@ -3167,8 +3167,11 @@ said in an event. A source that states a whole number -- a sensor's reading,
 what a set of lines is, a thermostat's decision sent as what a switch takes --
 has a channel of that type, <tt class="docutils literal">U8</tt> to <tt class="docutils literal">I64</tt>, read by <tt class="docutils literal">tcs_unsigned_in</tt> or
 <tt class="docutils literal">tcs_signed_in</tt>; a datum from it that is not one of its type's width is
-written to no channel, counted in <tt class="docutils literal">DataNotWholes</tt> and said in an event. Every
-other source's channel is <tt class="docutils literal">Tcs.Datum</tt>: its length, and its first 64 bytes. A
+written to no channel, counted in <tt class="docutils literal">DataNotWholes</tt> and said in an event. A
+source that states an <tt class="docutils literal">f32</tt> or an <tt class="docutils literal">f64</tt> has an <tt class="docutils literal">F32</tt> or an <tt class="docutils literal">F64</tt>
+channel, read by <tt class="docutils literal">tcs_float_in</tt>; a datum from it that is not one of its
+type's width is written to no channel, counted in <tt class="docutils literal">DataNotFloats</tt> and said
+in an event. Every other source's channel is <tt class="docutils literal">Tcs.Datum</tt>: its length, and its first 64 bytes. A
 longer one goes as its first 64 bytes with its whole length, is counted, and is
 said in an event, so that nothing is cut short quietly.</p>
 <p>A thermostat sends only a change of decision to anything but the lines it

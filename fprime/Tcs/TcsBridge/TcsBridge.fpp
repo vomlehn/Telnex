@@ -270,6 +270,16 @@ module Tcs {
       format "{} sent a datum that is not a whole number of its type: {}" \
       throttle 10
 
+    @ A node the configuration says sends a float sent a datum that is not
+    @ one of its type's width: it went to no channel, and is counted in
+    @ DataNotFloats
+    event NotAFloat(
+      source: string size NODE_NAME_BYTES @< The node that sent it
+      why: string size 256 @< What tcsmoc-c said
+    ) severity warning low id 26 \
+      format "{} sent a datum that is not a float of its type: {}" \
+      throttle 10
+
     @ tcspecial answered RESTART_ARM or RESTART
     event RestartAnswered(
       cmd: string size 32 @< The command

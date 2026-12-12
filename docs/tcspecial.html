@@ -7092,7 +7092,11 @@ last decided while the bridge was matched. A node that sends a whole number
 -- a sensor's reading, what a set of GPIO lines is -- has a channel of that
 type, <tt class="docutils literal">U8</tt> to <tt class="docutils literal">I64</tt> -- <tt class="docutils literal">thermometer</tt>, <tt class="docutils literal">0x3003</tt>, an <tt class="docutils literal">I16</tt> -- and a
 datum from it that is not one of its type's width goes to no channel, is
-counted in <tt class="docutils literal">DataNotWholes</tt> and is said in a <tt class="docutils literal">NotAWhole</tt> event. Every
+counted in <tt class="docutils literal">DataNotWholes</tt> and is said in a <tt class="docutils literal">NotAWhole</tt> event. A node
+that sends an <tt class="docutils literal">f32</tt> or an <tt class="docutils literal">f64</tt> -- a slider's setting, say -- has an
+<tt class="docutils literal">F32</tt> or an <tt class="docutils literal">F64</tt> channel, and a datum from it that is not one of its
+type's width goes to no channel, is counted in <tt class="docutils literal">DataNotFloats</tt> and is said
+in a <tt class="docutils literal">NotAFloat</tt> event. Every
 other node's channel holds a datum's length and its first 64 bytes. A node
 drawn into it
 must be
@@ -7103,7 +7107,7 @@ follow every node id: <tt class="docutils literal">BeaconStage</tt>, <tt class="
 <tt class="docutils literal">ListeningMatched</tt>, <tt class="docutils literal">CommandingMatched</tt>, <tt class="docutils literal">PacketsReceived</tt>,
 <tt class="docutils literal">PacketsProcessed</tt>, <tt class="docutils literal">PacketsMalformed</tt>, <tt class="docutils literal">PacketsMismatched</tt>,
 <tt class="docutils literal">DataCutShort</tt>, <tt class="docutils literal">DataNotValues</tt>, <tt class="docutils literal">DataNotDecisions</tt>,
-<tt class="docutils literal">DataNotWholes</tt>, <tt class="docutils literal">MemoryMapped</tt>, <tt class="docutils literal">MemoryResident</tt>,
+<tt class="docutils literal">DataNotWholes</tt>, <tt class="docutils literal">DataNotFloats</tt>, <tt class="docutils literal">MemoryMapped</tt>, <tt class="docutils literal">MemoryResident</tt>,
 <tt class="docutils literal">MemoryLocked</tt> and <tt class="docutils literal">MemoryLockLimit</tt>, which <tt class="docutils literal">QUERY_THREADS</tt> fills,
 <tt class="docutils literal">VehicleMemoryLocked</tt> and <tt class="docutils literal">AskStatus</tt>, the beacon's memory and status
 flags, and <tt class="docutils literal">SegsendStatus</tt>, <tt class="docutils literal">SignalsStatus</tt> and <tt class="docutils literal">NodesStatus</tt>,

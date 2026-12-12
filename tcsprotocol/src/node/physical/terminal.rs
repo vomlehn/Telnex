@@ -496,8 +496,10 @@ mod said_tests {
 /// for as long as the program runs, so that its terminal is as fixed as any
 /// type's own: each name once, however often a file naming it is read
 /// again, as an editor does with every change. What it keeps is so bounded
-/// by the names people write; it is made only as a file is read, never
-/// while a world runs.
+/// by the names people write: it is made as a file is read, and as an
+/// editor works out a component's terminals from the settings it holds
+/// (see `super::terminals_stated`), each a value taken when it was done
+/// being typed, not a keystroke at a time; never while a world runs.
 ///
 /// # Arguments
 ///

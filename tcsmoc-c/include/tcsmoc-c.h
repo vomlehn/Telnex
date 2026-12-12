@@ -1348,6 +1348,21 @@ int tcs_unsigned_in(const uint8_t *data, size_t length, size_t width,
 int tcs_signed_in(const uint8_t *data, size_t length, size_t width,
                   int64_t *value);
 
+/* A float is what a node sends where it states f32 or f64: a slider's
+ * setting, say. IEEE 754, 4 or 8 bytes, most significant byte first. */
+
+/** Reads a float.
+ *
+ * @param data    The datum's bytes; may be NULL where length is 0.
+ * @param length  How many bytes data holds.
+ * @param width   How many bytes the float is: 4 for an f32, 8 for an f64.
+ * @param value   Where the float is written, an f32 widened, which is
+ *                exact.
+ * @return        0, or -1 where the datum is not width bytes, or width is
+ *                neither 4 nor 8. */
+int tcs_float_in(const uint8_t *data, size_t length, size_t width,
+                 double *value);
+
 /* ---- Data up to the vehicle --------------------------------------------- */
 
 /* The way up to a gateway node: the address and port it binds aboard, from

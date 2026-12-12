@@ -97,9 +97,9 @@ fn unit_of_type_name(said: &str) -> Option<String> {
 ///
 /// # Returns
 ///
-/// The form's kind -- `Datum`, `Value`, `Decision` or `Whole` -- the
-/// value's unit, by its Rust name, or `None`, and the whole number's type,
-/// `u8` to `i64`, or `None`.
+/// The form's kind -- `Datum`, `Value`, `Decision`, `Whole` or `Float` --
+/// the value's unit, by its Rust name, or `None`, and the whole number's
+/// or the float's type, `u8` to `i64`, `f32` or `f64`, or `None`.
 ///
 /// # Errors
 ///
@@ -130,6 +130,7 @@ fn form_of(
         Form::Value(unit) => ("Value", Some(variant(unit)), None),
         Form::Decision => ("Decision", None, None),
         Form::Whole(basic) => ("Whole", None, Some(basic.name())),
+        Form::Float(basic) => ("Float", None, Some(basic.name())),
     })
 }
 

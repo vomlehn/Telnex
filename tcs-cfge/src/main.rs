@@ -12103,13 +12103,6 @@ mod tests {
         assert_eq!(kind_of("has no nodes in it"), Some(Kind::Other));
     }
 
-    /// A line from a physical component means what its terminals and the
-    /// thing clicked allow: from a heater's output to a zone, its heat into
-    /// the zone's; to a GPIO device watching lines, only its heating, which
-    /// is added after the decisions the device names already; to a sensor,
-    /// each output, which is asked about; and from the zone's output back to
-    /// itself, or to a heater, nothing. A join already made is offered marked
-    /// as made, and bare sheet is nothing to ask about at all.
     /// A component's terminals are its settings' as well as its type's: a
     /// line from a device's terminal to a selector switch offers each of its
     /// positions by name, which its type alone does not know, and a line
@@ -12205,6 +12198,13 @@ mod tests {
         );
     }
 
+    /// A line from a physical component means what its terminals and the
+    /// thing clicked allow: from a heater's output to a zone, its heat into
+    /// the zone's; to a GPIO device watching lines, only its heating, which
+    /// is added after the decisions the device names already; to a sensor,
+    /// each output, which is asked about; and from the zone's output back to
+    /// itself, or to a heater, nothing. A join already made is offered marked
+    /// as made, and bare sheet is nothing to ask about at all.
     #[test]
     fn a_line_from_a_physical_component_means_what_its_terminals_allow() {
         let where_ = tempfile::tempdir().expect("a directory");

@@ -1005,9 +1005,8 @@ The types are few, because what a vehicle's nodes hand each other is:
     Added for tcs-sim's controls and displays (see `Controls and displays
     <tcs-sim-design.html#controls-and-displays>`__), whose values a person
     sets and reads, and which a value in a unit's steps does not suit. A
-    conversion reads neither, and the F´ bridge writes either to a
-    ``Datum`` channel, as its bytes, there being no channel of its own for
-    one yet.
+    conversion reads neither, and the F´ bridge writes each to a channel
+    of its own, ``F32`` or ``F64`` (see `F´: gateway_fprime`_).
 
 One value type for each unit
     ``kelvin``, ``volt``, ``ampere``, ``watt``, ``metre``,
@@ -1258,8 +1257,9 @@ Requirement
     The F´ bridge writes each source to a channel of the source's type,
     from the type its terminal states rather than from what kind of node it
     is: an ``F64`` in its unit for a value, ``U8`` to ``U64`` and their
-    signed kinds for an integer, a ``bool`` for a ``boolean``, and a
-    ``Datum`` for the rest. The cFS bridge publishes each datum as its type
+    signed kinds for an integer, a ``bool`` for a ``boolean``, an ``F32``
+    or an ``F64`` for an ``f32`` or an ``f64``, and a ``Datum`` for the
+    rest. The cFS bridge publishes each datum as its type
     lays it out, which is what a cFS app reading it decodes.
 
 How large a datum may be
@@ -2718,8 +2718,11 @@ said in an event. A source that states a whole number -- a sensor's reading,
 what a set of lines is, a thermostat's decision sent as what a switch takes --
 has a channel of that type, ``U8`` to ``I64``, read by ``tcs_unsigned_in`` or
 ``tcs_signed_in``; a datum from it that is not one of its type's width is
-written to no channel, counted in ``DataNotWholes`` and said in an event. Every
-other source's channel is ``Tcs.Datum``: its length, and its first 64 bytes. A
+written to no channel, counted in ``DataNotWholes`` and said in an event. A
+source that states an ``f32`` or an ``f64`` has an ``F32`` or an ``F64``
+channel, read by ``tcs_float_in``; a datum from it that is not one of its
+type's width is written to no channel, counted in ``DataNotFloats`` and said
+in an event. Every other source's channel is ``Tcs.Datum``: its length, and its first 64 bytes. A
 longer one goes as its first 64 bytes with its whole length, is counted, and is
 said in an event, so that nothing is cut short quietly.
 

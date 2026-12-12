@@ -135,19 +135,26 @@ def type_name(unit):
 @dataclass(frozen=True)
 class Form:
     """What a node sends: ``Datum``, ``Value`` (with its :class:`Unit`),
-    ``Decision`` or ``Whole`` (with its type's name), as ``fprime::Form``
-    names them."""
+    ``Decision``, ``Whole`` (with its type's name) or ``Float`` (with its
+    type's name), as ``fprime::Form`` names them."""
 
+    #: Which form: ``Datum``, ``Value``, ``Decision``, ``Whole`` or
+    #: ``Float``.
     kind: str
+    #: For ``Value``: its :class:`Unit`.
     unit: Unit = None
     #: For ``Whole``: the type's name, ``u8`` to ``i64``.
     whole: str = None
+    #: For ``Float``: the type's name, ``f32`` or ``f64``.
+    float: str = None
 
     def __str__(self):
         """The form as the Rust's ``Debug`` writes it: ``Datum``,
         ``Value(Kelvin)``, ``Decision``, ``Whole(U8)``."""
         if self.kind == "Whole":
             return f"Whole({self.whole.upper()})"
+        if self.kind == "Float":
+            return f"Float({self.float.upper()})"
         if self.unit is None:
             return self.kind
         return f"{self.kind}({self.unit.variant})"
@@ -222,7 +229,8 @@ def form_of(config, source):
     Returns:
         A value's :class:`Form`, with its unit; :data:`DECISION` for a
         ``boolean``; a ``Whole`` form for a whole number -- a sensor's
-        reading, what a set of GPIO lines is; :data:`DATUM` for a string,
+        reading, what a set of GPIO lines is; a ``Float`` form for an
+        ``f32`` or an ``f64``; :data:`DATUM` for a string,
         bytes or a structure, and for a node that does not reach the ground.
 
     Raises:
@@ -233,6 +241,8 @@ def form_of(config, source):
         return Form("Value", _unit(unit))
     if kind == "Whole":
         return Form("Whole", whole=whole)
+    if kind == "Float":
+        return Form("Float", float=whole)
     return DECISION if kind == "Decision" else DATUM
 
 

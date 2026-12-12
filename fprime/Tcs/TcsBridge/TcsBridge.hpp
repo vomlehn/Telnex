@@ -106,7 +106,7 @@ private:
 
 	/** Writes a datum to the channel of the node that produced it, as
 	 * what the configuration says its data are: through asDatum(),
-	 * asValue(), asDecision(), asUnsigned() or asSigned(). In
+	 * asValue(), asDecision(), asUnsigned(), asSigned() or asFloat(). In
 	 * model/TcsBridgeModel.cpp, which tcs-verify --fprime-model writes.
 	 *
 	 * @param datum  The datum, and the node that produced it.
@@ -168,6 +168,15 @@ private:
 	 * @param value  Where the number is written.
 	 * @return       true where it was one. */
 	bool asSigned(const tcs_datum &datum, size_t width, I64 &value);
+
+	/** Reads a datum as a float of its type's width, f32 or f64, as
+	 * tcsmoc-c reads one, counting and saying it where it is not one.
+	 *
+	 * @param datum  The datum.
+	 * @param width  How many bytes the float is: 4 or 8.
+	 * @param value  Where the float is written, an f32 widened exactly.
+	 * @return       true where it was one. */
+	bool asFloat(const tcs_datum &datum, size_t width, F64 &value);
 
 	// ---- The rest ----------------------------------------------------
 
@@ -271,6 +280,7 @@ private:
 	U32 m_notValues;         // data from a node of values, not one
 	U32 m_notDecisions;      // data from a node of decisions, not one
 	U32 m_notWholes;         // data from a node of whole numbers, not one
+	U32 m_notFloats;         // data from a node of floats, not one
 	char m_said[TCS_TEXT_BYTES]; // what the beacon last said, as an event
 };
 

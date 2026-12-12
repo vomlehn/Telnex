@@ -1472,10 +1472,6 @@ fn why_not(
     None
 }
 
-/// Every way a component of one type can be connected to one of another:
-/// each output of the first and input of the second that [`why_not`] lets
-/// be joined.
-///
 /// The terminals of one component, as its own settings make them: a
 /// toggle switch's, a constant's, a slider's and a bar graph's carrying the
 /// type it states, and a selector switch's outputs named by its positions,
@@ -1536,6 +1532,10 @@ pub fn connectable_terminals(
     found
 }
 
+/// Every way a component of one type can be connected to one of another:
+/// each output of the first and input of the second that [`why_not`] lets
+/// be joined.
+///
 /// What a line drawn from one component to another can mean. The editor
 /// draws a component with one output and one input whatever its type has,
 /// so a line between two says only which two components: this says which

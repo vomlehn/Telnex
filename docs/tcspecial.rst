@@ -6813,7 +6813,11 @@ last decided while the bridge was matched. A node that sends a whole number
 -- a sensor's reading, what a set of GPIO lines is -- has a channel of that
 type, ``U8`` to ``I64`` -- ``thermometer``, ``0x3003``, an ``I16`` -- and a
 datum from it that is not one of its type's width goes to no channel, is
-counted in ``DataNotWholes`` and is said in a ``NotAWhole`` event. Every
+counted in ``DataNotWholes`` and is said in a ``NotAWhole`` event. A node
+that sends an ``f32`` or an ``f64`` -- a slider's setting, say -- has an
+``F32`` or an ``F64`` channel, and a datum from it that is not one of its
+type's width goes to no channel, is counted in ``DataNotFloats`` and is said
+in a ``NotAFloat`` event. Every
 other node's channel holds a datum's length and its first 64 bytes. A node
 drawn into it
 must be
@@ -6824,7 +6828,7 @@ follow every node id: ``BeaconStage``, ``RestartFlag``,
 ``ListeningMatched``, ``CommandingMatched``, ``PacketsReceived``,
 ``PacketsProcessed``, ``PacketsMalformed``, ``PacketsMismatched``,
 ``DataCutShort``, ``DataNotValues``, ``DataNotDecisions``,
-``DataNotWholes``, ``MemoryMapped``, ``MemoryResident``,
+``DataNotWholes``, ``DataNotFloats``, ``MemoryMapped``, ``MemoryResident``,
 ``MemoryLocked`` and ``MemoryLockLimit``, which ``QUERY_THREADS`` fills,
 ``VehicleMemoryLocked`` and ``AskStatus``, the beacon's memory and status
 flags, and ``SegsendStatus``, ``SignalsStatus`` and ``NodesStatus``,
