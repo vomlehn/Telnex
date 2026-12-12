@@ -207,7 +207,10 @@ indicator’s colours and their rule are
 in <code>ui/colors.slint</code> for each theme – light, dark and high
 contrast – and the reader of the person’s own
 <code>~/.config/tcs/settings.yaml</code>, which says which theme
-(<code>src/settings.rs</code>). See <a
+(<code>src/settings.rs</code>); and <code>ui/field.slint</code>’s
+<code>Field</code>, a text field whose hint is drawn in the theme’s
+colour rather than Slint’s own pale grey, which falls short of high
+contrast’s 7 to 1. See <a
 href="https://vomlehn.github.io/tcspecial/docs/accessibility.html">Accessibility</a>,
 “Themes”.</p>
 <h1 id="building">Building</h1>

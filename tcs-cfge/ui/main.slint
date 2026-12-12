@@ -2,6 +2,7 @@ import {
     Button, CheckBox, ComboBox, LineEdit, ScrollView, TextEdit
 } from "std-widgets.slint";
 import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
+import { Field } from "../../tcs-ui/ui/field.slint";
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
 import { Colors, ThemeFollower } from "../../tcs-ui/ui/colors.slint";
 // Exported so that the program can set each window's theme: see `session!`
@@ -436,10 +437,10 @@ component FieldRow inherits HorizontalLayout {
         }
         toggled => { root.ticked(self.checked); }
     }
-    if root.field.kind != "boolean": LineEdit {
+    if root.field.kind != "boolean": Field {
         read-only: Session.read-only;
         text: root.field.value;
-        placeholder-text: root.field.derived;
+        hint: root.field.derived;
         font-size: Type.body;
         min-width: 180px;
         horizontal-stretch: 1;
@@ -478,10 +479,10 @@ component AddressField inherits HorizontalLayout {
         font-size: Type.small;
         vertical-alignment: center;
     }
-    field := LineEdit {
+    field := Field {
         text: root.address;
         read-only: Session.read-only;
-        placeholder-text: "https://...";
+        hint: "https://...";
         accessible-label: "datasheet address";
         horizontal-stretch: 1;
         accepted => { root.given(self.text); }
@@ -3091,11 +3092,11 @@ export component MainWindow inherits Window {
             }
             // Made afresh each time the bar comes up, so taking the focus as
             // it is made is taking it each time Find is chosen.
-            LineEdit {
+            Field {
                 init => { self.focus(); }
                 min-width: 180px;
                 text <=> root.find-text;
-                placeholder-text: "part of its name";
+                hint: "part of its name";
                 accepted => { root.find-next(self.text); }
                 key-pressed(event) => {
                     if (event.text == Key.Escape) {
@@ -3273,10 +3274,10 @@ export component GroupWindow inherits Window {
             font-size: Type.small;
             color: Colors.step-6;
         }
-        LineEdit {
+        Field {
             text: root.interval;
             read-only: Session.read-only;
-            placeholder-text: "500ms, 3s";
+            hint: "500ms, 3s";
             font-size: Fonts.window;
             edited => { root.interval-set(self.text); }
         }
@@ -3320,10 +3321,10 @@ export component GroupWindow inherits Window {
                         color: Colors.step-6;
                         font-italic: f.differs;
                     }
-                    LineEdit {
+                    Field {
                         text: f.value;
                         read-only: Session.read-only;
-                        placeholder-text: f.differs ? "different on each" : "";
+                        hint: f.differs ? "different on each" : "";
                         font-size: Fonts.window;
                         edited => { root.attribute-set(f.name, self.text); }
                     }
@@ -3927,9 +3928,9 @@ export component NodeWindow inherits Window {
                         font-size: Type.small;
                         vertical-alignment: center;
                     }
-                    LineEdit {
+                    Field {
                         text <=> root.find-kind;
-                        placeholder-text: "any: temperature, pressure...";
+                        hint: "any: temperature, pressure...";
                         accepted => { root.search(); }
                     }
                 }
@@ -3939,9 +3940,9 @@ export component NodeWindow inherits Window {
                         font-size: Type.small;
                         vertical-alignment: center;
                     }
-                    LineEdit {
+                    Field {
                         text <=> root.find-maker;
-                        placeholder-text: "any: ti, Texas Instruments...";
+                        hint: "any: ti, Texas Instruments...";
                         accepted => { root.search(); }
                     }
                 }
@@ -3951,9 +3952,9 @@ export component NodeWindow inherits Window {
                         font-size: Type.small;
                         vertical-alignment: center;
                     }
-                    LineEdit {
+                    Field {
                         text <=> root.find-part;
-                        placeholder-text: "any: tmp117, INA2...";
+                        hint: "any: tmp117, INA2...";
                         accepted => { root.search(); }
                     }
                 }

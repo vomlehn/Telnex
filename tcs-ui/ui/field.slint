@@ -1,0 +1,82 @@
+// A text field whose hint -- what to type, shown while it is empty -- is
+// drawn in the window's theme, not in Slint's own grey.
+//
+// Slint's LineEdit draws its placeholder text in its style's secondary
+// colour, about 5.7 to 1 on white, which no setting reaches: under the
+// 7 to 1 the high contrast theme holds every word to. A Field draws the
+// hint itself, in Colors.step-6, the window's colour for words said aside,
+// which stands at 7 to 1 or more in high contrast and reads in the light
+// and dark themes as the rest of a window's hints do. A screen reader is
+// given the hint as the field's placeholder, as it was.
+//
+// Use it as a LineEdit, with `hint` for `placeholder-text`, imported by
+// path:
+//
+//     import { Field } from "../../tcs-ui/ui/field.slint";
+//
+// A LineEdit around the hint, since Slint's LineEdit takes no children:
+// what a field is used for here is passed through to it.
+
+import { LineEdit } from "std-widgets.slint";
+import { Colors } from "colors.slint";
+
+export component Field {
+    // What is typed, as a LineEdit's.
+    in-out property <string> text <=> edit.text;
+    // What to type, shown while the field is empty.
+    in property <string> hint;
+    // Whether it may be typed in, as a LineEdit's.
+    in property <bool> read-only <=> edit.read-only;
+    // Whether it may be used at all, as a LineEdit's.
+    in property <bool> enabled <=> edit.enabled;
+    // The size of what is typed, as a LineEdit's.
+    in property <length> font-size <=> edit.font-size;
+    // Whether it has the keyboard, as a LineEdit's.
+    out property <bool> has-focus <=> edit.has-focus;
+
+    // A key was pressed in it, as a LineEdit's; not handled unless the
+    // user of the field says so.
+    callback key-pressed <=> edit.key-pressed;
+    // Something was typed, as a LineEdit's.
+    callback edited <=> edit.edited;
+    // Enter was pressed in it, as a LineEdit's.
+    callback accepted <=> edit.accepted;
+
+    // The field's own sizes, so that it is laid out as a LineEdit is.
+    min-width: edit.min-width;
+    min-height: edit.min-height;
+    preferred-width: edit.preferred-width;
+    preferred-height: edit.preferred-height;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    // focus() gives the LineEdit the keyboard.
+    forward-focus: edit;
+    // The field is the LineEdit to a screen reader, not this wrapper.
+    accessible-role: none;
+
+    edit := LineEdit {
+        width: 100%;
+        height: 100%;
+        // Its own placeholder is left empty, or it would be drawn under
+        // the hint; a screen reader is told the hint in its place.
+        placeholder-text: "";
+        accessible-placeholder-text: root.hint;
+        accessible-label: root.accessible-label;
+    }
+
+    Text {
+        // Where the style puts the text typed: the Fluent style's 12
+        // pixels in from either side. Every TCS program is built with
+        // that style, Slint having no Qt to choose a native one from.
+        x: 12px;
+        width: root.width - 24px;
+        height: root.height;
+        visible: root.text == "";
+        text: root.hint;
+        color: Colors.step-6;
+        font-size: root.font-size;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}

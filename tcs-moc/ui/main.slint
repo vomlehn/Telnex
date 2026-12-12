@@ -7,6 +7,7 @@ import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
 // What it shows is worked out in Rust, from what tcsmoc::beacon reports.
 import { BeaconPanel } from "../../tcs-ui/ui/beacon.slint";
 import { PingPanel } from "../../tcs-ui/ui/ping.slint";
+import { Field } from "../../tcs-ui/ui/field.slint";
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
 import { Colors, ThemeFollower } from "../../tcs-ui/ui/colors.slint";
 import { PoweredBy } from "../../tcs-ui/ui/powered.slint";
@@ -293,8 +294,8 @@ component DHPanel inherits Rectangle {
                                 text: "=";
                                 vertical-alignment: center;
                             }
-                            value-field := LineEdit {
-                                placeholder-text: "value";
+                            value-field := Field {
+                                hint: "value";
                                 font-size: Fonts.window;
                                 min-width: 60px;
                             }
@@ -1038,10 +1039,10 @@ export component MainWindow inherits Window {
                         text: "Restart target:";
                         vertical-alignment: center;
                     }
-                    LineEdit {
+                    Field {
                         accessible-label: "Restart target";
                         text <=> restart-target;
-                        placeholder-text: "this configuration, a file, or a checksum";
+                        hint: "this configuration, a file, or a checksum";
                         min-width: 260px;
                         edited(text) => { restart-target-edited(text); }
                     }

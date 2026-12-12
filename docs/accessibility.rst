@@ -314,12 +314,17 @@ What a theme does not change:
 * tcs-sim's hardware faces -- switch plates, knobs, lamp lenses, a bar
   graph's face -- and the lander's scene, which look as the things they
   stand for do, whatever the room's light.
+* The Python windows of the examples, drawn with Tk (``tcs_ui`` in
+  Python), which are light: they read no settings.
 * tcspecial's visual window, which is light: tcspecial is flight software,
   and reads nothing of a person's own.
 
 The colours of every theme are stated once, in ``tcs-ui/ui/colors.slint``,
 as one scale of steps from the window to the strongest words, which a dark
 theme turns over, as Radix Colors' and Material Design's tonal scales do.
+A text field's hint -- what to type, shown while it is empty -- is drawn in
+that scale too (``tcs-ui/ui/field.slint``), since Slint's own placeholder
+grey, about 5.7 to 1 on white, is short of high contrast's 7 to 1.
 
 Problems with any of this are bugs: open an issue at
 https://github.com/vomlehn/tcspecial/issues and say what you use -- the

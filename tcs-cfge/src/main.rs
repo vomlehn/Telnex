@@ -15550,7 +15550,7 @@ mod tests {
             "a boolean field is not offered with a control of two states"
         );
         assert!(
-            tightened.contains("if root.field.kind != \"boolean\": LineEdit {"),
+            tightened.contains("if root.field.kind != \"boolean\": Field {"),
             "the other kinds are not offered with a box to write in"
         );
     }

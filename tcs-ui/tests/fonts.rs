@@ -212,7 +212,9 @@ fn points(size: &str) -> Option<f32> {
 /// room than the window's size needs (see `tcs-diagram/src/style.rs`,
 /// `TYPE_SIZE`). And the "Powered by TCSpecial" line, `ui/powered.slint`,
 /// which was asked for small: it says where a window comes from, not
-/// anything about the vehicle. And the Python windows are held to it too:
+/// anything about the vehicle. And a field's hint, `ui/field.slint`, which
+/// is set in the field's own size, so that it is the size of what is typed
+/// in its place. And the Python windows are held to it too:
 /// a font they name with a size names the size from `tcs_ui.fonts`.
 #[test]
 fn no_text_is_set_smaller_than_the_one_size() {
@@ -249,6 +251,8 @@ fn no_text_is_set_smaller_than_the_one_size() {
                 || size == "node.label-size"
                 || size == "node.type-size"
                 || (file.ends_with("tcs-ui/ui/powered.slint") && size == "9pt")
+                || (file.ends_with("tcs-ui/ui/field.slint")
+                    && size == "root.font-size")
                 || points(size).is_some_and(|pt| pt >= 12.0);
             assert!(
                 allowed,
@@ -277,5 +281,39 @@ fn no_text_is_set_smaller_than_the_one_size() {
             }
         }
         assert!(!text.contains(", 9)"), "{python}: a nine-point font");
+    }
+}
+
+/// No window draws a hint in Slint's own placeholder grey.
+///
+/// Slint's LineEdit sets its `placeholder-text` at about 5.7 to 1 on
+/// white, which no setting reaches, under the 7 to 1 the high contrast
+/// theme holds words to; `ui/field.slint`'s Field draws a hint in the
+/// theme's colour instead. Here with the type sizes because both are what
+/// a window's words are set in, and read from the files for the same
+/// reason: a window added later is held to it without being named.
+#[test]
+fn no_hint_is_drawn_in_slints_own_grey() {
+    let mut files = Vec::new();
+    slint_files(&root(), &mut Vec::new(), &mut files);
+
+    for file in &files {
+        let text = tcsos::fs::read_to_string(file).expect("it reads");
+        for (at, line) in text.lines().enumerate() {
+            let code = line.split("//").next().unwrap_or("").trim();
+            // Field's own, which it empties.
+            if file.ends_with("tcs-ui/ui/field.slint")
+                && code == "placeholder-text: \"\";"
+            {
+                continue;
+            }
+            assert!(
+                !code.starts_with("placeholder-text:"),
+                "{}:{}: a hint in Slint's placeholder grey; use tcs-ui's \
+                 Field (ui/field.slint) and give it as `hint:`",
+                file.display(),
+                at + 1
+            );
+        }
     }
 }
