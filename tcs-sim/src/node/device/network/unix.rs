@@ -511,7 +511,7 @@ fn run_driven_unix_dgram_node(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{DeviceProtocol, SimulatedDevice};
+    use crate::device::{DeviceProtocol, SimulatedDevice, MOST};
     use tcsos::sync::atomic::AtomicU32;
     use tcsos::time::Duration;
 
@@ -580,13 +580,7 @@ mod tests {
         tcsos::fs::remove_file(&path).ok();
 
         let mut device = device_at(&path, DeviceProtocol::UnixStream);
-        device.start().expect("the device starts");
-
-        // Wait for the socket, as a handler started first would.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !tcsos::fs::path_exists(&path) && Instant::now() < deadline {
-            tcsos::thread::sleep(Duration::from_millis(10));
-        }
+        device.start_and_wait();
         assert!(
             tcsos::fs::path_exists(&path),
             "{} was never bound",
@@ -643,7 +637,7 @@ mod tests {
             .expect("a read timeout");
 
         let mut device = device_at(&path, DeviceProtocol::UnixDgram);
-        device.start().expect("the device starts");
+        device.start_and_wait();
 
         // Twelve bytes in fives, one datagram each, and nothing was said to
         // it first.
@@ -709,7 +703,7 @@ mod tests {
             standing: Default::default(),
             driven: false,
         });
-        device.start().expect("the device starts");
+        device.start_and_wait();
 
         // The vehicle's end, named outside the filesystem as it is aboard.
         let name = format!("tcs-sim-asked-{}", tcsos::process::id());
@@ -719,20 +713,12 @@ mod tests {
         )
         .expect("the vehicle's end binds");
         vehicle
-            .set_read_timeout(Some(Duration::from_millis(100)))
+            .set_read_timeout(Some(Duration::from_secs(5)))
             .expect("a read timeout");
 
         let mut buf = [0u8; 64];
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let n = loop {
-            // Asked until the device is up to hear it.
-            let _ = vehicle.send_to(b"READ", &path);
-            match vehicle.recv(&mut buf) {
-                Ok(n) => break n,
-                Err(_) if Instant::now() < deadline => continue,
-                Err(e) => panic!("the device never answered: {e}"),
-            }
-        };
+        vehicle.send_to(b"READ", &path).expect("the trigger goes");
+        let n = vehicle.recv(&mut buf).expect("an answer");
         device.stop();
         assert_eq!(n, 12, "a packet of twelve bytes, in one segment");
 
@@ -759,8 +745,7 @@ mod tests {
 
         let (world, place) = zone_world();
         let temperature = place("zone.temperature");
-        let warmth = || world.read(temperature, Instant::now());
-        let cold = warmth();
+        let cold = world.read(temperature, Instant::now());
 
         // A heater at the path the configuration names, looking for what the
         // vehicle decided every 20 ms -- which is all pacing means for a
@@ -796,31 +781,28 @@ mod tests {
             standing: Default::default(),
             driven: false,
         });
-        device.start().expect("the device starts");
+        device.start_and_wait();
 
         // The vehicle's end: unbound, sending where the file says the device
-        // is. Written in a loop because the device binds the path on a thread
-        // of its own and may not have reached it yet.
+        // is.
         let vehicle = UnixDatagram::unbound().expect("the vehicle's socket");
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < deadline && vehicle.send_to(&[1], &path).is_err()
-        {
-            tcsos::thread::sleep(Duration::from_millis(10));
-        }
         vehicle
             .send_to(&[1], &path)
             .expect("the heater is driven on");
+        // The world is driven before the datagram is counted.
+        assert!(
+            device.within(MOST, |stats| stats.packets_recv == 1),
+            "the heater never took what it was sent"
+        );
 
         // Warming, which is the whole of what a heater does: three kelvin a
-        // second, so a tenth of a second is plenty to tell from nothing.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while warmth() <= cold && Instant::now() < deadline {
-            tcsos::thread::sleep(Duration::from_millis(20));
-        }
+        // second, so the world is asked what it will be a tenth of a second
+        // from now, which is plenty to tell from nothing.
+        let warmed = world
+            .read(temperature, Instant::now() + Duration::from_millis(100));
         assert!(
-            warmth() > cold,
-            "the zone should have warmed, and is at {}",
-            warmth()
+            warmed > cold,
+            "the zone should have warmed from {cold}, and is at {warmed}"
         );
 
         device.stop();

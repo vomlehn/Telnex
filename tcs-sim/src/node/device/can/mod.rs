@@ -224,7 +224,9 @@ pub fn run_can_node(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{DeviceProtocol, SimulatedDevice};
+    use crate::device::{
+        arrives_within, DeviceProtocol, SimulatedDevice, MOST,
+    };
     use tcsos::sync::atomic::AtomicU32;
     use tcsos::time::Duration;
     use tcsprotocol::Faults;
@@ -344,15 +346,11 @@ mod tests {
         );
 
         let mut buf = [0u8; 64];
-        let got = (0..50)
-            .find_map(|_| {
-                tcsos::thread::sleep(Duration::from_millis(20));
-                match handler.receive(&mut buf) {
-                    0 => None,
-                    n => Some(n),
-                }
-            })
-            .expect("the frame arrived at the other member");
+        assert!(
+            arrives_within(&handler.0, MOST),
+            "the frame never arrived at the other member"
+        );
+        let got = handler.receive(&mut buf);
         assert_eq!(&buf[..got], &[9, 8, 7]);
     }
 
@@ -442,28 +440,22 @@ mod tests {
         // own, which is what the device configuration holds it to.
         config.packet_interval_ms = Arc::new(AtomicU32::new(0));
         let mut device = SimulatedDevice::new(config);
-        device.start().expect("the device starts");
+        device.start_and_wait();
 
         // Nothing until it is asked.
         let mut buf = [0u8; 64];
-        tcsos::thread::sleep(Duration::from_millis(200));
-        assert_eq!(
-            handler.receive(&mut buf),
-            0,
+        assert!(
+            !arrives_within(&handler.0, Duration::from_millis(200)),
             "a triggered device sent without being asked"
         );
 
         // Asked, and the answer arrives.
         handler.send(b"READ").expect("the trigger goes out");
-        let got = (0..50)
-            .find_map(|_| {
-                tcsos::thread::sleep(Duration::from_millis(20));
-                match handler.receive(&mut buf) {
-                    0 => None,
-                    n => Some(n),
-                }
-            })
-            .expect("the request was answered");
+        assert!(
+            arrives_within(&handler.0, MOST),
+            "the request was not answered"
+        );
+        let got = handler.receive(&mut buf);
         assert_eq!(got, 8, "one packet of the configured size");
 
         device.stop();

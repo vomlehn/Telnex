@@ -182,7 +182,8 @@ pub fn run_device_file_node(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{DeviceProtocol, SimulatedDevice};
+    use crate::device::{DeviceProtocol, SimulatedDevice, MOST};
+    use std::io::Read;
     use tcsos::sync::atomic::AtomicU32;
     use tcsos::time::Duration;
 
@@ -266,25 +267,31 @@ mod tests {
         let dir = tempfile::tempdir().expect("a directory");
         let path = dir.path().join("device");
         let mut device = device_at(&path, 512);
-        device.start().expect("started");
+        device.start_and_wait();
+        // Opened while the device runs, so that what went into the file can
+        // be read once the device has stopped and removed it.
+        let mut file = tcsos::fs::File::open(&path).expect("the file opens");
 
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let mut read = Vec::new();
-        while read.len() < LOREM.len() && Instant::now() < deadline {
-            tcsos::thread::sleep(Duration::from_millis(20));
-            read = tcsos::fs::read(&path).unwrap_or_default();
-        }
-        assert_eq!(read, LOREM.as_bytes(), "the whole text, in order");
-        tcsos::thread::sleep(Duration::from_millis(100));
-        assert_eq!(
-            tcsos::fs::read(&path).unwrap().len(),
-            LOREM.len(),
-            "and nothing after it"
-        );
         let packets = LOREM.len().div_ceil(512) as u64;
-        assert_eq!(device.stats().packets_sent, packets);
-
+        assert!(
+            device.within(MOST, |stats| stats.packets_sent == packets),
+            "the whole text never went"
+        );
+        assert!(
+            !device.within(Duration::from_millis(100), |stats| {
+                stats.packets_sent > packets
+            }),
+            "a packet went after the whole text"
+        );
         device.stop();
+
+        let mut read = Vec::new();
+        file.read_to_end(&mut read).expect("what went into it");
+        assert_eq!(
+            read,
+            LOREM.as_bytes(),
+            "the whole text, in order, and nothing after it"
+        );
         assert!(!tcsos::fs::path_exists(&path), "removed when it stops");
     }
 }

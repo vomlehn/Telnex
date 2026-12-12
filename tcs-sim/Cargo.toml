@@ -43,6 +43,8 @@ i-slint-backend-testing = "1.18"
 tempfile = "3.27.0"
 # Writes the manual's screenshots of the window, which src/shots.rs draws.
 png = "0.18"
+# Ports for the devices the tests start, never the same one twice.
+tcs-testing = { path = "../tcs-testing" }
 
 [build-dependencies]
 slint-build = "1.18"

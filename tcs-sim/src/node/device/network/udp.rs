@@ -280,7 +280,7 @@ fn run_driven_udp_node(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{DeviceProtocol, SimulatedDevice};
+    use crate::device::{DeviceProtocol, SimulatedDevice, MOST};
     use tcsos::sync::atomic::AtomicU32;
     use tcsos::time::Duration;
     use tcsprotocol::Faults;
@@ -333,6 +333,7 @@ mod tests {
             driven: false,
             triggered: false,
         });
+        let started = Instant::now();
         device.start().expect("the device starts");
 
         // Enough for two packets, whichever segment of one arrives first.
@@ -360,16 +361,15 @@ mod tests {
             "twelve bytes in fives did not arrive as 5, 5 and 2: {sizes:?}"
         );
 
-        // Timed as they arrive, which is not quite when they were sent: a
-        // segment taken late by a busy test machine arrives closer to the one
-        // after it than the device sent them. So the packet is timed whole,
-        // from its first segment to its last -- two intervals of 40 ms -- and
-        // given 20 ms for the machine, which still tells segments paced from
-        // segments sent together, a few microseconds apart.
-        let spanned = datagrams[ended + 3].1 - datagrams[ended + 1].1;
+        // The first packet's last segment goes two intervals of 40 ms after
+        // the first one, which cannot go before the device is started. It is
+        // timed from that start, and not from the first one's arrival: a
+        // busy machine can take a segment later than it was sent, and never
+        // sooner, so this holds however late either is taken.
+        let third = datagrams[2].1 - started;
         assert!(
-            spanned >= Duration::from_millis(60),
-            "a packet's three segments arrived within {spanned:?}, not paced \
+            third >= Duration::from_millis(80),
+            "the third segment arrived {third:?} after the start, not paced \
              40 ms apart"
         );
 
@@ -390,10 +390,9 @@ mod tests {
     /// the device is the end that has to be found.
     #[test]
     fn an_asked_udp_device_waits_where_it_is_and_answers_the_asker() {
-        // A port to stand the device at, taken and given back.
-        let at = UdpSocket::bind("127.0.0.1:0")
-            .and_then(|taken| taken.local_addr())
-            .expect("a free port");
+        // A port to stand the device at.
+        let at =
+            tcsos::net::SocketAddr::from(([127, 0, 0, 1], tcs_testing::free()));
         let mut device = SimulatedDevice::new(DeviceConfig {
             depends: None,
             attachment: None,
@@ -419,20 +418,13 @@ mod tests {
             driven: false,
             triggered: true,
         });
-        device.start().expect("the device starts");
+        device.start_and_wait();
 
-        // The vehicle's end, asking until the device is up to hear it.
-        let (vehicle, _) = handler_end(Duration::from_millis(100));
+        // The vehicle's end, which speaks first.
+        let (vehicle, _) = handler_end(Duration::from_secs(5));
         let mut buf = [0u8; 64];
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let answer = loop {
-            vehicle.send_to(b"READ", at).expect("the trigger goes");
-            match vehicle.recv_from(&mut buf) {
-                Ok((n, from)) => break (n, from),
-                Err(_) if Instant::now() < deadline => continue,
-                Err(e) => panic!("the device never answered: {e}"),
-            }
-        };
+        vehicle.send_to(b"READ", at).expect("the trigger goes");
+        let answer = vehicle.recv_from(&mut buf).expect("an answer");
         device.stop();
 
         assert_eq!(answer.0, 12, "a packet of twelve bytes, in one segment");
@@ -577,10 +569,8 @@ mod tests {
     fn a_device_answers_from_the_socket_it_was_given() {
         let (handler, at) = handler_end(Duration::from_secs(5));
 
-        // A port nothing else is on, found by binding and letting go.
-        let spare = UdpSocket::bind("127.0.0.1:0").expect("a spare port");
-        let mine = spare.local_addr().expect("its address").port();
-        drop(spare);
+        // A port nothing else is on.
+        let mine = tcs_testing::free();
 
         let mut device = answering_from(
             at,
@@ -618,23 +608,16 @@ mod tests {
 
         let mut buf = [0u8; 64];
         handler.recv_from(&mut buf).expect("a packet");
-        // The sending thread stamps the stats after the write, so give it the
-        // moment between the two.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let sent = loop {
-            let sample = device.stats().last_sent;
-            match sample.time {
-                Some(_) => break sample,
-                None if Instant::now() < deadline => {
-                    tcsos::thread::sleep(Duration::from_millis(10))
-                }
-                None => panic!("a packet arrived and nothing recorded when"),
-            }
-        };
-        let after = Timestamp::now();
+        // Stopped first, which waits for its count: see `stop`. Others may
+        // have gone since the first, and the last of them is the one the
+        // stats hold.
         device.stop();
+        let after = Timestamp::now();
+        let sent = device.stats().last_sent;
+        handler.set_nonblocking(true).expect("it need not wait");
+        while handler.recv_from(&mut buf).is_ok() {}
 
-        let went = sent.time.expect("a time, having just been matched");
+        let went = sent.time.expect("a packet arrived, so when it went");
         assert!(
             (before..=after).contains(&went),
             "a packet sent between {before} and {after} was timed at {}",
@@ -677,21 +660,15 @@ mod tests {
         let (_, from) = handler.recv_from(&mut buf).expect("a packet");
         handler.send_to(b"ASK", from).expect("the handler asks");
 
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let received = loop {
-            let sample = device.stats().last_recv;
-            match sample.time {
-                Some(_) => break sample,
-                None if Instant::now() < deadline => {
-                    tcsos::thread::sleep(Duration::from_millis(10))
-                }
-                None => panic!("the device was spoken to and recorded no time"),
-            }
-        };
+        assert!(
+            device.within(MOST, |stats| stats.last_recv.time.is_some()),
+            "the device was spoken to and recorded no time"
+        );
+        let received = device.stats().last_recv;
         let after = Timestamp::now();
         device.stop();
 
-        let came = received.time.expect("a time, having just been matched");
+        let came = received.time.expect("the time just waited for");
         assert!(
             (before..=after).contains(&came),
             "a packet received between {before} and {after} was timed at {}",
@@ -867,7 +844,9 @@ mod tests {
         // stop() does not return until the sending thread has joined, so
         // anything still in flight is already in the socket by now.
         device.stop();
+        handler.set_nonblocking(true).expect("it need not wait");
         while handler.recv_from(&mut buf).is_ok() {}
+        handler.set_nonblocking(false).expect("it waits again");
 
         // Several packet intervals' worth of silence.
         handler

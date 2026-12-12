@@ -2509,8 +2509,7 @@ pub(crate) mod tests {
         );
         // The joystick's x, its third terminal, gives out what it was set to.
         assert_eq!(world.glance_component(stick, now)[2], 0.5);
-        tcsos::thread::sleep(Duration::from_millis(50));
-        let later = Instant::now();
+        let later = now + Duration::from_millis(50);
         assert_eq!(
             world.glance_component(lander, later)[Y],
             540.0,

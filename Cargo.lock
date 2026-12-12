@@ -5019,6 +5019,7 @@ dependencies = [
  "serde",
  "slint",
  "slint-build",
+ "tcs-testing",
  "tcs-ui",
  "tcs-verify",
  "tcsmoc",
