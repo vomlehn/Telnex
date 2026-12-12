@@ -231,6 +231,47 @@ struct Held {
     deleting: RefCell<Option<(Home, Vec<String>)>>,
 }
 
+/// Grows a window of fields to hold all it shows, every field in view and
+/// each box its full width, when what it shows has grown: a window keeps the
+/// size it opened at, and one sized for what it opened on would cut off a
+/// node's fields when a complaint appears over them, or a component's when it
+/// is made to show one with more. A window not yet shown is sized when it is.
+///
+/// A macro because the windows are of several types, each with its own
+/// `wanted-width` and `wanted-height`, the size its markup wants.
+macro_rules! fit {
+    ($window:expr) => {{
+        let window = $window;
+        let size = window
+            .window()
+            .size()
+            .to_logical(window.window().scale_factor());
+        let wanted = slint::LogicalSize::new(
+            size.width.max(window.get_wanted_width()),
+            size.height.max(window.get_wanted_height()),
+        );
+        if window.window().is_visible() && wanted != size {
+            window.window().set_size(wanted);
+        }
+    }};
+}
+
+/// Shows a question's window, or a notice's, whole: tall enough for what it
+/// says at the width it has, wrapped lines included, so that the buttons
+/// that answer it are in view. See [`fit!`], which needs it shown.
+///
+/// A macro for the reason `fit!` is one. It gives what `show` gives.
+macro_rules! ask {
+    ($window:expr) => {{
+        let window = $window;
+        let shown = window.show();
+        if shown.is_ok() {
+            fit!(window);
+        }
+        shown
+    }};
+}
+
 /// The top diagram, and one per open subdiagram. Held so that an edit made in
 /// any of them can redraw all of them -- which is the whole of keeping them in
 /// step: there is one document, and after every edit every window is drawn
@@ -718,7 +759,7 @@ impl Views {
         window.set_heading(heading.into());
         window.set_trouble(said.into());
         window.set_advice(advice.into());
-        if let Err(e) = window.show() {
+        if let Err(e) = ask!(window) {
             // Nowhere to say it but the terminal, the thing that says things
             // having failed.
             eprintln!("tcs-cfge: {e}");
@@ -2941,31 +2982,6 @@ fn edge_views(dividers: Dividers) -> Vec<EdgeView> {
         .collect()
 }
 
-/// Grows a window of fields to hold all it shows, every field in view and
-/// each box its full width, when what it shows has grown: a window keeps the
-/// size it opened at, and one sized for what it opened on would cut off a
-/// node's fields when a complaint appears over them, or a component's when it
-/// is made to show one with more. A window not yet shown is sized when it is.
-///
-/// A macro because the windows are of several types, each with its own
-/// `wanted-width` and `wanted-height`, the size its markup wants.
-macro_rules! fit {
-    ($window:expr) => {{
-        let window = $window;
-        let size = window
-            .window()
-            .size()
-            .to_logical(window.window().scale_factor());
-        let wanted = slint::LogicalSize::new(
-            size.width.max(window.get_wanted_width()),
-            size.height.max(window.get_wanted_height()),
-        );
-        if window.window().is_visible() && wanted != size {
-            window.window().set_size(wanted);
-        }
-    }};
-}
-
 /// Reads a node as a rectangular wave, by tcsprotocol's own reading of one,
 /// so that what the editor shows of it is what tcspecial will send.
 ///
@@ -4667,7 +4683,7 @@ fn confirm_delete(
         window.set_node(node.as_str().into());
         window.set_question(question.into());
         window.set_carries(carries.into());
-        if let Err(e) = window.show() {
+        if let Err(e) = ask!(&window) {
             eprintln!("tcs-cfge: {node} cannot be asked about: {e}");
         }
     }
@@ -5777,7 +5793,7 @@ fn leave(editor: &Rc<RefCell<Editor>>, views: &Rc<RefCell<Views>>, next: Next) {
         window.set_going(going.into());
         window
             .set_trouble(editor.borrow().trouble().unwrap_or_default().into());
-        if let Err(e) = window.show() {
+        if let Err(e) = ask!(&window) {
             eprintln!("tcs-cfge: the offer to save cannot be shown: {e}");
             let next = views.borrow().held.next.borrow_mut().take();
             if matches!(next, Some(Next::Exit)) {
@@ -6527,7 +6543,7 @@ fn ask_replace(
         let views = views.clone();
         window.on_cancelled(move || hide_replacing(&views));
     }
-    if let Err(e) = window.show() {
+    if let Err(e) = ask!(&window) {
         eprintln!("tcs-cfge: replacing files cannot be asked about: {e}");
         return;
     }
@@ -11963,38 +11979,30 @@ mod tests {
     ///
     /// Asked of the markup, as the other rules about the window are: a
     /// `Text` in one of these is a message somebody would have to type out
-    /// again to pass it on. The alert's and the question's words are in their
-    /// panels, which the main window shows in front of itself as the editor
-    /// starts; and the alert's own window can still be held in front.
+    /// again to pass it on. Each question and notice is a `Dialog`, which
+    /// says it all, so each is held to say nothing beside it; the list of
+    /// concerns, which is not one, is held to the rule itself, as the
+    /// dialog's own file is. And the alert's own window can still be held in
+    /// front.
     #[test]
     fn every_popup_can_be_copied_from() {
-        let markup = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("ui/main.slint"),
-        )
-        .expect("the markup");
-        let window = |name: &str| -> &str {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let markup = std::fs::read_to_string(ui.join("ui/main.slint"))
+            .expect("the markup");
+        let dialog =
+            std::fs::read_to_string(ui.join("../tcs-verify/ui/dialog.slint"))
+                .expect("the dialog's markup");
+        let component = |name: &str| -> &str {
             let start = markup
-                .find(&format!("export component {name} inherits Window {{"))
-                .or_else(|| {
-                    markup.find(&format!(
-                        "component {name} inherits Rectangle {{"
-                    ))
-                })
+                .find(&format!("component {name} inherits "))
                 .unwrap_or_else(|| panic!("there is no {name}"));
             let rest = &markup[start..];
             &rest[..rest.find("\n}\n").expect("the end of it")]
         };
-        // The alert's and the question's words are in their panels, which
-        // the alert's window and the main window both show.
-        for name in [
-            "AlertPanel",
-            "ConcernsWindow",
-            "ProblemsPanel",
-            "DeleteWindow",
-            "LeaveWindow",
+        for (name, said) in [
+            ("ConcernsWindow", component("ConcernsWindow")),
+            ("Dialog", &dialog),
         ] {
-            let said = window(name);
             assert!(
                 !said.contains("Text {"),
                 "{name} says something that cannot be copied"
@@ -12002,14 +12010,98 @@ mod tests {
             assert!(said.contains("Copyable {"), "{name} says nothing");
             assert!(said.contains("CopyButton {"), "{name} has no Copy button");
         }
+        for name in [
+            "AlertPanel",
+            "DeleteWindow",
+            "LeaveWindow",
+            "ProblemsPanel",
+            "ReplaceWindow",
+            "SpellingsPanel",
+        ] {
+            let said = component(name);
+            assert!(
+                said.contains("inherits Dialog {")
+                    || said.contains("ask := Dialog {"),
+                "{name} is not a Dialog"
+            );
+            assert!(
+                !said.contains("Text {") && !said.contains("Copyable {"),
+                "{name} says something the Copy button does not copy"
+            );
+        }
+        let alert = component("AlertWindow");
         assert!(
-            window("AlertWindow").contains("AlertPanel {"),
+            alert.contains("AlertPanel {"),
             "the alert's window does not show what it says"
         );
         assert!(
-            window("AlertWindow").contains("always-on-top: root.on-top;"),
+            alert.contains("always-on-top: root.on-top;"),
             "AlertWindow cannot be held in front of the main window"
         );
+    }
+
+    /// A question's window opens tall enough for what it says, a wrapped
+    /// line included: every button of it is whole, inside the window.
+    ///
+    /// Each was opened at the height of its lines before they were wrapped,
+    /// so that Delete's buttons were cut off at the foot; and the offer to
+    /// save narrower than its row of buttons.
+    #[test]
+    fn a_question_opens_with_its_buttons_whole() {
+        use i_slint_backend_testing::ElementHandle;
+        use slint::ComponentHandle;
+
+        /// Checks one window, as it has opened.
+        ///
+        /// # Arguments
+        ///
+        /// * `name`   - Which it is.
+        /// * `window` - The window, with what it says set.
+        fn check<W: ComponentHandle + 'static>(name: &str, window: &W) {
+            let size = window
+                .window()
+                .size()
+                .to_logical(window.window().scale_factor());
+            let mut seen = 0;
+            for button in
+                ElementHandle::find_by_element_type_name(window, "Button")
+            {
+                let (at, its) = (button.absolute_position(), button.size());
+                let (side, foot) = (at.x + its.width, at.y + its.height);
+                assert!(
+                    side <= size.width + 0.5 && foot <= size.height + 0.5,
+                    "{name}: a button ends at {side} across and {foot} down, \
+                     outside the window's {size:?}"
+                );
+                assert!(button.size().height >= 20.0, "{name}: a flat button");
+                seen += 1;
+            }
+            assert!(seen > 0, "{name} has no button");
+            window.hide().expect("the window hides");
+        }
+
+        i_slint_backend_testing::init_no_event_loop();
+        // Long enough to be wrapped, whatever the font.
+        let long = "Nothing that was typed has been thrown away. ".repeat(6);
+
+        let window = AlertWindow::new().expect("a window");
+        window.set_trouble(long.as_str().into());
+        window.set_advice(long.as_str().into());
+        ask!(&window).expect("the window shows");
+        check("AlertWindow", &window);
+        let window = DeleteWindow::new().expect("a window");
+        window.set_node("bay".into());
+        window.set_carries(long.as_str().into());
+        ask!(&window).expect("the window shows");
+        check("DeleteWindow", &window);
+        let window = LeaveWindow::new().expect("a window");
+        window.set_trouble(long.as_str().into());
+        ask!(&window).expect("the window shows");
+        check("LeaveWindow", &window);
+        let window = ReplaceWindow::new().expect("a window");
+        window.set_files(long.as_str().into());
+        ask!(&window).expect("the window shows");
+        check("ReplaceWindow", &window);
     }
 
     /// A line between two lists cannot squeeze either of them away.

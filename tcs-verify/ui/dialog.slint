@@ -1,0 +1,121 @@
+// A question or a notice, and the presses that answer it.
+//
+// One shape for every one of them in tcs-cfge and tcs-moc: what it is about,
+// in bold; what there is to say of it; a list, where there is one; and what
+// to know before answering, said quietly. Under them a Copy button for all
+// of it, and, to the right, the buttons that answer, which are what a use of
+// it is given as children:
+//
+//     Dialog {
+//         heading: "Delete \"bay\"?";
+//         back-out: "Cancel";
+//         backed-out => { ... }
+//         Button { text: "Delete"; clicked => { ... } }
+//     }
+//
+// Drawn inside a window, over the veil that greys the rest of it, or as all
+// a window of its own holds (`framed: false`). Inside, where it is asked as
+// a program starts or must be answered first, because a window of its own
+// cannot be kept in front of the main one on every desktop -- Wayland lets
+// no program hold its windows on top -- and a question behind the window
+// waiting for it is one nobody finds.
+//
+// Beside copy.slint, whose pieces it is made of: every word of it can be
+// copied.
+
+import { ScrollView } from "std-widgets.slint";
+import { Button } from "../../tcs-ui/ui/button.slint";
+import { Colors } from "../../tcs-ui/ui/colors.slint";
+import { Fonts } from "../../tcs-ui/ui/fonts.slint";
+import { Copyable, CopyButton } from "copy.slint";
+
+export component Dialog inherits Rectangle {
+    // What it is about, in a line.
+    in property <string> heading;
+    // The heading's colour: an error's or a concern's words, where it is
+    // one. Never the only sign: the heading says which.
+    in property <brush> heading-colour: Colors.step-11;
+    // What there is to say of it; nothing where the heading says it all.
+    in property <string> message;
+    // The message's colour, as the heading's.
+    in property <brush> message-colour: Colors.step-11;
+    // What the message is about, one to a line, scrolling where there are
+    // many; nothing where there is no list.
+    in property <string> listed;
+    // What to know before answering, said quietly; or nothing.
+    in property <string> note;
+    // What the button that leaves everything as it is says, such as
+    // Cancel. It is at the far left, away from the presses that do
+    // something; no button where this is nothing.
+    in property <string> back-out;
+    // Whether it is drawn inside a window, and so in a frame that sets it
+    // off from what is behind it.
+    in property <bool> framed: true;
+
+    // The button that leaves everything as it is was pressed.
+    callback backed-out();
+
+    background: Colors.window;
+    border-width: root.framed ? 1px : 0px;
+    border-color: Colors.edge;
+    border-radius: root.framed ? 4px : 0px;
+    drop-shadow-blur: root.framed ? 16px : 0px;
+    drop-shadow-color: #00000040;
+    drop-shadow-offset-y: root.framed ? 4px : 0px;
+    preferred-height: whole.preferred-height;
+
+    whole := VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+
+        Copyable {
+            text: root.heading;
+            font-size: Fonts.window;
+            font-weight: 700;
+            color: root.heading-colour;
+        }
+        if root.message != "": Copyable {
+            text: root.message;
+            font-size: Fonts.window;
+            color: root.message-colour;
+        }
+        if root.listed != "": ScrollView {
+            min-height: 80px;
+            preferred-height: min(list.preferred-height, 240px);
+            list := Copyable {
+                width: parent.visible-width;
+                text: root.listed;
+                font-size: Fonts.window;
+            }
+        }
+        if root.note != "": Copyable {
+            text: root.note;
+            font-size: Fonts.window;
+            color: Colors.step-6;
+        }
+
+        // The buttons at the foot, however tall a window of its own is made.
+        HorizontalLayout {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: end;
+                HorizontalLayout {
+                    spacing: 8px;
+                    if root.back-out != "": Button {
+                        text: root.back-out;
+                        clicked => { root.backed-out(); }
+                    }
+                    CopyButton {
+                        // All of it, each thing on a line of its own.
+                        said: root.heading
+                            + (root.message != "" ? "\n" + root.message : "")
+                            + (root.listed != "" ? "\n" + root.listed : "")
+                            + (root.note != "" ? "\n" + root.note : "");
+                    }
+                    Rectangle { }
+                    @children
+                }
+            }
+        }
+    }
+}

@@ -2,6 +2,7 @@ import { CheckBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { Button } from "../../tcs-ui/ui/button.slint";
 import { ComboBox } from "../../tcs-ui/ui/combobox.slint";
 import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
+import { Dialog } from "../../tcs-verify/ui/dialog.slint";
 import { Edge } from "../../tcs-ui/ui/edge.slint";
 import { Field } from "../../tcs-ui/ui/field.slint";
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
@@ -2064,72 +2065,43 @@ component Surface inherits Rectangle {
     }
 }
 
-component AlertPanel inherits Rectangle {
-    // What the alert says, as a panel: the alert window's whole contents,
-    // and the dialog the main window shows over its veil when what went
-    // wrong is the file the editor started on. See AlertWindow and
-    // MainWindow.
-    background: Colors.window;
+// What is wrong with what a window shows, at its foot: orange and bold,
+// and said in words. Used under an `if`, so that it takes no room while
+// nothing is wrong.
+component TroubleLine inherits Text {
+    color: Colors.error-text;
+    font-size: Type.body;
+    font-weight: Type.bold;
+    wrap: word-wrap;
+}
+
+// What the alert says, as a panel: the alert window's whole contents, and the
+// dialog the main window shows over its veil when what went wrong is the file
+// the editor started on. See AlertWindow and MainWindow.
+component AlertPanel inherits Dialog {
+    // The heading says what kind of thing went wrong, in one line. The
+    // message is what went wrong, in the words the thing that failed used: a
+    // path, a reason from the operating system, the attribute a rule
+    // refused.
+    //
+    // Two kinds reach this and they want different notes: a command that
+    // failed -- a write -- and something wrong with the configuration
+    // itself. Both are errors and neither has thrown anything away, but
+    // "press Save" is advice about the first and nonsense about the second.
+    // The note says the one thing a person wants to know first: the editor
+    // is still holding the session, so whatever the message says, nothing
+    // has been thrown away.
+    heading: "Something did not work.";
+    message-colour: Colors.error-text;
     min-width: 360px;
     min-height: 140px;
     preferred-width: 460px;
 
-    // What went wrong, in the words the thing that failed used: a path, a
-    // reason from the operating system, the attribute a rule refused.
-    in property <string> trouble: "";
-    // What kind of thing it is, in one line, and what to do about it.
-    //
-    // Two kinds reach this window and they want different sentences: a command
-    // that failed -- a write -- and something wrong with the
-    // configuration itself. Both are errors and neither has thrown anything
-    // away, but "press Save" is advice about the first and nonsense about the
-    // second.
-    in property <string> heading: "Something did not work.";
-    in property <string> advice: "";
-
     callback acknowledged();
 
-    VerticalLayout {
-        padding: Space.wide;
-        spacing: Space.step;
-
-        Copyable {
-            text: root.heading;
-            font-size: Type.strong;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
-        Copyable {
-            text: root.trouble;
-            color: Colors.error-text;
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-        if root.advice != "": Copyable {
-            // The one thing worth saying beside the reason, because it is the
-            // thing a person wants to know first and the answer is usually
-            // yes: the editor is still holding the session, so whatever the
-            // message says, nothing has been thrown away.
-            text: root.advice;
-            font-size: Type.small;
-            color: Colors.step-6;
-            wrap: word-wrap;
-        }
-
-        Rectangle { vertical-stretch: 1; }
-
-        HorizontalLayout {
-            spacing: Space.step;
-            CopyButton {
-                said: root.heading + "\n" + root.trouble
-                    + (root.advice != "" ? "\n" + root.advice : "");
-            }
-            Rectangle { }
-            Button {
-                text: "OK";
-                clicked => { root.acknowledged(); }
-            }
-        }
+    Button {
+        text: "OK";
+        clicked => { root.acknowledged(); }
     }
 }
 
@@ -2141,26 +2113,12 @@ component AlertPanel inherits Rectangle {
 /// hand when they come to put the errors right. Ignore takes the warning
 /// away and leaves the errors as they are, drawn in orange; Quit leaves the
 /// editor. See warn_of_errors in main.rs.
-component ProblemsPanel inherits Rectangle {
-    // A dialog drawn inside the main window, over the veil that greys the
-    // rest of it: see MainWindow. Inside rather than a window of its own,
-    // because a window of its own cannot be kept in front of the main one
-    // on every desktop -- Wayland lets no program hold its windows on top --
-    // and a warning behind the window waiting for it is one nobody finds.
-    background: Colors.window;
-    border-width: 1px;
-    border-color: Colors.edge;
-    border-radius: 4px;
-    drop-shadow-blur: 16px;
-    drop-shadow-color: #00000040;
-    drop-shadow-offset-y: 4px;
+component ProblemsPanel inherits Dialog {
+    // The message is what kinds of error there are, a sentence a line. Set
+    // from Rust: see errors_said in main.rs.
+    heading: "This configuration has errors the vehicle would not fly with";
     min-width: 420px;
     preferred-width: 520px;
-    preferred-height: whole.preferred-height;
-
-    // What kinds of error there are, a sentence a line. Set from Rust: see
-    // errors_said in main.rs.
-    in property <string> said: "";
 
     // Leaving the errors as they are, which is what somebody opening a file
     // to look at it wants.
@@ -2169,43 +2127,17 @@ component ProblemsPanel inherits Rectangle {
     // configuration at all.
     callback quit();
 
-    whole := VerticalLayout {
-        padding: Space.wide;
-        spacing: Space.step;
-
-        Copyable {
-            text: "This configuration has errors the vehicle would not "
-                + "fly with";
-            font-size: Type.strong;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
-        Copyable {
-            text: root.said;
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-
-        HorizontalLayout {
-            spacing: Space.step;
-            CopyButton {
-                said: "This configuration has errors the vehicle would not "
-                    + "fly with\n" + root.said;
-            }
-            Rectangle { }
-            // Leftmost of the two, away from the one that is pressed most,
-            // because it is the one press here that cannot be undone by
-            // pressing something else.
-            Button {
-                text: "Quit";
-                clicked => { root.quit(); }
-            }
-            Button {
-                text: "Ignore";
-                primary: true;
-                clicked => { root.ignored(); }
-            }
-        }
+    // Leftmost of the two, away from the one that is pressed most, because
+    // it is the one press here that cannot be undone by pressing something
+    // else.
+    Button {
+        text: "Quit";
+        clicked => { root.quit(); }
+    }
+    Button {
+        text: "Ignore";
+        primary: true;
+        clicked => { root.ignored(); }
     }
 }
 
@@ -2220,27 +2152,28 @@ component ProblemsPanel inherits Rectangle {
 // to be opened instead where it is the one that is right; Keep both edits
 // on with both as they are. A read-only session can only look, so Rewrite
 // is not offered. See warn_of_spellings in main.rs.
-component SpellingsPanel inherits Rectangle {
-    // Drawn inside the main window, over the veil, as ProblemsPanel is and
-    // for the same reason.
-    background: Colors.window;
-    border-width: 1px;
-    border-color: Colors.edge;
-    border-radius: 4px;
-    drop-shadow-blur: 16px;
-    drop-shadow-color: #00000040;
-    drop-shadow-offset-y: 4px;
-    min-width: 420px;
-    preferred-width: 640px;
-    preferred-height: whole.preferred-height;
-
+component SpellingsPanel inherits Dialog {
     // The file opened, and its other spelling, as the session names them.
     in property <string> opened: "";
     in property <string> other: "";
-    // The differences, one a line. Set from Rust: see warn_of_spellings.
-    in property <string> said: "";
     // Whether Rewrite may be offered: not in a read-only session.
     in property <bool> can-rewrite: true;
+
+    // What is listed is the differences, one a line. Set from Rust: see
+    // warn_of_spellings.
+    heading: "The two spellings of this configuration say different things";
+    message: root.opened + " and " + root.other + " are one configuration, "
+        + "in XML and in YAML, and they differ:";
+    note: root.can-rewrite
+        ? "Rewrite makes " + root.other + " say what " + root.opened
+            + " says, writing it whole, its comments and layout the "
+            + "editor's. Where " + root.other + " is the one that is "
+            + "right, quit and open it instead. Keep both leaves "
+            + "them as they are: every edit is written to both, and "
+            + "the differences stay."
+        : "This session changes nothing, so both stay as they are.";
+    min-width: 420px;
+    preferred-width: 640px;
 
     // The other spelling written whole from the one opened.
     callback rewrite();
@@ -2249,68 +2182,19 @@ component SpellingsPanel inherits Rectangle {
     // Out of the editor.
     callback quit();
 
-    whole := VerticalLayout {
-        padding: Space.wide;
-        spacing: Space.step;
-
-        Copyable {
-            text: "The two spellings of this configuration say different "
-                + "things";
-            font-size: Type.strong;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
-        Copyable {
-            text: root.opened + " and " + root.other + " are one "
-                + "configuration, in XML and in YAML, and they differ:";
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-        ScrollView {
-            min-height: 80px;
-            preferred-height: min(list.preferred-height, 240px);
-            list := Copyable {
-                width: parent.visible-width;
-                text: root.said;
-                font-size: Type.body;
-                wrap: word-wrap;
-            }
-        }
-        Copyable {
-            text: root.can-rewrite
-                ? "Rewrite makes " + root.other + " say what " + root.opened
-                    + " says, writing it whole, its comments and layout the "
-                    + "editor's. Where " + root.other + " is the one that is "
-                    + "right, quit and open it instead. Keep both leaves "
-                    + "them as they are: every edit is written to both, and "
-                    + "the differences stay."
-                : "This session changes nothing, so both stay as they are.";
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-
-        HorizontalLayout {
-            spacing: Space.step;
-            CopyButton {
-                said: root.opened + " and " + root.other + " differ:\n"
-                    + root.said;
-            }
-            Rectangle { }
-            Button {
-                text: "Quit";
-                clicked => { root.quit(); }
-            }
-            Button {
-                text: "Keep both";
-                primary: !root.can-rewrite;
-                clicked => { root.kept(); }
-            }
-            if root.can-rewrite: Button {
-                text: "Rewrite";
-                primary: true;
-                clicked => { root.rewrite(); }
-            }
-        }
+    Button {
+        text: "Quit";
+        clicked => { root.quit(); }
+    }
+    Button {
+        text: "Keep both";
+        primary: !root.can-rewrite;
+        clicked => { root.kept(); }
+    }
+    if root.can-rewrite: Button {
+        text: "Rewrite";
+        primary: true;
+        clicked => { root.rewrite(); }
     }
 }
 
@@ -3129,7 +3013,7 @@ export component MainWindow inherits Window {
         height: min(self.preferred-height, root.height - 2 * Space.wide);
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
-        said: root.problems-said;
+        message: root.problems-said;
         ignored => { root.problems-ignored(); }
         quit => { root.problems-quit(); }
     }
@@ -3140,7 +3024,7 @@ export component MainWindow inherits Window {
         y: (root.height - self.height) / 2;
         opened: root.spellings-opened;
         other: root.spellings-other;
-        said: root.spellings-said;
+        listed: root.spellings-said;
         can-rewrite: root.spellings-can-rewrite;
         rewrite => { root.spellings-rewrite(); }
         kept => { root.spellings-kept(); }
@@ -3152,15 +3036,9 @@ export component MainWindow inherits Window {
                     root.height - 2 * Space.wide);
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
-        border-width: 1px;
-        border-color: Colors.edge;
-        border-radius: 4px;
-        drop-shadow-blur: 16px;
-        drop-shadow-color: #00000040;
-        drop-shadow-offset-y: 4px;
         heading: root.alert-heading;
-        trouble: root.alert-trouble;
-        advice: root.alert-advice;
+        message: root.alert-trouble;
+        note: root.alert-advice;
         acknowledged => { root.alert-acknowledged(); }
     }
 }
@@ -3334,13 +3212,7 @@ export component GroupWindow inherits Window {
             }
         }
 
-        if root.trouble != "": Text {
-            text: root.trouble;
-            color: Colors.error-text;
-            font-size: Type.body;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
+        if root.trouble != "": TroubleLine { text: root.trouble; }
 
         HorizontalLayout {
             spacing: Space.step;
@@ -3417,13 +3289,7 @@ export component ParametersWindow inherits Window {
             color: Colors.step-6;
             wrap: word-wrap;
         }
-        if root.complaint != "": Text {
-            text: root.complaint;
-            color: Colors.error-text;
-            font-size: Type.body;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
+        if root.complaint != "": TroubleLine { text: root.complaint; }
         Text {
             text: "Two addresses, because there are two command links: a "
                 + "command about the spacecraft -- ping it, arm it, restart "
@@ -3458,13 +3324,7 @@ export component ParametersWindow inherits Window {
             }
         }
 
-        if root.trouble != "": Text {
-            text: root.trouble;
-            color: Colors.error-text;
-            font-size: Type.body;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
+        if root.trouble != "": TroubleLine { text: root.trouble; }
     }
 }
 
@@ -3636,13 +3496,7 @@ export component SimWindow inherits Window {
             }
         }
 
-        if root.trouble != "": Text {
-            text: root.trouble;
-            color: Colors.error-text;
-            font-size: Type.body;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
+        if root.trouble != "": TroubleLine { text: root.trouble; }
     }
 }
 
@@ -4260,13 +4114,7 @@ export component NodeWindow inherits Window {
             min-height: 3 * Fonts.window * 1.4;
         }
 
-        if root.trouble != "": Text {
-            text: root.trouble;
-            color: Colors.error-text;
-            font-size: Type.small;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
+        if root.trouble != "": TroubleLine { text: root.trouble; }
 
         // Closing takes a press, which is the whole point of a window per
         // node: one that closed itself when another node was pressed would be
@@ -4315,8 +4163,14 @@ export component AlertWindow inherits Window {
     ThemeFollower { }
     title: "tcs-cfge";
     background: Colors.window;
-    min-width: 360px;
-    min-height: 140px;
+    min-width: max(360px, ask.min-width);
+    min-height: max(140px, ask.preferred-height);
+    // The size that shows its buttons whole, at the width it has: a line
+    // that wraps makes it taller, which Slint does not count as it opens
+    // it. See `fit!` in main.rs.
+    out property <length> wanted-width: max(root.preferred-width,
+                                            ask.min-width);
+    out property <length> wanted-height: root.min-height;
     preferred-width: 460px;
 
     // In front of the main window while the editor is starting: set from
@@ -4332,10 +4186,11 @@ export component AlertWindow inherits Window {
 
     // What it says, which the main window also shows in front of itself
     // when the editor is starting: see AlertPanel.
-    AlertPanel {
-        trouble: root.trouble;
+    ask := AlertPanel {
+        framed: false;
+        message: root.trouble;
         heading: root.heading;
-        advice: root.advice;
+        note: root.advice;
         acknowledged => { root.acknowledged(); }
     }
 }
@@ -4465,8 +4320,14 @@ export component DeleteWindow inherits Window {
     ThemeFollower { }
     title: "Delete a node";
     background: Colors.window;
-    min-width: 320px;
-    min-height: 150px;
+    min-width: max(320px, 0px);
+    min-height: max(150px, ask.preferred-height);
+    // The size that shows its buttons whole, at the width it has: a line
+    // that wraps makes it taller, which Slint does not count as it opens
+    // it. See `fit!` in main.rs.
+    out property <length> wanted-width: max(root.preferred-width,
+                                            ask.min-width);
+    out property <length> wanted-height: root.min-height;
     preferred-width: 400px;
 
     // The node this is about, and what goes with it: how many lines touch it,
@@ -4480,40 +4341,14 @@ export component DeleteWindow inherits Window {
     callback cancelled();
 
     VerticalLayout {
-        padding: Space.wide;
-        spacing: Space.step;
-
-        Copyable {
-            text: root.question;
-            font-size: Type.strong;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
-        if root.carries != "": Copyable {
-            text: root.carries;
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-        Copyable {
-            text: "Undo takes it all back, with the attributes and the lines.";
-            font-size: Type.small;
-            color: Colors.step-6;
-            wrap: word-wrap;
-        }
-
-        Rectangle { vertical-stretch: 1; }
-
-        HorizontalLayout {
-            spacing: Space.step;
-            Button {
-                text: "Cancel";
-                clicked => { root.cancelled(); }
-            }
-            CopyButton {
-                said: root.question
-                    + (root.carries != "" ? "\n" + root.carries : "");
-            }
-            Rectangle { }
+        ask := Dialog {
+            framed: false;
+            heading: root.question;
+            message: root.carries;
+            note: "Undo takes it all back, with the attributes and the "
+                + "lines.";
+            back-out: "Cancel";
+            backed-out => { root.cancelled(); }
             Button {
                 text: "Delete";
                 clicked => { root.confirmed(); }
@@ -4531,8 +4366,14 @@ export component ReplaceWindow inherits Window {
     ThemeFollower { }
     title: "Replace files";
     background: Colors.window;
-    min-width: 360px;
-    min-height: 160px;
+    min-width: max(360px, ask.min-width);
+    min-height: max(160px, ask.preferred-height);
+    // The size that shows its buttons whole, at the width it has: a line
+    // that wraps makes it taller, which Slint does not count as it opens
+    // it. See `fit!` in main.rs.
+    out property <length> wanted-width: max(root.preferred-width,
+                                            ask.min-width);
+    out property <length> wanted-height: root.min-height;
     preferred-width: 480px;
 
     // The files that would be replaced, one to a line.
@@ -4542,41 +4383,14 @@ export component ReplaceWindow inherits Window {
     callback cancelled();
 
     VerticalLayout {
-        padding: Space.wide;
-        spacing: Space.step;
-
-        Copyable {
-            text: "Save as would replace files that are already there:";
-            font-size: Type.strong;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
-        Copyable {
-            text: root.files;
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-        Copyable {
-            text: "Each would hold this configuration's file of that name "
+        ask := Dialog {
+            framed: false;
+            heading: "Save as would replace files that are already there:";
+            message: root.files;
+            note: "Each would hold this configuration's file of that name "
                 + "instead.";
-            font-size: Type.small;
-            color: Colors.step-6;
-            wrap: word-wrap;
-        }
-
-        Rectangle { vertical-stretch: 1; }
-
-        HorizontalLayout {
-            spacing: Space.step;
-            Button {
-                text: "Cancel";
-                clicked => { root.cancelled(); }
-            }
-            CopyButton {
-                said: "Save as would replace files that are already there:\n"
-                    + root.files;
-            }
-            Rectangle { }
+            back-out: "Cancel";
+            backed-out => { root.cancelled(); }
             Button {
                 text: "Replace";
                 clicked => { root.confirmed(); }
@@ -4596,8 +4410,14 @@ export component LeaveWindow inherits Window {
     title: root.going == "leave" ? "Leave tcs-cfge"
         : "Close the configuration";
     background: Colors.window;
-    min-width: 360px;
-    min-height: 160px;
+    min-width: max(360px, ask.min-width);
+    min-height: max(160px, ask.preferred-height);
+    // The size that shows its buttons whole, at the width it has: a line
+    // that wraps makes it taller, which Slint does not count as it opens
+    // it. See `fit!` in main.rs.
+    out property <length> wanted-width: max(root.preferred-width,
+                                            ask.min-width);
+    out property <length> wanted-height: root.min-height;
     preferred-width: 420px;
 
     // Why the last write failed, which is why there is anything to offer.
@@ -4609,42 +4429,15 @@ export component LeaveWindow inherits Window {
     callback stayed();
 
     VerticalLayout {
-        padding: Space.wide;
-        spacing: Space.step;
-
-        Copyable {
-            text: "There are changes the files do not have.";
-            font-size: Type.strong;
-            font-weight: Type.bold;
-            wrap: word-wrap;
-        }
-        if root.trouble != "": Copyable {
-            text: root.trouble;
-            color: Colors.error-text;
-            font-size: Type.body;
-            wrap: word-wrap;
-        }
-        Copyable {
-            text: "Saving writes the configuration and, where this session "
+        ask := Dialog {
+            framed: false;
+            heading: "There are changes the files do not have.";
+            message: root.trouble;
+            message-colour: Colors.error-text;
+            note: "Saving writes the configuration and, where this session "
                 + "was given one, the simulator's file beside it.";
-            font-size: Type.small;
-            color: Colors.step-6;
-            wrap: word-wrap;
-        }
-
-        Rectangle { vertical-stretch: 1; }
-
-        HorizontalLayout {
-            spacing: Space.step;
-            Button {
-                text: "Stay";
-                clicked => { root.stayed(); }
-            }
-            CopyButton {
-                said: "There are changes the files do not have."
-                    + (root.trouble != "" ? "\n" + root.trouble : "");
-            }
-            Rectangle { }
+            back-out: "Stay";
+            backed-out => { root.stayed(); }
             Button {
                 text: root.going == "leave" ? "Leave without saving"
                     : "Close without saving";
