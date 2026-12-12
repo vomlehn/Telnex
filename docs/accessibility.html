@@ -706,11 +706,10 @@ in one file for every TCS window:</p>
 <ol class="arabic">
 <li><p class="first">Make the directory, if it is not there:</p>
 <pre class="literal-block">
-mkdir -p ~/.config/tcs
+mkdir -p ~/.tcs/tcs-ui
 </pre>
-<p>Where <tt class="docutils literal">XDG_CONFIG_HOME</tt> is set to a full path, the directory is
-<tt class="docutils literal">$XDG_CONFIG_HOME/tcs</tt> instead, as the XDG Base Directory
-Specification says.</p>
+<p><tt class="docutils literal"><span class="pre">~/.tcs</span></tt> holds every TCS program's settings, each in a directory of
+its own; the theme is in tcs-ui's, the library that draws every window.</p>
 </li>
 <li><p class="first">Put the theme in <tt class="docutils literal">settings.yaml</tt> there, on a line of its own:</p>
 <pre class="literal-block">

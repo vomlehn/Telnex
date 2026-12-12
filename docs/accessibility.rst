@@ -278,11 +278,10 @@ in one file for every TCS window:
 
 1. Make the directory, if it is not there::
 
-      mkdir -p ~/.config/tcs
+      mkdir -p ~/.tcs/tcs-ui
 
-   Where ``XDG_CONFIG_HOME`` is set to a full path, the directory is
-   ``$XDG_CONFIG_HOME/tcs`` instead, as the XDG Base Directory
-   Specification says.
+   ``~/.tcs`` holds every TCS program's settings, each in a directory of
+   its own; the theme is in tcs-ui's, the library that draws every window.
 2. Put the theme in ``settings.yaml`` there, on a line of its own::
 
       theme: dark

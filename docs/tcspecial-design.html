@@ -10259,9 +10259,8 @@ the person chooses, <tt class="docutils literal">light</tt> (the default), <tt c
 <tt class="docutils literal">high_contrast</tt>, in which every kind of text stands at least 7 to 1
 from the window, WCAG 2.2's AAA. The theme is the person's, not the
 configuration's, so that two people reading one configuration may each
-read it in their own: it is read from <tt class="docutils literal">settings.yaml</tt> in the <tt class="docutils literal">tcs</tt>
-directory of the person's configuration directory (<tt class="docutils literal">$XDG_CONFIG_HOME</tt>,
-or <tt class="docutils literal"><span class="pre">~/.config</span></tt>), one file for every program, as each starts. The file
+read it in their own: it is read from <tt class="docutils literal"><span class="pre">~/.tcs/tcs-ui/settings.yaml</span></tt>,
+one file for every program, as each starts. The file
 is read as pickily as a configuration: a key that is not a setting, or a
 value that is not one of its values, stops the program before a window
 opens, naming the file and the line; a file that is missing or says

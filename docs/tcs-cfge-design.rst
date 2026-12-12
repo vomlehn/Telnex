@@ -132,7 +132,7 @@ Every edit is written as it is made, so saving is not something to remember,
 while the File menu's Autosave is on, as it is until somebody turns it off.
 Off, an edit is written by Save, and by the way out of the program, and not
 before: for somebody who wants to try a change and keep it only if it works.
-Which it is is a setting, ``<autosave>`` in ``$HOME/.tcs-cfge/preferences.xml``,
+Which it is is a setting, ``<autosave>`` in ``~/.tcs/tcs-cfge/preferences.xml``,
 and on where the file does not say; the File menu shows it as a tick beside
 **Autosave**. Turning it on writes at once whatever was waiting. Autosave on
 or off, the undo history is written after every edit: see `Crash recovery`_.
@@ -496,7 +496,7 @@ undoable. A line that stops where it would orphan something says what it is
 doing while it does it. A node already on the wrong side holds nothing, so one
 such node cannot freeze the control.
 
-Where the dividers sit is kept in ``$HOME/.tcs-cfge/preferences.xml``, as the
+Where the dividers sit is kept in ``~/.tcs/tcs-cfge/preferences.xml``, as the
 percentages of the working pane the gateway and vehicle working panes take, the
 device pane taking what is left. Each is kept by the pane it is about rather
 than by its place on the screen, so a file written when the gateway pane was the

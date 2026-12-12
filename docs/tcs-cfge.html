@@ -1276,7 +1276,7 @@ writes at once whatever was waiting.</p>
 <img alt="The bar with Autosave off: an Undo button reading comment on &quot;bus_volts&quot;, 1 edit can be undone, and not saved." src="shots/tcs-cfge-not-saved.png" style="width: 100%;" />
 <p class="caption">With Autosave off, the bar says <tt class="docutils literal">not saved</tt> until Save writes the edit.</p>
 </div>
-<p>The setting is kept as <tt class="docutils literal">&lt;autosave&gt;</tt> in <tt class="docutils literal"><span class="pre">$HOME/.tcs-cfge/preferences.xml</span></tt>,
+<p>The setting is kept as <tt class="docutils literal">&lt;autosave&gt;</tt> in <tt class="docutils literal"><span class="pre">~/.tcs/tcs-cfge/preferences.xml</span></tt>,
 <tt class="docutils literal">true</tt> or <tt class="docutils literal">false</tt>, and is on by default.</p>
 <div class="figure">
 <img alt="The File menu open: Open... with Ctrl+O and Close with Ctrl+W, then Save, Save as..., Autosave with a tick beside it, then Edit sensor/actuator groups and Edit simulated sensor/actuator groups, then Print..., then Exit." src="shots/tcs-cfge-file-menu.png" />
@@ -1392,7 +1392,7 @@ With <tt class="docutils literal"><span class="pre">--read-only</span></tt>, eve
 <p><strong>File -&gt; Open recent</strong> lists the last ten configurations opened, begun or
 saved somewhere else with <strong>Save as...</strong>, newest first, each with its
 simulator file where it was edited with one, which opens with it. It is
-kept in <tt class="docutils literal"><span class="pre">~/.tcs-cfge/recent</span></tt>, beside the settings. One that is no longer
+kept in <tt class="docutils literal"><span class="pre">~/.tcs/tcs-cfge/recent</span></tt>, beside the settings. One that is no longer
 there is said, and taken off the list; <strong>Clear the list</strong> empties it.</p>
 </div>
 <div class="section" id="finding-a-node">
@@ -1527,7 +1527,7 @@ session's history is recovered, pruned or deleted.</p>
 <h1><a class="toc-backref" href="#toc-entry-43">Where tcs-cfge keeps things</a></h1>
 <dl class="docutils">
 <dt>Preferences</dt>
-<dd><tt class="docutils literal"><span class="pre">$HOME/.tcs-cfge/preferences.xml</span></tt>: the shares of the panes and of the
+<dd><tt class="docutils literal"><span class="pre">~/.tcs/tcs-cfge/preferences.xml</span></tt>: the shares of the panes and of the
 selection lists, and <tt class="docutils literal">autosave</tt>. The directory and file are made the
 first time tcs-cfge runs, the file with the defaults and comments saying
 what each element is. It is rewritten whenever a divider is moved or

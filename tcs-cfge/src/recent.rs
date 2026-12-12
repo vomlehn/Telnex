@@ -1,7 +1,7 @@
 //! The configurations last worked on, for File > Open recent.
 //!
 //! Kept in a file of the editor's own, `recent`, beside its settings in
-//! `~/.tcs-cfge`, one session a line: the configuration's full path, and,
+//! `~/.tcs/tcs-cfge`, one session a line: the configuration's full path, and,
 //! where the session edited its simulator file too, a tab and that file's.
 //! Not among the settings, which tcspecial's visual window reads as well
 //! (see `tcs_diagram::settings`) and which have nothing to do with which

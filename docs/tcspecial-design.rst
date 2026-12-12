@@ -9944,9 +9944,8 @@ Requirement
     ``high_contrast``, in which every kind of text stands at least 7 to 1
     from the window, WCAG 2.2's AAA. The theme is the person's, not the
     configuration's, so that two people reading one configuration may each
-    read it in their own: it is read from ``settings.yaml`` in the ``tcs``
-    directory of the person's configuration directory (``$XDG_CONFIG_HOME``,
-    or ``~/.config``), one file for every program, as each starts. The file
+    read it in their own: it is read from ``~/.tcs/tcs-ui/settings.yaml``,
+    one file for every program, as each starts. The file
     is read as pickily as a configuration: a key that is not a setting, or a
     value that is not one of its values, stops the program before a window
     opens, naming the file and the line; a file that is missing or says

@@ -1,10 +1,9 @@
 //! A person's own settings for every TCS window: the theme they are drawn in.
 //!
 //! One file for every program -- tcs-moc, tcs-sim, tcs-cfge and the rest --
-//! `settings.yaml` in the `tcs` directory of the person's configuration
-//! directory: `$XDG_CONFIG_HOME/tcs/settings.yaml`, or
-//! `~/.config/tcs/settings.yaml` where `XDG_CONFIG_HOME` is not set, as the
-//! XDG Base Directory Specification says. It is not a configuration: nothing
+//! `~/.tcs/tcs-ui/settings.yaml`, in the person's own TCS directory (see
+//! `tcsos::home`), under this library's name, since it is this library that
+//! reads it for them all. It is not a configuration: nothing
 //! in it flies, and two people reading one configuration may each read it in
 //! their own theme.
 //!
@@ -51,42 +50,35 @@ static LOADED: OnceLock<Settings> = OnceLock::new();
 ///
 /// # Returns
 ///
-/// The file's path, or `None` where neither `XDG_CONFIG_HOME` nor `HOME`
-/// says where the person's configuration directory is.
+/// The file's path, or `None` where `HOME` does not say where the
+/// person's home directory is.
 pub fn path() -> Option<PathBuf> {
-    path_of(
-        std::env::var_os("XDG_CONFIG_HOME"),
-        std::env::var_os("HOME"),
-    )
+    path_of(std::env::var_os("HOME"))
 }
 
 /// Where the settings file is, from the two variables that say.
 ///
-/// Apart from [`path`] so that it can be checked. An `XDG_CONFIG_HOME` that
-/// is empty or not absolute is passed over, as the XDG Base Directory
-/// Specification says it is to be, for `$HOME/.config`.
+/// Apart from [`path`] so that it can be checked without setting the
+/// environment, which is the process's.
 ///
 /// # Arguments
 ///
-/// * `xdg`  - The value of `XDG_CONFIG_HOME`, if it is set.
 /// * `home` - The value of `HOME`, if it is set.
 ///
 /// # Returns
 ///
-/// The file's path, or `None` where neither says.
-pub fn path_of(
-    xdg: Option<OsString>,
-    home: Option<OsString>,
-) -> Option<PathBuf> {
-    let base = match xdg.map(PathBuf::from) {
-        Some(xdg) if xdg.is_absolute() => xdg,
-        _ => {
-            let home = PathBuf::from(home.filter(|home| !home.is_empty())?);
-            home.join(".config")
-        }
-    };
-    Some(base.join("tcs").join("settings.yaml"))
+/// `<home>/.tcs/tcs-ui/settings.yaml`, or `None` where `home` is unset or
+/// empty.
+pub fn path_of(home: Option<OsString>) -> Option<PathBuf> {
+    Some(
+        tcsos::home::directory_of(home)?
+            .join(OWNER)
+            .join("settings.yaml"),
+    )
 }
+
+/// The directory under `~/.tcs` the file is in: this library's name.
+pub const OWNER: &str = "tcs-ui";
 
 /// Reads the settings from a file.
 ///
@@ -280,26 +272,16 @@ mod tests {
         assert!(why.starts_with(&format!("{}:1:", path.display())), "{why}");
     }
 
-    /// `XDG_CONFIG_HOME` is used where it is absolute, and `$HOME/.config`
-    /// otherwise; with neither, there is no file.
+    /// The file is in tcs-ui's directory under `~/.tcs`, whatever
+    /// `XDG_CONFIG_HOME` says; with no home directory, there is no file.
     #[test]
-    fn the_file_is_where_xdg_says() {
-        let at = |xdg: Option<&str>, home: Option<&str>| {
-            path_of(xdg.map(OsString::from), home.map(OsString::from))
-        };
+    fn the_file_is_in_the_tcs_directory() {
+        let at = |home: Option<&str>| path_of(home.map(OsString::from));
         assert_eq!(
-            at(Some("/x"), Some("/h")),
-            Some(PathBuf::from("/x/tcs/settings.yaml"))
+            at(Some("/h")),
+            Some(PathBuf::from("/h/.tcs/tcs-ui/settings.yaml"))
         );
-        assert_eq!(
-            at(Some("x"), Some("/h")),
-            Some(PathBuf::from("/h/.config/tcs/settings.yaml"))
-        );
-        assert_eq!(
-            at(Some(""), Some("/h")),
-            Some(PathBuf::from("/h/.config/tcs/settings.yaml"))
-        );
-        assert_eq!(at(None, None), None);
-        assert_eq!(at(None, Some("")), None);
+        assert_eq!(at(None), None);
+        assert_eq!(at(Some("")), None);
     }
 }

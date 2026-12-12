@@ -18,10 +18,8 @@ readme = "README.md"
 [dependencies]
 # The configuration's own words: node types, terminals, streams.
 tcsprotocol = { path = "../tcsprotocol", version = "=0.1.0" }
-
-[dev-dependencies]
-# What the tests ask of the file system: see tcsos.
-tcsos = { path = "../tcsos" }
+# Where the person's own settings are, ~/.tcs: see tcsos::home.
+tcsos = { path = "../tcsos", version = "=0.1.0" }
 
 [lints]
 workspace = true

@@ -1038,7 +1038,7 @@ writes at once whatever was waiting.
 
    With Autosave off, the bar says ``not saved`` until Save writes the edit.
 
-The setting is kept as ``<autosave>`` in ``$HOME/.tcs-cfge/preferences.xml``,
+The setting is kept as ``<autosave>`` in ``~/.tcs/tcs-cfge/preferences.xml``,
 ``true`` or ``false``, and is on by default.
 
 .. figure:: shots/tcs-cfge-file-menu.png
@@ -1175,7 +1175,7 @@ With ``--read-only``, every configuration opened is read-only too.
 **File -> Open recent** lists the last ten configurations opened, begun or
 saved somewhere else with **Save as...**, newest first, each with its
 simulator file where it was edited with one, which opens with it. It is
-kept in ``~/.tcs-cfge/recent``, beside the settings. One that is no longer
+kept in ``~/.tcs/tcs-cfge/recent``, beside the settings. One that is no longer
 there is said, and taken off the list; **Clear the list** empties it.
 
 Finding a node
@@ -1332,7 +1332,7 @@ Where tcs-cfge keeps things
 ===========================
 
 Preferences
-    ``$HOME/.tcs-cfge/preferences.xml``: the shares of the panes and of the
+    ``~/.tcs/tcs-cfge/preferences.xml``: the shares of the panes and of the
     selection lists, and ``autosave``. The directory and file are made the
     first time tcs-cfge runs, the file with the defaults and comments saying
     what each element is. It is rewritten whenever a divider is moved or

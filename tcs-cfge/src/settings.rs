@@ -104,11 +104,11 @@ mod tests {
         std::env::set_var("HOME", where_.path());
 
         let path = path().expect("a settings path");
-        assert_eq!(path, where_.path().join(".tcs-cfge/preferences.xml"));
+        assert_eq!(path, where_.path().join(".tcs/tcs-cfge/preferences.xml"));
         // Made on the way in, before anything is written.
         directory();
         assert!(
-            tcsos::fs::is_dir(where_.path().join(".tcs-cfge")),
+            tcsos::fs::is_dir(where_.path().join(".tcs/tcs-cfge")),
             "the directory should be made automatically"
         );
 
@@ -137,44 +137,6 @@ mod tests {
         // A file nobody can make sense of leaves the defaults standing.
         std::fs::write(&path, "not xml at all").expect("a file");
         assert_eq!(load(), Settings::default());
-
-        // The file was called config.xml before it was called
-        // preferences.xml, and the rename does not forget what somebody had
-        // already arranged: with only the old name there, the old name is
-        // read and the new one is written from it.
-        std::fs::remove_file(&path).expect("the file goes");
-        let older = where_.path().join(".tcs-cfge/config.xml");
-        std::fs::write(
-            &older,
-            concat!(
-                "<settings><vehicle_pane_percent>30",
-                "</vehicle_pane_percent></settings>"
-            ),
-        )
-        .expect("a file");
-        assert_eq!(load().vehicle_percent, 30 - DEFAULT_GATEWAY);
-        assert!(
-            tcsos::fs::path_exists(&path),
-            "the value should be carried into the new name"
-        );
-        assert_eq!(
-            load().vehicle_percent,
-            30 - DEFAULT_GATEWAY,
-            "and read from it afterwards"
-        );
-        assert!(
-            tcsos::fs::path_exists(&older),
-            "the old file is left for its owner to delete"
-        );
-
-        // The current name wins where both are there, it being the one that
-        // is written.
-        save(Settings {
-            gateway_percent: DEFAULT_GATEWAY,
-            vehicle_percent: 60,
-            ..Settings::default()
-        });
-        assert_eq!(load().vehicle_percent, 60);
 
         match was {
             Some(was) => std::env::set_var("HOME", was),

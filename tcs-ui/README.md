@@ -16,7 +16,7 @@ windows, is `tcs-ui/python`; the indicator's colours and their rule are
 
 It also holds what every window is drawn in: the colours, stated once in
 `ui/colors.slint` for each theme -- light, dark and high contrast -- and
-the reader of the person's own `~/.config/tcs/settings.yaml`, which says
+the reader of the person's own `~/.tcs/tcs-ui/settings.yaml`, which says
 which theme (`src/settings.rs`); and `ui/field.slint`'s `Field`, a text
 field whose hint is drawn in the theme's colour rather than Slint's own
 pale grey, which falls short of high contrast's 7 to 1. See

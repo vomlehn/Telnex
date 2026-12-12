@@ -1,5 +1,6 @@
 //! What tcs-cfge remembers between sessions, in
-//! `$HOME/.tcs-cfge/preferences.xml`.
+//! `~/.tcs/tcs-cfge/preferences.xml`, in the person's own TCS directory
+//! (see `tcsos::home`).
 //!
 //! The panes' and the lists' shares, and whether the editor writes the
 //! configuration after every edit -- `autosave` -- which is the editor's
@@ -227,13 +228,9 @@ pub fn list_shares(
 ///
 /// # Returns
 ///
-/// `$HOME/.tcs-cfge`, or `None` if `HOME` is unset or empty.
+/// `~/.tcs/tcs-cfge`, or `None` if `HOME` is unset or empty.
 pub fn home() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    if home.is_empty() {
-        return None;
-    }
-    Some(PathBuf::from(home).join(".tcs-cfge"))
+    tcsos::home::settings_of("tcs-cfge")
 }
 
 /// The settings file itself.
@@ -241,26 +238,13 @@ pub fn path() -> Option<PathBuf> {
     Some(home()?.join("preferences.xml"))
 }
 
-/// What the file was called before it was called `preferences.xml`.
-///
-/// Read when the current name is not there, so that the rename does not
-/// silently forget what somebody had already arranged. The value is carried
-/// into the new file and the old one is left alone for its owner to delete:
-/// removing a file somebody might want to look at is not this program's
-/// business, and this program did not ask for the rename.
-///
-/// It can go once no machine has one.
-fn older() -> Option<PathBuf> {
-    Some(home()?.join("config.xml"))
-}
-
 /// The settings as the file says them, and whether there was a file to say
 /// them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Read {
     pub settings: Settings,
-    /// No file yet, so these are the defaults or what the older file said --
-    /// which the editor then writes, so that the first run leaves a file whose
+    /// No file yet, so these are the defaults -- which the editor then
+    /// writes, so that the first run leaves a file whose
     /// comments say what may be put in it.
     pub missing: bool,
 }
@@ -286,14 +270,10 @@ pub fn read() -> Read {
     };
     match std::fs::read_to_string(&path) {
         Ok(text) => read(settings_in(&text, &path.display().to_string())),
-        // Not there yet is the ordinary case, the first time the editor runs
-        // -- or the first run since the file was renamed, which is why the
-        // older name is tried before the defaults are.
+        // Not there yet is the ordinary case, the first time the editor
+        // runs.
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Read {
-            settings: older()
-                .and_then(|older| std::fs::read_to_string(older).ok())
-                .map(|text| settings_in(&text, "the file this one replaced"))
-                .unwrap_or_default(),
+            settings: Settings::default(),
             missing: true,
         },
         Err(why) => {
@@ -869,7 +849,7 @@ mod tests {
         assert_eq!(found.settings, Settings::default());
         assert!(found.missing, "there is no file yet");
         assert!(
-            !tcsos::fs::path_exists(where_.join(".tcs-cfge")),
+            !tcsos::fs::path_exists(where_.join(".tcs")),
             "nothing is made"
         );
 
