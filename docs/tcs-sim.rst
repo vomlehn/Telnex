@@ -542,16 +542,22 @@ between them (not built yet).
 
 **Making the kernel's dummy devices**
 
-A dummy device is made by a kernel module, with root, and lasts until the
-next boot. ``sudo bin/mk-kernel-dummies`` makes those tcspecial's examples
-and tests use -- a CAN bus, a GPIO chip, an I2C bus and the uinput device;
-``sudo bin/mk-kernel-dummies iio``, or ``all``, adds an IIO sensor where
-the kernel's ``iio_dummy`` has a buffer -- and ``bin/rm-kernel-dummies``
-takes them away. The table names, for every kind
-of device tcspecial is to be tested against a dummy of, the module that makes
-it and where its use is written down, for making one by hand or of a kind the
-script does not make. tcspecial reads CAN, GPIO, I2C, IIO and network
-devices today; the other kinds are listed for the node types to come.
+A dummy device is made by a kernel module, with root, and lasts until the next
+boot. The scripts that make them are tcs-helpers', in the checkout beside
+tcspecial's, never installed, and refuse to run on a machine that is not a
+virtual machine unless ``--on-this-host`` comes first. From the tcspecial
+checkout, ``sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host`` makes
+those tcspecial's examples use -- a CAN bus, a GPIO chip, an I2C bus and the
+uinput device; ``iio``, or ``all``, given after ``--on-this-host``, adds an
+IIO sensor where the kernel's ``iio_dummy`` has a buffer -- and ``sudo
+../tcs-helpers/bin/rm-kernel-dummies --on-this-host`` takes them away. The
+tests make theirs in a virtual machine: "Making the Kernel's Dummy Devices" in
+the tcspecial manual says how. The table names, for every kind of device
+tcspecial is to be tested against a dummy of, the module that makes it, the
+script in tcs-helpers' ``bin/`` that makes it, and where its use is written
+down, for making one by hand or of a kind the scripts do not make. tcspecial
+reads CAN, GPIO, I2C, IIO and network devices today; the other kinds are
+listed for the node types to come.
 
 .. list-table:: The kernel's dummy devices: what makes each, and where its
    use is described
@@ -1354,7 +1360,7 @@ To simulate an INA226 watching a camera's supply:
 
    .. code-block:: console
 
-      $ ./bin/mki2c 0x40
+      $ ../tcs-helpers/bin/mki2c --on-this-host 0x40
 
 2. In the configuration, put the device under ``manufacturer ti`` and
    ``part ina226``, at that address, with its ``setup`` and ``reads``.

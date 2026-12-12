@@ -313,6 +313,14 @@ it:</p>
  make install-tools
  make                 # build tcspecial, then run every test
  make check           # cargo check, clippy, rustfmt, and the rest</code></pre>
+<p><code>make install-tools</code> leaves out virtme-ng, QEMU, flex,
+bison and libelf-dev, which only the tests on the kernel’s dummy devices
+need, unless you choose to run those tests: it asks, and keeps your
+answer in <code>~/.tcs/tcspecial/settings.yaml</code>. You need none of
+them unless you run those tests. To install them later, run
+<code>make install-tools KERNEL_DUMMIES=on</code>. See <a
+href="https://vomlehn.github.io/tcspecial/docs/tcspecial.html#only-for-the-tests-on-dummy-devices">Only
+for the tests on dummy devices</a>.</p>
 <p><a
 href="https://vomlehn.github.io/tcspecial/docs/tcspecial.html#building-from-the-source">Building
 from the Source</a>, in the manual, says what each step needs and does,
@@ -389,8 +397,8 @@ beside; see <a href="docs/third-party.html">docs/third-party.html</a>.
 It is not TCS software, and <code>make ntss</code> does not count
 it.</li>
 <li><code>bin/</code>: scripts for a desk, such as those that make and
-remove the kernel’s dummy devices
-(<code>bin/mk-kernel-dummies</code>).</li>
+remove the kernel’s dummy devices (tcs-helpers’
+<code>bin/mk-kernel-dummies</code>).</li>
 </ul>
 <p>Infrastructure, which builds, packages, documents and checks the
 rest:</p>

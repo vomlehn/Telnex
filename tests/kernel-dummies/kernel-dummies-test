@@ -1,0 +1,165 @@
+#!/bin/bash
+#
+# Fly tcspecial against the kernel's dummy devices -- a virtual CAN bus, a
+# GPIO chip, an IIO sensor -- in a throwaway virtual machine, which `make
+# kernel-dummies-test` runs:
+#
+#   tests/kernel-dummies/kernel-dummies-test TCS_HELPERS KERNEL [LEFT_OUT]
+#
+# TCS_HELPERS is the tcs-helpers checkout, whose bin/mk-kernel-dummies and
+# bin/rm-kernel-dummies make and remove the devices; KERNEL the kernel to
+# boot, the directory tests/kernel-dummies/build-kernel built one in, or
+# "host" for this machine's own, on which the IIO test cannot pass where it
+# is a stock distribution kernel; LEFT_OUT is a
+# comma-separated list of kinds -- can, gpio, iio -- whose tests pass where
+# this kernel cannot make their device, rather than fail.
+#
+# Making a dummy device needs root, and the scripts that do it are run as
+# root only in a virtual machine, never on this machine (see "Kernel dummy
+# devices" in tcs-helpers' README). So this:
+#
+# 1. builds the tests here, as the user, with cargo;
+# 2. boots the kernel under virtme-ng (vng), which shows the guest this
+#    machine's files read-only, and in it, as the guest's root,
+#    makes every dummy device the kernel can with mk-kernel-dummies all;
+# 3. runs the tests there as the user, with what they need found where
+#    the build left it;
+# 4. removes the devices with rm-kernel-dummies, and ends the guest, whose
+#    status is this one's.
+#
+# A test whose device was not made fails, unless LEFT_OUT names its kind.
+# Run from the top of the tree. The guest's root is the guest's own: nothing
+# here asks for sudo, or changes this machine.
+
+set -euo pipefail
+
+me="kernel-dummies-test"
+
+# The unit test among tcspecial's own, beside the node it tests, that is
+# flown on a dummy device: its full path, so that no other ignored test is
+# run with it.
+LIB_TEST="node::device::can::tests::a_frame_carries_a_packet_over_a_virtual_bus"
+
+# In the guest, as its root: make the devices, run the tests as the user who
+# started this, and remove the devices whatever the tests did.
+#
+# Arguments: the user's name, number and group number; the tcs-helpers
+# checkout; the kinds left out; tcspecial's unit-test binary; the
+# kernel-dummies test binary.
+inside() {
+	local user="$1" uid="$2" gid="$3" helpers="$4" left_out="$5"
+	local lib="$6" dummies="$7" status=0
+
+	# mk-kernel-dummies gives what it makes to SUDO_USER, the user who runs
+	# the tests, as it would under sudo.
+	export SUDO_USER="$user"
+	# The path is put into the command now: the trap runs as the script
+	# exits, after this function has returned and its locals are gone.
+	# shellcheck disable=SC2064
+	trap "$(printf '%q' "$helpers/bin/rm-kernel-dummies") all || true" EXIT
+	"$helpers/bin/mk-kernel-dummies" all
+
+	# As the user, as the tests are run on a desk. The guest has no
+	# runtime directory of the user's, so tcs-testing's port locks go in
+	# the temporary directory.
+	as_user=(setpriv "--reuid=$uid" "--regid=$gid" --init-groups
+		env -u XDG_RUNTIME_DIR TCS_DUMMIES_LEFT_OUT="$left_out")
+	"${as_user[@]}" "$lib" --ignored --exact "$LIB_TEST" --nocapture ||
+		status=1
+	"${as_user[@]}" "$dummies" --ignored --nocapture || status=1
+	return "$status"
+}
+
+if [ "${1:-}" = --inside ]; then
+	shift
+	inside "$@"
+	exit
+fi
+
+if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+	echo "$me: give the tcs-helpers checkout, the kernel to boot, and" \
+		"the kinds to leave out if any: $0 TCS_HELPERS KERNEL" \
+		"[LEFT_OUT]" >&2
+	exit 2
+fi
+helpers="$(cd -- "$1" && pwd)"
+kernel_dir="$2"
+left_out="${3:-}"
+
+if ! command -v vng > /dev/null; then
+	echo "$me: virtme-ng's vng, which boots the virtual machine the" \
+		"dummy devices are made in, is not installed. Install it" \
+		"and QEMU with make install-tools, or see \"Running the" \
+		"Tests on Dummy Devices\" in docs/tcspecial.rst" >&2
+	exit 1
+fi
+if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+	echo "$me: /dev/kvm, which runs the virtual machine at the" \
+		"processor's own speed, is not open to $(id -un). Join the" \
+		"group it belongs to, $(stat -c %G /dev/kvm 2> /dev/null ||
+			echo kvm), with sudo usermod -aG" \
+		"$(stat -c %G /dev/kvm 2> /dev/null || echo kvm)" \
+		"$(id -un), and log in again" >&2
+	exit 1
+fi
+
+# The kernel vng boots: a build of our own, run from its directory, which
+# its modules are found in; or this machine's own, which Ubuntu installs
+# readable by root alone.
+if [ "$kernel_dir" != host ]; then
+	if [ ! -r "$kernel_dir/.config" ] || [ ! -r "$kernel_dir/vmlinux" ]
+	then
+		echo "$me: there is no kernel built in $kernel_dir: make" \
+			"kernel-dummies-kernel builds it" >&2
+		exit 1
+	fi
+	vng_kernel=()
+	export KBUILD_OUTPUT="$kernel_dir"
+else
+	vng_kernel=(--run)
+fi
+kernel="/boot/vmlinuz-$(uname -r)"
+if [ "$kernel_dir" = host ] && [ ! -r "$kernel" ]; then
+	echo "$me: the virtual machine boots this machine's kernel," \
+		"$kernel, which $(id -un) cannot read: Ubuntu installs it" \
+		"readable by root alone. Make it readable by all with sudo" \
+		"dpkg-statoverride --update --add root root 0644 $kernel," \
+		"or see \"Running the Tests on Dummy Devices\" in" \
+		"docs/tcspecial.rst for every kernel to come; or boot a" \
+		"kernel of our own, as make kernel-dummies-test does unless" \
+		"KERNEL=host is given" >&2
+	exit 1
+fi
+
+# The two test binaries, as cargo builds them: tcspecial's unit tests and
+# tests/kernel-dummies.rs.
+built="$(cargo test -p tcspecial --lib --test kernel-dummies --no-run \
+	--message-format=json)"
+binaries="$(python3 -I -c '
+import json, sys
+lib = dummies = None
+for line in sys.stdin:
+    message = json.loads(line)
+    if message.get("reason") != "compiler-artifact":
+        continue
+    target = message["target"]
+    if message.get("executable") is None or target["name"] not in (
+            "tcspecial", "kernel-dummies"):
+        continue
+    if "lib" in target["kind"]:
+        lib = message["executable"]
+    elif target["kind"] == ["test"]:
+        dummies = message["executable"]
+if lib is None or dummies is None:
+    sys.exit("cargo built no test binary for tcspecial'"'"'s unit tests or "
+             "for tests/kernel-dummies.rs")
+print(lib)
+print(dummies)
+' <<< "$built")"
+lib="$(sed -n 1p <<< "$binaries")"
+dummies="$(sed -n 2p <<< "$binaries")"
+
+inner="$(printf '%q ' "$(cd -- "$(dirname -- "$0")" && pwd)/${0##*/}" \
+	--inside "$(id -un)" "$(id -u)" "$(id -g)" "$helpers" "$left_out" \
+	"$lib" "$dummies")"
+exec vng "${vng_kernel[@]}" --user root --exec "$inner"

@@ -1,29 +1,32 @@
 //! tcspecial flown against the kernel's dummy devices for a CAN bus, a GPIO
-//! chip and an IIO sensor: what makes CAN and GPIO supported, and what will
-//! promote IIO, which stays experimental until its test has passed against a
-//! kernel whose `iio_dummy` has a buffer -- which a stock distribution kernel's
-//! has not.
+//! chip, an I2C bus and an IIO sensor: what holds CAN, GPIO and I2C, which
+//! are supported, to the kernel's interface, and what will promote IIO, which
+//! stays experimental until its test has passed against a kernel whose
+//! `iio_dummy` has a buffer -- which a stock distribution kernel's has not.
 //!
-//! Each test flies an example -- `examples/can`, `examples/gpio` or
-//! `examples/iio` -- with its sockets moved to ports nothing holds and its
-//! device moved to the one this host has, and plays the device's far end
-//! itself, through the kernel and not through tcs-sim: frames on the virtual
-//! bus `vcan`, pulls and values of a `gpio-sim` chip's lines, and the buffer
-//! of an `iio_dummy` sensor, which the kernel fills itself. What is checked
-//! is that the device's data reaches the ground, and that the ground's
-//! commands reach the device where the type has an output, which an IIO
-//! sensor has not.
+//! Each test flies an example -- `examples/can`, `examples/gpio`,
+//! `examples/i2c` or `examples/iio` -- with its sockets moved to ports nothing
+//! holds and its device moved to the one this host has, and plays the
+//! device's far end itself, through the kernel and not through tcs-sim:
+//! frames on the virtual bus `vcan`, pulls and values of a `gpio-sim` chip's
+//! lines, the registers of an `i2c-stub` bus's chips, and the buffer of an
+//! `iio_dummy` sensor, which the kernel fills itself. What is checked is that
+//! the device's data reaches the ground, and that the ground's commands reach
+//! the device where the type has an output, which an I2C chip that is polled
+//! and an IIO sensor have not.
 //!
-//! The devices need root to make, so nothing here makes them: `sudo
-//! bin/mk-kernel-dummies` does, once, and gives them to the user who ran it. A
-//! test whose device is not there, or is not this user's to use, says which and
-//! what makes it, and passes having tested nothing -- so that `cargo test`
-//! passes on a host that has never been set up. Run them with `--nocapture` to
-//! see which did:
-//!
-//! ```text
-//! cargo test -p tcspecial --test kernel-dummies -- --nocapture
-//! ```
+//! The devices need root to make, so every test here is ignored by a plain
+//! `cargo test`, and `make kernel-dummies-test` runs them in a throwaway
+//! virtual machine (tests/kernel-dummies/kernel-dummies-test): as its root it
+//! makes the devices with tcs-helpers' `bin/mk-kernel-dummies all`, runs these
+//! as the user, and takes the devices away again with
+//! `bin/rm-kernel-dummies`. A test whose device is not there fails, saying
+//! which and what makes it, so that a run never passes having tested
+//! nothing. A kind of device this kernel cannot make -- IIO, on a stock
+//! kernel -- is left out only by naming it in
+//! `TCS_DUMMIES_LEFT_OUT` (see `tcs_testing::dummy_missing`), which `make
+//! kernel-dummies-test LEFT_OUT=iio` sets; its test then passes, saying it
+//! was left out.
 
 use std::path::{Path, PathBuf};
 use tcsos::net::{SocketAddr, UdpSocket};
@@ -36,8 +39,10 @@ use tcsprotocol::simulate::Host;
 
 mod common;
 
-/// What makes every device here, for a skipped test to name.
-const MAKE: &str = "sudo bin/mk-kernel-dummies";
+/// What makes every device here on the machine a test is run on, for a test
+/// whose device is missing to name: from the tcspecial checkout, with the
+/// tcs-helpers checkout beside it.
+const MAKE: &str = "sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host";
 
 /// How long anything here is waited for: tcspecial's start, a datum's
 /// arrival. Generous, because a loaded host running the whole workspace's
@@ -331,12 +336,6 @@ fn heard_while(
     panic!("nothing arrived at {:?} for the ground", at.local_addr());
 }
 
-/// Says a test is skipped, and why, where `cargo test -- --nocapture` shows
-/// it.
-fn skipped(why: &str) {
-    eprintln!("skipped: {why}");
-}
-
 // ---------------------------------------------------------------- CAN
 
 /// The identifiers the CAN example's devices use, an ODrive S1's as node 9:
@@ -443,10 +442,11 @@ impl Bus {
 }
 
 #[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
 fn a_can_device_is_flown_over_a_virtual_bus() {
     let interface = match virtual_can() {
         Ok(interface) => interface,
-        Err(why) => return skipped(&why),
+        Err(why) => return tcs_testing::dummy_missing("can", &why),
     };
 
     // The motor: one socket for each of its identifiers, as tcspecial has.
@@ -576,11 +576,12 @@ fn gpio_sim() -> Result<Chip, String> {
 /// The switch's edges reach the ground as records, and the ground's 1 and 0
 /// drive the lamp, on a chip of the kernel's gpio-sim.
 #[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
 fn a_gpio_device_is_flown_on_a_simulated_chip() {
     let _chip = CHIP.lock().unwrap_or_else(|held| held.into_inner());
     let chip = match gpio_sim() {
         Ok(chip) => chip,
-        Err(why) => return skipped(&why),
+        Err(why) => return tcs_testing::dummy_missing("gpio", &why),
     };
 
     // Low before tcspecial asks for the line, so that a report of it high
@@ -623,11 +624,12 @@ fn a_gpio_device_is_flown_on_a_simulated_chip() {
 /// nothing to wake it: the gpio example's switch, reported every fifth of a
 /// second, is heard high and then low with the line held still between.
 #[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
 fn a_gpio_device_read_for_its_state_reports_it_on_its_interval() {
     let _chip = CHIP.lock().unwrap_or_else(|held| held.into_inner());
     let chip = match gpio_sim() {
         Ok(chip) => chip,
-        Err(why) => return skipped(&why),
+        Err(why) => return tcs_testing::dummy_missing("gpio", &why),
     };
     chip.pull(true);
 
@@ -646,6 +648,245 @@ fn a_gpio_device_read_for_its_state_reports_it_on_its_interval() {
         chip.pull(level == 1);
         heard_while(&ground, || {}, |datum| datum == [level as u8]);
     }
+}
+
+/// A line that is both driven and reported, a gpio_inout: the gpio example's
+/// lamp, made one, drives its line to what the ground sends and tells the
+/// ground what it was last told on its interval.
+#[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
+fn a_gpio_device_driven_and_reported_drives_its_line_and_reports_it() {
+    let _chip = CHIP.lock().unwrap_or_else(|held| held.into_inner());
+    let chip = match gpio_sim() {
+        Ok(chip) => chip,
+        Err(why) => return tcs_testing::dummy_missing("gpio", &why),
+    };
+
+    // The lamp, a gpio_out in the example, as a gpio_inout reporting every
+    // fifth of a second to the gateway, which takes it.
+    let flown = Flown::fly_with(
+        "gpio",
+        20,
+        ("\"/dev/gpiochip1\"", &format!("\"{}\"", chip.device), 2),
+        &[
+            ("  - type gpio_out:\n", "  - type gpio_inout:\n"),
+            (
+                "          - part tps22918:\n",
+                "          - part tps2553-1:\n",
+            ),
+            (
+                "                moc-in: [gateway]\n",
+                "                moc-in: [gateway]\n\
+                 \x20               state_interval: \"200 ms\"\n\
+                 \x20               world-out:\n\
+                 \x20                 - gateway.lamp\n",
+            ),
+            (
+                "        world-in: [switch]\n",
+                "        world-in: [lamp, switch]\n",
+            ),
+        ],
+    );
+    let ground = flown.ground_of("lamp");
+
+    // Each level sent up until the line is driven to it, and then heard
+    // reported: the report is of what the line was last told.
+    for level in [1u8, 0] {
+        let wanted = level.to_string();
+        flown.command_until(&[level], || chip.lamp() == wanted);
+        heard_while(&ground, || {}, |datum| datum == [level]);
+    }
+}
+
+// ---------------------------------------------------------------- I2C
+
+/// Held by a test while it flies the i2c-stub bus: the tests share its chips'
+/// registers.
+static STUB: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// A chip of the kernel's i2c-stub, whose registers a test writes as the
+/// chip's far end and reads to see what the vehicle wrote.
+struct StubChip {
+    bus: tcsos::fs::File,
+}
+
+impl StubChip {
+    /// Opens the bus and points it at one of its chips.
+    ///
+    /// # Arguments
+    ///
+    /// * `bus`     - The bus's device, such as `/dev/i2c-0`.
+    /// * `address` - The chip's address, one the stub was loaded with.
+    ///
+    /// # Returns
+    ///
+    /// The chip.
+    ///
+    /// # Panics
+    ///
+    /// If the bus does not open or take the address.
+    fn at(bus: &str, address: u16) -> StubChip {
+        let bus_file = tcsos::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(bus)
+            .unwrap_or_else(|e| panic!("{bus}: {e}"));
+        tcsos::linux::i2c::set_address(&bus_file, address)
+            .unwrap_or_else(|e| panic!("{bus} at {address:#04x}: {e}"));
+        StubChip { bus: bus_file }
+    }
+
+    /// Writes a two-byte register, as an SMBus word.
+    ///
+    /// # Arguments
+    ///
+    /// * `register` - The register.
+    /// * `value`    - Its bytes, in the order the chip sends them.
+    fn write_word(&self, register: u8, value: [u8; 2]) {
+        tcsos::linux::i2c::write_word(&self.bus, register, value)
+            .expect("a register written");
+    }
+
+    /// Reads a two-byte register, as an SMBus word.
+    ///
+    /// # Arguments
+    ///
+    /// * `register` - The register.
+    ///
+    /// # Returns
+    ///
+    /// Its bytes, in the order the chip sends them.
+    fn read_word(&self, register: u8) -> [u8; 2] {
+        tcsos::linux::i2c::read_word(&self.bus, register)
+            .expect("a register read")
+    }
+
+    /// Writes registers from `register` on, as an SMBus I2C block, as a
+    /// device read as a stream is read.
+    ///
+    /// # Arguments
+    ///
+    /// * `register` - The first register.
+    /// * `bytes`    - What they hold.
+    fn write_block(&self, register: u8, bytes: &[u8]) {
+        tcsos::linux::i2c::write_block(&self.bus, register, bytes)
+            .expect("registers written");
+    }
+}
+
+/// Finds the kernel's i2c-stub bus, as tcspecial judges one, that this user
+/// may open.
+///
+/// # Returns
+///
+/// Its device, such as `/dev/i2c-0`.
+///
+/// # Errors
+///
+/// Why there is none, with what makes one.
+fn i2c_stub() -> Result<String, String> {
+    let host = Host::this();
+    let mut names: Vec<String> = tcsos::fs::read_dir("/sys/class/i2c-dev")
+        .map(|entries| {
+            entries
+                .filter_map(|entry| entry.ok())
+                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    let mut stubs = 0;
+    for name in names {
+        let device = format!("/dev/{name}");
+        if !tcsprotocol::node::device::i2c::judged(&host, &device).is_dummy() {
+            continue;
+        }
+        stubs += 1;
+        // Opened to see, and closed: whether this user may is the question.
+        if tcsos::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&device)
+            .is_ok()
+        {
+            return Ok(device);
+        }
+    }
+    if stubs == 0 {
+        Err(format!(
+            "no i2c-stub bus is on this host: make one with `{MAKE} i2c`"
+        ))
+    } else {
+        Err(format!(
+            "an i2c-stub bus is on this host, but none this user may open: \
+             remake it with `{MAKE} i2c`, which gives it to the user who runs \
+             it"
+        ))
+    }
+}
+
+/// A register-mapped I2C device, the i2c example's INA226 on the kernel's
+/// i2c-stub: its setup is written when it is opened, and its bus voltage
+/// register, read at each poll, reaches the ground.
+#[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
+fn an_i2c_device_is_set_up_and_read_on_the_stub_bus() {
+    let _stub = STUB.lock().unwrap_or_else(|held| held.into_inner());
+    let bus = match i2c_stub() {
+        Ok(bus) => bus,
+        Err(why) => return tcs_testing::dummy_missing("i2c", &why),
+    };
+    let monitor = StubChip::at(&bus, 0x40);
+    // Not the setup's value, so that reading it afterwards shows the
+    // vehicle wrote it; and a bus voltage the ground can know.
+    monitor.write_word(0x00, [0, 0]);
+    let volts = [0x12, 0x34];
+    monitor.write_word(0x02, volts);
+
+    let flown =
+        Flown::fly("i2c", 60, ("\"/dev/i2c-1\"", &format!("\"{bus}\""), 2));
+    let ground = flown.ground_of("monitor");
+
+    heard_while(&ground, || {}, |datum| datum == volts);
+    assert_eq!(
+        monitor.read_word(0x00),
+        [0x41, 0x27],
+        "the configuration register, which setup writes 0x4127"
+    );
+}
+
+/// A temperature sensor on a thermal mass on the kernel's i2c-stub, the i2c
+/// example's TMP117: its two bytes, read as a stream, reach the ground through
+/// a to_kelvin node as a temperature.
+#[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
+fn an_i2c_temperature_sensor_is_read_on_the_stub_bus() {
+    let _stub = STUB.lock().unwrap_or_else(|held| held.into_inner());
+    let bus = match i2c_stub() {
+        Ok(bus) => bus,
+        Err(why) => return tcs_testing::dummy_missing("i2c", &why),
+    };
+    // 25 degrees Celsius: 3200 counts of 7.8125 thousandths of a degree,
+    // most significant byte first, as the TMP117 sends them.
+    StubChip::at(&bus, 0x48).write_block(0, &3200i16.to_be_bytes());
+
+    let flown =
+        Flown::fly("i2c", 60, ("\"/dev/i2c-1\"", &format!("\"{bus}\""), 2));
+    let ground = flown.ground_of("kelvin");
+
+    // A temperature reaches the ground as a signed 32-bit count of
+    // micro-kelvin, most significant byte first.
+    let per_kelvin = tcsprotocol::unit::Unit::Kelvin.per_unit();
+    let wanted = (298.15 * per_kelvin).round() as i64;
+    heard_while(
+        &ground,
+        || {},
+        |datum| {
+            assert_eq!(datum.len(), 4, "a temperature is 4 bytes: {datum:?}");
+            let got = i32::from_be_bytes(datum.try_into().expect("4 bytes"));
+            (i64::from(got) - wanted).abs() <= 1
+        },
+    );
 }
 
 // ---------------------------------------------------------------- IIO
@@ -804,10 +1045,11 @@ fn iio_dummy() -> Result<Sensor, String> {
 /// buffer of a sensor of the kernel's iio_dummy, which the kernel fills
 /// from its own trigger.
 #[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
 fn an_iio_device_is_flown_on_a_dummy_sensor() {
     let sensor = match iio_dummy() {
         Ok(sensor) => sensor,
-        Err(why) => return skipped(&why),
+        Err(why) => return tcs_testing::dummy_missing("iio", &why),
     };
 
     let flown = Flown::fly(

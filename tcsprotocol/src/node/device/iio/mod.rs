@@ -68,8 +68,8 @@ pub(crate) fn group_kind_of(
 
 /// What a simulated run asks to change on an IIO node that is a real device.
 const TO_SIMULATE: &str =
-    "point path at the iio_dummy sensor, which bin/mkiio makes, or at a \
-     pseudo-terminal tcs-sim makes";
+    "point path at the iio_dummy sensor, which tcs-helpers' bin/mkiio makes, \
+     or at a pseudo-terminal tcs-sim makes";
 
 /// Judges whether an IIO device is a dummy or a simulated device: a sensor of
 /// the kernel's `iio_dummy`, or a pseudo-terminal tcs-sim made. See
@@ -103,8 +103,8 @@ pub fn judged(
 }
 
 /// Tells whether a device is a sensor of the kernel's `iio_dummy`, made by
-/// `bin/mkiio`: a dummy device the kernel makes, which the simulator finds
-/// rather than makes, as it finds an I2C stub.
+/// tcs-helpers' `bin/mkiio`: a dummy device the kernel makes, which the
+/// simulator finds rather than makes, as it finds an I2C stub.
 ///
 /// # Arguments
 ///

@@ -58,7 +58,12 @@ include $(CURDIR)/beside.mk
 # unless TCS_HELPERS names another, used where it is rather than installed.
 # Installing and packaging check it first: see the tcs-helpers target.
 TCS_HELPERS ?= $(BESIDE)/tcs-helpers
-TCS_HELPERS_REQUIRED := 0.20.0
+TCS_HELPERS_REQUIRED := 0.21.0
+# The scripts that make and remove the kernel's dummy devices, kept in
+# tcs-helpers, never installed, and run on this machine only when asked to,
+# by the targets below that say --on-this-host: see "Kernel dummy devices"
+# in its README.
+KERNEL_DUMMIES = $(TCS_HELPERS)/bin
 # The head every page pandoc makes carries, PANDOC_HEAD: see pandoc.mk.
 include $(CURDIR)/pandoc.mk
 # tcs-xtce, whose generator, tcs-xtce, writes the link's codecs and whose
@@ -205,8 +210,10 @@ help:
 		"see cfs/Makefile)"
 	@echo "  make kernel-dummies-test - Run tcspecial against the" \
 		"kernel's vcan, gpio-sim and iio_dummy"
-	@echo "                     (make them first with sudo" \
-		"bin/mk-kernel-dummies)"
+	@echo "                     in a virtual machine, on a long-term" \
+		"kernel it builds once"
+	@echo "                     (KERNEL=host boots this machine's;" \
+		"LEFT_OUT=iio leaves a kind out)"
 	@echo "  make check       - cargo check, clippy, a format check," \
 		"the spellings"
 	@echo "                     compared, the names checked and an" \
@@ -721,17 +728,18 @@ runsim:
 # run first -- which is enough for both ends to be real: tcs-sim joins the bus
 # as one member and tcspecial's handler as another.
 #
-# Deliberately not a prerequisite of test or of the run targets. Creating an
-# interface needs root, and a target that asked for a password in the middle of
-# a build would be a surprise; the CAN tests skip where no bus is up rather
-# than fail, so not having run this costs a skipped test and not a broken one.
+# For flying a CAN example on this machine, so it makes the bus here, with
+# --on-this-host and a password for sudo: the tests make theirs in a virtual
+# machine (kernel-dummies-test). Deliberately not a prerequisite of test or
+# of the run targets: a target that asked for a password in the middle of a
+# build would be a surprise.
 #
 # Nothing it does survives a reboot, so it is run again after one. It also
 # takes the bus out from under anything already on it, which is why it is a
 # target of its own and not part of a run.
 .PHONY: mkvcan
-mkvcan:
-	bin/mkvcan
+mkvcan: tcs-helpers
+	$(KERNEL_DUMMIES)/mkvcan --on-this-host
 
 # Make every dummy device a device set may need.
 #
@@ -739,31 +747,29 @@ mkvcan:
 # bus has to answer when a master addresses it, a discrete line is a wire, a
 # sensor's buffer is filled by the sensor, and a CAN controller is a network
 # interface rather than a file. The kernel makes a dummy device for each, and
-# there is one script per type -- bin/mki2c, bin/mkgpio, bin/mkiio and
-# bin/mkvcan -- because a host that needs one commonly does not need the
+# there is one script per type -- mki2c, mkgpio, mkiio and mkvcan, in
+# tcs-helpers' bin/ -- because a host that needs one commonly does not need the
 # others, and one script that made all four could fail on a type nobody had
 # asked for.
 #
-# A fifth, bin/mkuinput, makes nothing: tcs-sim makes its simulated input
+# A fifth, mkuinput, makes nothing: tcs-sim makes its simulated input
 # devices itself, through the kernel's uinput, and the script gives the
 # user that and the event devices it makes.
 #
 # This target is the convenience of having them all, by way of
-# bin/mk-kernel-dummies all, which makes every type this kernel can and says
+# mk-kernel-dummies all, which makes every type this kernel can and says
 # which it cannot. For one type alone, run its script, or the mkvcan target
 # above.
 #
-# Not a prerequisite of anything, for the reasons mkvcan is not, and for one
-# more: apart from the CAN tests, no test is gated on these. The scans that
-# find a stub are tested against a tree handed to them rather than the real
-# one, so they pass with no module loaded. This is for running a device set
-# that names an I2C, GPIO, IIO or CAN device.
+# Not a prerequisite of anything, for the reasons mkvcan is not: this is for
+# flying a device set that names an I2C, GPIO, IIO or CAN device on this
+# machine, and kernel-dummies-test makes its own in a virtual machine.
 #
 # Each prints the numbers it made, which are assigned as devices appear and so
 # are not the same from one run to the next.
 .PHONY: mkstubs
-mkstubs:
-	sudo bin/mk-kernel-dummies all
+mkstubs: tcs-helpers
+	sudo $(KERNEL_DUMMIES)/mk-kernel-dummies --on-this-host all
 
 # Put the host back the way it was found.
 #
@@ -784,16 +790,16 @@ mkstubs:
 # since other programs make input devices through it too.
 #
 # All of them take a dummy device out from under anything using it, so none is
-# for a moment when a tcs-sim is running. rmstubs is bin/rm-kernel-dummies,
+# for a moment when a tcs-sim is running. rmstubs is rm-kernel-dummies,
 # which removes them in the reverse of making them and goes on past one that
 # fails, saying which.
 .PHONY: rmvcan
-rmvcan:
-	bin/rmvcan
+rmvcan: tcs-helpers
+	$(KERNEL_DUMMIES)/rmvcan --on-this-host
 
 .PHONY: rmstubs
-rmstubs:
-	sudo bin/rm-kernel-dummies
+rmstubs: tcs-helpers
+	sudo $(KERNEL_DUMMIES)/rm-kernel-dummies --on-this-host
 
 # Check one version 2 configuration.
 #
@@ -989,12 +995,6 @@ FLIGHT_BIN := tcspecial tcsload
 TOOLS_BIN := tcs-cfge tcs-verify tcs-conflict
 TEST_BIN := tcs-moc tcs-relay tcs-sim segsend
 TEST_LIBEXEC := app_dev app_all_dev app_gateway_veh app_device_veh app_all_veh
-# The scripts that make and remove the kernel's dummy devices the tests and
-# examples fly tcspecial against, installed together because each finds the
-# others beside it; and uinput-rule, which two of them source.
-DUMMY_SCRIPTS := mk-kernel-dummies rm-kernel-dummies mkgpio mki2c mkiio \
-	mkuinput mkvcan rmgpio rmi2c rmiio rmuinput rmvcan
-DUMMY_SOURCED := uinput-rule
 EXAMPLES_BIN := beacon lorem_gateway
 PACKAGES := tcspecial tcsmoc tcs-tools tcspecial-test tcspecial-doc \
 	    tcspecial-examples
@@ -1480,10 +1480,7 @@ install-tcspecial-test: tcs-helpers
 		$(DESTDIR)$(LIBEXECDIR)
 	$(call strip_installed,$(addprefix $(DESTDIR)$(BINDIR)/,$(TEST_BIN)) \
 		$(addprefix $(DESTDIR)$(LIBEXECDIR)/,$(TEST_LIBEXEC)),)
-	install -m 755 $(addprefix bin/,$(DUMMY_SCRIPTS)) $(DESTDIR)$(BINDIR)
-	install -m 644 $(addprefix bin/,$(DUMMY_SOURCED)) $(DESTDIR)$(BINDIR)
-	$(call install_links,tcspecial-test,$(TEST_BIN) mk-kernel-dummies \
-		rm-kernel-dummies)
+	$(call install_links,tcspecial-test,$(TEST_BIN))
 	$(call install_check,tcspecial-test,$(TEST_BIN))
 	install -m 644 README.md LICENSE-APACHE LICENSE-MIT \
 		$(DESTDIR)$(DOCDIR)/tcspecial-test
@@ -1674,6 +1671,20 @@ endif
 tools-test:
 	python3 -m unittest discover -s tools/tests
 
+# The tests of what decides whether the tests on the kernel's dummy devices
+# are run, and their tools installed: kernel-dummies in
+# ~/.tcs/tcspecial/settings.yaml. make check runs them.
+.PHONY: kernel-dummies-setting-test
+kernel-dummies-setting-test:
+	tests/kernel-dummies/kernel-dummies-setting-test
+
+# The tests of the part of kernel-dummies-test that runs in the virtual
+# machine, run here with stand-ins for what it runs, so that nothing is made;
+# make check runs them.
+.PHONY: kernel-dummies-guest-test
+kernel-dummies-guest-test:
+	tests/kernel-dummies/kernel-dummies-guest-test
+
 .PHONY: check
 check:
 	@$(MAKE) --no-print-directory rust-current
@@ -1698,6 +1709,8 @@ check:
 	cd $(RUST) && cargo fmt -- --check
 	$(MAKE) --no-print-directory comparespellings
 	$(MAKE) --no-print-directory tools-test
+	$(MAKE) --no-print-directory kernel-dummies-setting-test
+	$(MAKE) --no-print-directory kernel-dummies-guest-test
 	$(MAKE) --no-print-directory xtce-check
 	$(MAKE) --no-print-directory wasm-check
 	$(MAKE) --no-print-directory operational-names
@@ -1876,16 +1889,62 @@ cfs-test:
 
 # Fly tcspecial against the kernel's dummy devices for a CAN bus, a GPIO chip
 # and an IIO sensor, playing each device's far end through the kernel: see
-# tcspecial/tests/kernel-dummies.rs. The same tests cargo test runs, run
-# alone and saying which flew and which were skipped, and why: a test whose
-# device is not there skips, naming the command that makes it. Making the
-# devices needs root, so this does not; run `sudo bin/mk-kernel-dummies`
-# first, once after each boot. The tests bind no fixed port, so they take no
-# lock.
+# tcspecial/tests/kernel-dummies.rs. Plain cargo test leaves these tests out,
+# since their devices need root to make. This builds them, then boots a
+# kernel in a throwaway virtual machine (virtme-ng's vng), whose
+# root makes the devices with tcs-helpers' mk-kernel-dummies, runs them, and
+# removes the devices: see tests/kernel-dummies/kernel-dummies-test. Nothing
+# asks for sudo, or changes this machine. A test whose device could not be
+# made fails; LEFT_OUT, a comma-separated list of kinds (can, gpio, i2c, iio),
+# lets those this kernel cannot make pass instead, as LEFT_OUT=iio for a
+# distribution kernel built without the IIO dummy's buffer. The tests bind
+# no fixed port, so they take no lock.
+#
+# The kernel booted is one of our own, built once by kernel-dummies-kernel
+# below; KERNEL=host boots this machine's own instead, on which the IIO test
+# cannot pass where it is a stock distribution kernel, and which Ubuntu
+# installs readable by root alone.
+#
+# Ours is a recent long-term kernel from kernel.org. The SHA-256 is of
+# linux-VERSION.tar.xz, from kernel.org's sha256sums.asc, whose signature by
+# its checksum autosigner, key B8868C80BA62A1FF FAF5FDA9 632D3A06589DA6B1,
+# was checked when it was pinned: a download that differs is refused. To
+# move to a newer kernel, change both together.
+KERNEL_DUMMIES_VERSION := 6.18.67
+KERNEL_DUMMIES_SHA256 := \
+	5101aecb9198c8153f6915b5f5186333b8e5f01b7f19ae465f39c14dc3a0a54c
+KERNEL_DUMMIES_CACHE ?= $(HOME)/.cache/tcspecial/kernel-dummies
+KERNEL_DUMMIES_TREE := \
+	$(KERNEL_DUMMIES_CACHE)/linux-$(KERNEL_DUMMIES_VERSION)
+LEFT_OUT ?=
+KERNEL ?= built
+ifeq ($(KERNEL),host)
+KERNEL_DUMMIES_BOOT := host
+KERNEL_DUMMIES_NEEDS :=
+else ifeq ($(KERNEL),built)
+KERNEL_DUMMIES_BOOT := $(KERNEL_DUMMIES_TREE)
+KERNEL_DUMMIES_NEEDS := $(KERNEL_DUMMIES_TREE)/vmlinux
+else
+$(error KERNEL is "$(KERNEL)", and is either built, the default, or host)
+endif
 .PHONY: kernel-dummies-test
-kernel-dummies-test:
-	cd $(RUST) && cargo test -p tcspecial --test kernel-dummies \
-		-- --nocapture
+kernel-dummies-test: tcs-helpers $(KERNEL_DUMMIES_NEEDS)
+	cd $(RUST) && tests/kernel-dummies/kernel-dummies-test \
+		$(TCS_HELPERS) $(KERNEL_DUMMIES_BOOT) '$(LEFT_OUT)'
+
+# The kernel kernel-dummies-test boots, with what
+# tests/kernel-dummies/kernel.config adds -- the IIO dummy's buffer above
+# all, which stock distribution kernels leave out -- built by
+# tests/kernel-dummies/build-kernel in ~/.cache/tcspecial, as the user, with
+# no root. Built once, and again when the version or the configuration
+# changes; it takes some minutes and some gigabytes.
+$(KERNEL_DUMMIES_TREE)/vmlinux: tests/kernel-dummies/kernel.config \
+		tests/kernel-dummies/build-kernel
+	tests/kernel-dummies/build-kernel $(KERNEL_DUMMIES_VERSION) \
+		$(KERNEL_DUMMIES_SHA256) $(KERNEL_DUMMIES_CACHE)
+
+.PHONY: kernel-dummies-kernel
+kernel-dummies-kernel: $(KERNEL_DUMMIES_TREE)/vmlinux
 
 # Format code
 .PHONY: format

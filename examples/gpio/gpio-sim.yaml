@@ -15,9 +15,9 @@ tcspecial:
 tcs-sim:
   ready: "127.0.0.20:7910"
 
-# tcs-sim moves the lines of the kernel's gpio-sim chip, which it finds and
-# does not make: bin/mk-kernel-dummies makes it, and gives its lines to the
-# user who ran that.
+# tcs-sim moves the lines of the kernel's gpio-sim chip, which it finds and does
+# not make: tcs-helpers' bin/mk-kernel-dummies makes it, and gives its lines to
+# the user who ran that.
 simulated_devices:
   - type gpio_in:
       - manufacturer ti:

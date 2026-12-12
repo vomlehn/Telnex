@@ -58,15 +58,14 @@
             <manufacturer name="unknown">
                 <part name="unk-12">
                     <!-- A sensor's buffer, which hands over whole sample
-                         sets as they are taken. Which channels are in a set
-                         and how often one is taken are the sensor's
-                         settings, made in sysfs by whoever brings it up,
-                         and nothing here. The device is /dev/iio:device1,
-                         which is what the kernel's iio_dummy sensor is
-                         numbered on a host with one sensor of its own;
-                         bin/mk-kernel-dummies makes that sensor, enables
-                         its buffer and prints the number it was given,
-                         which is the path to write here. -->
+                         sets as they are taken. Which channels are in a set and
+                         how often one is taken are the sensor's settings, made
+                         in sysfs by whoever brings it up, and nothing here. The
+                         device is /dev/iio:device1, which is what the kernel's
+                         iio_dummy sensor is numbered on a host with one sensor
+                         of its own; tcs-helpers' bin/mk-kernel-dummies makes
+                         that sensor, enables its buffer and prints the number
+                         it was given, which is the path to write here. -->
                     <device name="sensor">
                         <moc-in-optional>true</moc-in-optional>
                         <read_size>16</read_size>

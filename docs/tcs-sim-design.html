@@ -2134,14 +2134,14 @@ axis's range.</dd>
 virtual input device of anything else, such as a remote-desktop
 program's, is judged hardware: it is not tcs-sim's to drive.</dd>
 <dt>Requirement</dt>
-<dd><p class="first"><tt class="docutils literal">/dev/uinput</tt> and the event devices it makes are root's, so
-<tt class="docutils literal">bin/mkuinput</tt> gives them to the user who runs it, until the next
-boot: it lets that user write <tt class="docutils literal">/dev/uinput</tt>, and adds a udev rule,
-under <tt class="docutils literal">/run/udev</tt>, giving that user the event devices named
-<tt class="docutils literal"><span class="pre">tcs-sim</span></tt>. <tt class="docutils literal"><span class="pre">bin/mk-kernel-dummies</span></tt> runs it with the others, and
-<tt class="docutils literal">bin/rmuinput</tt> takes it away. Where it has not been run, tcs-sim
-refuses the device, naming the script.</p>
-<p class="last"><strong>Built</strong> (2026-12-03), the scripts: <tt class="docutils literal">bin/mkuinput</tt> and
+<dd><p class="first"><tt class="docutils literal">/dev/uinput</tt> and the event devices it makes are root's, so tcs-helpers'
+<tt class="docutils literal">bin/mkuinput</tt> gives them to the user who runs it, until the next boot: it
+lets that user write <tt class="docutils literal">/dev/uinput</tt>, and adds a udev rule, under
+<tt class="docutils literal">/run/udev</tt>, giving that user the event devices named <tt class="docutils literal"><span class="pre">tcs-sim</span></tt>.
+tcs-helpers' <tt class="docutils literal"><span class="pre">bin/mk-kernel-dummies</span></tt> runs it with the others, and
+<tt class="docutils literal">bin/rmuinput</tt> takes it away. Where it has not been run, tcs-sim refuses
+the device, naming the script.</p>
+<p class="last"><strong>Built</strong> (2026-12-03), the scripts: tcs-helpers' <tt class="docutils literal">bin/mkuinput</tt> and
 <tt class="docutils literal">bin/rmuinput</tt>, which share the rule's path in <tt class="docutils literal"><span class="pre">bin/uinput-rule</span></tt>.
 tcs-sim's input device, and its refusal, are not built yet.</p>
 </dd>
@@ -2535,11 +2535,11 @@ simulator file's <tt class="docutils literal">reach</tt> chooses, and the dummy 
 test.</p>
 <dl class="docutils">
 <dt>Requirement</dt>
-<dd>Each dummy device's script follows <tt class="docutils literal">bin/mki2c</tt>: it needs root once,
-gives what it makes to the user who ran it, leaves nothing after a
-reboot, and has an <tt class="docutils literal">rm</tt> script that takes it away.
-<tt class="docutils literal"><span class="pre">bin/mk-kernel-dummies</span></tt> makes any of them by name, and checks the
-kernel has every module first.</dd>
+<dd>Each dummy device's script follows tcs-helpers' <tt class="docutils literal">bin/mki2c</tt>: it needs root
+once, gives what it makes to the user who ran it, leaves nothing after a
+reboot, and has an <tt class="docutils literal">rm</tt> script that takes it away. tcs-helpers'
+<tt class="docutils literal"><span class="pre">bin/mk-kernel-dummies</span></tt> makes any of them by name, and checks the kernel
+has every module first.</dd>
 <dt>Requirement</dt>
 <dd>Each dummy device is judged a dummy device by what the kernel says made
 it, given for each type below, and never by its path or number.</dd>
@@ -2778,10 +2778,10 @@ them, so tcspecial's check passes. A setting <tt class="docutils literal">corrup
 makes the check fail, so that a vehicle's handling of a bad part can be
 tried.</dd>
 <dt>Requirement</dt>
-<dd>The stub is still loaded by <tt class="docutils literal">bin/mki2c</tt>, which needs root, at the
-addresses the configuration's chips use. A chip whose address is not
-one the stub was loaded with is refused, giving the command that would
-load it, as a stream device's is now.</dd>
+<dd>The stub is still loaded by tcs-helpers' <tt class="docutils literal">bin/mki2c</tt>, which needs root, at
+the addresses the configuration's chips use. A chip whose address is not one
+the stub was loaded with is refused, giving the command that would load it,
+as a stream device's is now.</dd>
 </dl>
 <p><strong>The INA226</strong></p>
 <p>The first chip is TI's INA226, a current and power monitor across a

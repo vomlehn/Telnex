@@ -1,0 +1,71 @@
+#!/bin/bash
+#
+# Tests the part of tests/kernel-dummies/kernel-dummies-test that runs in the
+# virtual machine, its --inside, on this machine, with stand-ins for all it
+# runs, so that nothing is made or loaded here: tcs-helpers' scripts that make
+# and remove the devices, the two test binaries, and setpriv, which needs
+# root. Each case checks the exit status and that the devices are removed
+# whatever the tests did. `make kernel-dummies-guest-test` runs it, as `make
+# check` does.
+
+set -uo pipefail
+
+here="$(cd -- "$(dirname -- "$0")" && pwd)"
+script="$here/kernel-dummies-test"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+failed=0
+
+# The stand-ins. Each script records that it ran in the file named by its own
+# name, in $work; setpriv drops its options and runs the rest.
+mkdir -p "$work/helpers/bin" "$work/path"
+for name in mk-kernel-dummies rm-kernel-dummies; do
+	printf '#!/bin/sh\necho "$*" >> "%s/%s.ran"\n' "$work" "$name" \
+		> "$work/helpers/bin/$name"
+done
+cat > "$work/path/setpriv" <<'SETPRIV'
+#!/bin/sh
+while [ "${1#-}" != "$1" ]; do shift; done
+exec "$@"
+SETPRIV
+printf '#!/bin/sh\nexit 0\n' > "$work/passes"
+printf '#!/bin/sh\nexit 1\n' > "$work/fails"
+chmod 755 "$work/helpers/bin/"* "$work/path/setpriv" "$work/passes" \
+	"$work/fails"
+
+# Runs the guest's part and checks its status, and that the devices were
+# made and removed.
+#
+# Arguments: what the case is; the status wanted; the unit-test binary; the
+# kernel-dummies test binary.
+case_() {
+	local name="$1" wanted="$2" lib="$3" dummies="$4" said got
+	rm -f "$work"/*.ran
+	said="$(PATH="$work/path:$PATH" "$script" --inside "$(id -un)" \
+		"$(id -u)" "$(id -g)" "$work/helpers" "" "$lib" "$dummies" 2>&1)"
+	got=$?
+	if [ "$got" -ne "$wanted" ]; then
+		echo "FAIL: $name: status $got (wanted $wanted); said: $said"
+		failed=1
+	elif ! grep -qx all "$work/mk-kernel-dummies.ran" 2> /dev/null; then
+		echo "FAIL: $name: the devices were not made; said: $said"
+		failed=1
+	elif ! grep -qx all "$work/rm-kernel-dummies.ran" 2> /dev/null; then
+		echo "FAIL: $name: the devices were not removed; said: $said"
+		failed=1
+	else
+		echo "ok: $name"
+	fi
+}
+
+case_ "tests that pass: status 0, the devices removed" 0 \
+	"$work/passes" "$work/passes"
+case_ "a unit test that fails: status 1, the devices removed" 1 \
+	"$work/fails" "$work/passes"
+case_ "a dummy-device test that fails: status 1, the devices removed" 1 \
+	"$work/passes" "$work/fails"
+
+if [ "$failed" -ne 0 ]; then
+	exit 1
+fi
+echo "kernel-dummies-test's guest part: every case holds"

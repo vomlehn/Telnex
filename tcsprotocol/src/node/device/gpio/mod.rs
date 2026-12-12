@@ -473,7 +473,7 @@ pub(crate) fn group_kind_of(
 
 /// What a simulated run asks to change on a GPIO node that is a real device.
 const TO_SIMULATE: &str =
-    "point path at the gpio-sim chip, which bin/mkgpio makes";
+    "point path at the gpio-sim chip, which tcs-helpers' bin/mkgpio makes";
 
 /// Judges whether a GPIO chip belongs to the kernel's `gpio-sim`, from where
 /// the kernel puts it. See [`crate::simulate`].

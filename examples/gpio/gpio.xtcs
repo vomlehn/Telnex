@@ -60,17 +60,15 @@
                 <part name="drv5032">
                     <!-- Two lines of one chip: a lamp the ground drives, a
                          gpio_out, and a switch the ground is told about, a
-                         gpio_in. The chip here is /dev/gpiochip1, which is
-                         what the kernel's gpio-sim chip is numbered on a
-                         host with one chip of its own;
-                         bin/mk-kernel-dummies makes that chip and prints
-                         the number it was given, which is the path to write
-                         here.  A switch on line 0: a TI DRV5032 Hall
-                         switch, say on a lid with a magnet in it, whose
-                         output is low while the magnet is near, so 0 for
-                         shut and 1 for open. Twice a second what it is goes
-                         to the ground, as the u8 its one line is bit 0
-                         of. -->
+                         gpio_in. The chip here is /dev/gpiochip1, which is what
+                         the kernel's gpio-sim chip is numbered on a host with
+                         one chip of its own; tcs-helpers' bin/mk-kernel-dummies
+                         makes that chip and prints the number it was given,
+                         which is the path to write here.  A switch on line 0: a
+                         TI DRV5032 Hall switch, say on a lid with a magnet in
+                         it, whose output is low while the magnet is near, so 0
+                         for shut and 1 for open. Twice a second what it is goes
+                         to the ground, as the u8 its one line is bit 0 of. -->
                     <device name="switch">
                         <lines>0</lines>
                         <path>/dev/gpiochip1</path>

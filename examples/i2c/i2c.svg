@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" role="img" aria-labelledby="title desc">
+  <title id="title">The i2c example</title>
+  <desc id="desc">Two chips on the kernel's i2c-stub bus, each a device of its own. monitor, a TI INA226 power monitor at 0x40, node id 2, is set up when it is opened and read for its bus voltage register twice a second, and the register's two bytes, as a u16, go by its world-out link to gateway, a gateway_radio node, and down to the MOC at 127.0.0.45:3762: ground_base, 3760, plus the id. sensor, a TI TMP117 temperature sensor at 0x48, node id 3, is read once a second, and its i16 goes to kelvin, a to_kelvin node, node id 1, whose temperature in kelvin goes to gateway and down to the MOC at 127.0.0.45:3761. Nothing goes up.</desc>
+  <defs>
+    <style>
+      text { font-family: "DejaVu Sans", Helvetica, Arial, sans-serif; fill: #111827; }
+      .name { font-family: "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: 15px; font-weight: bold; }
+      .kind { font-size: 12.5px; fill: #374151; }
+      .detail { font-family: "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: 11.5px; fill: #4b5563; }
+      .heading { font-size: 13px; font-weight: bold; fill: #475569; letter-spacing: 0.06em; }
+      .label { font-size: 12px; fill: #1f2937; }
+      .socket { fill: #ffffff; stroke: #2f6db5; stroke-width: 1.4; stroke-dasharray: 5 3; }
+      .compute { fill: #ffffff; stroke: #2f6db5; stroke-width: 1.4; }
+      .kernel { fill: #fdf6ec; stroke: #b45309; stroke-width: 1.6; }
+      .ground { fill: #f3f4f6; stroke: #4b5563; stroke-width: 1.6; }
+      .boundary { fill: #fbfbfd; stroke: #94a3b8; stroke-width: 1.4; stroke-dasharray: 7 5; }
+      .down { fill: none; stroke: #2563eb; stroke-width: 2; }
+    </style>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect width="900" height="400" fill="#ffffff"/>
+
+  <!-- Column headings -->
+  <text class="heading" x="20" y="44">KERNEL DUMMY DEVICE</text>
+  <text class="heading" x="225" y="44">TCSPECIAL (VEHICLE)</text>
+  <text class="heading" x="725" y="44">MOC</text>
+
+  <rect class="boundary" x="210" y="58" width="480" height="232" rx="14"/>
+
+  <!-- The kernel's stub bus, whose chips' registers the test writes -->
+
+  <rect class="kernel" x="20" y="80" width="170" height="210" rx="10"/>
+  <text class="name" x="36" y="107">i2c-stub</text>
+  <text class="kind" x="36" y="128">the kernel's dummy</text>
+  <text class="kind" x="36" y="148">I2C bus</text>
+  <text class="detail" x="36" y="188">0x40: registers</text>
+  <text class="detail" x="36" y="208">0x48: registers</text>
+
+  <!-- The two devices, one chip each, and the conversion -->
+
+  <rect class="socket" x="225" y="80" width="190" height="80" rx="10"/>
+  <text class="name" x="241" y="107">monitor</text>
+  <text class="kind" x="241" y="128">i2c device, node id 2</text>
+  <text class="detail" x="241" y="148">INA226 at 0x40</text>
+
+  <rect class="socket" x="225" y="200" width="190" height="80" rx="10"/>
+  <text class="name" x="241" y="227">sensor</text>
+  <text class="kind" x="241" y="248">i2c_tmass, node id 3</text>
+  <text class="detail" x="241" y="268">TMP117 at 0x48</text>
+
+  <rect class="compute" x="440" y="200" width="100" height="80" rx="10"/>
+  <text class="name" x="452" y="227">kelvin</text>
+  <text class="kind" x="452" y="248">to_kelvin</text>
+  <text class="kind" x="452" y="268">node id 1</text>
+
+  <rect class="socket" x="510" y="80" width="165" height="100" rx="10"/>
+  <text class="name" x="526" y="107">gateway</text>
+  <text class="kind" x="526" y="128">gateway_radio, id 0</text>
+  <text class="detail" x="526" y="148">ground_base</text>
+  <text class="detail" x="526" y="168">  127.0.0.45:3760</text>
+
+  <rect class="ground" x="725" y="80" width="160" height="150" rx="10"/>
+  <text class="name" x="741" y="107">MOC</text>
+  <text class="kind" x="741" y="128">MOC</text>
+  <text class="detail" x="741" y="158">kelvin on :3761</text>
+  <text class="detail" x="741" y="178">volts on :3762</text>
+
+  <!-- Down: each chip's reading, to the ground -->
+  <path class="down" d="M190,120 L221,120" marker-end="url(#arrow-blue)"/>
+  <path class="down" d="M415,120 L506,120" marker-end="url(#arrow-blue)"/>
+  <text class="label" x="425" y="112">u16</text>
+  <path class="down" d="M190,240 L221,240" marker-end="url(#arrow-blue)"/>
+  <path class="down" d="M415,240 L436,240" marker-end="url(#arrow-blue)"/>
+  <path class="down" d="M540,220 L580,184" marker-end="url(#arrow-blue)"/>
+  <text class="label" x="566" y="214">kelvin</text>
+  <path class="down" d="M675,130 L721,130" marker-end="url(#arrow-blue)"/>
+
+  <!-- Legend -->
+  <line x1="45" y1="315" x2="860" y2="315" stroke="#e5e7eb" stroke-width="1"/>
+  <path class="down" d="M45,347 L95,347" marker-end="url(#arrow-blue)"/>
+  <text class="label" x="105" y="351">data, solid: device to MOC</text>
+  <rect class="kernel" x="45" y="366" width="22" height="16" rx="4"/>
+  <text class="label" x="75" y="379">made by the kernel</text>
+  <rect class="socket" x="260" y="366" width="22" height="16" rx="4"/>
+  <text class="label" x="290" y="379">opened by tcspecial</text>
+  <rect class="compute" x="470" y="366" width="22" height="16" rx="4"/>
+  <text class="label" x="500" y="379">computed aboard</text>
+  <rect class="ground" x="660" y="366" width="22" height="16" rx="4"/>
+  <text class="label" x="690" y="379">the MOC</text>
+</svg>

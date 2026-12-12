@@ -54,9 +54,9 @@ devices:
               # taken are the sensor's settings, made in sysfs by whoever brings
               # it up, and nothing here. The device is /dev/iio:device1, which
               # is what the kernel's iio_dummy sensor is numbered on a host with
-              # one sensor of its own; bin/mk-kernel-dummies makes that sensor,
-              # enables its buffer and prints the number it was given, which is
-              # the path to write here.
+              # one sensor of its own; tcs-helpers' bin/mk-kernel-dummies makes
+              # that sensor, enables its buffer and prints the number it was
+              # given, which is the path to write here.
               - device: sensor
                 moc-in-optional: "true"
                 read_size: "16"

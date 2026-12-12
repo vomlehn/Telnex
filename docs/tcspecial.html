@@ -478,59 +478,68 @@ ul.auto-toc {
 <li><a class="reference internal" href="#an-i2c-device" id="toc-entry-85">An I<sup>2</sup>C Device</a></li>
 <li><a class="reference internal" href="#a-spi-device" id="toc-entry-86">A SPI Device</a></li>
 <li><a class="reference internal" href="#temperature-sensors-on-a-thermal-mass" id="toc-entry-87">Temperature Sensors on a Thermal Mass</a></li>
-<li><a class="reference internal" href="#making-the-kernel-s-dummy-devices" id="toc-entry-88">Making the Kernel's Dummy Devices</a></li>
-<li><a class="reference internal" href="#what-the-configuration-will-not-let-pass" id="toc-entry-89">What the Configuration Will Not Let Pass</a></li>
-<li><a class="reference internal" href="#an-example" id="toc-entry-90">An Example</a></li>
-<li><a class="reference internal" href="#not-yet-read" id="toc-entry-91">Not Yet Read</a></li>
+<li><a class="reference internal" href="#making-the-kernel-s-dummy-devices" id="toc-entry-88">Making the Kernel's Dummy Devices</a><ul>
+<li><a class="reference internal" href="#running-the-tests-on-dummy-devices" id="toc-entry-89">Running the Tests on Dummy Devices</a></li>
+<li><a class="reference internal" href="#the-setting-for-the-tests-on-dummy-devices" id="toc-entry-90">The Setting for the Tests on Dummy Devices</a></li>
+<li><a class="reference internal" href="#making-them-on-this-machine" id="toc-entry-91">Making Them on This Machine</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#starting-and-stopping-a-device" id="toc-entry-92">Starting and stopping a device</a></li>
-<li><a class="reference internal" href="#seeing-what-was-read" id="toc-entry-93">Seeing what was read</a></li>
-<li><a class="reference internal" href="#the-shipped-examples" id="toc-entry-94">The shipped examples</a></li>
-<li><a class="reference internal" href="#the-examples" id="toc-entry-95">The Examples</a><ul>
-<li><a class="reference internal" href="#each-example-s-own-hosts" id="toc-entry-96">Each example's own hosts</a></li>
-<li><a class="reference internal" href="#the-minimal-example" id="toc-entry-97">The minimal example</a></li>
-<li><a class="reference internal" href="#the-thermostat-example" id="toc-entry-98">The thermostat example</a></li>
-<li><a class="reference internal" href="#the-battery-example" id="toc-entry-99">The battery example</a></li>
-<li><a class="reference internal" href="#the-orbit-example" id="toc-entry-100">The orbit example</a></li>
-<li><a class="reference internal" href="#the-descent-example" id="toc-entry-101">The descent example</a></li>
-<li><a class="reference internal" href="#the-lander-example" id="toc-entry-102">The lander example</a></li>
-<li><a class="reference internal" href="#the-simple-app-example" id="toc-entry-103">The simple-app example</a></li>
-<li><a class="reference internal" href="#the-beacon-example" id="toc-entry-104">The beacon example</a></li>
-<li><a class="reference internal" href="#the-ping-example" id="toc-entry-105">The ping example</a></li>
-<li><a class="reference internal" href="#the-ping-yamcs-example" id="toc-entry-106">The ping-yamcs example</a></li>
-<li><a class="reference internal" href="#the-memusage-example" id="toc-entry-107">The memusage example</a></li>
-<li><a class="reference internal" href="#the-thermostat-yamcs-example" id="toc-entry-108">The thermostat-yamcs example</a></li>
-<li><a class="reference internal" href="#the-tees-example" id="toc-entry-109">The tees example</a></li>
-<li><a class="reference internal" href="#the-consolidator-example" id="toc-entry-110">The consolidator example</a></li>
-<li><a class="reference internal" href="#the-wave-example" id="toc-entry-111">The wave example</a></li>
-<li><a class="reference internal" href="#the-fprime-example" id="toc-entry-112">The fprime example</a><ul>
-<li><a class="reference internal" href="#the-f-bridge" id="toc-entry-113">The F´ bridge</a></li>
+<li><a class="reference internal" href="#what-the-configuration-will-not-let-pass" id="toc-entry-92">What the Configuration Will Not Let Pass</a></li>
+<li><a class="reference internal" href="#an-example" id="toc-entry-93">An Example</a></li>
+<li><a class="reference internal" href="#not-yet-read" id="toc-entry-94">Not Yet Read</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#the-cfs-example" id="toc-entry-114">The cfs example</a></li>
-<li><a class="reference internal" href="#the-can-example" id="toc-entry-115">The can example</a></li>
-<li><a class="reference internal" href="#the-gpio-example" id="toc-entry-116">The gpio example</a></li>
-<li><a class="reference internal" href="#the-iio-example" id="toc-entry-117">The iio example</a></li>
+<li><a class="reference internal" href="#starting-and-stopping-a-device" id="toc-entry-95">Starting and stopping a device</a></li>
+<li><a class="reference internal" href="#seeing-what-was-read" id="toc-entry-96">Seeing what was read</a></li>
+<li><a class="reference internal" href="#the-shipped-examples" id="toc-entry-97">The shipped examples</a></li>
+<li><a class="reference internal" href="#the-examples" id="toc-entry-98">The Examples</a><ul>
+<li><a class="reference internal" href="#each-example-s-own-hosts" id="toc-entry-99">Each example's own hosts</a></li>
+<li><a class="reference internal" href="#the-minimal-example" id="toc-entry-100">The minimal example</a></li>
+<li><a class="reference internal" href="#the-thermostat-example" id="toc-entry-101">The thermostat example</a></li>
+<li><a class="reference internal" href="#the-battery-example" id="toc-entry-102">The battery example</a></li>
+<li><a class="reference internal" href="#the-orbit-example" id="toc-entry-103">The orbit example</a></li>
+<li><a class="reference internal" href="#the-descent-example" id="toc-entry-104">The descent example</a></li>
+<li><a class="reference internal" href="#the-lander-example" id="toc-entry-105">The lander example</a></li>
+<li><a class="reference internal" href="#the-simple-app-example" id="toc-entry-106">The simple-app example</a></li>
+<li><a class="reference internal" href="#the-beacon-example" id="toc-entry-107">The beacon example</a></li>
+<li><a class="reference internal" href="#the-ping-example" id="toc-entry-108">The ping example</a></li>
+<li><a class="reference internal" href="#the-ping-yamcs-example" id="toc-entry-109">The ping-yamcs example</a></li>
+<li><a class="reference internal" href="#the-memusage-example" id="toc-entry-110">The memusage example</a></li>
+<li><a class="reference internal" href="#the-thermostat-yamcs-example" id="toc-entry-111">The thermostat-yamcs example</a></li>
+<li><a class="reference internal" href="#the-tees-example" id="toc-entry-112">The tees example</a></li>
+<li><a class="reference internal" href="#the-consolidator-example" id="toc-entry-113">The consolidator example</a></li>
+<li><a class="reference internal" href="#the-wave-example" id="toc-entry-114">The wave example</a></li>
+<li><a class="reference internal" href="#the-fprime-example" id="toc-entry-115">The fprime example</a><ul>
+<li><a class="reference internal" href="#the-f-bridge" id="toc-entry-116">The F´ bridge</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#troubleshooting" id="toc-entry-118">Troubleshooting</a><ul>
-<li><a class="reference internal" href="#when-installing" id="toc-entry-119">When installing</a></li>
-<li><a class="reference internal" href="#when-running-the-examples" id="toc-entry-120">When running the examples</a></li>
-<li><a class="reference internal" href="#when-running-tcspecial" id="toc-entry-121">When running tcspecial</a></li>
+<li><a class="reference internal" href="#the-cfs-example" id="toc-entry-117">The cfs example</a></li>
+<li><a class="reference internal" href="#the-can-example" id="toc-entry-118">The can example</a></li>
+<li><a class="reference internal" href="#the-gpio-example" id="toc-entry-119">The gpio example</a></li>
+<li><a class="reference internal" href="#the-i2c-example" id="toc-entry-120">The i2c example</a></li>
+<li><a class="reference internal" href="#the-iio-example" id="toc-entry-121">The iio example</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#building-from-the-source" id="toc-entry-122">Building from the Source</a><ul>
-<li><a class="reference internal" href="#building-and-testing" id="toc-entry-123">Building and testing</a></li>
-<li><a class="reference internal" href="#the-tools" id="toc-entry-124">The tools</a></li>
-<li><a class="reference internal" href="#make-install" id="toc-entry-125"><tt class="docutils literal">make install</tt></a></li>
-<li><a class="reference internal" href="#packages" id="toc-entry-126">Packages</a></li>
-<li><a class="reference internal" href="#the-rust-programs-alone" id="toc-entry-127">The Rust programs alone</a></li>
+<li><a class="reference internal" href="#troubleshooting" id="toc-entry-122">Troubleshooting</a><ul>
+<li><a class="reference internal" href="#when-installing" id="toc-entry-123">When installing</a></li>
+<li><a class="reference internal" href="#when-running-the-examples" id="toc-entry-124">When running the examples</a></li>
+<li><a class="reference internal" href="#when-running-tcspecial" id="toc-entry-125">When running tcspecial</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#crates-used" id="toc-entry-128">Crates Used</a></li>
-<li><a class="reference internal" href="#license" id="toc-entry-129">License</a></li>
-<li><a class="reference internal" href="#see-also" id="toc-entry-130">See Also</a></li>
+<li><a class="reference internal" href="#building-from-the-source" id="toc-entry-126">Building from the Source</a><ul>
+<li><a class="reference internal" href="#building-and-testing" id="toc-entry-127">Building and testing</a></li>
+<li><a class="reference internal" href="#the-tools" id="toc-entry-128">The tools</a><ul>
+<li><a class="reference internal" href="#only-for-the-tests-on-dummy-devices" id="toc-entry-129">Only for the tests on dummy devices</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#make-install" id="toc-entry-130"><tt class="docutils literal">make install</tt></a></li>
+<li><a class="reference internal" href="#packages" id="toc-entry-131">Packages</a></li>
+<li><a class="reference internal" href="#the-rust-programs-alone" id="toc-entry-132">The Rust programs alone</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#crates-used" id="toc-entry-133">Crates Used</a></li>
+<li><a class="reference internal" href="#license" id="toc-entry-134">License</a></li>
+<li><a class="reference internal" href="#see-also" id="toc-entry-135">See Also</a></li>
 </ul>
 </div>
 <div class="section" id="tcs-in-plain-words">
@@ -1222,17 +1231,15 @@ It was <tt class="docutils literal"><span class="pre">tcspecial-moc</span></tt>,
 <tt class="docutils literal">tcsmoc</tt>, since <tt class="docutils literal">tcs_ui</tt> imports <tt class="docutils literal">tcsmoc</tt>.</dd>
 <dt><tt class="docutils literal"><span class="pre">tcspecial-test</span></tt></dt>
 <dd>Verification tools, which never fly. <tt class="docutils literal"><span class="pre">bin/tcs-moc</span></tt> and <tt class="docutils literal"><span class="pre">bin/tcs-sim</span></tt>;
-<tt class="docutils literal">bin/segsend</tt>, the test one, which deletes each segment it is given;
-<tt class="docutils literal"><span class="pre">bin/mk-kernel-dummies</span></tt> and <tt class="docutils literal"><span class="pre">bin/rm-kernel-dummies</span></tt>, with the
-scripts they run, which make and remove the kernel's dummy devices (from
-the release after 0.4.0); and the five test app programs, in <tt class="docutils literal">libexec</tt> because tcspecial runs
-them rather than a person -- a configuration names one as
-<tt class="docutils literal">executable: /opt/tcs/libexec/app_dev</tt>. It depends on <tt class="docutils literal">tcspecial</tt>,
-because an installed tcs-moc starts the tcspecial and the tcs-sim
-installed beside it. The test <tt class="docutils literal">segsend</tt> is here rather than in
-<tt class="docutils literal">tcspecial</tt> because a vehicle that flew it would throw its telemetry
-away, and because a package that owned <tt class="docutils literal">/opt/tcs/bin/segsend</tt> would
-overwrite a mission's own on every upgrade.</dd>
+<tt class="docutils literal">bin/segsend</tt>, the test one, which deletes each segment it is given; and
+the five test app programs, in <tt class="docutils literal">libexec</tt> because tcspecial runs them
+rather than a person -- a configuration names one as <tt class="docutils literal">executable:
+/opt/tcs/libexec/app_dev</tt>. It depends on <tt class="docutils literal">tcspecial</tt>,
+because an installed tcs-moc starts the tcspecial and the tcs-sim installed
+beside it. The test <tt class="docutils literal">segsend</tt> is here rather than in <tt class="docutils literal">tcspecial</tt> because
+a vehicle that flew it would throw its telemetry away, and because a package
+that owned <tt class="docutils literal">/opt/tcs/bin/segsend</tt> would overwrite a mission's own on every
+upgrade.</dd>
 <dt><tt class="docutils literal"><span class="pre">tcspecial-doc</span></tt></dt>
 <dd>The manuals and designs, as HTML with their figures and screenshots, in
 <tt class="docutils literal"><span class="pre">share/doc/tcspecial-doc/docs</span></tt>. Documentation alone, for whoever
@@ -3117,7 +3124,7 @@ simulated device, for the types that carry bytes, such as <tt class="docutils li
 <td>yes</td>
 </tr>
 <tr><td><tt class="docutils literal">input</tt>, such as a joystick (its dummy device is one tcs-sim
-makes as it starts, once <tt class="docutils literal">bin/mkuinput</tt> has given you
+makes as it starts, once tcs-helpers' <tt class="docutils literal">bin/mkuinput</tt> has given you
 <tt class="docutils literal">/dev/uinput</tt>)</td>
 <td>yes</td>
 <td>--</td>
@@ -3158,7 +3165,7 @@ end differs. So a network device is the same test whatever answers it.</p>
 <li><p class="first">Make the dummy device, once per boot. For an I2C device at address
 <tt class="docutils literal">0x40</tt>:</p>
 <pre class="code console literal-block">
-<span class="generic prompt">$ </span>bin/mki2c<span class="whitespace"> </span>0x40
+<span class="generic prompt">$ </span>../tcs-helpers/bin/mki2c<span class="whitespace"> </span>--on-this-host<span class="whitespace"> </span>0x40
 </pre>
 <p>It asks for your password, since loading the kernel's module needs
 root, and ends by printing the bus it made, such as <tt class="docutils literal">path:
@@ -3189,10 +3196,10 @@ eps_monitor: a simulated device: 127.0.0.4:5300 is a loopback address
 <p>What goes wrong:</p>
 <ul class="simple">
 <li><strong>&quot;no chip at 0x40&quot;</strong>: the stub was made without that address. Run
-<tt class="docutils literal">bin/mki2c</tt> again with every address the configuration uses.</li>
+tcs-helpers' <tt class="docutils literal">bin/mki2c</tt> again with every address the configuration uses.</li>
 <li><strong>&quot;/dev/i2c-7 is a real adapter&quot;</strong>: the number moved, which bus numbers
-do after a reboot or a new device. Run <tt class="docutils literal">bin/mki2c</tt> again and use the
-bus it prints.</li>
+do after a reboot or a new device. Run tcs-helpers' <tt class="docutils literal">bin/mki2c</tt> again and
+use the bus it prints.</li>
 <li><strong>&quot;reach is not stated&quot;</strong>: a device of a type with a choice gives none.
 There is no default: say which way.</li>
 <li><strong>&quot;sim_address is no longer said in a configuration&quot;</strong>: an older
@@ -3686,12 +3693,12 @@ tcs-sim, by <tt class="docutils literal"><span class="pre">tcspecial/tests/kerne
 device's data reaches the ground and that the ground's commands reach the
 device. Each type has an example that the test flies, in <tt class="docutils literal">examples/can</tt> and
 <tt class="docutils literal">examples/gpio</tt>.
-The devices need root to make, so the tests do not make them: see <a class="reference internal" href="#making-the-kernel-s-dummy-devices">Making the
-Kernel's Dummy Devices</a>. A test whose device is not there skips, saying which
-device and the command that makes it, so <tt class="docutils literal">cargo test</tt> passes on a host that
-has not been set up and proves nothing about these types there. What a
-dummy device cannot show is a real controller, chip or sensor: a bus's bitrate
-and errors, a line's electrical behaviour, a driver's own channels.</p>
+The devices need root to make, so a plain <tt class="docutils literal">cargo test</tt> leaves these tests
+out, and <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt> runs them in a virtual machine: see
+<a class="reference internal" href="#making-the-kernel-s-dummy-devices">Making the Kernel's Dummy Devices</a>. A test whose device is not there fails,
+saying which device and what makes it. What a dummy device cannot show is a
+real controller, chip or sensor: a bus's bitrate and errors, a line's
+electrical behaviour, a driver's own channels.</p>
 <p>Some of what follows is still marked <strong>experimental, not yet supported</strong>:
 RS-485 on a serial line, and the <tt class="docutils literal">iio</tt>, <tt class="docutils literal">rpmsg</tt> and <tt class="docutils literal">hdlc</tt> types of
 device. Each is written, parses, reaches a handler and has tests of its
@@ -4498,8 +4505,8 @@ What it cannot do is make the bus: a virtual one needs</p>
 </span><span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>ip<span class="whitespace"> </span>link<span class="whitespace"> </span><span class="name builtin">set</span><span class="whitespace"> </span>dev<span class="whitespace"> </span>vcan0<span class="whitespace"> </span>up
 </pre>
 <p>and tcs-sim says exactly that if the interface is not there, as it does for the
-I<sup>2</sup>C stub module. <tt class="docutils literal">bin/mkvcan</tt> runs both, after removing any
-virtual bus left from a previous run, so</p>
+I<sup>2</sup>C stub module. tcs-helpers' <tt class="docutils literal">bin/mkvcan</tt> runs both, after
+removing any virtual bus left from a previous run, so</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>make<span class="whitespace"> </span>mkvcan
 </pre>
@@ -4520,11 +4527,11 @@ prints in the angle brackets:</p>
 <span class="generic prompt">$ </span>ip<span class="whitespace"> </span>-brief<span class="whitespace"> </span>link<span class="whitespace"> </span>show<span class="whitespace"> </span><span class="name builtin">type</span><span class="whitespace"> </span>vcan<span class="whitespace">
 </span><span class="generic output">vcan0            UNKNOWN        &lt;NOARP,UP,LOWER_UP&gt;</span>
 </pre>
-<p><tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies <a class="reference internal" href="#the-can-example">The can example</a> on such a
-bus, playing the motor itself with a socket of its own rather than with
-tcs-sim: a frame it puts on the bus reaches the ground, and a command the
-ground sends reaches it as a frame. <tt class="docutils literal">sudo <span class="pre">bin/mk-kernel-dummies</span> can</tt>
-makes the bus; see <a class="reference internal" href="#making-the-kernel-s-dummy-devices">Making the Kernel's Dummy Devices</a>.</p>
+<p><tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies <a class="reference internal" href="#the-can-example">The can example</a> on such a bus,
+playing the motor itself with a socket of its own rather than with tcs-sim: a
+frame it puts on the bus reaches the ground, and a command the ground sends
+reaches it as a frame. <tt class="docutils literal">sudo <span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span>
+<span class="pre">--on-this-host</span> can</tt> makes the bus; see <a class="reference internal" href="#making-the-kernel-s-dummy-devices">Making the Kernel's Dummy Devices</a>.</p>
 </div>
 <div class="section" id="a-gpio-device">
 <h2><a class="toc-backref" href="#toc-entry-79">A GPIO Device</a></h2>
@@ -4651,13 +4658,13 @@ still sees when the heaters actually switched.</p>
 lines are set by what arrives at <tt class="docutils literal"><span class="pre">moc-in</span></tt>.</p>
 <p>The simulator moves lines through the kernel's <tt class="docutils literal"><span class="pre">gpio-sim</span></tt>, which it finds
 rather than makes: loading the module and making a chip need root, and tcs-sim
-says so if there is none. <tt class="docutils literal">bin/mkgpio</tt> makes one and prints the node it
-became, which is numbered as chips appear and so has to be read off the run
-rather than assumed; <tt class="docutils literal">bin/rmgpio</tt> takes it away again. The packet and segment sizes mean nothing to a
-simulated set of discretes, and neither do the faults -- there are no bytes to
-drop or corrupt; what it does is pull each of its watched lines the other
-way every packet interval, and watch its driven lines for what the vehicle
-drives them to.</p>
+says so if there is none. tcs-helpers' <tt class="docutils literal">bin/mkgpio</tt> makes one and prints the
+node it became, which is numbered as chips appear and so has to be read off the
+run rather than assumed; tcs-helpers' <tt class="docutils literal">bin/rmgpio</tt> takes it away again. The
+packet and segment sizes mean nothing to a simulated set of discretes, and
+neither do the faults -- there are no bytes to drop or corrupt; what it does is
+pull each of its watched lines the other way every packet interval, and watch
+its driven lines for what the vehicle drives them to.</p>
 <p>A node that gives <tt class="docutils literal">sim_address</tt> needs no chip in a simulated run: tcspecial
 drives and watches its lines over UDP at that address, and tcs-sim answers
 there, by the same rules. One datagram is one state of the lines, an ASCII
@@ -4669,12 +4676,13 @@ answer, and keeps the last state tcs-sim sent as what the lines are.
 Everything else -- reports, <tt class="docutils literal">state_interval</tt>, what is passed on by
 <tt class="docutils literal"><span class="pre">moc-out</span></tt> -- is as it is on a chip. Under <tt class="docutils literal">none</tt>, the
 flight setting, the chip is opened.</p>
-<p><tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies <a class="reference internal" href="#the-gpio-example">The gpio example</a> on such a
-chip, pulling and reading its lines itself rather than through tcs-sim: the
-switch's line reaches the ground in its reports as bit 0 of a <tt class="docutils literal">u8</tt>, and the
-<tt class="docutils literal">u8</tt> 1 or 0 from the ground is what the lamp's line becomes. <tt class="docutils literal">sudo
-<span class="pre">bin/mk-kernel-dummies</span> gpio</tt> makes the chip and gives it, and its lines'
-pulls, to the user who ran it; see <a class="reference internal" href="#making-the-kernel-s-dummy-devices">Making the Kernel's Dummy Devices</a>.</p>
+<p><tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies <a class="reference internal" href="#the-gpio-example">The gpio example</a> on such a chip,
+pulling and reading its lines itself rather than through tcs-sim: the switch's
+line reaches the ground in its reports as bit 0 of a <tt class="docutils literal">u8</tt>, and the <tt class="docutils literal">u8</tt> 1 or
+0 from the ground is what the lamp's line becomes. <tt class="docutils literal">sudo
+<span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> gpio</tt> makes the chip and
+gives it, and its lines' pulls, to the user who ran it; see <a class="reference internal" href="#making-the-kernel-s-dummy-devices">Making the Kernel's
+Dummy Devices</a>.</p>
 </div>
 <div class="section" id="an-hdlc-device">
 <h2><a class="toc-backref" href="#toc-entry-80">An HDLC Device</a></h2>
@@ -4843,18 +4851,18 @@ that is: <tt class="docutils literal">iio_dummy</tt>, a sensor with no sensor in
 trigger fills on a timer. There is no simulator side to that one -- a buffer is
 a stream out of the device and an IIO device cannot be triggered, so the dummy
 <em>is</em> the device and tcspecial reads it, which makes the dummy device more
-faithful than the simulated one. <tt class="docutils literal">bin/mkiio</tt> makes one and prints the node to
-name in a configuration, and <tt class="docutils literal">bin/rmiio</tt> takes it away; a host's own sensors
-sit in the same numbering and are left alone, which is why the scripts go by
-name and not by number.</p>
-<p><tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> is written to fly <a class="reference internal" href="#the-iio-example">The iio example</a>
-on the dummy, checking that what reaches the ground is the kernel's samples,
-in whole sample sets. The dummy has a buffer only where the kernel was built
-with <tt class="docutils literal">CONFIG_IIO_SIMPLE_DUMMY_BUFFER</tt>, which a stock distribution kernel's
-is not -- Ubuntu's is not -- and without one there is no
-<tt class="docutils literal">/dev/iio:deviceN</tt> to read; <tt class="docutils literal">sudo <span class="pre">bin/mk-kernel-dummies</span> iio</tt> says so
-before making anything, and the test says so where it skips. That test is
-what promotes the type, once it has passed.</p>
+faithful than the simulated one. tcs-helpers' <tt class="docutils literal">bin/mkiio</tt> makes one and prints
+the node to name in a configuration, and tcs-helpers' <tt class="docutils literal">bin/rmiio</tt> takes it
+away; a host's own sensors sit in the same numbering and are left alone, which
+is why the scripts go by name and not by number.</p>
+<p><tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> is written to fly <a class="reference internal" href="#the-iio-example">The iio example</a> on
+the dummy, checking that what reaches the ground is the kernel's samples, in
+whole sample sets. The dummy has a buffer only where the kernel was built with
+<tt class="docutils literal">CONFIG_IIO_SIMPLE_DUMMY_BUFFER</tt>, which a stock distribution kernel's is not
+-- Ubuntu's is not -- and without one there is no <tt class="docutils literal">/dev/iio:deviceN</tt> to read;
+<tt class="docutils literal">sudo <span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> iio</tt> says so before
+making anything, and the test says so where it skips. That test is what promotes
+the type, once it has passed.</p>
 </div>
 <div class="section" id="a-serial-device">
 <h2><a class="toc-backref" href="#toc-entry-83">A Serial Device</a></h2>
@@ -5328,27 +5336,28 @@ number and then its bytes, or the number alone, which the chip takes as a
 command.</p>
 <p>Such a device cannot be triggered by tcs-sim: the master's own
 read is the request, and a second master on the bus cannot see it.</p>
-<p>The dummy device for it is the kernel's <tt class="docutils literal"><span class="pre">i2c-stub</span></tt>, an adapter whose
-chips are a bank of registers in memory: tcs-sim writes the bank and tcspecial
-reads it. The simulator finds that adapter rather than making one -- loading a
-module needs root -- and says how to make one if there is none.
-<tt class="docutils literal">bin/mki2c</tt> makes it. There is a script per type -- <tt class="docutils literal">bin/mki2c</tt>,
-<tt class="docutils literal">bin/mkgpio</tt>, <tt class="docutils literal">bin/mkiio</tt> and <tt class="docutils literal">bin/mkvcan</tt> -- because a host that needs
-one commonly does not need the others, and each has an <tt class="docutils literal">rm</tt> beside it that
-undoes exactly what it did. Where all of them are wanted,</p>
+<p>The dummy device for it is the kernel's <tt class="docutils literal"><span class="pre">i2c-stub</span></tt>, an adapter whose chips are
+a bank of registers in memory: tcs-sim writes the bank and tcspecial reads it.
+The simulator finds that adapter rather than making one -- loading a module
+needs root -- and says how to make one if there is none. tcs-helpers'
+<tt class="docutils literal">bin/mki2c</tt> makes it. There is a script per type -- tcs-helpers'
+<tt class="docutils literal">bin/mki2c</tt>, <tt class="docutils literal">bin/mkgpio</tt>, tcs-helpers' <tt class="docutils literal">bin/mkiio</tt> and <tt class="docutils literal">bin/mkvcan</tt> --
+because a host that needs one commonly does not need the others, and each has an
+<tt class="docutils literal">rm</tt> beside it that undoes exactly what it did. Where all of them are wanted,</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>make<span class="whitespace"> </span>mkstubs
 </pre>
-<p>runs <tt class="docutils literal">sudo <span class="pre">bin/mk-kernel-dummies</span> all</tt>, and <tt class="docutils literal">make rmstubs</tt> runs <tt class="docutils literal">sudo
-<span class="pre">bin/rm-kernel-dummies</span></tt>, which undoes them all: the stub module unloaded, and
-the simulated chip and dummy sensor this tree made taken down while another
+<p>runs <tt class="docutils literal">sudo <span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> all</tt>, and
+<tt class="docutils literal">make rmstubs</tt> runs <tt class="docutils literal">sudo <span class="pre">../tcs-helpers/bin/rm-kernel-dummies</span>
+<span class="pre">--on-this-host</span></tt>, which undoes them all: the stub module unloaded, and the
+simulated chip and dummy sensor this tree made taken down while another
 program's is left alone. It prints the bus to name in a configuration, which is
-numbered as adapters appear and so is not the same from one run to the next.
-The stub's chips are fixed when the module is loaded, which is why their
-addresses are the script's arguments rather than something a configuration can
-choose afterwards: <tt class="docutils literal">./bin/mki2c 0x50 0x51</tt> reloads it with chips there, up
-to ten of them. Given none, it makes the thermostat's two, at <tt class="docutils literal">0x48</tt> and
-<tt class="docutils literal">0x49</tt>.</p>
+numbered as adapters appear and so is not the same from one run to the next. The
+stub's chips are fixed when the module is loaded, which is why their addresses
+are the script's arguments rather than something a configuration can choose
+afterwards: <tt class="docutils literal"><span class="pre">../tcs-helpers/bin/mki2c</span> <span class="pre">--on-this-host</span> 0x50 0x51</tt> reloads it
+with chips there, up to ten of them. Given none, it makes the thermostat's two,
+at <tt class="docutils literal">0x48</tt> and <tt class="docutils literal">0x49</tt>.</p>
 </div>
 <div class="section" id="a-spi-device">
 <h2><a class="toc-backref" href="#toc-entry-86">A SPI Device</a></h2>
@@ -5438,50 +5447,197 @@ thermal mass's <tt class="docutils literal">temperature</tt> by <tt class="docut
 <div class="section" id="making-the-kernel-s-dummy-devices">
 <h2><a class="toc-backref" href="#toc-entry-88">Making the Kernel's Dummy Devices</a></h2>
 <p>The CAN and GPIO types are supported because each is flown against the
-kernel's dummy device for it: a virtual CAN bus, <tt class="docutils literal">vcan0</tt>, and a
-chip of <tt class="docutils literal"><span class="pre">gpio-sim</span></tt> with eight lines. The experimental IIO type has a test
-written the same way, against a sensor of <tt class="docutils literal">iio_dummy</tt> whose buffer an
-<tt class="docutils literal">hrtimer</tt> trigger fills a hundred times a second, where the kernel's
-<tt class="docutils literal">iio_dummy</tt> has a buffer. Making any of them needs root, so neither the
-tests nor tcs-sim do; one command does, run once with sudo from the account
-that runs the tests:</p>
+kernel's dummy device for it: a virtual CAN bus, <tt class="docutils literal">vcan0</tt>, and a chip of
+<tt class="docutils literal"><span class="pre">gpio-sim</span></tt> with eight lines. The experimental IIO type has a test written
+the same way, against a sensor of <tt class="docutils literal">iio_dummy</tt> whose buffer an <tt class="docutils literal">hrtimer</tt>
+trigger fills a hundred times a second, where the kernel's <tt class="docutils literal">iio_dummy</tt> has a
+buffer. Making any of them needs root, so the scripts that do are kept apart,
+in tcs-helpers' <tt class="docutils literal">bin/</tt>, and run as root only where asked.</p>
+<p>The scripts are never installed or packaged, and are run from the tcs-helpers
+checkout beside this one. Each refuses to run while anyone but you can read,
+write or run any of them, which a fresh checkout allows, so make them yours
+alone once, from the tcspecial checkout:</p>
 <pre class="code console literal-block">
-<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>bin/mk-kernel-dummies<span class="whitespace">
-</span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>kernel-dummies-test
+<span class="generic prompt">$ </span><span class="operator">(</span><span class="name builtin">cd</span><span class="whitespace"> </span>../tcs-helpers/bin<span class="whitespace"> </span><span class="operator">&amp;&amp;</span><span class="whitespace"> </span>chmod<span class="whitespace"> </span><span class="name variable">go</span><span class="operator">=</span><span class="whitespace"> </span>mk-kernel-dummies<span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>rm-kernel-dummies<span class="whitespace"> </span>kernel-dummies-guard<span class="whitespace"> </span>mkgpio<span class="whitespace"> </span>mki2c<span class="whitespace"> </span>mkiio<span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>mkuinput<span class="whitespace"> </span>mkvcan<span class="whitespace"> </span>rmgpio<span class="whitespace"> </span>rmi2c<span class="whitespace"> </span>rmiio<span class="whitespace"> </span>rmuinput<span class="whitespace"> </span>rmvcan<span class="whitespace"> </span>uinput-rule<span class="operator">)</span>
 </pre>
-<p>Installed, it is <tt class="docutils literal"><span class="pre">/opt/tcs/bin/mk-kernel-dummies</span></tt>, from the
-tcspecial-test package, with <tt class="docutils literal"><span class="pre">rm-kernel-dummies</span></tt> beside it.</p>
-<p>With no arguments the first makes the CAN bus, the GPIO chip and the
-I<sup>2</sup>C stub bus, and gives you <tt class="docutils literal">/dev/uinput</tt>, which tcs-sim
-makes an input device's dummy device through; named types -- <tt class="docutils literal">can</tt>, <tt class="docutils literal">gpio</tt>,
-<tt class="docutils literal">i2c</tt>, <tt class="docutils literal">iio</tt> and <tt class="docutils literal">uinput</tt> -- are made alone, so <tt class="docutils literal">sudo
-<span class="pre">bin/mk-kernel-dummies</span> iio</tt> makes the IIO sensor; and <tt class="docutils literal">all</tt> makes every one
-the kernel can. It checks that the kernel has every module the types asked for
-need -- <tt class="docutils literal">vcan</tt> and <tt class="docutils literal"><span class="pre">can-raw</span></tt>; <tt class="docutils literal"><span class="pre">gpio-sim</span></tt>; <tt class="docutils literal"><span class="pre">i2c-dev</span></tt> and <tt class="docutils literal"><span class="pre">i2c-stub</span></tt>;
-<tt class="docutils literal"><span class="pre">industrialio-configfs</span></tt>, <tt class="docutils literal"><span class="pre">iio-trig-hrtimer</span></tt> and an <tt class="docutils literal">iio_dummy</tt> with its
-buffer; <tt class="docutils literal">uinput</tt>. Where types are named it refuses, making nothing, if it
-lacks one, naming the type and what is missing; under <tt class="docutils literal">all</tt> it says which
-types it cannot make and makes the rest. It runs <tt class="docutils literal">bin/mkvcan</tt>,
-<tt class="docutils literal">bin/mkgpio</tt>, <tt class="docutils literal">bin/mki2c</tt>, <tt class="docutils literal">bin/mkiio</tt> and <tt class="docutils literal">bin/mkuinput</tt>, which give
-what they make -- the chip and its lines' pulls, the sensor's buffer -- to the
-user who ran sudo, since the kernel makes them root's and the tests are run as
-the user; a raw CAN socket is anyone's to open, so the bus needs nothing. The
-GPIO chip and the sensor are numbered as devices appear, and the scripts print
-the numbers they got.</p>
-<p>The second runs <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> alone, saying which tests
-flew and which skipped. <tt class="docutils literal">cargo test</tt> runs the same tests; one whose device is
-not there, or not this user's to use, passes having tested nothing, and says so
--- which device, and the command that makes it -- where <tt class="docutils literal"><span class="pre">--nocapture</span></tt> shows
-it. The tests bind no fixed port, so they run beside anything else; they do use
-the devices, and <tt class="docutils literal">make <span class="pre">simulated-devices-test</span></tt> uses the same bus and chip, so
-the two are not run at once.</p>
-<p><tt class="docutils literal">sudo <span class="pre">bin/rm-kernel-dummies</span></tt> takes away whichever were made, or only the
-types named. One that fails to go does not stop the others: what it said is
-shown, it is named at the end, and the script exits with a failure. Nothing
-either does survives a reboot, so the first is run again after one.</p>
+<p>They are in tcs-helpers 0.21.0 and later; with an older checkout, <tt class="docutils literal">chmod</tt>
+says it cannot find them, and <tt class="docutils literal">git pull</tt> there brings them.</p>
+<div class="section" id="running-the-tests-on-dummy-devices">
+<h3><a class="toc-backref" href="#toc-entry-89">Running the Tests on Dummy Devices</a></h3>
+<p>This is needed only to run the tests that fly tcspecial on the kernel's
+dummy devices, <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt>. Building tcspecial, <tt class="docutils literal">make
+test</tt>, <tt class="docutils literal">make check</tt> and flying the examples need none of it, and a plain
+<tt class="docutils literal">cargo test</tt> leaves these tests out, as ignored, since their devices need
+root to make.</p>
+<p>The tests make their devices in a throwaway virtual machine, never on this
+one, so nothing asks for a password or changes this machine. The virtual
+machine boots a kernel of our own: a recent long-term kernel from
+kernel.org, 6.18, built with what the tests need, among it the IIO dummy's
+buffer, which stock distribution kernels leave out. It is built once, as
+you, in <tt class="docutils literal"><span class="pre">~/.cache/tcspecial/kernel-dummies</span></tt>.</p>
+<ol class="arabic">
+<li><p class="first">Install what this needs: virtme-ng, which boots a kernel in a virtual
+machine that sees this machine's files read-only; QEMU, which it runs;
+and what building a kernel needs. <tt class="docutils literal">make <span class="pre">install-tools</span></tt> installs them
+only where you have chosen to run these tests (see <a class="reference internal" href="#the-setting-for-the-tests-on-dummy-devices">The Setting for the
+Tests on Dummy Devices</a>). To install them now, with what else
+tcspecial needs, whatever the setting says:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools<span class="whitespace"> </span><span class="name variable">KERNEL_DUMMIES</span><span class="operator">=</span>on
+</pre>
+<p>or install them alone, on a 64-bit Intel or AMD machine:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>apt<span class="whitespace"> </span>install<span class="whitespace"> </span>virtme-ng<span class="whitespace"> </span>qemu-system-x86<span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>flex<span class="whitespace"> </span>bison<span class="whitespace"> </span>bc<span class="whitespace"> </span>libelf-dev<span class="whitespace"> </span>libssl-dev<span class="whitespace">               </span><span class="comment single"># Debian, Ubuntu
+</span><span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>dnf<span class="whitespace"> </span>install<span class="whitespace"> </span>virtme-ng<span class="whitespace"> </span>qemu-system-x86<span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>flex<span class="whitespace"> </span>bison<span class="whitespace"> </span>bc<span class="whitespace"> </span>elfutils-libelf-devel<span class="whitespace"> </span>openssl-devel<span class="whitespace"> </span><span class="comment single"># Fedora</span>
+</pre>
+<p>On a 64-bit Arm machine, QEMU is <tt class="docutils literal"><span class="pre">qemu-system-arm</span></tt> on Debian and
+Ubuntu, and <tt class="docutils literal"><span class="pre">qemu-system-aarch64</span></tt> on Fedora.</p>
+</li>
+<li><p class="first">Be able to open <tt class="docutils literal">/dev/kvm</tt>, without which the virtual machine is too
+slow. Logged in at the machine's own screen you can already; check with
+<tt class="docutils literal">test <span class="pre">-r</span> /dev/kvm <span class="pre">-a</span> <span class="pre">-w</span> /dev/kvm &amp;&amp; echo yes</tt>. Where you cannot,
+<tt class="docutils literal">ls <span class="pre">-l</span> /dev/kvm</tt> names its group, usually <tt class="docutils literal">kvm</tt>; join it, and log in
+again:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>usermod<span class="whitespace"> </span>-aG<span class="whitespace"> </span>kvm<span class="whitespace"> </span><span class="name variable">$USER</span>
+</pre>
+</li>
+<li><p class="first">Run the tests:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>make<span class="whitespace"> </span>kernel-dummies-test
+</pre>
+<p>The first time, it fetches the kernel's source, about 150 MB, checks it
+against the SHA-256 the Makefile pins, and builds it, which takes some
+minutes and a few gigabytes; <tt class="docutils literal">make <span class="pre">kernel-dummies-kernel</span></tt> does that
+step alone. Then it builds the tests, boots the virtual machine, makes
+there every dummy device the kernel can, as the virtual machine's root,
+runs the tests as you, and removes the devices. The last lines say which
+tests passed. A test whose device could not be made fails, naming the
+device and why.</p>
+</li>
+<li><p class="first">To leave a kind out -- one the kernel cannot make -- name it, and its
+test passes, saying it was left out:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>make<span class="whitespace"> </span>kernel-dummies-test<span class="whitespace"> </span><span class="name variable">LEFT_OUT</span><span class="operator">=</span>iio
+</pre>
+<p><tt class="docutils literal">LEFT_OUT</tt> takes a comma-separated list: <tt class="docutils literal">can</tt>, <tt class="docutils literal">gpio</tt>, <tt class="docutils literal">i2c</tt>,
+<tt class="docutils literal">iio</tt>.</p>
+</li>
+</ol>
+<p>To boot this machine's own kernel instead, and build none, give
+<tt class="docutils literal">KERNEL=host</tt>. A stock distribution kernel has no IIO dummy buffer, so
+give <tt class="docutils literal">LEFT_OUT=iio</tt> with it. On Ubuntu, virtme-ng must also be let read
+the kernel's image, <tt class="docutils literal"><span class="pre">/boot/vmlinuz-VERSION</span></tt>, which Ubuntu installs
+readable by root alone to keep it from an unprivileged attacker; the same
+image is in Ubuntu's archive for anyone to download, so making it readable
+gives little away. For the kernel running now, in a way that lasts through
+its package's upgrades:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>dpkg-statoverride<span class="whitespace"> </span>--update<span class="whitespace"> </span>--add<span class="whitespace"> </span>root<span class="whitespace"> </span>root<span class="whitespace"> </span><span class="literal number">0644</span><span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>/boot/vmlinuz-<span class="keyword">$(</span>uname<span class="whitespace"> </span>-r<span class="keyword">)</span><span class="whitespace">
+</span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>kernel-dummies-test<span class="whitespace"> </span><span class="name variable">KERNEL</span><span class="operator">=</span>host<span class="whitespace"> </span><span class="name variable">LEFT_OUT</span><span class="operator">=</span>iio
+</pre>
+<p>For every kernel installed from then on, a hook the kernel's packages run
+as each is installed does the same:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span><span class="name builtin">printf</span><span class="whitespace"> </span><span class="literal string single">'#!/bin/sh\nchmod 0644 &quot;/boot/vmlinuz-$1&quot;\n'</span><span class="whitespace"> </span><span class="punctuation">|</span><span class="whitespace">
+</span><span class="generic output">      sudo tee /etc/kernel/postinst.d/zz-vmlinuz-readable
+</span><span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>chmod<span class="whitespace"> </span><span class="literal number">0755</span><span class="whitespace"> </span>/etc/kernel/postinst.d/zz-vmlinuz-readable
+</pre>
+<p><tt class="docutils literal">make <span class="pre">kernel-dummies-test</span> KERNEL=host</tt> checks first, and says what to run
+where the image cannot be read. Fedora's images are readable already.</p>
+</div>
+<div class="section" id="the-setting-for-the-tests-on-dummy-devices">
+<h3><a class="toc-backref" href="#toc-entry-90">The Setting for the Tests on Dummy Devices</a></h3>
+<p>Whether you will run the tests on dummy devices is kept in one file, for
+every checkout of tcspecial you have:</p>
+<pre class="code text literal-block">
+~/.tcs/tcspecial/settings.yaml
+</pre>
+<p>It holds one line for this, <tt class="docutils literal"><span class="pre">kernel-dummies:</span></tt>, followed by one of:</p>
+<table border="1" class="docutils">
+<caption>The values of kernel-dummies</caption>
+<colgroup>
+<col width="13%" />
+<col width="87%" />
+</colgroup>
+<thead valign="bottom">
+<tr><th class="head">Value</th>
+<th class="head">What it means</th>
+</tr>
+</thead>
+<tbody valign="top">
+<tr><td><tt class="docutils literal">ask</tt></td>
+<td>Ask each time, saying what a dummy device is, and that
+only these tests need one. The default, and what a
+missing file or line means.</td>
+</tr>
+<tr><td><tt class="docutils literal">on</tt></td>
+<td>You will run them: <tt class="docutils literal">make <span class="pre">install-tools</span></tt> installs what
+they need.</td>
+</tr>
+<tr><td><tt class="docutils literal">off</tt></td>
+<td>You will not: <tt class="docutils literal">make <span class="pre">install-tools</span></tt> leaves out what
+they need.</td>
+</tr>
+</tbody>
+</table>
+<p>When asked, answer <tt class="docutils literal">on</tt> or <tt class="docutils literal">off</tt>, which is kept in the file, so that you
+are not asked again; or <tt class="docutils literal">ask</tt>, which leaves the file as it is and skips
+them this time. Where there is no one to ask, as in CI or a container, they
+are skipped, and that is said. To change your mind, edit the file, or remove
+it to be asked again. Anything in it other than <tt class="docutils literal">ask</tt>, <tt class="docutils literal">on</tt> or <tt class="docutils literal">off</tt>
+is refused, naming the file.</p>
+<p>For one run, whatever the file says, give <tt class="docutils literal">KERNEL_DUMMIES=on</tt> or
+<tt class="docutils literal">KERNEL_DUMMIES=off</tt> to <tt class="docutils literal">make</tt>; the file is left as it is.</p>
+<p>To install what the tests need later, after skipping it, run:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools<span class="whitespace"> </span><span class="name variable">KERNEL_DUMMIES</span><span class="operator">=</span>on
+</pre>
+<p>or set <tt class="docutils literal"><span class="pre">kernel-dummies:</span> on</tt> in the file and run <tt class="docutils literal">make <span class="pre">install-tools</span></tt>
+again. <tt class="docutils literal"><span class="pre">bin/install-tools</span> <span class="pre">--kernel-dummies</span></tt> does the same as the first.</p>
+</div>
+<div class="section" id="making-them-on-this-machine">
+<h3><a class="toc-backref" href="#toc-entry-91">Making Them on This Machine</a></h3>
+<p>To fly the <tt class="docutils literal">can</tt>, <tt class="docutils literal">gpio</tt>, <tt class="docutils literal">i2c</tt>, <tt class="docutils literal">iio</tt> or <tt class="docutils literal">battery</tt> example on your
+desk, make
+the devices here, giving <tt class="docutils literal"><span class="pre">--on-this-host</span></tt> first, which the scripts refuse to
+run on a machine that is not a virtual machine without; sudo asks for your
+password:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>../tcs-helpers/bin/mk-kernel-dummies<span class="whitespace"> </span>--on-this-host
+</pre>
+<p>With no other arguments it makes the CAN bus, the GPIO chip and the I<sup>2</sup>C stub bus, and gives you <tt class="docutils literal">/dev/uinput</tt>, which tcs-sim
+makes an input device's dummy device through; named types -- <tt class="docutils literal">can</tt>,
+<tt class="docutils literal">gpio</tt>, <tt class="docutils literal">i2c</tt>, <tt class="docutils literal">iio</tt> and <tt class="docutils literal">uinput</tt> -- are made alone, so <tt class="docutils literal">sudo
+<span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> iio</tt> makes the IIO
+sensor; and <tt class="docutils literal">all</tt> makes every one the kernel can. It checks that the kernel
+has every module the types asked for need -- <tt class="docutils literal">vcan</tt> and <tt class="docutils literal"><span class="pre">can-raw</span></tt>;
+<tt class="docutils literal"><span class="pre">gpio-sim</span></tt>; <tt class="docutils literal"><span class="pre">i2c-dev</span></tt> and <tt class="docutils literal"><span class="pre">i2c-stub</span></tt>; <tt class="docutils literal"><span class="pre">industrialio-configfs</span></tt>,
+<tt class="docutils literal"><span class="pre">iio-trig-hrtimer</span></tt> and an <tt class="docutils literal">iio_dummy</tt> with its buffer; <tt class="docutils literal">uinput</tt>. Where
+types are named it refuses, making nothing, if it lacks one, naming the type
+and what is missing; under <tt class="docutils literal">all</tt> it says which types it cannot make and
+makes the rest. It runs tcs-helpers' <tt class="docutils literal">bin/mkvcan</tt>, <tt class="docutils literal">bin/mkgpio</tt>,
+<tt class="docutils literal">bin/mki2c</tt>, <tt class="docutils literal">bin/mkiio</tt> and <tt class="docutils literal">bin/mkuinput</tt>, which give what they make
+-- the chip and its lines' pulls, the sensor's buffer -- to the user who ran
+sudo, since the kernel makes them root's and the examples are run as the
+user; a raw CAN socket is anyone's to open, so the bus needs nothing. The GPIO
+chip and the sensor are numbered as devices appear, and the scripts print the
+numbers they got. <tt class="docutils literal">make <span class="pre">simulated-devices-test</span></tt> uses the same bus and chip,
+so it and an example on them are not run at once.</p>
+<p><tt class="docutils literal">sudo <span class="pre">../tcs-helpers/bin/rm-kernel-dummies</span> <span class="pre">--on-this-host</span></tt> takes away
+whichever were made, or only the types named. One that fails to go does not
+stop the others: what it said is shown, it is named at the end, and the script
+exits with a failure. Nothing either does survives a reboot, so the first is
+run again after one.</p>
+</div>
 </div>
 <div class="section" id="what-the-configuration-will-not-let-pass">
-<h2><a class="toc-backref" href="#toc-entry-89">What the Configuration Will Not Let Pass</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-92">What the Configuration Will Not Let Pass</a></h2>
 <p>These mistakes are refused rather than ignored, because each of them
 otherwise produces a device that looks configured and is not:</p>
 <ul class="simple">
@@ -5573,7 +5729,7 @@ is reached by running the program it names.</li>
 produced them, so it applies to every type of device alike.</p>
 </div>
 <div class="section" id="an-example">
-<h2><a class="toc-backref" href="#toc-entry-90">An Example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-93">An Example</a></h2>
 <p>This is the thermostat example as it would be aboard, without its
 <tt class="docutils literal">tcspecial</tt> section: three sensors of one place, two on an I<sup>2</sup>C
 bus and one on SPI, read together as a group, and two sets of heater lines
@@ -5645,7 +5801,7 @@ thing. What the nodes above feed -- the conversions, the vote and the
 thermostat -- is in the <tt class="docutils literal">vehicle</tt> section; see <a class="reference internal" href="#the-thermostat-example">The thermostat example</a>.</p>
 </div>
 <div class="section" id="not-yet-read">
-<h2><a class="toc-backref" href="#toc-entry-91">Not Yet Read</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-94">Not Yet Read</a></h2>
 <p>These have been described for this project and are not yet accepted by any
 parser. A file giving one is refused rather than quietly running without it.</p>
 <table border="1" class="docutils">
@@ -5671,7 +5827,7 @@ parser. A file giving one is refused rather than quietly running without it.</p>
 </div>
 </div>
 <div class="section" id="starting-and-stopping-a-device">
-<h1><a class="toc-backref" href="#toc-entry-92">Starting and stopping a device</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-95">Starting and stopping a device</a></h1>
 <p>In tcs-moc each panel has a button per command: <tt class="docutils literal">Enable</tt> sends
 <tt class="docutils literal">START_NODE</tt> and <tt class="docutils literal">Disable</tt> sends <tt class="docutils literal">STOP_NODE</tt>. Both are pressable
 whatever the node is doing -- tcspecial takes a <tt class="docutils literal">START_NODE</tt> for one already
@@ -5710,7 +5866,7 @@ handler was in the state that offered it -- and when a panel looks wrong,
 what the spacecraft says to the command is the thing worth finding out.</p>
 </div>
 <div class="section" id="seeing-what-was-read">
-<h1><a class="toc-backref" href="#toc-entry-93">Seeing what was read</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-96">Seeing what was read</a></h1>
 <p>Each device's panel has a <tt class="docutils literal">Configuration</tt> button for it, in both windows
 and spelled the same way in each. It shows every
 parameter read for that device: what the tcspecial configuration said about
@@ -5729,7 +5885,7 @@ different devices costs it that half and nothing else; the panel says so in
 place of the settings.</p>
 </div>
 <div class="section" id="the-shipped-examples">
-<h1><a class="toc-backref" href="#toc-entry-94">The shipped examples</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-97">The shipped examples</a></h1>
 <p>What is shipped is the examples, under <tt class="docutils literal">examples</tt>, and one fixture:
 <tt class="docutils literal">tests/manual/thermostat.ytcs</tt>, which the programs fall back to when nothing
 names a file. Each example is a configuration in both spellings -- <tt class="docutils literal">.ytcs</tt>
@@ -5741,7 +5897,7 @@ or <tt class="docutils literal">runmocx</tt>; every other target takes the file 
 <tt class="docutils literal">TCSPECIAL_CONFIG_FILE</tt>.</p>
 </div>
 <div class="section" id="the-examples">
-<h1><a class="toc-backref" href="#toc-entry-95">The Examples</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-98">The Examples</a></h1>
 <p>The <tt class="docutils literal">examples</tt> directory holds one directory per example, each a
 configuration in both formats -- <tt class="docutils literal"><span class="pre">&lt;name&gt;.ytcs</span></tt> and <tt class="docutils literal"><span class="pre">&lt;name&gt;.xtcs</span></tt>, which a
 test holds to describing the same configuration -- and the simulator
@@ -5749,7 +5905,7 @@ configuration beside it, <tt class="docutils literal"><span class="pre">&lt;name
 <tt class="docutils literal"><span class="pre">tcs-verify</span></tt> on every test run and must pass with no errors and no warnings,
 so an example is always a configuration that can be copied.</p>
 <div class="section" id="each-example-s-own-hosts">
-<h2><a class="toc-backref" href="#toc-entry-96">Each example's own hosts</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-99">Each example's own hosts</a></h2>
 <p>Every example runs on loopback, <tt class="docutils literal">127.0.0.0/8</tt>, which Linux answers on at
 every one of its addresses with nothing set up: no interface to add, no root,
 no script to run first. Each example has a pair of hosts there of its own, so
@@ -6014,7 +6170,7 @@ the right is the ground.</p>
 <p><tt class="docutils literal">make help</tt> in the <tt class="docutils literal">examples</tt> directory lists the targets that run them.</p>
 </div>
 <div class="section" id="the-minimal-example">
-<h2><a class="toc-backref" href="#toc-entry-97">The minimal example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-100">The minimal example</a></h2>
 <div class="figure">
 <object data="../examples/minimal/minimal.svg" style="width: 100%;" type="image/svg+xml">The minimal example: one UDP device, sensor, whose readings
 go to the ground through ground, a radio gateway node.</object>
@@ -6041,7 +6197,7 @@ tcspecial is running.</p>
 <tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-simple</span></tt> runs tcspecial on the example.</p>
 </div>
 <div class="section" id="the-thermostat-example">
-<h2><a class="toc-backref" href="#toc-entry-98">The thermostat example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-101">The thermostat example</a></h2>
 <div class="figure">
 <object data="../examples/thermostat/thermostat.svg" style="width: 100%;" type="image/svg+xml">The thermostat example: three temperature sensors of one place,
 converted to kelvin, voted on and sent to the ground, with a
@@ -6179,7 +6335,7 @@ cold as 287.1 K in the first orbit.</p>
 simulated chip.</p>
 </div>
 <div class="section" id="the-battery-example">
-<h2><a class="toc-backref" href="#toc-entry-99">The battery example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-102">The battery example</a></h2>
 <div class="figure">
 <object data="../examples/battery/battery.svg" style="width: 100%;" type="image/svg+xml">The battery example: a power monitor on an I2C bus and a shunt
 on a UDP socket, their readings made volts and amperes, the
@@ -6232,15 +6388,15 @@ the science load is shed, halving the drain; and the sun returns, the battery
 recovers, and the load comes back above half. Each change -- into shadow and
 out, full, empty -- is an event of the model's, foreseen and met at its
 moment: see <strong>How the world moves</strong> below.</p>
-<p><tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-battery</span></tt> runs it, once <tt class="docutils literal">sudo <span class="pre">bin/mk-kernel-dummies</span>
-i2c</tt> has made the kernel's <tt class="docutils literal"><span class="pre">i2c-stub</span></tt> bus, whose chip at <tt class="docutils literal">0x40</tt> tcs-sim
-keeps written as the INA226's registers and points the monitor's path at; it
-makes sockets for the rest. Loading the stub needs root, so this is the one
-example of the desk runs that needs it, the price of flying a chip's
-registers as they are.</p>
+<p><tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-battery</span></tt> runs it, once <tt class="docutils literal">sudo
+<span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> i2c</tt> has made the kernel's
+<tt class="docutils literal"><span class="pre">i2c-stub</span></tt> bus, whose chip at <tt class="docutils literal">0x40</tt> tcs-sim keeps written as the INA226's
+registers and points the monitor's path at; it makes sockets for the rest.
+Loading the stub needs root, so this is the one example of the desk runs that
+needs it, the price of flying a chip's registers as they are.</p>
 </div>
 <div class="section" id="the-orbit-example">
-<h2><a class="toc-backref" href="#toc-entry-100">The orbit example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-103">The orbit example</a></h2>
 <div class="figure">
 <object data="../examples/orbit/orbit.svg" style="width: 100%;" type="image/svg+xml">The orbit example: temperature sensors on a small spacecraft's
 inside and on its sunlit panel, and a monitor of its battery's
@@ -6288,7 +6444,7 @@ follows more slowly, the heater holding it near the band through the shadow;
 and the battery falls through the shadow and charges to 8.4 V in the sun.</p>
 </div>
 <div class="section" id="the-descent-example">
-<h2><a class="toc-backref" href="#toc-entry-101">The descent example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-104">The descent example</a></h2>
 <div class="figure">
 <object data="../examples/descent/descent.svg" style="width: 100%;" type="image/svg+xml">The descent example: a radar altimeter's altitude made metres and
 flown down by a guidance program, whose throttle drives the
@@ -6336,7 +6492,7 @@ asks the model anything -- so enable <tt class="docutils literal">engine</tt> an
 and the rest after.</p>
 </div>
 <div class="section" id="the-lander-example">
-<h2><a class="toc-backref" href="#toc-entry-102">The lander example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-105">The lander example</a></h2>
 <p>Its two configurations, printed by tcs-cfge:
 <a class="reference external" href="../examples/lander-a/lander-a.pdf">lander-a.pdf</a> and
 <a class="reference external" href="../examples/lander-b/lander-b.pdf">lander-b.pdf</a>.</p>
@@ -6398,7 +6554,7 @@ passes what the ground sends to the restart device.</object>
 </div>
 </div>
 <div class="section" id="the-simple-app-example">
-<h2><a class="toc-backref" href="#toc-entry-103">The simple-app example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-106">The simple-app example</a></h2>
 <div class="figure">
 <object data="../examples/simple-app/simple-app.svg" style="width: 100%;" type="image/svg+xml">The simple-app example: a device that is a program, lorem, sending
 a line of text one word per packet through the gateway node gateway-1
@@ -6441,7 +6597,7 @@ prints the line, and stops. <tt class="docutils literal">make <span class="pre">
 on its own.</p>
 </div>
 <div class="section" id="the-beacon-example">
-<h2><a class="toc-backref" href="#toc-entry-104">The beacon example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-107">The beacon example</a></h2>
 <div class="figure">
 <object data="../examples/beacon/beacon.svg" style="width: 100%;" type="image/svg+xml">The beacon example: tcspecial sending a beacon every five seconds to
 the ground station beacon, which shows it on the beacon panel
@@ -6537,7 +6693,7 @@ button back to <strong>Start tcspecial</strong>.</p>
 watcher opens a window, so it wants a display.</p>
 </div>
 <div class="section" id="the-ping-example">
-<h2><a class="toc-backref" href="#toc-entry-105">The ping example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-108">The ping example</a></h2>
 <div class="figure">
 <object data="../examples/ping/ping.svg" style="width: 100%;" type="image/svg+xml">The ping example: the ground station ping_gateway.py sends a ping up to
 the gateway node, which hands it to the ping node by its moc-out
@@ -6637,7 +6793,7 @@ window and the <tt class="docutils literal">ping</tt> node, in <tt class="docuti
 which both configurations include, and is not an example itself.</p>
 </div>
 <div class="section" id="the-ping-yamcs-example">
-<h2><a class="toc-backref" href="#toc-entry-106">The ping-yamcs example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-109">The ping-yamcs example</a></h2>
 <div class="figure">
 <object data="../examples/ping-yamcs/ping-yamcs.svg" style="width: 100%;" type="image/svg+xml">The ping-yamcs example: ping_yamcs.py, through Yamcs, sends a ping
 as a CCSDS telecommand up to the gateway_yamcs node, which takes the
@@ -6719,7 +6875,7 @@ memusage example</a>.</p>
 shares, as it shares the Yamcs templates beside it.</p>
 </div>
 <div class="section" id="the-memusage-example">
-<h2><a class="toc-backref" href="#toc-entry-107">The memusage example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-110">The memusage example</a></h2>
 <div class="figure">
 <object data="../examples/memusage/memusage.svg" style="width: 100%;" type="image/svg+xml">The memusage example: memusage.py has Yamcs send QUERY_THREADS to
 tcspecial's node command link, which answers on the same link with
@@ -6790,7 +6946,7 @@ the lock, <tt class="docutils literal"><span class="pre">--interval</span></tt> 
 times before it stops.</p>
 </div>
 <div class="section" id="the-thermostat-yamcs-example">
-<h2><a class="toc-backref" href="#toc-entry-108">The thermostat-yamcs example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-111">The thermostat-yamcs example</a></h2>
 <div class="figure">
 <object data="../examples/thermostat-yamcs/thermostat-yamcs.svg" style="width: 100%;" type="image/svg+xml">The thermostat-yamcs example: the thermostat example's sensors,
 conversions, vote, thermostat and heaters, with a gateway_yamcs
@@ -6868,7 +7024,7 @@ line goes low and stays low, which Yamcs shows, while the zone falls behind
 in the cold part of the orbit.</p>
 </div>
 <div class="section" id="the-tees-example">
-<h2><a class="toc-backref" href="#toc-entry-109">The tees example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-112">The tees example</a></h2>
 <div class="figure">
 <object data="../examples/tees/tees.svg" style="width: 100%;" type="image/svg+xml">The tees example: a command from the ground goes up to the gateway node
 ground and on to echo, a tee-gateway, which sends it to the heater and
@@ -6902,7 +7058,7 @@ back down, and a reading reaches the ground. Every port the example uses is in
 the eight thousands, which no other example uses.</p>
 </div>
 <div class="section" id="the-consolidator-example">
-<h2><a class="toc-backref" href="#toc-entry-110">The consolidator example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-113">The consolidator example</a></h2>
 <div class="figure">
 <object data="../examples/consolidator/consolidator.svg" style="width: 100%;" type="image/svg+xml">The consolidator example: sun, a u16 every second, wheel, an i32
 four times a second, and battery, a u8 every five seconds, each send
@@ -6968,7 +7124,7 @@ the beacon, connects, and prints each datum as <tt class="docutils literal">inpu
 must carry the three readings and the age.</p>
 </div>
 <div class="section" id="the-wave-example">
-<h2><a class="toc-backref" href="#toc-entry-111">The wave example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-114">The wave example</a></h2>
 <div class="figure">
 <object data="../examples/wave/wave.svg" style="width: 100%;" type="image/svg+xml">The wave example: two compute nodes, pattern and heartbeat, each a
 rectangular_wave that takes nothing, each driving a network device
@@ -7032,7 +7188,7 @@ that reached it and counting them. Nothing is sent to the ground, so the example
 tcspecial and tcs-sim.</p>
 </div>
 <div class="section" id="the-fprime-example">
-<h2><a class="toc-backref" href="#toc-entry-112">The fprime example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-115">The fprime example</a></h2>
 <div class="figure">
 <object data="../examples/fprime/fprime.svg" style="width: 100%;" type="image/svg+xml">The fprime example: the thermometer's readings go to fsw, a
 gateway_fprime node, and to zone_temp, a to_kelvin compute node
@@ -7079,7 +7235,7 @@ ports nothing holds: a reading reaches the bridge as it is and as a
 temperature, and a command from the bridge reaches the heater. Every port the example uses is in the nine
 thousands, which no other example uses.</p>
 <div class="section" id="the-f-bridge">
-<h3><a class="toc-backref" href="#toc-entry-113">The F´ bridge</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-116">The F´ bridge</a></h3>
 <p>The bridge itself is in <tt class="docutils literal">fprime/</tt>: <tt class="docutils literal">TcsBridge</tt>, an F´ component built on
 tcsmoc-c, and <tt class="docutils literal">BridgeTest</tt>, an F´ deployment it is tested in. F´'s own
 tools build them, not cargo, from an F´ checkout (v4.4.1 or later) and a Python
@@ -7203,7 +7359,7 @@ listens on TCP port 50000.</p>
 </div>
 </div>
 <div class="section" id="the-cfs-example">
-<h2><a class="toc-backref" href="#toc-entry-114">The cfs example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-117">The cfs example</a></h2>
 <div class="figure">
 <object data="../examples/cfs/cfs.svg" style="width: 100%;" type="image/svg+xml">The cfs example: the thermometer's readings go to fsw, a gateway_cfs
 node, and are published on the cFS software bus as fsw's tlm_base
@@ -7358,7 +7514,7 @@ the version 2 mapping with cFE's own topics mapped onto it, and a highest
 message ID above the block allotted tcspecial.</p>
 </div>
 <div class="section" id="the-can-example">
-<h2><a class="toc-backref" href="#toc-entry-115">The can example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-118">The can example</a></h2>
 <div class="figure">
 <object data="../examples/can/can.svg" style="width: 100%;" type="image/svg+xml">The can example: an ODrive S1's Heartbeat frames, carrying 0x121 on
 the kernel's virtual CAN bus vcan0, are read by motor_status and go
@@ -7384,16 +7540,16 @@ binds <tt class="docutils literal">127.0.0.10:3600</tt>, leaves it by its <tt cl
 four-byte little-endian number, 8 to run the motor under closed-loop control
 and 1 to stop it. ODrive's numbers are little endian, so both devices pass
 their frames' bytes as they are, untyped.</p>
-<p><tt class="docutils literal">vcan0</tt> is the kernel's virtual bus, which <tt class="docutils literal">sudo <span class="pre">bin/mk-kernel-dummies</span></tt>
-makes; on a vehicle the interface is the controller's, such as <tt class="docutils literal">can0</tt>, and
-nothing else changes. <tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-can</span></tt> runs tcs-moc on the example,
-with tcs-sim on the bus as the motor. <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt>
-flies it with the test as the motor. Every port the example uses is in the
-thirty-two to thirty-seven hundreds, ending in 00 or 10, which no other
-example uses.</p>
+<p><tt class="docutils literal">vcan0</tt> is the kernel's virtual bus, which <tt class="docutils literal">sudo
+<span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span></tt> makes; on a vehicle the
+interface is the controller's, such as <tt class="docutils literal">can0</tt>, and nothing else changes.
+<tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-can</span></tt> runs tcs-moc on the example, with tcs-sim on the
+bus as the motor. <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies it with the test
+as the motor. Every port the example uses is in the thirty-two to thirty-seven
+hundreds, ending in 00 or 10, which no other example uses.</p>
 </div>
 <div class="section" id="the-gpio-example">
-<h2><a class="toc-backref" href="#toc-entry-116">The gpio example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-119">The gpio example</a></h2>
 <div class="figure">
 <object data="../examples/gpio/gpio.svg" style="width: 100%;" type="image/svg+xml">The gpio example: each edge on line 0 of a gpio-sim chip is read by
 switch as a record and goes to ground, a gateway_radio node, and down
@@ -7413,17 +7569,51 @@ load switch that powers the lamp: what the ground sends up to
 <tt class="docutils literal">127.0.0.20:3620</tt> leaves <tt class="docutils literal">gateway</tt> by its <tt class="docutils literal"><span class="pre">moc-out</span></tt> for it, the <tt class="docutils literal">u8</tt> 1
 lighting the lamp and 0 putting it out.</p>
 <p>The chip is one of the kernel's <tt class="docutils literal"><span class="pre">gpio-sim</span></tt>, which <tt class="docutils literal">sudo
-<span class="pre">bin/mk-kernel-dummies</span></tt> makes. The configuration names <tt class="docutils literal">/dev/gpiochip1</tt>,
-which is what that chip is on a host with one chip of its own; the number is
-given as chips appear, so a host with another number writes the one the
-script printed. <tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-gpio</span></tt> runs tcs-moc on the example,
-with tcs-sim pulling the switch's line every second and counting the lamp's
-changes. <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies it, pulling and
+<span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span></tt> makes. The configuration
+names <tt class="docutils literal">/dev/gpiochip1</tt>, which is what that chip is on a host with one chip of
+its own; the number is given as chips appear, so a host with another number
+writes the one the script printed. <tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-gpio</span></tt> runs tcs-moc on
+the example, with tcs-sim pulling the switch's line every second and counting
+the lamp's changes. <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies it, pulling and
 reading the lines itself. Every port is in the thirty-two to thirty-seven
 hundreds, ending in 20 or 30.</p>
 </div>
+<div class="section" id="the-i2c-example">
+<h2><a class="toc-backref" href="#toc-entry-120">The i2c example</a></h2>
+<div class="figure">
+<object data="../examples/i2c/i2c.svg" style="width: 100%;" type="image/svg+xml">The i2c example: two chips on the kernel's i2c-stub bus. monitor, a
+TI INA226, is read for its bus voltage and it goes to gateway, a
+gateway_radio node, and down to the MOC; sensor, a TI TMP117, is
+read for its temperature, which kelvin turns into kelvin for
+gateway and the MOC.</object>
+<p class="caption"><tt class="docutils literal">examples/i2c</tt>: a power monitor and a temperature sensor on one bus.</p>
+</div>
+<p>Its configuration, printed by tcs-cfge:
+<a class="reference external" href="../examples/i2c/i2c.pdf">i2c.pdf</a>.</p>
+<p>Two chips on one bus, each a device of its own, told apart by their
+addresses. <tt class="docutils literal">monitor</tt>, an <tt class="docutils literal">i2c</tt>, is a TI INA226 power monitor at <tt class="docutils literal">0x40</tt>,
+read register by register: each time tcspecial opens it, it writes the
+configuration register its <tt class="docutils literal">setup</tt> names and reads it back, and twice a
+second it reads the bus voltage register, whose two bytes go by its
+<tt class="docutils literal"><span class="pre">world-out</span></tt> to <tt class="docutils literal">gateway</tt> and down to the MOC at <tt class="docutils literal">127.0.0.45:3762</tt>.
+<tt class="docutils literal">sensor</tt>, an <tt class="docutils literal">i2c_tmass</tt>, is a TI TMP117 temperature sensor at <tt class="docutils literal">0x48</tt>,
+read once a second as a stream of two bytes; <tt class="docutils literal">kelvin</tt>, a <tt class="docutils literal">to_kelvin</tt>
+node, turns its count into kelvin, which goes to <tt class="docutils literal">gateway</tt> and down to the
+MOC at <tt class="docutils literal">127.0.0.45:3761</tt>. Nothing goes up: neither chip is commanded.</p>
+<p>The bus is the kernel's <tt class="docutils literal"><span class="pre">i2c-stub</span></tt>, which <tt class="docutils literal">sudo
+<span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> i2c</tt> makes, with chips at
+<tt class="docutils literal">0x40</tt>, <tt class="docutils literal">0x48</tt> and <tt class="docutils literal">0x49</tt>: an adapter whose chips are banks of registers
+in memory. tcs-sim writes them from what the simulator file joins each chip to
+-- a battery for the monitor, a thermal mass for the sensor -- and tcspecial
+reads them. The configuration names <tt class="docutils literal"><span class="pre">/dev/i2c-1</span></tt>, which is what the stub is
+on a host with one bus of its own; write the number the script printed.
+<tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-i2c</span></tt> runs tcs-moc on the example, and
+<tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies it, writing and reading the chips'
+registers itself. Every port is in the thirty-two to thirty-seven hundreds,
+ending in 60 or 70.</p>
+</div>
 <div class="section" id="the-iio-example">
-<h2><a class="toc-backref" href="#toc-entry-117">The iio example</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-121">The iio example</a></h2>
 <div class="figure">
 <object data="../examples/iio/iio.svg" style="width: 100%;" type="image/svg+xml">The iio example: the buffer of an iio_dummy sensor, filled by a
 software trigger, is read by sensor, and its sample sets go to
@@ -7438,26 +7628,26 @@ ground, a gateway_radio node, and down to the MOC.</object>
 buffer is read and never written, so <tt class="docutils literal">gateway</tt> has no <tt class="docutils literal"><span class="pre">moc-out</span></tt>. Which
 channels are in a set and how often one is taken are the sensor's settings,
 made in <tt class="docutils literal">sysfs</tt> by whoever brings it up, and nothing in the configuration.</p>
-<p>The <tt class="docutils literal">iio</tt> type is experimental, and this example is what its test flies:
-see <a class="reference internal" href="#an-iio-device">An IIO Device</a>. The sensor is one of the kernel's <tt class="docutils literal">iio_dummy</tt>, which
-<tt class="docutils literal">sudo <span class="pre">bin/mk-kernel-dummies</span> iio</tt> makes where the kernel's has a buffer,
-its buffer filled by a timer, so the dummy device
-is the whole of it and tcs-sim makes nothing. The configuration names
+<p>The <tt class="docutils literal">iio</tt> type is experimental, and this example is what its test flies: see
+<a class="reference internal" href="#an-iio-device">An IIO Device</a>. The sensor is one of the kernel's <tt class="docutils literal">iio_dummy</tt>, which <tt class="docutils literal">sudo
+<span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> iio</tt> makes where the
+kernel's has a buffer, its buffer filled by a timer, so the dummy device is the
+whole of it and tcs-sim makes nothing. The configuration names
 <tt class="docutils literal">/dev/iio:device1</tt>, which is what the dummy is on a host with one sensor of
-its own; write the number the script printed. <tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-iio</span></tt>
-runs tcs-moc on the example, and <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> is
-written to fly it, checking that what arrives is whole sample sets. Every port
-is in the thirty-two to thirty-seven hundreds, ending in 40 or 50.</p>
+its own; write the number the script printed. <tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-iio</span></tt> runs
+tcs-moc on the example, and <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> is written to
+fly it, checking that what arrives is whole sample sets. Every port is in the
+thirty-two to thirty-seven hundreds, ending in 40 or 50.</p>
 </div>
 </div>
 <div class="section" id="troubleshooting">
-<h1><a class="toc-backref" href="#toc-entry-118">Troubleshooting</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-122">Troubleshooting</a></h1>
 <p>Each entry starts with what you see, and says what it means and what to
 do. Errors in a configuration are tcs-verify's to explain: run
 <tt class="docutils literal"><span class="pre">tcs-verify</span></tt> on the configuration, which gives every problem with its
 file and line (see the <a class="reference external" href="tcs-verify.html">tcs-verify manual</a>).</p>
 <div class="section" id="when-installing">
-<h2><a class="toc-backref" href="#toc-entry-119">When installing</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-123">When installing</a></h2>
 <dl class="docutils">
 <dt><tt class="docutils literal">tcsx: command not found</tt>, and the same for the other programs</dt>
 <dd>The shell was started before the packages were installed, so
@@ -7471,7 +7661,7 @@ packages in a container</a> says.</dd>
 </dl>
 </div>
 <div class="section" id="when-running-the-examples">
-<h2><a class="toc-backref" href="#toc-entry-120">When running the examples</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-124">When running the examples</a></h2>
 <dl class="docutils">
 <dt><tt class="docutils literal">tcsx: no example NAME: tcsx lists them</tt></dt>
 <dd>There is no example of that name. Run <tt class="docutils literal">tcsx</tt> alone for the list.</dd>
@@ -7490,12 +7680,13 @@ with the configuration it is running. Press <tt class="docutils literal">Connect
 is set</tt>. The windowed programs -- tcs-moc, tcs-sim and tcs-cfge --
 need a desktop: run them from a terminal on one.</dd>
 <dt><tt class="docutils literal">can (needs the kernel's dummy devices)</tt>, in <tt class="docutils literal">tcsx</tt>'s list</dt>
-<dd>The <tt class="docutils literal">can</tt>, <tt class="docutils literal">gpio</tt> and <tt class="docutils literal">iio</tt> examples run against devices the
+<dd>The <tt class="docutils literal">can</tt>, <tt class="docutils literal">gpio</tt>, <tt class="docutils literal">i2c</tt> and <tt class="docutils literal">iio</tt> examples run against devices the
 kernel makes, and refuse to start without them, saying, for <tt class="docutils literal">can</tt>,
 <tt class="docutils literal">there is no network interface called vcan0</tt>. Make them, as root,
-with <tt class="docutils literal"><span class="pre">mk-kernel-dummies</span></tt>, which the tcspecial-test package installs:
-<tt class="docutils literal">sudo <span class="pre">/opt/tcs/bin/mk-kernel-dummies</span> can</tt>, or <tt class="docutils literal">all</tt>. In a checkout
-it is <tt class="docutils literal">sudo <span class="pre">bin/mk-kernel-dummies</span></tt>.</dd>
+with <tt class="docutils literal"><span class="pre">mk-kernel-dummies</span></tt> from a tcs-helpers checkout, which is never
+installed: <tt class="docutils literal">sudo <span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span>
+can</tt>, or <tt class="docutils literal">all</tt>, from the tcspecial checkout. See <a class="reference internal" href="#making-them-on-this-machine">Making Them on This
+Machine</a>.</dd>
 <dt><tt class="docutils literal">tcsx: <span class="pre">...:</span> YAMCS_HOME: parameter not set</tt></dt>
 <dd>from <tt class="docutils literal">tcsx lander</tt>, <tt class="docutils literal"><span class="pre">ping-yamcs</span></tt>, <tt class="docutils literal"><span class="pre">thermostat-yamcs</span></tt> or
 <tt class="docutils literal">memusage</tt>, with the 0.4.0 packages. <tt class="docutils literal">tcsx</tt> 0.4.0 stops when
@@ -7511,7 +7702,7 @@ Java runtime: install <tt class="docutils literal"><span class="pre">default-jre
 </dl>
 </div>
 <div class="section" id="when-running-tcspecial">
-<h2><a class="toc-backref" href="#toc-entry-121">When running tcspecial</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-125">When running tcspecial</a></h2>
 <dl class="docutils">
 <dt><tt class="docutils literal">FILE: error: cannot be opened: No such file or directory</tt></dt>
 <dd>then <tt class="docutils literal">FILE: not started</tt>. tcspecial was given a configuration that
@@ -7550,12 +7741,12 @@ simulator file's <tt class="docutils literal">tcspecial</tt> section, as every e
 </div>
 </div>
 <div class="section" id="building-from-the-source">
-<h1><a class="toc-backref" href="#toc-entry-122">Building from the Source</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-126">Building from the Source</a></h1>
 <p>Build TCSpecial yourself to work on it, to build a tcspecial with only
 the device types a vehicle flies (see <a class="reference internal" href="#building-tcspecial-for-a-vehicle">Building tcspecial for a
 vehicle</a>), or where the packages don't serve.</p>
 <div class="section" id="building-and-testing">
-<h2><a class="toc-backref" href="#toc-entry-123">Building and testing</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-127">Building and testing</a></h2>
 <ol class="arabic">
 <li><p class="first">Clone this repository and the two checkouts every build needs beside
 it: <a class="reference external" href="https://github.com/vomlehn/tcs-helpers">tcs-helpers</a>, the make
@@ -7573,6 +7764,11 @@ the TCS rule. tcslog comes from crates.io, so it needs no checkout:</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools
 </pre>
+<p>It leaves out virtme-ng, QEMU, flex, bison and libelf-dev, which only
+the tests on the kernel's dummy devices need, unless you choose to run
+those tests: it asks, and says how to install them later (see <a class="reference internal" href="#only-for-the-tests-on-dummy-devices">Only for
+the tests on dummy devices</a>). If you will not run them, you need none
+of the five.</p>
 </li>
 <li><p class="first">Build, test and check:</p>
 <pre class="code console literal-block">
@@ -7614,29 +7810,106 @@ this one, as its README says: <a class="reference external" href="https://github
 nothing to build.</p>
 </div>
 <div class="section" id="the-tools">
-<h2><a class="toc-backref" href="#toc-entry-124">The tools</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-128">The tools</a></h2>
 <p><tt class="docutils literal">make <span class="pre">install-tools</span></tt> installs the tools that building, testing, checking,
-documenting and packaging tcspecial need, with the system's own package
-manager under sudo: apt-get on Debian and Ubuntu, dnf on Fedora and Red
-Hat's. It is <tt class="docutils literal"><span class="pre">bin/install-tools</span></tt>, which a container, with nothing else
-installed, can run as root. It says only what tcspecial needs: how that is
-installed is the same for every TCS project, and comes from the
-tcs-helpers checkout beside this one, so clone tcs-helpers first. Rust comes from rustup where rustup is there,
-and otherwise from the system's packages. <tt class="docutils literal">DRY_RUN=1</tt> shows the commands
-and runs none, and <tt class="docutils literal">PACKAGING=0</tt> leaves out lintian, rpmlint and the rest
-of what only <tt class="docutils literal">make packages</tt> and <tt class="docutils literal">make <span class="pre">lint-packages</span></tt> need. What it
-cannot install it says: a Rust older than 1.92, which Slint needs, a Python
-older than 3.11, which tcs-helpers' checks need, and the two checkouts
-below.</p>
+documenting and packaging tcspecial need, with the system's own package manager
+under sudo: apt-get on Debian and Ubuntu, dnf on Fedora and Red Hat's. It is
+<tt class="docutils literal"><span class="pre">bin/install-tools</span></tt>, which a container, with nothing else installed, can run
+as root. It says only what tcspecial needs: how that is installed is the same
+for every TCS project, and comes from the tcs-helpers checkout beside this one,
+so clone tcs-helpers first. Rust comes from rustup where rustup is there, and
+otherwise from the system's packages. <tt class="docutils literal">DRY_RUN=1</tt> shows the commands and runs
+none, and <tt class="docutils literal">PACKAGING=0</tt> leaves out lintian, rpmlint and the rest of what only
+<tt class="docutils literal">make packages</tt> and <tt class="docutils literal">make <span class="pre">lint-packages</span></tt> need. What it cannot install it
+says: a Rust older than 1.92, which Slint needs, a Python older than 3.11, which
+tcs-helpers' checks need, and the two checkouts below.</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools<span class="whitespace"> </span><span class="name variable">DRY_RUN</span><span class="operator">=</span><span class="literal number">1</span><span class="whitespace">
 </span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools
 </pre>
+<div class="section" id="only-for-the-tests-on-dummy-devices">
+<h3><a class="toc-backref" href="#toc-entry-129">Only for the tests on dummy devices</a></h3>
+<div class="admonition note">
+<p class="first admonition-title">Note</p>
+<p class="last">You need nothing in this part unless you will run the tests on the
+kernel's dummy devices. Building tcspecial, running the examples,
+<tt class="docutils literal">cargo test</tt>, <tt class="docutils literal">make check</tt> and the rest of the tests need none of
+it. If you are not sure, you do not need it.</p>
+</div>
+<p>A dummy device is one the Linux kernel makes under a real device's name with
+no hardware behind it: a virtual CAN bus, a GPIO chip, an I2C bus, an IIO
+sensor. A few of tcspecial's tests fly it on them, with <tt class="docutils literal">make
+<span class="pre">kernel-dummies-test</span></tt>, making them in a throwaway virtual machine on a
+kernel they build for it (see <a class="reference internal" href="#running-the-tests-on-dummy-devices">Running the Tests on Dummy Devices</a>). Those
+tests need these, which <tt class="docutils literal">make <span class="pre">install-tools</span></tt> installs only where you have
+chosen to run them, by <tt class="docutils literal"><span class="pre">kernel-dummies</span></tt> in
+<tt class="docutils literal"><span class="pre">~/.tcs/tcspecial/settings.yaml</span></tt> (see <a class="reference internal" href="#the-setting-for-the-tests-on-dummy-devices">The Setting for the Tests on Dummy
+Devices</a>). Where it leaves them out, it says so as it ends, and how to
+install them later:</p>
+<table border="1" class="docutils">
+<caption>What only the tests on dummy devices need installed</caption>
+<colgroup>
+<col width="33%" />
+<col width="31%" />
+<col width="36%" />
+</colgroup>
+<thead valign="bottom">
+<tr><th class="head">What</th>
+<th class="head">Debian and Ubuntu</th>
+<th class="head">Fedora and Red Hat's</th>
+</tr>
+</thead>
+<tbody valign="top">
+<tr><td>virtme-ng, which boots
+this machine's kernel
+in a virtual machine</td>
+<td><tt class="docutils literal"><span class="pre">virtme-ng</span></tt></td>
+<td><tt class="docutils literal"><span class="pre">virtme-ng</span></tt></td>
+</tr>
+<tr><td>QEMU, which it runs,
+for this machine's
+processor</td>
+<td><tt class="docutils literal"><span class="pre">qemu-system-x86</span></tt>;
+<tt class="docutils literal"><span class="pre">qemu-system-arm</span></tt>
+on 64-bit Arm</td>
+<td><tt class="docutils literal"><span class="pre">qemu-system-x86</span></tt>;
+<tt class="docutils literal"><span class="pre">qemu-system-aarch64</span></tt>
+on 64-bit Arm</td>
+</tr>
+<tr><td>What building the
+kernel needs, beside a
+C compiler</td>
+<td><tt class="docutils literal">flex</tt>, <tt class="docutils literal">bison</tt>,
+<tt class="docutils literal">bc</tt>,
+<tt class="docutils literal"><span class="pre">libelf-dev</span></tt> and
+<tt class="docutils literal"><span class="pre">libssl-dev</span></tt></td>
+<td><tt class="docutils literal">flex</tt>, <tt class="docutils literal">bison</tt>,
+<tt class="docutils literal">bc</tt>,
+<tt class="docutils literal"><span class="pre">elfutils-libelf-devel</span></tt>
+and <tt class="docutils literal"><span class="pre">openssl-devel</span></tt></td>
+</tr>
+</tbody>
+</table>
+<p>To install them later, after skipping them:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools<span class="whitespace"> </span><span class="name variable">KERNEL_DUMMIES</span><span class="operator">=</span>on
+</pre>
+<p>or set <tt class="docutils literal"><span class="pre">kernel-dummies:</span> on</tt> in <tt class="docutils literal"><span class="pre">~/.tcs/tcspecial/settings.yaml</span></tt> and run
+<tt class="docutils literal">make <span class="pre">install-tools</span></tt> again.</p>
+<p>The virtual machine also needs <tt class="docutils literal">/dev/kvm</tt>, which no package gives you. A
+desktop gives it to whoever is logged in at the machine's own screen, so
+there is nothing to do; logged in another way, such as over ssh, you may not
+be able to open it, and <tt class="docutils literal">make <span class="pre">install-tools</span></tt> says so, naming the group to
+join -- usually <tt class="docutils literal">kvm</tt>:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>usermod<span class="whitespace"> </span>-aG<span class="whitespace"> </span>kvm<span class="whitespace"> </span><span class="name variable">$USER</span><span class="whitespace">      </span><span class="comment single"># then log out and in again</span>
+</pre>
 <p>tcs-xtce and tcslog have a <tt class="docutils literal">make <span class="pre">install-tools</span></tt> of their own, for what
 each needs, since each is used without tcspecial as well.</p>
 </div>
+</div>
 <div class="section" id="make-install">
-<h2><a class="toc-backref" href="#toc-entry-125"><tt class="docutils literal">make install</tt></a></h2>
+<h2><a class="toc-backref" href="#toc-entry-130"><tt class="docutils literal">make install</tt></a></h2>
 <p>Building, installing and packaging from a checkout need two more checkouts
 beside this one: <a class="reference external" href="https://github.com/vomlehn/tcs-helpers">tcs-helpers</a>,
 the packaging scripts and make rules the TCS projects share, and
@@ -7689,7 +7962,7 @@ debugged:</p>
 </pre>
 </div>
 <div class="section" id="packages">
-<h2><a class="toc-backref" href="#toc-entry-126">Packages</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-131">Packages</a></h2>
 <p><tt class="docutils literal">make deb</tt> builds them as <tt class="docutils literal">.deb</tt> files and <tt class="docutils literal">make rpm</tt> as RPMs, both
 into <tt class="docutils literal">build/packages</tt>; <tt class="docutils literal">make packages</tt> builds both. Each is cut from
 <tt class="docutils literal">make stage</tt>, which installs each package into a directory of its own
@@ -7720,7 +7993,7 @@ carries, and for rpmlint in <tt class="docutils literal">packaging/rpm/rpmlint.t
 shipped.</p>
 </div>
 <div class="section" id="the-rust-programs-alone">
-<h2><a class="toc-backref" href="#toc-entry-127">The Rust programs alone</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-132">The Rust programs alone</a></h2>
 <p>Each program's crate installs with cargo, into the prefix's <tt class="docutils literal">bin</tt>:</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>cargo<span class="whitespace"> </span>install<span class="whitespace"> </span>--path<span class="whitespace"> </span>tcspecial<span class="whitespace"> </span>--root<span class="whitespace"> </span>/opt/tcs<span class="whitespace">
@@ -7736,7 +8009,7 @@ dependencies, and are not installed.</p>
 </div>
 </div>
 <div class="section" id="crates-used">
-<h1><a class="toc-backref" href="#toc-entry-128">Crates Used</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-133">Crates Used</a></h1>
 <p>These are the crates the workspace's <tt class="docutils literal">Cargo.toml</tt> files name directly --
 every manifest in it, the root and each crate under it. The
 crates they depend on in turn are not listed: <tt class="docutils literal">cargo tree</tt> shows the whole
@@ -8030,7 +8303,7 @@ $ cargo metadata --format-version 1
 </pre>
 </div>
 <div class="section" id="license">
-<h1><a class="toc-backref" href="#toc-entry-129">License</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-134">License</a></h1>
 <p>TCSpecial -- the flight software, the libraries, the ground programs and the
 examples -- is licensed under either of the Apache License, Version 2.0
 (<tt class="docutils literal"><span class="pre">LICENSE-APACHE</span></tt>, or <a class="reference external" href="http://www.apache.org/licenses/LICENSE-2.0">http://www.apache.org/licenses/LICENSE-2.0</a>) or the MIT
@@ -8043,7 +8316,7 @@ dual licensed as above, without any additional terms or conditions.</p>
 <a class="reference internal" href="#crates-used">Crates Used</a>.</p>
 </div>
 <div class="section" id="see-also">
-<h1><a class="toc-backref" href="#toc-entry-130">See Also</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-135">See Also</a></h1>
 <dl class="docutils">
 <dt><a class="reference external" href="manual.html">TCS Design and Documentation</a></dt>
 <dd>Every TCS manual and design document, divided by the category of

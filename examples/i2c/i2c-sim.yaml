@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=../../tcsprotocol/schema/tcspecial-sim.schema.json
+
+# How tcs-sim simulates the devices of i2c.ytcs.
+description: Simulator settings for the devices of i2c.ytcs
+
+# The run's simulation mode, which tcspecial, tcs-sim and tcs-moc all read
+# here: all, every device a simulated or dummy device, as on a desk with no
+# hardware. See "Simulation Modes" in docs/tcspecial-design.rst.
+tcspecial:
+  simulate: all
+
+# Where tcs-sim answers whether it has made its simulated devices, which
+# whatever starts the run asks before it starts tcspecial. A port no other
+# example uses, so that two can be run at once.
+tcs-sim:
+  ready: "127.0.0.46:7910"
+
+# What the chips measure: the power system whose bus the monitor watches,
+# and the thermal mass the sensor is fixed to. The simulated devices below
+# are joined to their terminals by name, with connects.
+world:
+  ambient_temp: "288.15 K"
+
+  physical:
+    components:
+      - type battery:
+          # Eight lithium-ion cells in series, 24 V empty and 33.2 V full,
+          # starting six tenths full.
+          - component: battery
+            capacity: "2 Ah"
+            charge: "0.6"
+            empty: "24 V"
+            full: "33.2 V"
+            resistance: "0.05 ohm"
+
+      - type bus:
+          - component: bus
+
+      - type load:
+          # The avionics, drawing half an ampere.
+          - component: avionics
+            current: "0.5 A"
+
+      - type thermal_mass:
+          # The plate the sensor is fixed to, swinging half a degree either
+          # side of 19 degrees Celsius.
+          - component: plate
+            capacity: "20 J/K"
+            period: "90 min"
+            start: "292.15 K"
+            swing: "0.5 K"
+            time_constant: "50 s"
+
+    connections:
+      - from: avionics.current
+        to: bus.demand
+      - from: bus.current
+        to: battery.offered
+
+# tcs-sim writes the registers of the chips on the kernel's i2c-stub bus,
+# which it finds and does not make: tcs-helpers' bin/mk-kernel-dummies makes
+# it.
+simulated_devices:
+  - type i2c:
+      - manufacturer ti:
+          - part ina226:
+              # Its registers written as the INA226's ten times a second: the
+              # bus voltage from the battery's, and the current through a 2
+              # milliohm shunt from the battery's current, though the vehicle
+              # reads only the voltage. The vehicle reads them when it polls.
+              - device: monitor
+                connects: { bus_voltage: battery.voltage, current: battery.current }
+                packet_interval: 100 ms
+                shunt: "2 mohm"
+                simulate: true
+  - type i2c_tmass:
+      - manufacturer ti:
+          - part tmp117:
+              # Its temperature register written once a second as the TMP117
+              # gives it, from the plate's temperature.
+              - device: sensor
+                connects: plate.temperature
+                packet_interval: 1 s
+                simulate: true

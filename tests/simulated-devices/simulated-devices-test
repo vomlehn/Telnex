@@ -9,13 +9,13 @@ tcs-verify, and whose python/ holds tcsprotocol; <run directory> is where
 what the run leaves is kept, emptied first. `make simulated-devices-test` runs
 this with the right arguments.
 
-One configuration with a device of each type, written into the run
-directory, since a simulated device's path is there: a device file, a serial
-line, a serial line that is an RS-485 bus, a SPI peripheral, an rpmsg channel
-and an IIO buffer, each a file or pseudo-terminal tcs-sim makes, and an HDLC
-line reached at its sim_address over UDP. A CAN device is added where a virtual
-CAN bus is up, and a GPIO device where a gpio-sim chip is there for this user
-to use; neither is made here, since both need root (see bin/mkvcan and
+One configuration with a device of each type, written into the run directory,
+since a simulated device's path is there: a device file, a serial line, a serial
+line that is an RS-485 bus, a SPI peripheral, an rpmsg channel and an IIO
+buffer, each a file or pseudo-terminal tcs-sim makes, and an HDLC line reached
+at its sim_address over UDP. A CAN device is added where a virtual CAN bus is
+up, and a GPIO device where a gpio-sim chip is there for this user to use;
+neither is made here, since both need root (see tcs-helpers' bin/mkvcan and
 bin/mkgpio), and the run says which it left out and why.
 
 Started in the order a test harness starts a run (see "Waiting for the

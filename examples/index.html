@@ -270,6 +270,7 @@ dummy devices</a>
 <ul>
 <li><a href="#can" id="toc-can">can</a></li>
 <li><a href="#gpio" id="toc-gpio">gpio</a></li>
+<li><a href="#i2c" id="toc-i2c">i2c</a></li>
 <li><a href="#iio" id="toc-iio">iio</a></li>
 </ul></li>
 <li><a href="#more-complex-examples" id="toc-more-complex-examples">More
@@ -811,26 +812,32 @@ IIO stays experimental until its test has passed, which it cannot on a
 kernel whose <code>iio_dummy</code> has no buffer, such as Ubuntu’s: see
 “What Is Supported and What Is Experimental” in
 <code>docs/tcspecial-design.rst</code>. The devices need root to make,
-so nothing here makes them. Run this once, from the account that runs
-the examples and the tests:</p>
-<pre><code>sudo bin/mk-kernel-dummies</code></pre>
-<p>Installed, it is <code>/opt/tcs/bin/mk-kernel-dummies</code>, from
-the tcspecial-test package.</p>
-<p>With no arguments it makes the CAN bus, the GPIO chip and the I2C
-stub bus; <code>sudo bin/mk-kernel-dummies iio</code> makes the IIO
-sensor alone, and <code>all</code> makes every one this kernel can,
-saying which it cannot. Where types are named, it refuses, and makes
-nothing, if this kernel lacks a module one of them needs, saying which.
-It gives what it makes to the user who ran it, and prints the number the
-kernel gave the GPIO chip, the I2C bus and the IIO sensor. Each type
-also has a script of its own – <code>bin/mkvcan</code>,
-<code>bin/mkgpio</code>, <code>bin/mki2c</code> and
-<code>bin/mkiio</code>.</p>
-<p><code>sudo bin/rm-kernel-dummies</code> takes away whichever were
-made, or the types named; one that fails to go is reported and the rest
-are still removed. Each type’s own is <code>bin/rmvcan</code>,
-<code>bin/rmgpio</code>, <code>bin/rmi2c</code> or
-<code>bin/rmiio</code>. Nothing any of them does survives a reboot.</p>
+so nothing here makes them. The scripts that do are tcs-helpers’, in the
+checkout beside this one, never installed. Each refuses to run while
+anyone but you can use any of them, saying what <code>chmod</code> fixes
+it, and refuses on a machine that is not a virtual machine unless
+<code>--on-this-host</code> comes first. From the tcspecial checkout,
+once after each boot:</p>
+<pre><code>sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host</code></pre>
+<p>With no other arguments it makes the CAN bus, the GPIO chip and the
+I2C stub bus;
+<code>sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host iio</code>
+makes the IIO sensor alone, and <code>all</code> makes every one this
+kernel can, saying which it cannot. Where types are named, it refuses,
+and makes nothing, if this kernel lacks a module one of them needs,
+saying which. It gives what it makes to the user who ran it, and prints
+the number the kernel gave the GPIO chip, the I2C bus and the IIO
+sensor. Each type also has a script of its own in tcs-helpers’
+<code>bin/</code>: <code>mkvcan</code>, <code>mkgpio</code>,
+<code>mki2c</code> and <code>mkiio</code>.</p>
+<p><code>sudo ../tcs-helpers/bin/rm-kernel-dummies --on-this-host</code>
+takes away whichever were made, or the types named; one that fails to go
+is reported and the rest are still removed. Each type’s own is
+<code>rmvcan</code>, <code>rmgpio</code>, <code>rmi2c</code> or
+<code>rmiio</code>. Nothing any of them does survives a reboot.</p>
+<p>The tests make their own devices in a virtual machine, not with
+these: <code>make kernel-dummies-test</code>, described in the manual’s
+“Making the Kernel’s Dummy Devices”.</p>
 <table>
 <caption>The examples on the kernel’s dummy devices</caption>
 <colgroup>
@@ -858,6 +865,15 @@ frame, identifier 0x127.</td>
 a <code>u8</code>, and a <code>u8</code> 1 or 0 from the ground drives a
 lamp on line 1, a <code>gpio_out</code>, through a TI TPS22918 load
 switch.</td>
+</tr>
+<tr>
+<td><code>i2c</code></td>
+<td>Two chips on an I2C bus: a TI INA226 power monitor at 0x40, an
+<code>i2c</code>, set up when it is opened and read for its bus voltage
+twice a second, which goes to the ground as a <code>u16</code>, and a TI
+TMP117 temperature sensor at 0x48, an <code>i2c_tmass</code>, read once
+a second, whose reading goes to the ground in kelvin. Nothing goes
+up.</td>
 </tr>
 <tr>
 <td><code>iio</code></td>
@@ -889,9 +905,25 @@ its <code>value</code> file says what an output is driven to. tcs-sim
 pulls the switch’s line the other way every second and counts the lamp’s
 changes. The configuration names <code>/dev/gpiochip1</code>, which is
 what the simulated chip is on a host with one chip of its own; the
-number is given as chips appear, so write the one
+number is given as chips appear, so write the one tcs-helpers’
 <code>bin/mk-kernel-dummies</code> printed.</p>
 <pre><code>make run-gpio</code></pre>
+<h2 id="i2c">i2c</h2>
+<p>Its configuration, printed by tcs-cfge: <a
+href="i2c/i2c.pdf"><code>i2c.pdf</code></a>.</p>
+<p>The monitor is an <code>i2c</code> read register by register: each
+time tcspecial opens it, it writes the INA226’s configuration register
+and reads it back, and then reads the bus voltage register at each poll.
+The sensor is an <code>i2c_tmass</code>, which is read as an
+<code>i2c</code> is; <code>kelvin</code>, a <code>to_kelvin</code> node,
+turns its count into kelvin for the ground. The bus is the kernel’s
+<code>i2c-stub</code>, an adapter whose chips are banks of registers in
+memory: tcs-sim writes them from what the simulator file joins each chip
+to – a battery for the monitor, a thermal mass for the sensor – and
+tcspecial reads them. The configuration names <code>/dev/i2c-1</code>,
+which is what the stub is on a host with one bus of its own; write the
+number tcs-helpers’ <code>bin/mk-kernel-dummies</code> printed.</p>
+<pre><code>make run-i2c</code></pre>
 <h2 id="iio">iio</h2>
 <p>Its configuration, printed by tcs-cfge: <a
 href="iio/iio.pdf"><code>iio.pdf</code></a>.</p>
@@ -900,18 +932,18 @@ buffer a software trigger fills a hundred times a second: the dummy
 device is the whole sensor, and tcs-sim makes nothing. Its buffer is
 there only where the kernel’s <code>iio_dummy</code> was built with
 <code>CONFIG_IIO_SIMPLE_DUMMY_BUFFER</code>, which a stock distribution
-kernel’s is not; <code>bin/mk-kernel-dummies iio</code> says so where it
-was not, and that is why the type is still experimental. The
-configuration names <code>/dev/iio:device1</code>, which is what the
-dummy is on a host with one sensor of its own; write the number
-<code>bin/mk-kernel-dummies</code> printed.</p>
+kernel’s is not; tcs-helpers’ <code>bin/mk-kernel-dummies iio</code>
+says so where it was not, and that is why the type is still
+experimental. The configuration names <code>/dev/iio:device1</code>,
+which is what the dummy is on a host with one sensor of its own; write
+the number tcs-helpers’ <code>bin/mk-kernel-dummies</code> printed.</p>
 <pre><code>make run-iio</code></pre>
-<p>Languages, for all three:</p>
+<p>Languages, for all four:</p>
 <ul>
 <li>MOC: Rust – tcs-moc.</li>
 <li>Vehicle: Rust – tcspecial.</li>
 <li>Device: the kernel’s dummy device, with tcs-sim playing the device’s
-far end for CAN and GPIO.</li>
+far end for CAN, GPIO and I2C.</li>
 </ul>
 <h1 id="more-complex-examples">More complex examples</h1>
 <p>Each puts the vehicle to work on its devices: what they send, and
@@ -1294,7 +1326,7 @@ back. Going into shadow and out, and the battery reaching full, are
 events of the model’s, met at their moments.</p>
 <p>The monitor is a chip on the kernel’s <code>i2c-stub</code> bus,
 which needs root to make, once a boot:</p>
-<pre><code>sudo bin/mk-kernel-dummies i2c
+<pre><code>sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host i2c
 make run-battery</code></pre>
 <p>Press Connect in tcs-moc, and Enable on each device in tcs-sim, to
 start the data.</p>

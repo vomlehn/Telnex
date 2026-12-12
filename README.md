@@ -135,6 +135,14 @@ From a checkout, with the two checkouts every build needs beside it:
      make                 # build tcspecial, then run every test
      make check           # cargo check, clippy, rustfmt, and the rest
 
+`make install-tools` leaves out virtme-ng, QEMU, flex, bison and
+libelf-dev, which only the tests on the kernel's dummy devices need,
+unless you choose to run those tests: it asks, and keeps your answer in
+`~/.tcs/tcspecial/settings.yaml`. You need none of them unless you run
+those tests. To install them later, run
+`make install-tools KERNEL_DUMMIES=on`. See
+[Only for the tests on dummy devices](https://vomlehn.github.io/tcspecial/docs/tcspecial.html#only-for-the-tests-on-dummy-devices).
+
 [Building from the Source](https://vomlehn.github.io/tcspecial/docs/tcspecial.html#building-from-the-source),
 in the manual, says what each step needs and does, lists the other
 targets, and covers the packages, the cFS and F´ sides, and the other
@@ -200,7 +208,7 @@ Verification tools, used only to test:
   beside; see [docs/third-party.html](docs/third-party.html). It is not TCS
   software, and `make ntss` does not count it.
 * `bin/`: scripts for a desk, such as those that make and remove the
-  kernel's dummy devices (`bin/mk-kernel-dummies`).
+  kernel's dummy devices (tcs-helpers' `bin/mk-kernel-dummies`).
 
 Infrastructure, which builds, packages, documents and checks the rest:
 

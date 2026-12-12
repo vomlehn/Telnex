@@ -98,10 +98,10 @@ vehicle:
         world-in: [charge]
 
 devices:
-  # tcs-sim plays every device: the shunt and the science switch at the far
-  # end of a UDP socket, and the power monitor as a chip on the kernel's
-  # i2c-stub bus, which `sudo bin/mk-kernel-dummies i2c` makes before the
-  # example is run.
+  # tcs-sim plays every device: the shunt and the science switch at the far end
+  # of a UDP socket, and the power monitor as a chip on the kernel's i2c-stub
+  # bus, which `sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host i2c`
+  # makes before the example is run.
   - type i2c:
       - manufacturer ti:
           - part ina226:

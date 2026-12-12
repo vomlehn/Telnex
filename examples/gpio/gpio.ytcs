@@ -48,11 +48,11 @@ gateways:
         world-in: [switch]
 
 devices:
-  # Two lines of one chip: a lamp the ground drives, a gpio_out, and a
-  # switch the ground is told about, a gpio_in. The chip here is
-  # /dev/gpiochip1, which is what the kernel's gpio-sim chip is numbered on a
-  # host with one chip of its own; bin/mk-kernel-dummies makes that chip and
-  # prints the number it was given, which is the path to write here.
+  # Two lines of one chip: a lamp the ground drives, a gpio_out, and a switch
+  # the ground is told about, a gpio_in. The chip here is /dev/gpiochip1, which
+  # is what the kernel's gpio-sim chip is numbered on a host with one chip of
+  # its own; tcs-helpers' bin/mk-kernel-dummies makes that chip and prints the
+  # number it was given, which is the path to write here.
   - type gpio_in:
       - manufacturer ti:
           - part drv5032:
