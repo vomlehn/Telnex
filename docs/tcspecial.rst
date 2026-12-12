@@ -5057,22 +5057,53 @@ The tests make their devices in a throwaway virtual machine, never on this
 one, so nothing asks for a password or changes this machine:
 
 1. Install virtme-ng, which boots this machine's own kernel in a virtual
-   machine that sees this machine's files read-only, and QEMU, which it runs:
+   machine that sees this machine's files read-only, and QEMU, which it
+   runs. ``make install-tools`` installs both, with what else tcspecial
+   needs (see `The tools`_); or, alone, on a 64-bit Intel or AMD machine:
 
    .. code-block:: console
 
       $ sudo apt install virtme-ng qemu-system-x86      # Debian, Ubuntu
       $ sudo dnf install virtme-ng qemu-system-x86      # Fedora
 
+   On a 64-bit Arm machine, QEMU is ``qemu-system-arm`` on Debian and
+   Ubuntu, and ``qemu-system-aarch64`` on Fedora.
+
 2. Be able to open ``/dev/kvm``, without which the virtual machine is too
-   slow. ``ls -l /dev/kvm`` names its group, usually ``kvm``; join it, and
-   log in again:
+   slow. Logged in at the machine's own screen you can already; check with
+   ``test -r /dev/kvm -a -w /dev/kvm && echo yes``. Where you cannot,
+   ``ls -l /dev/kvm`` names its group, usually ``kvm``; join it, and log in
+   again:
 
    .. code-block:: console
 
       $ sudo usermod -aG kvm $USER
 
-3. Run the tests:
+3. On Ubuntu, let virtme-ng read the kernel it boots, this machine's own.
+   Ubuntu installs each kernel image, ``/boot/vmlinuz-VERSION``, readable by
+   root alone, to keep it from an unprivileged attacker; the same image is
+   in Ubuntu's archive for anyone to download, so making it readable gives
+   little away. For the kernel running now, in a way that lasts through its
+   package's upgrades:
+
+   .. code-block:: console
+
+      $ sudo dpkg-statoverride --update --add root root 0644 \
+            /boot/vmlinuz-$(uname -r)
+
+   For every kernel installed from now on, a hook the kernel's packages run
+   as each is installed does the same:
+
+   .. code-block:: console
+
+      $ printf '#!/bin/sh\nchmod 0644 "/boot/vmlinuz-$1"\n' |
+            sudo tee /etc/kernel/postinst.d/zz-vmlinuz-readable
+      $ sudo chmod 0755 /etc/kernel/postinst.d/zz-vmlinuz-readable
+
+   ``make kernel-dummies-test`` checks first, and says what to run where
+   the image cannot be read. Fedora's are readable already.
+
+4. Run the tests:
 
    .. code-block:: console
 
@@ -5083,7 +5114,7 @@ one, so nothing asks for a password or changes this machine:
    you, and removes the devices. The last lines say which tests passed. A
    test whose device could not be made fails, naming the device and why.
 
-4. Where the kernel cannot make a kind -- IIO, on a distribution kernel
+5. Where the kernel cannot make a kind -- IIO, on a distribution kernel
    built without the dummy's buffer -- leave it out by name, and its test
    passes, saying it was left out:
 
@@ -7466,6 +7497,34 @@ tcs-helpers' checks need, and the two checkouts below.
 
    $ make install-tools DRY_RUN=1
    $ make install-tools
+
+Among what it installs for testing are virtme-ng and QEMU, which ``make
+kernel-dummies-test`` makes the kernel's dummy devices with, in a virtual
+machine (see `Running the Tests on Dummy Devices`_):
+
+.. table:: What make kernel-dummies-test needs installed
+
+   +------------------------+----------------------+--------------------------+
+   | What                   | Debian and Ubuntu    | Fedora and Red Hat's     |
+   +========================+======================+==========================+
+   | virtme-ng, which boots | ``virtme-ng``        | ``virtme-ng``            |
+   | this machine's kernel  |                      |                          |
+   | in a virtual machine   |                      |                          |
+   +------------------------+----------------------+--------------------------+
+   | QEMU, which it runs,   | ``qemu-system-x86``; | ``qemu-system-x86``;     |
+   | for this machine's     | ``qemu-system-arm``  | ``qemu-system-aarch64``  |
+   | processor              | on 64-bit Arm        | on 64-bit Arm            |
+   +------------------------+----------------------+--------------------------+
+
+The virtual machine also needs ``/dev/kvm``, which no package gives you. A
+desktop gives it to whoever is logged in at the machine's own screen, so
+there is nothing to do; logged in another way, such as over ssh, you may not
+be able to open it, and ``make install-tools`` says so, naming the group to
+join -- usually ``kvm``:
+
+.. code-block:: console
+
+   $ sudo usermod -aG kvm $USER      # then log out and in again
 
 tcs-xtce and tcslog have a ``make install-tools`` of their own, for what
 each needs, since each is used without tcspecial as well.

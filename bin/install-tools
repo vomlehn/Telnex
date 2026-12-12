@@ -32,12 +32,29 @@ APT_BUILD="build-essential binutils pkg-config libfontconfig-dev python3
 DNF_BUILD="gcc gcc-c++ make binutils pkgconf-pkg-config fontconfig-devel
 	python3 python3-pip python3-setuptools python3-pyyaml python3-tkinter
 	python3-docutils pandoc libxml2 curl ca-certificates git"
+# make kernel-dummies-test: virtme-ng, which boots this machine's own kernel
+# in a throwaway virtual machine to make the kernel's dummy devices in, and
+# the QEMU it runs, for this machine's own processor.
+case "$(uname -m)" in
+aarch64 | arm64)
+	APT_QEMU=qemu-system-arm
+	DNF_QEMU=qemu-system-aarch64
+	;;
+*)
+	APT_QEMU=qemu-system-x86
+	DNF_QEMU=qemu-system-x86
+	;;
+esac
+APT_BUILD="$APT_BUILD virtme-ng $APT_QEMU"
+DNF_BUILD="$DNF_BUILD virtme-ng $DNF_QEMU"
 APT_RUST="rustup"
 DNF_RUST="cargo rust rustfmt clippy"
 RUST_COMPONENTS="rustfmt clippy"
 CARGO_TOOLS=""
 PIPX_TOOLS=""
 CHECKOUTS="tcs-helpers tcs-xtce"
+# The device make kernel-dummies-test's virtual machine runs on.
+DEVICES="/dev/kvm"
 # The packaging tools: make packages and make lint-packages.
 APT_PACKAGING="dpkg-dev rpm lintian rpmlint shellcheck gzip"
 DNF_PACKAGING="dpkg dpkg-dev rpm-build lintian rpmlint ShellCheck gzip"

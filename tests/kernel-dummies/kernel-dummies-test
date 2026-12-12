@@ -80,10 +80,9 @@ left_out="${2:-}"
 
 if ! command -v vng > /dev/null; then
 	echo "$me: virtme-ng's vng, which boots the virtual machine the" \
-		"dummy devices are made in, is not installed. Install it and" \
-		"QEMU: on Debian and Ubuntu, sudo apt install virtme-ng" \
-		"qemu-system-x86; on Fedora, sudo dnf install virtme-ng" \
-		"qemu-system-x86" >&2
+		"dummy devices are made in, is not installed. Install it" \
+		"and QEMU with make install-tools, or see \"Running the" \
+		"Tests on Dummy Devices\" in docs/tcspecial.rst" >&2
 	exit 1
 fi
 if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
@@ -93,6 +92,19 @@ if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
 			echo kvm), with sudo usermod -aG" \
 		"$(stat -c %G /dev/kvm 2> /dev/null || echo kvm)" \
 		"$(id -un), and log in again" >&2
+	exit 1
+fi
+
+# The kernel vng boots, this machine's own, which Ubuntu installs readable
+# by root alone.
+kernel="/boot/vmlinuz-$(uname -r)"
+if [ ! -r "$kernel" ]; then
+	echo "$me: the virtual machine boots this machine's kernel," \
+		"$kernel, which $(id -un) cannot read: Ubuntu installs it" \
+		"readable by root alone. Make it readable by all with sudo" \
+		"dpkg-statoverride --update --add root root 0644 $kernel," \
+		"or see \"Running the Tests on Dummy Devices\" in" \
+		"docs/tcspecial.rst for every kernel to come" >&2
 	exit 1
 fi
 

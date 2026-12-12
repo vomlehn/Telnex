@@ -5466,18 +5466,44 @@ alone once, from the tcspecial checkout:</p>
 one, so nothing asks for a password or changes this machine:</p>
 <ol class="arabic">
 <li><p class="first">Install virtme-ng, which boots this machine's own kernel in a virtual
-machine that sees this machine's files read-only, and QEMU, which it runs:</p>
+machine that sees this machine's files read-only, and QEMU, which it
+runs. <tt class="docutils literal">make <span class="pre">install-tools</span></tt> installs both, with what else tcspecial
+needs (see <a class="reference internal" href="#the-tools">The tools</a>); or, alone, on a 64-bit Intel or AMD machine:</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>apt<span class="whitespace"> </span>install<span class="whitespace"> </span>virtme-ng<span class="whitespace"> </span>qemu-system-x86<span class="whitespace">      </span><span class="comment single"># Debian, Ubuntu
 </span><span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>dnf<span class="whitespace"> </span>install<span class="whitespace"> </span>virtme-ng<span class="whitespace"> </span>qemu-system-x86<span class="whitespace">      </span><span class="comment single"># Fedora</span>
 </pre>
+<p>On a 64-bit Arm machine, QEMU is <tt class="docutils literal"><span class="pre">qemu-system-arm</span></tt> on Debian and
+Ubuntu, and <tt class="docutils literal"><span class="pre">qemu-system-aarch64</span></tt> on Fedora.</p>
 </li>
 <li><p class="first">Be able to open <tt class="docutils literal">/dev/kvm</tt>, without which the virtual machine is too
-slow. <tt class="docutils literal">ls <span class="pre">-l</span> /dev/kvm</tt> names its group, usually <tt class="docutils literal">kvm</tt>; join it, and
-log in again:</p>
+slow. Logged in at the machine's own screen you can already; check with
+<tt class="docutils literal">test <span class="pre">-r</span> /dev/kvm <span class="pre">-a</span> <span class="pre">-w</span> /dev/kvm &amp;&amp; echo yes</tt>. Where you cannot,
+<tt class="docutils literal">ls <span class="pre">-l</span> /dev/kvm</tt> names its group, usually <tt class="docutils literal">kvm</tt>; join it, and log in
+again:</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>usermod<span class="whitespace"> </span>-aG<span class="whitespace"> </span>kvm<span class="whitespace"> </span><span class="name variable">$USER</span>
 </pre>
+</li>
+<li><p class="first">On Ubuntu, let virtme-ng read the kernel it boots, this machine's own.
+Ubuntu installs each kernel image, <tt class="docutils literal"><span class="pre">/boot/vmlinuz-VERSION</span></tt>, readable by
+root alone, to keep it from an unprivileged attacker; the same image is
+in Ubuntu's archive for anyone to download, so making it readable gives
+little away. For the kernel running now, in a way that lasts through its
+package's upgrades:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>dpkg-statoverride<span class="whitespace"> </span>--update<span class="whitespace"> </span>--add<span class="whitespace"> </span>root<span class="whitespace"> </span>root<span class="whitespace"> </span><span class="literal number">0644</span><span class="whitespace"> </span><span class="literal string escape">\
+</span><span class="whitespace">      </span>/boot/vmlinuz-<span class="keyword">$(</span>uname<span class="whitespace"> </span>-r<span class="keyword">)</span>
+</pre>
+<p>For every kernel installed from now on, a hook the kernel's packages run
+as each is installed does the same:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span><span class="name builtin">printf</span><span class="whitespace"> </span><span class="literal string single">'#!/bin/sh\nchmod 0644 &quot;/boot/vmlinuz-$1&quot;\n'</span><span class="whitespace"> </span><span class="punctuation">|</span><span class="whitespace">
+</span><span class="generic output">      sudo tee /etc/kernel/postinst.d/zz-vmlinuz-readable
+</span><span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>chmod<span class="whitespace"> </span><span class="literal number">0755</span><span class="whitespace"> </span>/etc/kernel/postinst.d/zz-vmlinuz-readable
+</pre>
+<p><tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt> checks first, and says what to run where
+the image cannot be read. Fedora's are readable already.</p>
 </li>
 <li><p class="first">Run the tests:</p>
 <pre class="code console literal-block">
@@ -7685,6 +7711,49 @@ tcs-helpers' checks need, and the two checkouts below.</p>
 <pre class="code console literal-block">
 <span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools<span class="whitespace"> </span><span class="name variable">DRY_RUN</span><span class="operator">=</span><span class="literal number">1</span><span class="whitespace">
 </span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>install-tools
+</pre>
+<p>Among what it installs for testing are virtme-ng and QEMU, which <tt class="docutils literal">make
+<span class="pre">kernel-dummies-test</span></tt> makes the kernel's dummy devices with, in a virtual
+machine (see <a class="reference internal" href="#running-the-tests-on-dummy-devices">Running the Tests on Dummy Devices</a>):</p>
+<table border="1" class="docutils">
+<caption>What make kernel-dummies-test needs installed</caption>
+<colgroup>
+<col width="33%" />
+<col width="31%" />
+<col width="36%" />
+</colgroup>
+<thead valign="bottom">
+<tr><th class="head">What</th>
+<th class="head">Debian and Ubuntu</th>
+<th class="head">Fedora and Red Hat's</th>
+</tr>
+</thead>
+<tbody valign="top">
+<tr><td>virtme-ng, which boots
+this machine's kernel
+in a virtual machine</td>
+<td><tt class="docutils literal"><span class="pre">virtme-ng</span></tt></td>
+<td><tt class="docutils literal"><span class="pre">virtme-ng</span></tt></td>
+</tr>
+<tr><td>QEMU, which it runs,
+for this machine's
+processor</td>
+<td><tt class="docutils literal"><span class="pre">qemu-system-x86</span></tt>;
+<tt class="docutils literal"><span class="pre">qemu-system-arm</span></tt>
+on 64-bit Arm</td>
+<td><tt class="docutils literal"><span class="pre">qemu-system-x86</span></tt>;
+<tt class="docutils literal"><span class="pre">qemu-system-aarch64</span></tt>
+on 64-bit Arm</td>
+</tr>
+</tbody>
+</table>
+<p>The virtual machine also needs <tt class="docutils literal">/dev/kvm</tt>, which no package gives you. A
+desktop gives it to whoever is logged in at the machine's own screen, so
+there is nothing to do; logged in another way, such as over ssh, you may not
+be able to open it, and <tt class="docutils literal">make <span class="pre">install-tools</span></tt> says so, naming the group to
+join -- usually <tt class="docutils literal">kvm</tt>:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>usermod<span class="whitespace"> </span>-aG<span class="whitespace"> </span>kvm<span class="whitespace"> </span><span class="name variable">$USER</span><span class="whitespace">      </span><span class="comment single"># then log out and in again</span>
 </pre>
 <p>tcs-xtce and tcslog have a <tt class="docutils literal">make <span class="pre">install-tools</span></tt> of their own, for what
 each needs, since each is used without tcspecial as well.</p>
