@@ -7096,8 +7096,18 @@ counted in <tt class="docutils literal">DataNotWholes</tt> and is said in a <tt 
 that sends an <tt class="docutils literal">f32</tt> or an <tt class="docutils literal">f64</tt> -- a slider's setting, say -- has an
 <tt class="docutils literal">F32</tt> or an <tt class="docutils literal">F64</tt> channel, and a datum from it that is not one of its
 type's width goes to no channel, is counted in <tt class="docutils literal">DataNotFloats</tt> and is said
-in a <tt class="docutils literal">NotAFloat</tt> event. Every
-other node's channel holds a datum's length and its first 64 bytes. A node
+in a <tt class="docutils literal">NotAFloat</tt> event. A node that sends a <tt class="docutils literal">string</tt> has a string channel
+of up to 64 bytes; a datum from it that is not UTF-8 within its
+<tt class="docutils literal"><span class="pre">string(&lt;most&gt;)</span></tt> goes to no channel, is counted in <tt class="docutils literal">DataNotStrings</tt> and
+is said in a <tt class="docutils literal">NotAString</tt> event, and longer text is cut where a character
+starts, counted in <tt class="docutils literal">DataCutShort</tt> and said in a <tt class="docutils literal">DatumCutShort</tt> event. A
+node that sends a structure has a struct channel of its own, a member for
+each field, each of the type its field's own channel would be; a datum that
+is not the structure's width goes to no channel, is counted in
+<tt class="docutils literal">DataNotStructures</tt> and is said in a <tt class="docutils literal">NotAStructure</tt> event, and a
+<tt class="docutils literal">boolean</tt> field that is not 1 or 0 is counted and said as a decision that
+is not one. Every
+other node's channel, one that sends <tt class="docutils literal">bytes</tt>, holds a datum's length and its first 64 bytes. A node
 drawn into it
 must be
 named as F´ names things, with letters, digits and underscores, and every
@@ -7107,7 +7117,8 @@ follow every node id: <tt class="docutils literal">BeaconStage</tt>, <tt class="
 <tt class="docutils literal">ListeningMatched</tt>, <tt class="docutils literal">CommandingMatched</tt>, <tt class="docutils literal">PacketsReceived</tt>,
 <tt class="docutils literal">PacketsProcessed</tt>, <tt class="docutils literal">PacketsMalformed</tt>, <tt class="docutils literal">PacketsMismatched</tt>,
 <tt class="docutils literal">DataCutShort</tt>, <tt class="docutils literal">DataNotValues</tt>, <tt class="docutils literal">DataNotDecisions</tt>,
-<tt class="docutils literal">DataNotWholes</tt>, <tt class="docutils literal">DataNotFloats</tt>, <tt class="docutils literal">MemoryMapped</tt>, <tt class="docutils literal">MemoryResident</tt>,
+<tt class="docutils literal">DataNotWholes</tt>, <tt class="docutils literal">DataNotFloats</tt>, <tt class="docutils literal">DataNotStrings</tt>,
+<tt class="docutils literal">DataNotStructures</tt>, <tt class="docutils literal">MemoryMapped</tt>, <tt class="docutils literal">MemoryResident</tt>,
 <tt class="docutils literal">MemoryLocked</tt> and <tt class="docutils literal">MemoryLockLimit</tt>, which <tt class="docutils literal">QUERY_THREADS</tt> fills,
 <tt class="docutils literal">VehicleMemoryLocked</tt> and <tt class="docutils literal">AskStatus</tt>, the beacon's memory and status
 flags, and <tt class="docutils literal">SegsendStatus</tt>, <tt class="docutils literal">SignalsStatus</tt> and <tt class="docutils literal">NodesStatus</tt>,

@@ -1363,6 +1363,26 @@ int tcs_signed_in(const uint8_t *data, size_t length, size_t width,
 int tcs_float_in(const uint8_t *data, size_t length, size_t width,
                  double *value);
 
+/* Text is what a node sends where it states a string: UTF-8, at most the
+ * bytes its string(<most>) says. */
+
+/** Reads text into a buffer, ended with a nought. Where the buffer is too
+ * small, as much as fits is copied, cut where a character starts, so that
+ * what is copied is still UTF-8, and *cut says so.
+ *
+ * @param data        The datum's bytes; may be NULL where length is 0.
+ * @param length      How many bytes data holds.
+ * @param most        The most its type states, or SIZE_MAX for a string
+ *                    that states none.
+ * @param text        Where the text is written.
+ * @param text_bytes  How many bytes text holds, the nought among them.
+ * @param cut         Where 1 is written where the text was cut, 0 where
+ *                    not.
+ * @return            0, or -1 where the datum is not UTF-8, is longer than
+ *                    most, or text holds no byte. */
+int tcs_string_in(const uint8_t *data, size_t length, size_t most,
+                  char *text, size_t text_bytes, int *cut);
+
 /* ---- Data up to the vehicle --------------------------------------------- */
 
 /* The way up to a gateway node: the address and port it binds aboard, from

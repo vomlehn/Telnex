@@ -72,7 +72,8 @@ TcsBridge::TcsBridge(const char *name)
 	  m_open(false), m_heard(), m_stopping(false), m_tick(),
 	  m_connectedAt(0), m_connectedNs(0), m_connected(Connected::NEVER),
 	  m_datum(), m_cutShort(0), m_notValues(0),
-	  m_notDecisions(0), m_notWholes(0), m_notFloats(0), m_said()
+	  m_notDecisions(0), m_notWholes(0), m_notFloats(0), m_notStrings(0),
+	  m_notStructures(0), m_said()
 {
 }
 
@@ -330,6 +331,54 @@ bool TcsBridge::asFloat(const tcs_datum &datum, size_t width, F64 &value)
 	return true;
 }
 
+bool TcsBridge::asString(const tcs_datum &datum, size_t most, char *text,
+			 size_t textBytes)
+{
+	// Read by tcsmoc-c, so that what text is -- UTF-8, within its type's
+	// most -- is said once. What is not text is written to no channel;
+	// text too long for the channel goes cut, as a datum's bytes do.
+	int cut = 0;
+	if (tcs_string_in(datum.data, datum.length, most, text, textBytes,
+			  &cut) != 0) {
+		m_notStrings++;
+		this->log_WARNING_LO_NotAString(Fw::String(datum.source),
+						Fw::String(tcs_last_error()));
+		return false;
+	}
+	if (cut != 0) {
+		m_cutShort++;
+		this->log_WARNING_LO_DatumCutShort(Fw::String(datum.source),
+			datum.length > UINT32_MAX ?
+				UINT32_MAX : static_cast<U32>(datum.length));
+	}
+	return true;
+}
+
+bool TcsBridge::asStructure(const tcs_datum &datum, size_t width)
+{
+	// Its width is the sum of its fields', each following the one before:
+	// one of any other is written to no channel, its fields being where
+	// nothing says.
+	if (datum.length != width) {
+		m_notStructures++;
+		this->log_WARNING_LO_NotAStructure(Fw::String(datum.source),
+			datum.length > UINT32_MAX ?
+				UINT32_MAX : static_cast<U32>(datum.length),
+			static_cast<U32>(width));
+		return false;
+	}
+	return true;
+}
+
+tcs_datum TcsBridge::fieldOf(const tcs_datum &datum, size_t at,
+			     size_t width)
+{
+	tcs_datum field = datum;
+	field.data = datum.data + at;
+	field.length = width;
+	return field;
+}
+
 void TcsBridge::connectIfDue(const Heard &heard)
 {
 	int listening = 0, commanding = 0;
@@ -410,6 +459,8 @@ void TcsBridge::writeChannels(const Heard &heard)
 	this->tlmWrite_DataNotDecisions(m_notDecisions);
 	this->tlmWrite_DataNotWholes(m_notWholes);
 	this->tlmWrite_DataNotFloats(m_notFloats);
+	this->tlmWrite_DataNotStrings(m_notStrings);
+	this->tlmWrite_DataNotStructures(m_notStructures);
 }
 
 bool TcsBridge::open(const char *command, FwOpcodeType opCode, U32 cmdSeq)

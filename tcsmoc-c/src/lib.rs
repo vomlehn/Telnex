@@ -56,6 +56,7 @@ use tcsprotocol::graph::link_table::LinkTable;
 use tcsprotocol::graph::parameters::beacon_interval_of;
 use tcsprotocol::graph::units;
 use tcsprotocol::graph::{telemetry, Graph};
+use tcsprotocol::link_type::{Basic, LinkType};
 use tcsprotocol::node::vehicle::compute::{
     from_decision, from_value, node_sends_a_decision, node_sends_a_value,
 };
@@ -1546,6 +1547,80 @@ pub unsafe extern "C" fn tcs_float_in(
         } else {
             f64::from_bits(bits)
         };
+        Ok(0)
+    })
+}
+
+/// Reads text: a `string` a node states it sends, UTF-8 and at most the
+/// bytes its type's most says, as `LinkType::accepts` holds one to. It is
+/// copied into `text` and ended with a nought; where `text` is too small,
+/// as much as fits is copied, cut where a character starts, so that what is
+/// copied is still UTF-8.
+///
+/// # Arguments
+///
+/// * `data`       - The datum's bytes.
+/// * `length`     - How many bytes `data` holds.
+/// * `most`       - The most its type states, `string(<most>)`, or
+///                  `SIZE_MAX` for a `string` that states none.
+/// * `text`       - Where the text is written.
+/// * `text_bytes` - How many bytes `text` holds, the nought among them.
+/// * `cut`        - Where 1 is written where the text was cut, 0 where
+///                  not.
+///
+/// # Returns
+///
+/// 0, or -1 where the datum is not UTF-8, is longer than `most`, `text`
+/// holds no byte, or an argument is NULL.
+///
+/// # Safety
+///
+/// As [`tcs_decision_on`], and `text` holds `text_bytes` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn tcs_string_in(
+    data: *const u8,
+    length: usize,
+    most: usize,
+    text: *mut c_char,
+    text_bytes: usize,
+    cut: *mut c_int,
+) -> c_int {
+    guard(-1, || {
+        let cut = out_of(cut, "cut")?;
+        let data = bytes_of(data, length)?;
+        if text.is_null() || text_bytes == 0 {
+            return Err(fail(format_args!(
+                "text is NULL or holds no byte, and the nought that ends \
+                 the text needs one"
+            )));
+        }
+        let most = if most == usize::MAX {
+            None
+        } else {
+            Some(u32::try_from(most).map_err(|_| {
+                fail(format_args!(
+                    "a string's most is at most {} bytes, and {most} was \
+                     given",
+                    u32::MAX
+                ))
+            })?)
+        };
+        LinkType::Basic(Basic::String(most))
+            .accepts(data)
+            .map_err(fail)?;
+        // As much as fits beside the nought, backed off to where a
+        // character starts: a byte 10xxxxxx continues one.
+        let mut fits = data.len().min(text_bytes - 1);
+        while fits < data.len() && data[fits] & 0xc0 == 0x80 {
+            fits -= 1;
+        }
+        // SAFETY: the caller gives text_bytes writable bytes at text, and
+        // fits is less than text_bytes.
+        unsafe {
+            std::ptr::copy_nonoverlapping(data.as_ptr(), text.cast(), fits);
+            *text.add(fits) = 0;
+        }
+        *cut = c_int::from(fits < data.len());
         Ok(0)
     })
 }
@@ -3348,6 +3423,53 @@ mod tests {
             };
             assert_eq!(read, -1, "{length} {width}");
         }
+    }
+
+    /// Text reads into a buffer ended with a nought, held to UTF-8 and to
+    /// its type's most; a buffer too small takes as much as fits, cut
+    /// where a character starts, and says it was cut.
+    #[test]
+    fn text_reads_cut_at_a_character_where_it_does_not_fit() {
+        use super::*;
+
+        let mut text = [0 as c_char; 8];
+        let mut cut = -1;
+        let read =
+            |data: &[u8], most: usize, text: &mut [c_char], cut: &mut c_int| {
+                // SAFETY: readable bytes, a writable buffer of its length, and a
+                // writable flag.
+                unsafe {
+                    tcs_string_in(
+                        data.as_ptr(),
+                        data.len(),
+                        most,
+                        text.as_mut_ptr(),
+                        text.len(),
+                        cut,
+                    )
+                }
+            };
+        let said = |text: &[c_char]| {
+            // SAFETY: tcs_string_in ended it with a nought.
+            unsafe { CStr::from_ptr(text.as_ptr()) }
+                .to_str()
+                .expect("UTF-8")
+                .to_string()
+        };
+        assert_eq!(read(b"pump", 16, &mut text, &mut cut), 0);
+        assert_eq!((said(&text), cut), ("pump".to_string(), 0));
+        assert_eq!(read(b"pump", usize::MAX, &mut text, &mut cut), 0);
+        // Seven bytes fit beside the nought; the seventh would split the
+        // second "é", so six are kept.
+        assert_eq!(read("abcdéé".as_bytes(), 16, &mut text, &mut cut), 0);
+        assert_eq!((said(&text), cut), ("abcdé".to_string(), 1));
+        assert_eq!(read(b"pump!", 4, &mut text, &mut cut), -1, "past its most");
+        assert_eq!(
+            read(&[0xff, 0xfe], 16, &mut text, &mut cut),
+            -1,
+            "not UTF-8"
+        );
+        assert_eq!(read(b"pump", 16, &mut [], &mut cut), -1, "no room");
     }
 
     /// A float reads as IEEE 754 lays it out, most significant byte first,

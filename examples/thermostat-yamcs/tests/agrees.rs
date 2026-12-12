@@ -259,7 +259,7 @@ fn python_forms(path: &Path) -> Vec<String> {
 /// The form of every node of every example that reaches the ground is what
 /// `Form::of` says: the readings and votes in their units -- kelvin, volts,
 /// amperes, metres and the rest -- the thermostats' and the battery's
-/// decisions, and every other node's bytes. A node that does not reach the
+/// decisions, the landers' text, and every other node's bytes. A node that does not reach the
 /// ground, which its own XTCE does not name, is bytes, and so is a node
 /// nobody has.
 #[test]

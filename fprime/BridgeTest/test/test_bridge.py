@@ -138,6 +138,12 @@ def test_a_simulated_reading_arrives_as_a_channel_value(fprime_test_api):
     fprime_test_api.assert_telemetry(
         of_bridge("DataNotFloats"), value=0, timeout=ARRIVING
     )
+    fprime_test_api.assert_telemetry(
+        of_bridge("DataNotStrings"), value=0, timeout=ARRIVING
+    )
+    fprime_test_api.assert_telemetry(
+        of_bridge("DataNotStructures"), value=0, timeout=ARRIVING
+    )
 
 
 def test_a_value_arrives_as_a_temperature(fprime_test_api):

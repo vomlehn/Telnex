@@ -135,11 +135,12 @@ def type_name(unit):
 @dataclass(frozen=True)
 class Form:
     """What a node sends: ``Datum``, ``Value`` (with its :class:`Unit`),
-    ``Decision``, ``Whole`` (with its type's name) or ``Float`` (with its
-    type's name), as ``fprime::Form`` names them."""
+    ``Decision``, ``Whole`` (with its type's name), ``Float`` (with its
+    type's name), ``String`` or ``Structure``, as ``fprime::Form`` names
+    them."""
 
-    #: Which form: ``Datum``, ``Value``, ``Decision``, ``Whole`` or
-    #: ``Float``.
+    #: Which form: ``Datum``, ``Value``, ``Decision``, ``Whole``, ``Float``,
+    #: ``String`` or ``Structure``.
     kind: str
     #: For ``Value``: its :class:`Unit`.
     unit: Unit = None
@@ -147,6 +148,9 @@ class Form:
     whole: str = None
     #: For ``Float``: the type's name, ``f32`` or ``f64``.
     float: str = None
+    #: For ``String`` and ``Structure``: what it holds, as the Rust writes
+    #: it -- ``Some(16)``, ``None``, ``[("x", I16)]``.
+    holds: str = None
 
     def __str__(self):
         """The form as the Rust's ``Debug`` writes it: ``Datum``,
@@ -155,6 +159,8 @@ class Form:
             return f"Whole({self.whole.upper()})"
         if self.kind == "Float":
             return f"Float({self.float.upper()})"
+        if self.holds is not None:
+            return f"{self.kind}({self.holds})"
         if self.unit is None:
             return self.kind
         return f"{self.kind}({self.unit.variant})"
@@ -230,8 +236,9 @@ def form_of(config, source):
         A value's :class:`Form`, with its unit; :data:`DECISION` for a
         ``boolean``; a ``Whole`` form for a whole number -- a sensor's
         reading, what a set of GPIO lines is; a ``Float`` form for an
-        ``f32`` or an ``f64``; :data:`DATUM` for a string,
-        bytes or a structure, and for a node that does not reach the ground.
+        ``f32`` or an ``f64``; a ``String`` form for a string; a
+        ``Structure`` form for a structure; :data:`DATUM` for bytes, and for
+        a node that does not reach the ground.
 
     Raises:
         ValueError: The configuration does not read.
@@ -243,6 +250,8 @@ def form_of(config, source):
         return Form("Whole", whole=whole)
     if kind == "Float":
         return Form("Float", float=whole)
+    if kind in ("String", "Structure"):
+        return Form(kind, holds=whole)
     return DECISION if kind == "Decision" else DATUM
 
 

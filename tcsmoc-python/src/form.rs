@@ -97,9 +97,12 @@ fn unit_of_type_name(said: &str) -> Option<String> {
 ///
 /// # Returns
 ///
-/// The form's kind -- `Datum`, `Value`, `Decision`, `Whole` or `Float` --
-/// the value's unit, by its Rust name, or `None`, and the whole number's
-/// or the float's type, `u8` to `i64`, `f32` or `f64`, or `None`.
+/// The form's kind -- `Datum`, `Value`, `Decision`, `Whole`, `Float`,
+/// `String` or `Structure` -- the value's unit, by its Rust name, or
+/// `None`, and the whole number's or the float's type, `u8` to `i64`, `f32`
+/// or `f64`; for a string or a structure, what it holds as the Rust's
+/// `Debug` writes it, `Some(16)` or `[("x", I16)]`, so that the Python says
+/// it as the Rust does without stating how; or `None`.
 ///
 /// # Errors
 ///
@@ -109,7 +112,7 @@ fn unit_of_type_name(said: &str) -> Option<String> {
 fn form_of(
     config: &str,
     source: &str,
-) -> PyResult<(&'static str, Option<String>, Option<&'static str>)> {
+) -> PyResult<(&'static str, Option<String>, Option<String>)> {
     let graph = Graph::load(config)
         .map_err(|why| PyValueError::new_err(why.to_string()))?;
     // What the node's world-out carries is asked first, so that a type
@@ -129,8 +132,12 @@ fn form_of(
         Form::Datum => ("Datum", None, None),
         Form::Value(unit) => ("Value", Some(variant(unit)), None),
         Form::Decision => ("Decision", None, None),
-        Form::Whole(basic) => ("Whole", None, Some(basic.name())),
-        Form::Float(basic) => ("Float", None, Some(basic.name())),
+        Form::Whole(basic) => ("Whole", None, Some(basic.name().to_string())),
+        Form::Float(basic) => ("Float", None, Some(basic.name().to_string())),
+        Form::String(most) => ("String", None, Some(format!("{most:?}"))),
+        Form::Structure(fields) => {
+            ("Structure", None, Some(format!("{fields:?}")))
+        }
     })
 }
 

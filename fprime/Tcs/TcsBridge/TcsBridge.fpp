@@ -280,6 +280,27 @@ module Tcs {
       format "{} sent a datum that is not a float of its type: {}" \
       throttle 10
 
+    @ A node the configuration says sends text sent a datum that is not
+    @ UTF-8 within its type's most: it went to no channel, and is counted
+    @ in DataNotStrings
+    event NotAString(
+      source: string size NODE_NAME_BYTES @< The node that sent it
+      why: string size 256 @< What tcsmoc-c said
+    ) severity warning low id 27 \
+      format "{} sent a datum that is not text of its type: {}" \
+      throttle 10
+
+    @ A node the configuration says sends a structure sent a datum that is
+    @ not its structure's width: it went to no channel, and is counted in
+    @ DataNotStructures
+    event NotAStructure(
+      source: string size NODE_NAME_BYTES @< The node that sent it
+      length: U32 @< How many bytes it sent
+      width: U32 @< How many bytes its structure is
+    ) severity warning low id 28 \
+      format "{} sent {} bytes, and its structure is {}" \
+      throttle 10
+
     @ tcspecial answered RESTART_ARM or RESTART
     event RestartAnswered(
       cmd: string size 32 @< The command

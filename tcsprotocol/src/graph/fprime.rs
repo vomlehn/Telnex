@@ -134,6 +134,18 @@ pub const OWN_CHANNELS: &[Own] = &[
                 type's width, and went to no channel",
     },
     Own {
+        name: "DataNotStrings",
+        fpp_type: "U32",
+        about: "Data from a node that sends text that were not UTF-8 within \
+                its type's most, and went to no channel",
+    },
+    Own {
+        name: "DataNotStructures",
+        fpp_type: "U32",
+        about: "Data from a node that sends a structure that were not its \
+                type's width, and went to no channel",
+    },
+    Own {
         name: "MemoryMapped",
         fpp_type: "U64",
         about: "Bytes the whole of tcspecial has mapped, as its last answer \
@@ -203,10 +215,11 @@ pub const OWN_CHANNELS: &[Own] = &[
 /// [`crate::node::vehicle::compute::from_value`] -- is a number in its unit;
 /// a decision -- a `boolean`, the one byte 1 or 0, see
 /// [`crate::node::vehicle::compute::from_decision`] -- is on or off; a whole
-/// number -- a sensor's reading, what a set of lines is -- is a number. So a
-/// value's channel is a number with its unit, a decision's is a `bool`, and
-/// a float is a number, and every other channel is the bytes as they came.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// number -- a sensor's reading, what a set of lines is -- is a number; a
+/// float is a number; a string is text; and a structure is its fields, each
+/// one of those. So each has a channel of its own type, and bytes, and a
+/// source whose type cannot be read, a channel of the bytes as they came.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Form {
     /// The bytes, as a `Datum`: the length and the first of them.
     Datum,
@@ -225,6 +238,16 @@ pub enum Form {
     /// sends: a slider's setting, say. F´'s channel for it is `F32` or
     /// `F64`, read by tcsmoc-c's `tcs_float_in`.
     Float(Basic),
+    /// Text, UTF-8, at most the bytes its `string(<most>)` states, or no
+    /// most where it states none: F´'s channel for it is a string of as
+    /// many bytes as a `Datum` holds, `DATUM_BYTES`, read by tcsmoc-c's
+    /// `tcs_string_in`, a longer one cut at a character.
+    String(Option<u32>),
+    /// A structure, its fields in the order the type writes them: F´'s
+    /// channel for it is a struct of its own, `Fields_<channel>`, a member
+    /// for each field of that field's own form, each read as a channel of
+    /// that form is.
+    Structure(Vec<(String, Basic)>),
 }
 
 impl Form {
@@ -238,35 +261,58 @@ impl Form {
     /// # Returns
     ///
     /// What the source states it sends at its `world-out`, as `link_types`
-    /// reads it: [`Form::Value`] for a value type, [`Form::Decision`] for a
-    /// `boolean`, [`Form::Whole`] for a whole number -- what a set of GPIO
-    /// lines is, or a `gpio_inout`'s were told -- [`Form::Float`] for an
-    /// `f32` or an `f64`, and [`Form::Datum`] for
-    /// every other, and for a node that is not there or whose type cannot be
-    /// read, which `Graph::check` refuses.
+    /// reads it, as [`Form::of_basic`] makes a basic type's form, or a
+    /// [`Form::Structure`] for a structure; and [`Form::Datum`] for a node
+    /// that is not there or whose type cannot be read, which
+    /// `Graph::check` refuses.
     pub fn of(graph: &Graph, source: &str) -> Form {
         let Some(node) = graph.node(source) else {
             return Form::Datum;
         };
         match link_types::carries(node, "world-out") {
-            Ok(Carries::Only(LinkType::Basic(basic))) => match basic {
-                Basic::Value(unit) => Form::Value(unit),
-                Basic::Boolean => Form::Decision,
-                whole if whole.is_whole() => Form::Whole(whole),
-                Basic::F32 | Basic::F64 => Form::Float(basic),
-                _ => Form::Datum,
-            },
+            Ok(Carries::Only(LinkType::Basic(basic))) => Form::of_basic(basic),
+            Ok(Carries::Only(LinkType::Structure(fields))) => {
+                Form::Structure(fields)
+            }
+            _ => Form::Datum,
+        }
+    }
+
+    /// Finds the form of a basic type: a source's, or a structure's field's.
+    ///
+    /// # Arguments
+    ///
+    /// * `basic` - The type.
+    ///
+    /// # Returns
+    ///
+    /// [`Form::Value`] for a value type, [`Form::Decision`] for a `boolean`,
+    /// [`Form::Whole`] for a whole number, [`Form::Float`] for an `f32` or an
+    /// `f64`, [`Form::String`] for a string, and [`Form::Datum`] for bytes.
+    pub fn of_basic(basic: Basic) -> Form {
+        match basic {
+            Basic::Value(unit) => Form::Value(unit),
+            Basic::Boolean => Form::Decision,
+            whole if whole.is_whole() => Form::Whole(whole),
+            Basic::F32 | Basic::F64 => Form::Float(basic),
+            Basic::String(most) => Form::String(most),
             _ => Form::Datum,
         }
     }
 
     /// Gives the channel's type, as FPP writes it.
     ///
+    /// # Arguments
+    ///
+    /// * `channel` - The channel's name, which a structure's struct is
+    ///               named after.
+    ///
     /// # Returns
     ///
-    /// `Datum`, the component's own struct, `F32`, `F64`, `bool`, or `U8`
-    /// to `I64`.
-    pub fn fpp_type(self) -> &'static str {
+    /// `Datum`, the component's own struct; `F32`, `F64`, `bool`, or `U8`
+    /// to `I64`; `string size DATUM_BYTES`; or a structure's own struct,
+    /// `Fields_<channel>`.
+    pub fn fpp_type(&self, channel: &str) -> String {
         match self {
             Form::Datum => "Datum",
             Form::Whole(basic) => match basic {
@@ -283,7 +329,10 @@ impl Form {
             Form::Float(Basic::F32) => "F32",
             Form::Float(_) => "F64",
             Form::Decision => "bool",
+            Form::String(_) => "string size DATUM_BYTES",
+            Form::Structure(_) => return struct_name(channel),
         }
+        .to_string()
     }
 
     /// Says what the channel holds, for its annotation.
@@ -292,13 +341,25 @@ impl Form {
     ///
     /// The words, which follow "What <node> produces, node id <n>:" in
     /// the annotation the FPP gives the channel.
-    fn about(self) -> String {
+    fn about(&self) -> String {
         match self {
             Form::Datum => "its bytes".to_string(),
             Form::Value(unit) => format!("a value, in {}", unit.name()),
             Form::Decision => "a decision, true for on".to_string(),
             Form::Whole(basic) => format!("a whole number, a {}", basic.name()),
             Form::Float(basic) => format!("a float, an {}", basic.name()),
+            Form::String(Some(most)) => {
+                format!("text, at most {most} bytes")
+            }
+            Form::String(None) => "text".to_string(),
+            Form::Structure(fields) => format!(
+                "a structure of {}",
+                fields
+                    .iter()
+                    .map(|(name, basic)| format!("{name}, {basic}"))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
         }
     }
 
@@ -309,14 +370,99 @@ impl Form {
     ///
     /// ` format "{} K"` for a value with a unit symbol, and nothing for a
     /// ratio, which has none, or for any other channel.
-    fn fpp_format(self) -> String {
+    fn fpp_format(&self) -> String {
         match self {
-            Form::Value(unit) if unit != Unit::Ratio => {
+            Form::Value(unit) if *unit != Unit::Ratio => {
                 format!(" format \"{{}} {}\"", unit.symbol())
             }
             _ => String::new(),
         }
     }
+}
+
+/// Gives the C++ that reads a datum, or a structure's field, of a form, as
+/// the bridge's own readers do, each counting and saying one that is not
+/// of its form.
+///
+/// # Arguments
+///
+/// * `form`  - Its form: not a [`Form::Datum`] or a [`Form::Structure`],
+///             which are read whole.
+/// * `datum` - The C++ expression of the datum read: `datum`, or a
+///             field's own bytes.
+///
+/// # Returns
+///
+/// The declaration of what it is read into, the call that reads it, true
+/// where it was one, and the expression of what was read as the channel's
+/// or the member's type; `None` for a datum or a structure.
+fn reader(form: &Form, datum: &str) -> Option<(String, String, String)> {
+    let cast =
+        |held: &str| format!("static_cast<{}>({held})", form.fpp_type(""));
+    Some(match form {
+        Form::Whole(basic) => {
+            let width = basic.width().expect("a whole number's width");
+            if matches!(basic, Basic::I8 | Basic::I16 | Basic::I32 | Basic::I64)
+            {
+                (
+                    "I64 value = 0;".to_string(),
+                    format!("this->asSigned({datum}, {width}, value)"),
+                    cast("value"),
+                )
+            } else {
+                (
+                    "U64 value = 0;".to_string(),
+                    format!("this->asUnsigned({datum}, {width}, value)"),
+                    cast("value"),
+                )
+            }
+        }
+        Form::Float(basic) => (
+            "F64 value = 0.0;".to_string(),
+            format!(
+                "this->asFloat({datum}, {}, value)",
+                basic.width().expect("a float's width")
+            ),
+            cast("value"),
+        ),
+        Form::Value(unit) => (
+            "F64 value = 0.0;".to_string(),
+            format!(
+                "this->asValue({datum}, {}, value)",
+                cpp_string(unit.symbol())
+            ),
+            "value".to_string(),
+        ),
+        Form::Decision => (
+            "bool on = false;".to_string(),
+            format!("this->asDecision({datum}, on)"),
+            "on".to_string(),
+        ),
+        // As many bytes as a Datum holds, and the nought that ends them.
+        Form::String(most) => (
+            "char text[DatumBytes::SIZE + 1];".to_string(),
+            format!(
+                "this->asString({datum}, {}, text, sizeof text)",
+                most.map_or("SIZE_MAX".to_string(), |most| most.to_string())
+            ),
+            "Fw::String(text)".to_string(),
+        ),
+        Form::Datum | Form::Structure(_) => return None,
+    })
+}
+
+/// Names the struct a structure's channel holds.
+///
+/// # Arguments
+///
+/// * `channel` - The channel's name.
+///
+/// # Returns
+///
+/// `Fields_<channel>`: a name of letters, digits and underscores, as the
+/// channel's is, which no FPP keyword is.
+fn struct_name(channel: &str) -> String {
+    format!("Fields_{channel}")
 }
 
 /// One channel of a bridge's model.
@@ -715,6 +861,29 @@ impl Model {
             ),
         );
         for Source { channel, form } in &self.data {
+            // A structure's struct first, a member for each field, of the
+            // type a channel of that field's form would be.
+            if let Form::Structure(fields) = form {
+                line(
+                    &mut out,
+                    format!(
+                        "@ The fields of what {} produces\nstruct {} {{",
+                        channel.name,
+                        struct_name(&channel.name)
+                    ),
+                );
+                for (name, basic) in fields {
+                    line(
+                        &mut out,
+                        format!(
+                            "  {}: {}",
+                            fpp_name(name),
+                            Form::of_basic(*basic).fpp_type(name)
+                        ),
+                    );
+                }
+                line(&mut out, "}".to_string());
+            }
             line(
                 &mut out,
                 format!(
@@ -724,7 +893,7 @@ impl Model {
                     channel.local,
                     form.about(),
                     fpp_name(&channel.name),
-                    form.fpp_type(),
+                    form.fpp_type(&channel.name),
                     channel.local,
                     form.fpp_format()
                 ),
@@ -769,8 +938,8 @@ impl Model {
         let mut out = String::new();
         let _ = writeln!(out, "{}", generated_by("//", from, digest));
         out.push_str(
-            "\n#include <cstring>\n\n#include \"Tcs/TcsBridge/TcsBridge.hpp\"\
-             \n\nnamespace Tcs {\n\n",
+            "\n#include <cstdint>\n#include <cstring>\n\n\
+             #include \"Tcs/TcsBridge/TcsBridge.hpp\"\n\nnamespace Tcs {\n\n",
         );
         out.push_str("bool TcsBridge::writeDatum(const tcs_datum &datum)\n{\n");
         for Source { channel, form } in &self.data {
@@ -779,57 +948,65 @@ impl Model {
                 "\tif (std::strcmp(datum.source, {}) == 0) {{",
                 cpp_string(&channel.name)
             );
-            let _ = match form {
-                Form::Whole(basic) => {
-                    let signed = matches!(
-                        basic,
-                        Basic::I8 | Basic::I16 | Basic::I32 | Basic::I64
-                    );
-                    let (held, reader) = if signed {
-                        ("I64", "asSigned")
-                    } else {
-                        ("U64", "asUnsigned")
-                    };
-                    writeln!(
+            match form {
+                Form::Datum => {
+                    let _ = writeln!(
                         out,
-                        "\t\t{held} value = 0;\n\t\t\
-                         if (this->{reader}(datum, {}, value)) {{\n\t\t\t\
-                         this->tlmWrite_{}(static_cast<{}>(value));\n\t\t}}",
-                        basic.width().expect("a whole number"),
-                        channel.name,
-                        Form::Whole(*basic).fpp_type()
-                    )
+                        "\t\tthis->tlmWrite_{}(this->asDatum(datum));",
+                        channel.name
+                    );
                 }
-                Form::Float(basic) => writeln!(
-                    out,
-                    "\t\tF64 value = 0.0;\n\t\t\
-                     if (this->asFloat(datum, {}, value)) {{\n\t\t\t\
-                     this->tlmWrite_{}(static_cast<{}>(value));\n\t\t}}",
-                    basic.width().expect("a float's width"),
-                    channel.name,
-                    Form::Float(*basic).fpp_type()
-                ),
-                Form::Datum => writeln!(
-                    out,
-                    "\t\tthis->tlmWrite_{}(this->asDatum(datum));",
-                    channel.name
-                ),
-                Form::Value(unit) => writeln!(
-                    out,
-                    "\t\tF64 value = 0.0;\n\t\t\
-                     if (this->asValue(datum, {}, value)) {{\n\t\t\t\
-                     this->tlmWrite_{}(value);\n\t\t}}",
-                    cpp_string(unit.symbol()),
-                    channel.name
-                ),
-                Form::Decision => writeln!(
-                    out,
-                    "\t\tbool on = false;\n\t\t\
-                     if (this->asDecision(datum, on)) {{\n\t\t\t\
-                     this->tlmWrite_{}(on);\n\t\t}}",
-                    channel.name
-                ),
-            };
+                // Its width checked, then each field read from its own
+                // bytes as a channel of its form is, and the struct written
+                // only where every field read.
+                Form::Structure(fields) => {
+                    let width: usize = fields
+                        .iter()
+                        .map(|(_, basic)| basic.width().unwrap_or(0))
+                        .sum();
+                    // FPP names a type the component defines after the
+                    // component as well, in C++.
+                    let _ = writeln!(
+                        out,
+                        "\t\tif (this->asStructure(datum, {width})) {{\n\t\t\t\
+                         TcsBridge_{} fields;\n\t\t\tbool read = true;",
+                        struct_name(&channel.name)
+                    );
+                    let mut at = 0;
+                    for (name, basic) in fields {
+                        let wide = basic.width().unwrap_or(0);
+                        let field =
+                            format!("this->fieldOf(datum, {at}, {wide})");
+                        if let Some((held, reads, value)) =
+                            reader(&Form::of_basic(*basic), &field)
+                        {
+                            let _ = writeln!(
+                                out,
+                                "\t\t\t{{\n\t\t\t\t{held}\n\t\t\t\t\
+                                 read = {reads} && read;\n\t\t\t\t\
+                                 fields.set_{name}({value});\n\t\t\t}}"
+                            );
+                        }
+                        at += wide;
+                    }
+                    let _ = writeln!(
+                        out,
+                        "\t\t\tif (read) {{\n\t\t\t\t\
+                         this->tlmWrite_{}(fields);\n\t\t\t}}\n\t\t}}",
+                        channel.name
+                    );
+                }
+                form => {
+                    if let Some((held, reads, value)) = reader(form, "datum") {
+                        let _ = writeln!(
+                            out,
+                            "\t\t{held}\n\t\tif ({reads}) {{\n\t\t\t\
+                             this->tlmWrite_{}({value});\n\t\t}}",
+                            channel.name
+                        );
+                    }
+                }
+            }
             out.push_str("\t\treturn true;\n\t}\n");
         }
         out.push_str("\treturn false;\n}\n\n");
@@ -950,7 +1127,8 @@ mod tests {
     }
 
     /// A consolidator drawn into the node is a channel of its own, holding
-    /// its datum; its inputs, not drawn in themselves, have none.
+    /// its datum; its inputs, not drawn in themselves, have none. The
+    /// label, a string(8), is a string channel.
     #[test]
     fn a_consolidator_is_one_channel() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -978,10 +1156,14 @@ mod tests {
             model
                 .data
                 .iter()
-                .map(|s| (s.channel.name.as_str(), s.channel.id, s.form))
+                .map(|s| (
+                    s.channel.name.as_str(),
+                    s.channel.id,
+                    s.form.clone()
+                ))
                 .collect::<Vec<_>>(),
             vec![
-                ("label", 0x3001, Form::Datum),
+                ("label", 0x3001, Form::String(Some(8))),
                 ("pack", 0x3002, Form::Datum),
             ]
         );
@@ -1124,6 +1306,8 @@ mod tests {
             "telemetry $DataNotDecisions: U32 id 15",
             "telemetry $DataNotWholes: U32 id 16",
             "telemetry $DataNotFloats: U32 id 17",
+            "telemetry $DataNotStrings: U32 id 18",
+            "telemetry $DataNotStructures: U32 id 19",
         ] {
             assert!(fpp.contains(said), "{said} in:\n{fpp}");
         }
@@ -1154,6 +1338,63 @@ mod tests {
             assert!(cpp.contains(&said), "{said} in:\n{cpp}");
         }
         assert_eq!(Form::Float(Basic::F32).about(), "a float, an f32");
+    }
+
+    /// A source that states a string has a string channel as large as a
+    /// Datum, read through the component's asString held to the string's
+    /// most; one that states a structure has a struct of its own, a member
+    /// for each field of that field's form, read from the field's own
+    /// bytes once the whole is its width, and written only where every
+    /// field read.
+    #[test]
+    fn a_string_and_a_structure_have_channels_of_their_own() {
+        let mut model = of(&example(), "fsw").expect("a model");
+        let fields = LinkType::of("x: i16, on: boolean, t: kelvin, g: f32")
+            .expect("a structure");
+        let LinkType::Structure(fields) = fields else {
+            panic!("a structure");
+        };
+        for (name, form) in [
+            ("label", Form::String(Some(16))),
+            ("note", Form::String(None)),
+            ("pose", Form::Structure(fields)),
+        ] {
+            model.data.push(Source {
+                channel: Channel {
+                    name: name.to_string(),
+                    local: 0,
+                    id: 0,
+                },
+                form,
+            });
+        }
+        let fpp = model.fppi("x", "0123");
+        for said in [
+            "telemetry $label: string size DATUM_BYTES id 0",
+            "struct Fields_pose {\n  $x: I16\n  $on: bool\n  $t: F64\n  \
+             $g: F32\n}\n",
+            "telemetry $pose: Fields_pose id 0",
+        ] {
+            assert!(fpp.contains(said), "{said} in:\n{fpp}");
+        }
+        let cpp = model.cpp("x", "0123");
+        for said in [
+            "if (this->asString(datum, 16, text, sizeof text)) {\n\t\t\t\
+             this->tlmWrite_label(Fw::String(text));",
+            "if (this->asString(datum, SIZE_MAX, text, sizeof text)) {",
+            "if (this->asStructure(datum, 11)) {\n\t\t\t\
+             TcsBridge_Fields_pose fields;",
+            "read = this->asSigned(this->fieldOf(datum, 0, 2), 2, value) \
+             && read;\n\t\t\t\tfields.set_x(static_cast<I16>(value));",
+            "read = this->asDecision(this->fieldOf(datum, 2, 1), on) && read;",
+            "read = this->asValue(this->fieldOf(datum, 3, 4), \"K\", value) \
+             && read;",
+            "read = this->asFloat(this->fieldOf(datum, 7, 4), 4, value) && \
+             read;\n\t\t\t\tfields.set_g(static_cast<F32>(value));",
+            "if (read) {\n\t\t\t\tthis->tlmWrite_pose(fields);",
+        ] {
+            assert!(cpp.contains(said), "{said} in:\n{cpp}");
+        }
     }
 
     /// The C++ writes each source's channel by its name, as its form says,
@@ -1233,8 +1474,8 @@ mod tests {
             "{}",
             refused.why
         );
-        assert!(of(&based_at("0xffffffe5"), "fsw").is_ok());
-        assert!(of(&based_at("0xffffffe6"), "fsw").is_err());
+        assert!(of(&based_at("0xffffffe3"), "fsw").is_ok());
+        assert!(of(&based_at("0xffffffe4"), "fsw").is_err());
     }
 
     /// Two bridges whose IDs overlap are refused, naming both and their
@@ -1297,13 +1538,13 @@ mod tests {
             Form::of(&thermostat, "gpio-out-tmass1"),
             Form::Whole(Basic::U8)
         );
-        assert_eq!(Form::Whole(Basic::U8).fpp_type(), "U8");
+        assert_eq!(Form::Whole(Basic::U8).fpp_type("x"), "U8");
         assert_eq!(Form::of(&thermostat, "nobody"), Form::Datum);
-        assert_eq!(Form::Value(Unit::Volt).fpp_type(), "F64");
-        assert_eq!(Form::Datum.fpp_type(), "Datum");
-        assert_eq!(Form::Float(Basic::F32).fpp_type(), "F32");
-        assert_eq!(Form::Float(Basic::F64).fpp_type(), "F64");
-        assert_eq!(Form::Decision.fpp_type(), "bool");
+        assert_eq!(Form::Value(Unit::Volt).fpp_type("x"), "F64");
+        assert_eq!(Form::Datum.fpp_type("x"), "Datum");
+        assert_eq!(Form::Float(Basic::F32).fpp_type("x"), "F32");
+        assert_eq!(Form::Float(Basic::F64).fpp_type("x"), "F64");
+        assert_eq!(Form::Decision.fpp_type("x"), "bool");
     }
 
     /// A C++ literal escapes what would end it or be read as something else.

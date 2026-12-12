@@ -1258,8 +1258,10 @@ Requirement
     from the type its terminal states rather than from what kind of node it
     is: an ``F64`` in its unit for a value, ``U8`` to ``U64`` and their
     signed kinds for an integer, a ``bool`` for a ``boolean``, an ``F32``
-    or an ``F64`` for an ``f32`` or an ``f64``, and a ``Datum`` for the
-    rest. The cFS bridge publishes each datum as its type
+    or an ``F64`` for an ``f32`` or an ``f64``, a string of ``DATUM_BYTES``
+    for a ``string``, a struct of its own for a structure, a member for each
+    field of the type a channel of that field's would be, and a ``Datum``
+    for ``bytes``. The cFS bridge publishes each datum as its type
     lays it out, which is what a cFS app reading it decodes.
 
 How large a datum may be
@@ -2726,7 +2728,20 @@ written to no channel, counted in ``DataNotWholes`` and said in an event. A
 source that states an ``f32`` or an ``f64`` has an ``F32`` or an ``F64``
 channel, read by ``tcs_float_in``; a datum from it that is not one of its
 type's width is written to no channel, counted in ``DataNotFloats`` and said
-in an event. Every other source's channel is ``Tcs.Datum``: its length, and its first 64 bytes. A
+in an event. A source that states a ``string`` has a string channel as large
+as a ``Datum``'s bytes, ``DATUM_BYTES``, read by ``tcs_string_in``; a datum
+from it that is not UTF-8 within its ``string(<most>)`` is written to no
+channel, counted in ``DataNotStrings`` and said in an event, and text longer
+than the channel is cut where a character starts, counted in
+``DataCutShort`` and said, as a datum's bytes are. A source that states a
+structure has a struct of its own, ``Fields_<node>``, a member for each field
+of the type a channel of that field's type would be; a datum from it that is
+not its structure's width is written to no channel, counted in
+``DataNotStructures`` and said in an event, and each field is read from its
+own bytes by its type's reader, so that a ``boolean`` field that is not 1 or
+0 is counted and said as a decision that is not one, and the struct goes to
+no channel. Every other source's channel -- one that states ``bytes`` -- is
+``Tcs.Datum``: its length, and its first 64 bytes. A
 longer one goes as its first 64 bytes with its whole length, is counted, and is
 said in an event, so that nothing is cut short quietly.
 

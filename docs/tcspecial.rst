@@ -6817,8 +6817,18 @@ counted in ``DataNotWholes`` and is said in a ``NotAWhole`` event. A node
 that sends an ``f32`` or an ``f64`` -- a slider's setting, say -- has an
 ``F32`` or an ``F64`` channel, and a datum from it that is not one of its
 type's width goes to no channel, is counted in ``DataNotFloats`` and is said
-in a ``NotAFloat`` event. Every
-other node's channel holds a datum's length and its first 64 bytes. A node
+in a ``NotAFloat`` event. A node that sends a ``string`` has a string channel
+of up to 64 bytes; a datum from it that is not UTF-8 within its
+``string(<most>)`` goes to no channel, is counted in ``DataNotStrings`` and
+is said in a ``NotAString`` event, and longer text is cut where a character
+starts, counted in ``DataCutShort`` and said in a ``DatumCutShort`` event. A
+node that sends a structure has a struct channel of its own, a member for
+each field, each of the type its field's own channel would be; a datum that
+is not the structure's width goes to no channel, is counted in
+``DataNotStructures`` and is said in a ``NotAStructure`` event, and a
+``boolean`` field that is not 1 or 0 is counted and said as a decision that
+is not one. Every
+other node's channel, one that sends ``bytes``, holds a datum's length and its first 64 bytes. A node
 drawn into it
 must be
 named as F´ names things, with letters, digits and underscores, and every
@@ -6828,7 +6838,8 @@ follow every node id: ``BeaconStage``, ``RestartFlag``,
 ``ListeningMatched``, ``CommandingMatched``, ``PacketsReceived``,
 ``PacketsProcessed``, ``PacketsMalformed``, ``PacketsMismatched``,
 ``DataCutShort``, ``DataNotValues``, ``DataNotDecisions``,
-``DataNotWholes``, ``DataNotFloats``, ``MemoryMapped``, ``MemoryResident``,
+``DataNotWholes``, ``DataNotFloats``, ``DataNotStrings``,
+``DataNotStructures``, ``MemoryMapped``, ``MemoryResident``,
 ``MemoryLocked`` and ``MemoryLockLimit``, which ``QUERY_THREADS`` fills,
 ``VehicleMemoryLocked`` and ``AskStatus``, the beacon's memory and status
 flags, and ``SegsendStatus``, ``SignalsStatus`` and ``NodesStatus``,

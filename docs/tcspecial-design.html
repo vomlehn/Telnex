@@ -1784,8 +1784,10 @@ that took any of several, and nothing yet needs that.</dd>
 from the type its terminal states rather than from what kind of node it
 is: an <tt class="docutils literal">F64</tt> in its unit for a value, <tt class="docutils literal">U8</tt> to <tt class="docutils literal">U64</tt> and their
 signed kinds for an integer, a <tt class="docutils literal">bool</tt> for a <tt class="docutils literal">boolean</tt>, an <tt class="docutils literal">F32</tt>
-or an <tt class="docutils literal">F64</tt> for an <tt class="docutils literal">f32</tt> or an <tt class="docutils literal">f64</tt>, and a <tt class="docutils literal">Datum</tt> for the
-rest. The cFS bridge publishes each datum as its type
+or an <tt class="docutils literal">F64</tt> for an <tt class="docutils literal">f32</tt> or an <tt class="docutils literal">f64</tt>, a string of <tt class="docutils literal">DATUM_BYTES</tt>
+for a <tt class="docutils literal">string</tt>, a struct of its own for a structure, a member for each
+field of the type a channel of that field's would be, and a <tt class="docutils literal">Datum</tt>
+for <tt class="docutils literal">bytes</tt>. The cFS bridge publishes each datum as its type
 lays it out, which is what a cFS app reading it decodes.</dd>
 </dl>
 </div>
@@ -3175,7 +3177,20 @@ written to no channel, counted in <tt class="docutils literal">DataNotWholes</tt
 source that states an <tt class="docutils literal">f32</tt> or an <tt class="docutils literal">f64</tt> has an <tt class="docutils literal">F32</tt> or an <tt class="docutils literal">F64</tt>
 channel, read by <tt class="docutils literal">tcs_float_in</tt>; a datum from it that is not one of its
 type's width is written to no channel, counted in <tt class="docutils literal">DataNotFloats</tt> and said
-in an event. Every other source's channel is <tt class="docutils literal">Tcs.Datum</tt>: its length, and its first 64 bytes. A
+in an event. A source that states a <tt class="docutils literal">string</tt> has a string channel as large
+as a <tt class="docutils literal">Datum</tt>'s bytes, <tt class="docutils literal">DATUM_BYTES</tt>, read by <tt class="docutils literal">tcs_string_in</tt>; a datum
+from it that is not UTF-8 within its <tt class="docutils literal"><span class="pre">string(&lt;most&gt;)</span></tt> is written to no
+channel, counted in <tt class="docutils literal">DataNotStrings</tt> and said in an event, and text longer
+than the channel is cut where a character starts, counted in
+<tt class="docutils literal">DataCutShort</tt> and said, as a datum's bytes are. A source that states a
+structure has a struct of its own, <tt class="docutils literal">Fields_&lt;node&gt;</tt>, a member for each field
+of the type a channel of that field's type would be; a datum from it that is
+not its structure's width is written to no channel, counted in
+<tt class="docutils literal">DataNotStructures</tt> and said in an event, and each field is read from its
+own bytes by its type's reader, so that a <tt class="docutils literal">boolean</tt> field that is not 1 or
+0 is counted and said as a decision that is not one, and the struct goes to
+no channel. Every other source's channel -- one that states <tt class="docutils literal">bytes</tt> -- is
+<tt class="docutils literal">Tcs.Datum</tt>: its length, and its first 64 bytes. A
 longer one goes as its first 64 bytes with its whole length, is counted, and is
 said in an event, so that nothing is cut short quietly.</p>
 <p>A thermostat sends only a change of decision to anything but the lines it

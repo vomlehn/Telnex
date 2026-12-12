@@ -106,7 +106,8 @@ private:
 
 	/** Writes a datum to the channel of the node that produced it, as
 	 * what the configuration says its data are: through asDatum(),
-	 * asValue(), asDecision(), asUnsigned(), asSigned() or asFloat(). In
+	 * asValue(), asDecision(), asUnsigned(), asSigned(), asFloat(),
+	 * asString() or asStructure() and fieldOf(). In
 	 * model/TcsBridgeModel.cpp, which tcs-verify --fprime-model writes.
 	 *
 	 * @param datum  The datum, and the node that produced it.
@@ -177,6 +178,39 @@ private:
 	 * @param value  Where the float is written, an f32 widened exactly.
 	 * @return       true where it was one. */
 	bool asFloat(const tcs_datum &datum, size_t width, F64 &value);
+
+	/** Reads a datum as text, UTF-8 within its type's most, as tcsmoc-c
+	 * reads it, counting and saying it where it is not; text longer than
+	 * the buffer is cut where a character starts, and counted and said as
+	 * a datum cut short is.
+	 *
+	 * @param datum       The datum.
+	 * @param most        Its type's most, or SIZE_MAX where it states none.
+	 * @param text        Where the text is written, ended with a nought.
+	 * @param textBytes   How many bytes text holds, the nought among them.
+	 * @return            true where it was text. */
+	bool asString(const tcs_datum &datum, size_t most, char *text,
+		      size_t textBytes);
+
+	/** Says whether a datum is as wide as its structure, counting and
+	 * saying it where it is not. Each field is then read from its own
+	 * bytes, fieldOf(), by the reader of its type.
+	 *
+	 * @param datum  The datum.
+	 * @param width  How many bytes the structure is.
+	 * @return       true where it is that wide. */
+	bool asStructure(const tcs_datum &datum, size_t width);
+
+	/** Gives a field of a structure as a datum of its own: the same
+	 * source, and the field's own bytes. Taken only of a datum
+	 * asStructure() has found wide enough.
+	 *
+	 * @param datum  The structure's datum.
+	 * @param at     Where the field starts, in bytes.
+	 * @param width  How many bytes it is.
+	 * @return       The field. */
+	static tcs_datum fieldOf(const tcs_datum &datum, size_t at,
+				 size_t width);
 
 	// ---- The rest ----------------------------------------------------
 
@@ -281,6 +315,8 @@ private:
 	U32 m_notDecisions;      // data from a node of decisions, not one
 	U32 m_notWholes;         // data from a node of whole numbers, not one
 	U32 m_notFloats;         // data from a node of floats, not one
+	U32 m_notStrings;        // data from a node of text, not text
+	U32 m_notStructures;     // data from a node of a structure, not its width
 	char m_said[TCS_TEXT_BYTES]; // what the beacon last said, as an event
 };
 
