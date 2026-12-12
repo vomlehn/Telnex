@@ -25,13 +25,26 @@
 //! number can take one, and each process starts looking at a place of its
 //! own, so that two test processes at once seldom meet.
 //!
+//! Seldom is not never: two test processes at once -- two test binaries,
+//! two worktrees' tests, a test run many times over in parallel -- could
+//! each give one port before either program bound it, and one program then
+//! could not bind it. So a port is reserved across processes too, before it
+//! is given: a lock on the byte at the port's number in one file every test
+//! process on the machine opens ([`PORTS_FILE`], in `$XDG_RUNTIME_DIR` or
+//! else the system's temporary directory), held until the process ends,
+//! when the kernel lets it go however the process ended. A port another
+//! process holds the lock on is passed over, as one this process has given
+//! is.
+//!
 //! A dev-dependency only: it is a verification tool, and nothing that flies
 //! is built from it.
 
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
+use tcsos::fs::{File, OpenOptions, Taken};
 use tcsos::net::UdpSocket;
 
 mod c_library;
@@ -40,6 +53,51 @@ pub use c_library::tcsmoc_c_library;
 
 /// Every port [`free`] has given in this process.
 static GIVEN: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
+
+/// The file whose bytes are locked to reserve ports across processes, in
+/// `$XDG_RUNTIME_DIR` or else the system's temporary directory.
+const PORTS_FILE: &str = "tcs-testing-ports";
+
+/// The open of [`PORTS_FILE`] this process holds its locks through, opened
+/// once and kept open, since closing it would let every lock go; or why it
+/// cannot be.
+static PORTS: OnceLock<Result<File, String>> = OnceLock::new();
+
+/// The open of [`PORTS_FILE`] this process reserves ports through.
+///
+/// # Returns
+///
+/// The file.
+///
+/// # Panics
+///
+/// If it cannot be opened, saying where it was looked for and why.
+fn ports() -> &'static File {
+    let opened = PORTS.get_or_init(|| {
+        let dir = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .filter(|dir| tcsos::fs::is_dir(dir))
+            .unwrap_or_else(std::env::temp_dir);
+        let path = dir.join(PORTS_FILE);
+        OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path)
+            .map_err(|e| {
+                format!(
+                    "{}, the file test processes reserve ports in, cannot \
+                     be opened: {e}; make the directory writable, or set \
+                     XDG_RUNTIME_DIR to one that is",
+                    path.display()
+                )
+            })
+    });
+    match opened {
+        Ok(file) => file,
+        Err(why) => panic!("{why}"),
+    }
+}
 
 /// The ports given so far: a test that panicked while holding them left them
 /// as they were, which is still right.
@@ -98,7 +156,8 @@ pub fn bound() -> UdpSocket {
 /// A port nothing holds and no test in this process has been given, for a
 /// program a test starts to bind, from below the kernel's ephemeral range,
 /// so that no socket bound to port 0 can be given it before the program
-/// binds it. Given once, never again in this process.
+/// binds it. Given once, never again in this process, and reserved against
+/// every other test process until this one ends.
 ///
 /// # Returns
 ///
@@ -106,8 +165,25 @@ pub fn bound() -> UdpSocket {
 ///
 /// # Panics
 ///
-/// If no port can be bound.
+/// If no port can be bound, or ports cannot be reserved.
 pub fn free() -> u16 {
+    free_from(ports())
+}
+
+/// A port as [`free`] gives one, reserved through `ports`.
+///
+/// # Arguments
+///
+/// * `ports` - The open of the file ports are reserved in.
+///
+/// # Returns
+///
+/// The port.
+///
+/// # Panics
+///
+/// If no port can be bound, or the file cannot be locked.
+fn free_from(ports: &File) -> u16 {
     let (low, high) = unchosen();
     let span = u32::from(high - low);
     // A place of this process's own to start from, so that test processes
@@ -140,8 +216,20 @@ pub fn free() -> u16 {
             if given.contains(&port) || (spaced && near) {
                 continue;
             }
+            // Reserved before it is tried, so that no other test process
+            // can give it once it is found free; a port this process
+            // reserved and found held is kept, and never tried again.
+            match tcsos::fs::lock_one_byte(ports, port) {
+                Taken::Yes => {}
+                Taken::Elsewhere => continue,
+                Taken::Cannot(e) => panic!(
+                    "ports cannot be reserved by locking {PORTS_FILE}: {e}; \
+                     set XDG_RUNTIME_DIR to a directory on a file system \
+                     with locks"
+                ),
+            }
+            given.insert(port);
             if UdpSocket::bind(("127.0.0.1", port)).is_ok() {
-                given.insert(port);
                 return port;
             }
         }
@@ -196,6 +284,38 @@ mod tests {
         let ports: Vec<u16> = (0..3000).map(|_| free()).collect();
         let distinct: BTreeSet<u16> = ports.iter().copied().collect();
         assert_eq!(distinct.len(), ports.len());
+    }
+
+    /// A port another test process holds is never given: here another
+    /// open of a file of the test's own, which holds every port but one in
+    /// a hundred, as a process would through its own open.
+    #[test]
+    fn a_port_another_process_holds_is_not_given() {
+        let dir = std::env::temp_dir()
+            .join(format!("tcs-testing-{}-elsewhere", std::process::id()));
+        let _ = tcsos::fs::create_dir_all(&dir);
+        let path = dir.join(PORTS_FILE);
+        let open = || {
+            OpenOptions::new()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(&path)
+                .expect("opened")
+        };
+        let (mine, theirs) = (open(), open());
+        let (low, high) = unchosen();
+        for port in (low..high).filter(|port| port % 100 != 0) {
+            assert!(matches!(
+                tcsos::fs::lock_one_byte(&theirs, port),
+                Taken::Yes
+            ));
+        }
+        for _ in 0..20 {
+            let port = free_from(&mine);
+            assert_eq!(port % 100, 0, "{port} is held elsewhere");
+        }
+        let _ = tcsos::fs::remove_dir_all(&dir);
     }
 
     /// A socket of a test's own is never on a port given for a program.
