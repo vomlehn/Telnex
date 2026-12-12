@@ -1107,11 +1107,11 @@ export component SheetGround inherits Rectangle {
     //
     // Light grey and italic, which is this window's way of saying
     // "not part of the drawing": a label in the colour and the
-    // face of a node would read as something placed. The same grey
-    // as the hint below, but written here rather than taken from the
-    // window's theme: the words are on the band, whose tint is the
-    // pane's and stays light in every theme (see
-    // tcs_diagram::look::ground_of), so they follow the band.
+    // face of a node would read as something placed. The words are on
+    // the band, whose tint is the pane's and stays light in every theme
+    // (see tcs_diagram::look::ground_of), so they follow the band, not
+    // the window: Colors.on-tint-faint, the same grey in light and dark,
+    // and black in high contrast.
     Rectangle {
         x: 0;
         y: 0;
@@ -1125,7 +1125,7 @@ export component SheetGround inherits Rectangle {
             text: "Sensors/actuators";
             font-size: Type.small;
             font-italic: true;
-            color: #9ca3af;
+            color: Colors.on-tint-faint;
         }
     }
     Rectangle {
@@ -1141,7 +1141,7 @@ export component SheetGround inherits Rectangle {
             text: "Vehicle";
             font-size: Type.small;
             font-italic: true;
-            color: #9ca3af;
+            color: Colors.on-tint-faint;
         }
     }
     Rectangle {
@@ -1157,7 +1157,7 @@ export component SheetGround inherits Rectangle {
             text: "Gateway";
             font-size: Type.small;
             font-italic: true;
-            color: #9ca3af;
+            color: Colors.on-tint-faint;
         }
     }
 }
@@ -1199,7 +1199,7 @@ export component PhysicalGround inherits Rectangle {
             // the same grey in every theme.
             font-size: Type.small;
             font-italic: true;
-            color: #9ca3af;
+            color: Colors.on-tint-faint;
         }
     }
 

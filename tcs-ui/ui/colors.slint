@@ -94,6 +94,19 @@ export global Colors {
     out property <color> accent:
         dark ? #56b4e9 : theme == Theme.high-contrast ? #00507d : #0072b2;
 
+    // Words on a pane's own pastel tint (tcs_diagram::look::ground_of),
+    // which stays light in every theme: so the words keep their light
+    // theme's grey in the dark theme too, and are black in high contrast,
+    // where the grey would stand under 7 to 1 from the tint.
+    //
+    // A heading or a note on a tint.
+    out property <color> on-tint:
+        theme == Theme.high-contrast ? #000000 : #6b7280;
+    // A quiet label on a tint, such as a pane's name on its band, which is
+    // "not part of the drawing".
+    out property <color> on-tint-faint:
+        theme == Theme.high-contrast ? #000000 : #9ca3af;
+
     // What is wrong and what might be, from the Okabe-Ito palette, which a
     // colour-blind reader can tell apart. Red is not among them: red is kept
     // for a situation that is safety-critical, such as a vehicle reporting

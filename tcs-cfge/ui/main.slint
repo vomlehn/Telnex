@@ -215,9 +215,9 @@ component SelectionPane inherits Rectangle {
                 text: root.note;
                 font-size: Type.small;
                 font-italic: true;
-                // Literal, as the heading below is: these words are on the
-                // pane's own tint, which does not follow the theme.
-                color: #6b7280;
+                // On the pane's own tint, which does not follow the theme,
+                // so in the tint's colour for words, not the window's.
+                color: Colors.on-tint;
                 wrap: word-wrap;
             }
             // A row as tall as the shape in it. A fixed height clipped the
@@ -237,7 +237,7 @@ component SelectionPane inherits Rectangle {
                     text: p.heading;
                     font-size: Type.small;
                     font-weight: Type.bold;
-                    color: #6b7280;
+                    color: Colors.on-tint;
                 }
 
                 // At three quarters of the size it is drawn on the canvas, the
