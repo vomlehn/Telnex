@@ -184,9 +184,47 @@ lander and on the landing pad, and the engines' plumes are decoration:
 they tell a person nothing the words do not, and a screen reader is not
 told of them.
 
-Not yet done: the rest of tcs-moc's and tcs-cfge's windows -- the diagram's
-nodes, the beacon light, the plots -- are not yet described to a screen
-reader beyond the text in them.
+tcs-moc's and tcs-cfge's windows, and tcspecial's visual window, are drawn
+with Slint too, and their text is read as it stands. What is drawn rather
+than written is told as Table 4 shows.
+
+.. list-table:: Table 4. What a screen reader is told of what tcs-moc and
+   tcs-cfge draw.
+   :header-rows: 1
+   :widths: 22 14 44 20
+
+   * - What
+     - Role
+     - Name, and what follows it
+     - Actions
+   * - A node of the diagram, in tcs-cfge and tcspecial's visual window
+     - list item
+     - its name; then its type, that something is wrong with it where
+       something is (its window says what), and what a subdiagram holds;
+       and whether it is selected
+     - press, which opens its window
+   * - A line of the diagram
+     - text
+     - its tip: both ends, the input it arrives at and its comment
+     - none
+   * - The beacon light, in tcs-moc and the beacon example
+     - image
+     - "beacon light"; the stage written beside it, read next, says
+       what its colour means
+     - none
+   * - A panel of tcs-moc's plot
+     - image
+     - "plot of" its unit, and the span shown; each trace's latest
+       reading is in the legend above it, read as text
+     - none
+   * - A switch's strip under the plot
+     - image
+     - what the switch drives, "on and off over time", and the span; the
+       state beside it says whether it is on now
+     - none
+
+A node's name and type, drawn on it, and a line's label and comment,
+drawn beside it, are not read a second time.
 
 Text size
 =========
@@ -214,11 +252,9 @@ make every program's text larger. To make only the TCS windows larger:
 Not yet done
 ============
 
-* Screen-reader descriptions of tcs-moc's and tcs-cfge's windows beyond
-  their text, as said above.
 * A dark or high-contrast theme. The colours are stated once, in
   ``tcs-ui/ui/colors.slint``; which theme a window uses is to be chosen in
-  the top-level configuration file.
+  a file of each person's own, ``~/.config/tcs/settings.yaml``.
 
 Problems with any of this are bugs: open an issue at
 https://github.com/vomlehn/tcspecial/issues and say what you use -- the

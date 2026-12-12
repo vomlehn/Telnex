@@ -1432,6 +1432,14 @@ export component PlotWindow inherits Window {
 
                     Rectangle {
                         height: root.panel-height;
+                        // Told to a screen reader as a picture of its unit
+                        // over the span shown. What a sighted reader takes
+                        // from it, each trace's latest reading, is in the
+                        // legend above, which is read as text, as are the
+                        // ticks' values and the band's words.
+                        accessible-role: image;
+                        accessible-label: "plot of " + panel.unit + ": "
+                            + root.said;
 
                         // The axis: each tick's value, centred on its rule. The
                         // top and bottom ones stand out of the panel by half a
@@ -1658,7 +1666,13 @@ export component PlotWindow inherits Window {
             VerticalLayout {
                 spacing: 2px;
                 Text { text: switch.label; }
+                // Told to a screen reader as a picture of when the switch
+                // was on; whether it is on now is the state beside it, read
+                // as text.
                 Rectangle {
+                    accessible-role: image;
+                    accessible-label: switch.label + " on and off over time: "
+                        + root.said;
                     height: 20px;
                     border-width: 1px;
                     border-color: root.edge;

@@ -2409,6 +2409,19 @@ file and defaults to the first's stem with ``sim`` on the end, which is what
 the shipped sets are called. The simulator file is YAML whichever spelling the
 configuration is in, that being the one spelling it has.
 
+Screen readers
+--------------
+
+Requirement
+    Each node on the canvas, in tcs-cfge and in tcspecial's visual window,
+    is told to a screen reader as an item of the diagram, by its name; its
+    description gives its type, that something is wrong with it where
+    something is, and what a subdiagram holds; it says whether it is selected,
+    and its default action opens its window. Each line is told by its tip,
+    which names both ends. The name and type drawn on a node, and the label
+    and comment drawn beside a line, are not read a second time. See
+    `Accessibility <accessibility.html>`__, Table 4.
+
 The Editor Is Lazy
 ==================
 

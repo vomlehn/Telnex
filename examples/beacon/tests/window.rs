@@ -113,6 +113,14 @@ fn the_stage_line_follows_the_stage() {
     // one the library calls the first stage.
     assert_eq!(window.get_stage(), Stage::Unheard.label());
     assert!(on_screen(&window).iter().any(|line| line == "Unheard"));
+    // A screen reader is told the light, and the stage beside it says what
+    // its colour means.
+    assert!(
+        ElementHandle::find_by_accessible_label(&window, "beacon light")
+            .any(|light| light.accessible_role()
+                == Some(i_slint_backend_testing::AccessibleRole::Image)),
+        "the light is told to a screen reader"
+    );
 
     // Nothing heard, as a pass reports it.
     let schedule = Schedule::standard();

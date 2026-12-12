@@ -81,7 +81,12 @@ export component BeaconPanel inherits TitledBox {
                 alignment: start;
                 spacing: 8px;
                 horizontal-stretch: 1;
+                // Told to a screen reader as the beacon's light. What its
+                // colour means is the stage written beside it, which the
+                // reader says next.
                 Rectangle {
+                    accessible-role: image;
+                    accessible-label: "beacon light";
                     width: Fonts.window * 1.5;
                     height: self.width;
                     border-radius: self.width / 2;
@@ -130,18 +135,22 @@ export component BeaconPanel inherits TitledBox {
                     height: 0;
                     widest-stage := Text {
                         visible: false;
+                        accessible-role: none;
                         text: root.stages;
                     }
                     widest-received := Text {
                         visible: false;
+                        accessible-role: none;
                         text: "--:--:--\n00:00:00";
                     }
                     widest-message := Text {
                         visible: false;
+                        accessible-role: none;
                         text: root.messages;
                     }
                     widest-restart := Text {
                         visible: false;
+                        accessible-role: none;
                         text: "Restarted\u{2014}connect";
                     }
                 }

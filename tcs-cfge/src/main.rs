@@ -16670,6 +16670,77 @@ mod tests {
         open_and_close_put_another_configuration_in_the_window();
         started_with_no_file_the_window_has_nothing_open();
         the_lines_follow_a_drag_of_several_nodes();
+        a_screen_reader_is_told_each_node_and_line();
+    }
+
+    /// A screen reader is told each node on the canvas as an item of the
+    /// diagram, by its name, with its type in its description, and that it
+    /// may be selected; its name drawn on it is not said a second time. Each
+    /// line is told by its tip, which names both ends.
+    fn a_screen_reader_is_told_each_node_and_line() {
+        use i_slint_backend_testing as testing;
+        use slint::Model;
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let path = root.join("examples/thermostat/thermostat.ytcs");
+        let editor = Editor::open(&path, dividers()).expect("it opens");
+        let ui = MainWindow::new().expect("a window");
+        furnish!(&ui, descriptions());
+        put(
+            &ui,
+            &editor,
+            &None,
+            (None, None),
+            dividers(),
+            lists(),
+            (None, None),
+        );
+        ui.window()
+            .set_size(slint::LogicalSize::new(2400.0, 1000.0));
+        ui.show().expect("the window shows");
+
+        let node = ui.get_nodes().row_data(0).expect("a node");
+        let told: Vec<_> = testing::ElementHandle::find_by_accessible_label(
+            &ui,
+            node.name.as_str(),
+        )
+        .filter(|found| {
+            found.accessible_role() == Some(testing::AccessibleRole::ListItem)
+        })
+        .collect();
+        assert_eq!(told.len(), 1, "{} is told once, as an item", node.name);
+        let description =
+            told[0].accessible_description().expect("a description");
+        assert!(
+            description.starts_with(node.type_line.as_str()),
+            "{description:?} says its type, {:?}",
+            node.type_line
+        );
+        assert_eq!(told[0].accessible_item_selectable(), Some(true));
+        assert!(
+            testing::ElementHandle::find_by_accessible_label(
+                &ui,
+                node.name.as_str()
+            )
+            .all(|found| found.accessible_role()
+                != Some(testing::AccessibleRole::Text)),
+            "the name drawn on {} is not said again",
+            node.name
+        );
+
+        let link = ui.get_links().row_data(0).expect("a line");
+        assert!(!link.tip.is_empty(), "a line has a tip");
+        assert!(
+            testing::ElementHandle::find_by_accessible_label(
+                &ui,
+                link.tip.as_str()
+            )
+            .any(|found| found.accessible_role()
+                == Some(testing::AccessibleRole::Text)),
+            "the line is told by its tip, {:?}",
+            link.tip
+        );
+        ui.hide().expect("the window hides");
     }
 
     /// While one of two selected nodes is dragged, the lines to both are

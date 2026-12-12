@@ -436,6 +436,23 @@ export component NodeShape inherits Rectangle {
     height: node.height;
     background: transparent;
 
+    // Told to a screen reader as an item of the diagram, by its name, which
+    // is what a person calls it; what it is follows, its type, whether
+    // something is wrong with it and what a subdiagram holds, and whether it
+    // is selected. The words drawn on it are kept from the reader, below,
+    // which would otherwise say them a second time. Its default action opens
+    // its window, as Edit in its menu does.
+    accessible-role: list-item;
+    accessible-label: node.name;
+    accessible-description: node.type-line
+        + (node.faulty ? ", something is wrong with it: its window says what" : "")
+        + (node.summary != "" ? ", " + node.summary : "");
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => {
+        root.edit-requested();
+    }
+
     // Everything that is drawn, offset by the drag.
     //
     // The drawn parts move and the node does not, which is what makes a drag
@@ -555,6 +572,7 @@ export component NodeShape inherits Rectangle {
             width: node.type-right - node.type-left;
             height: node.terminal-row;
             text: node.type-line;
+            accessible-role: none;
             color: mark;
             font-family: node.face == "mono" ? Fonts.mono : "";
             font-size: node.type-size;
@@ -588,6 +606,7 @@ export component NodeShape inherits Rectangle {
 
             Text {
                 text: node.name;
+                accessible-role: none;
                 color: mark;
                 font-family: node.face == "mono" ? Fonts.mono : "";
                 font-size: node.label-size;
@@ -598,6 +617,7 @@ export component NodeShape inherits Rectangle {
             }
             if node.summary != "": Text {
                 text: node.summary;
+                accessible-role: none;
                 font-size: node.type-size;
                 font-italic: true;
                 color: mark.with-alpha(0.75);
@@ -880,6 +900,14 @@ export component LinkLine inherits Rectangle {
     height: 100%;
     background: transparent;
 
+    // Told to a screen reader by its tip, which names both ends, the input
+    // it arrives at and its comment, all a reader cannot follow the line
+    // to see; by its label where it has no tip. Its label and comment, drawn
+    // beside it, are kept from the reader, which would otherwise say them
+    // twice.
+    accessible-role: text;
+    accessible-label: link.tip != "" ? link.tip : link.label;
+
     // The lit line, under the ordinary one: three times its width, a shade
     // lighter, while data is crossing. First, so the line it lights is drawn
     // over it and reads exactly as it does when nothing is moving.
@@ -977,6 +1005,7 @@ export component LinkLine inherits Rectangle {
         x: link.label-x;
         y: link.label-y - 14px;
         text: link.label;
+        accessible-role: none;
         font-size: Type.small;
         color: ink;
     }
@@ -985,6 +1014,7 @@ export component LinkLine inherits Rectangle {
         x: link.label-x;
         y: link.label-y + 4px;
         text: link.comment;
+        accessible-role: none;
         font-size: Type.small;
         font-italic: true;
         color: #6b7280;

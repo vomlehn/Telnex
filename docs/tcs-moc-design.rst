@@ -949,6 +949,18 @@ Requirement
     thermostat's band follows the same rule, in their tints: pale yellow where
     the reading is off but near, pale orange where it is too high or too low.
 
+Screen readers
+--------------
+
+Requirement
+    What is drawn rather than written is told to a screen reader, its text
+    being read as it stands: the beacon's light as an image, "beacon light",
+    the stage written beside it saying what its colour means; each panel of
+    the plot as an image, "plot of" its unit and the span shown, each trace's
+    latest reading being in its legend; and each switch's strip as an image
+    of what it drives, on and off over time, its state beside it. See
+    `Accessibility <accessibility.html>`__, Table 4.
+
 See Also
 ========
 

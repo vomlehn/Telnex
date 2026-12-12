@@ -2405,6 +2405,30 @@ pub(crate) mod tests {
         // Once beside the strip, as its state, and once on it.
         assert_eq!(said("on").len(), 2, "the switch on is said on its strip");
 
+        // A screen reader is told each panel as a picture of its unit over
+        // the span, and each switch's strip as one of when it was on: what
+        // the lines say is in the legend and the state, read as text.
+        let pictures: Vec<String> =
+            ElementHandle::find_by_element_type_name(&window, "Rectangle")
+                .filter(|e| {
+                    e.accessible_role()
+                        == Some(i_slint_backend_testing::AccessibleRole::Image)
+                })
+                .filter_map(|e| e.accessible_label())
+                .map(|label| label.to_string())
+                .collect();
+        let span = window.get_said().to_string();
+        assert!(
+            pictures.contains(&format!("plot of kelvin: {span}")),
+            "the temperatures' panel is told: {pictures:?}"
+        );
+        assert!(
+            pictures
+                .iter()
+                .any(|p| p.ends_with(&format!(" on and off over time: {span}"))),
+            "the switch's strip is told: {pictures:?}"
+        );
+
         // Nothing in the window is cut off at the size it opens at: the
         // legend of four temperatures and a band ran off its right edge,
         // the last temperature and the band with it. A Text squeezed into
