@@ -2989,6 +2989,10 @@ opened, so the configuration that flies is the one that was tested:</p>
                 </span><span class="name tag">clock_type</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">external</span><span class="whitespace">
                 </span><span class="name tag">sim_address</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;127.0.0.1:7950&quot;</span>
 </pre>
+<p><tt class="docutils literal"><span class="pre">tcspecial/tests/simulated-devices.rs</span></tt> flies <tt class="docutils literal">examples/iio</tt> and
+<tt class="docutils literal">examples/i2c</tt> so, each device given a <tt class="docutils literal">sim_address</tt> and the test
+playing tcs-sim there, and checks that what the device sends reaches the
+ground; a plain <tt class="docutils literal">cargo test</tt> runs it, since nothing in it needs root.</p>
 <p>The Makefiles' run targets give no mode: each program reads it from the
 simulator file, so a run in another mode is a simulator file that states it,
 named by <tt class="docutils literal">TCSPECIAL_SIM_FILE</tt> or <tt class="docutils literal">DEVICE_SIM_YAML</tt>:</p>
@@ -3682,17 +3686,21 @@ under its type, as configurations were before 2026-11, is refused, and
 its simulator file in one run, so that the two are given the same numbers.</p>
 <div class="section" id="supported-and-experimental-interfaces">
 <h2><a class="toc-backref" href="#toc-entry-69">Supported and experimental interfaces</a></h2>
-<p>Nine types of device are supported: <tt class="docutils literal">network</tt>, <tt class="docutils literal"><span class="pre">device-file</span></tt>,
-<tt class="docutils literal">serial</tt>, <tt class="docutils literal">i2c</tt>, <tt class="docutils literal">spi</tt>, <tt class="docutils literal">can</tt>, and the three kinds of discrete
-lines, <tt class="docutils literal">gpio_in</tt>, <tt class="docutils literal">gpio_out</tt> and <tt class="docutils literal">gpio_inout</tt>.</p>
-<p>CAN and the discrete lines were experimental until each was flown against the kernel's
-dummy device for it, which is what supported means for them: tcspecial's
-node code is run against a CAN bus of the kernel's <tt class="docutils literal">vcan</tt> and a chip of its
-<tt class="docutils literal"><span class="pre">gpio-sim</span></tt>, the far end of each played through the kernel and not by
-tcs-sim, by <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt>. Each test checks that the
-device's data reaches the ground and that the ground's commands reach the
-device. Each type has an example that the test flies, in <tt class="docutils literal">examples/can</tt> and
-<tt class="docutils literal">examples/gpio</tt>.
+<p>Ten types of device are supported: <tt class="docutils literal">network</tt>, <tt class="docutils literal"><span class="pre">device-file</span></tt>,
+<tt class="docutils literal">serial</tt>, <tt class="docutils literal">i2c</tt>, <tt class="docutils literal">spi</tt>, <tt class="docutils literal">can</tt>, <tt class="docutils literal">iio</tt>, and the three kinds of
+discrete lines, <tt class="docutils literal">gpio_in</tt>, <tt class="docutils literal">gpio_out</tt> and <tt class="docutils literal">gpio_inout</tt>.</p>
+<p>CAN, IIO and the discrete lines were experimental until each was flown
+against the kernel's dummy device for it, which is what supported means for
+them: tcspecial's node code is run against a CAN bus of the kernel's
+<tt class="docutils literal">vcan</tt>, a sensor of its <tt class="docutils literal">iio_dummy</tt> and a chip of its <tt class="docutils literal"><span class="pre">gpio-sim</span></tt>, the
+far end of each played through the kernel and not by tcs-sim, by
+<tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt>. Each test checks that the device's
+data reaches the ground and, where the type has an output, that the ground's
+commands reach the device. Each type has an example that the test flies, in
+<tt class="docutils literal">examples/can</tt>, <tt class="docutils literal">examples/iio</tt> and <tt class="docutils literal">examples/gpio</tt>. The IIO test needs
+a kernel whose <tt class="docutils literal">iio_dummy</tt> has the buffer tcspecial reads, which a stock
+distribution kernel such as Ubuntu's lacks and the one the tests build has
+(see <a class="reference internal" href="#an-iio-device">An IIO Device</a>).
 The devices need root to make, so a plain <tt class="docutils literal">cargo test</tt> leaves these tests
 out, and <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt> runs them in a virtual machine: see
 <a class="reference internal" href="#making-the-kernel-s-dummy-devices">Making the Kernel's Dummy Devices</a>. A test whose device is not there fails,
@@ -3700,16 +3708,11 @@ saying which device and what makes it. What a dummy device cannot show is a
 real controller, chip or sensor: a bus's bitrate and errors, a line's
 electrical behaviour, a driver's own channels.</p>
 <p>Some of what follows is still marked <strong>experimental, not yet supported</strong>:
-RS-485 on a serial line, and the <tt class="docutils literal">iio</tt>, <tt class="docutils literal">rpmsg</tt> and <tt class="docutils literal">hdlc</tt> types of
-device. Each is written, parses, reaches a handler and has tests of its
-rules; none has been run against the hardware it describes or a dummy device
-the kernel makes. <tt class="docutils literal">iio</tt> has such a dummy device, <tt class="docutils literal">iio_dummy</tt>, and an
-example and
-a test written to fly it, but a stock distribution kernel such as Ubuntu's
-builds the module without the buffer tcspecial reads, so the test has not
-run: the type is promoted once it has passed against a kernel that has the
-buffer (see <a class="reference internal" href="#an-iio-device">An IIO Device</a>). The others stay experimental because the
-kernel has no dummy device for them, so there is nothing to fly them against
+RS-485 on a serial line, and the <tt class="docutils literal">rpmsg</tt> and <tt class="docutils literal">hdlc</tt> types of device.
+Each is written, parses, reaches a handler and has tests of its rules; none
+has been run against the hardware it describes or a dummy device the kernel
+makes. They stay experimental because the kernel has no dummy device for
+them, so there is nothing to fly them against
 short of the hardware: an rpmsg channel needs a remote processor and its
 firmware, a synchronous HDLC line needs a card, and RS-485's direction
 control is the driver of a real UART, which a pseudo-terminal refuses.</p>
@@ -3742,8 +3745,8 @@ Read</a></td>
 <tr><td><tt class="docutils literal">type</tt></td>
 <td>not an attribute but the type it is written under, as - type network: or
 &lt;type name=&quot;network&quot;&gt;, one of network | device-file | serial | i2c | spi
-| can | gpio_in | gpio_out | gpio_inout, or one of the experimental iio
-| rpmsg | hdlc</td>
+| can | iio | gpio_in | gpio_out | gpio_inout, or one of the
+experimental rpmsg | hdlc</td>
 </tr>
 </tbody>
 </table>
@@ -4810,10 +4813,11 @@ device writes faster than the handler reads.</p>
 </div>
 <div class="section" id="an-iio-device">
 <h2><a class="toc-backref" href="#toc-entry-82">An IIO Device</a></h2>
-<p>Keyword <tt class="docutils literal">type iio</tt>. <strong>Experimental, not yet supported</strong>, until its test has
-run against a kernel whose dummy sensor has a buffer: see <a class="reference internal" href="#supported-and-experimental-interfaces">Supported and
-experimental interfaces</a>. A sensor's buffered samples, read from a character
-device: what a thermistor, an accelerometer or an ADC looks like on Linux.</p>
+<p>Keyword <tt class="docutils literal">type iio</tt>. Supported: its test runs against a kernel whose dummy
+sensor has a buffer, which a stock distribution kernel's has not; see
+<a class="reference internal" href="#supported-and-experimental-interfaces">Supported and experimental interfaces</a>. A sensor's buffered samples, read
+from a character device: what a thermistor, an accelerometer or an ADC looks
+like on Linux.</p>
 <table border="1" class="docutils">
 <caption>The attribute of an IIO device</caption>
 <colgroup>
@@ -4855,14 +4859,15 @@ faithful than the simulated one. tcs-helpers' <tt class="docutils literal">bin/m
 the node to name in a configuration, and tcs-helpers' <tt class="docutils literal">bin/rmiio</tt> takes it
 away; a host's own sensors sit in the same numbering and are left alone, which
 is why the scripts go by name and not by number.</p>
-<p><tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> is written to fly <a class="reference internal" href="#the-iio-example">The iio example</a> on
+<p><tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies <a class="reference internal" href="#the-iio-example">The iio example</a> on
 the dummy, checking that what reaches the ground is the kernel's samples, in
 whole sample sets. The dummy has a buffer only where the kernel was built with
 <tt class="docutils literal">CONFIG_IIO_SIMPLE_DUMMY_BUFFER</tt>, which a stock distribution kernel's is not
 -- Ubuntu's is not -- and without one there is no <tt class="docutils literal">/dev/iio:deviceN</tt> to read;
 <tt class="docutils literal">sudo <span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> iio</tt> says so before
-making anything, and the test says so where it skips. That test is what promotes
-the type, once it has passed.</p>
+making anything, and the test fails saying so, unless the run leaves IIO out.
+That test, passed on a kernel built with the buffer, is what makes the type
+supported.</p>
 </div>
 <div class="section" id="a-serial-device">
 <h2><a class="toc-backref" href="#toc-entry-83">A Serial Device</a></h2>
@@ -5446,12 +5451,12 @@ thermal mass's <tt class="docutils literal">temperature</tt> by <tt class="docut
 </div>
 <div class="section" id="making-the-kernel-s-dummy-devices">
 <h2><a class="toc-backref" href="#toc-entry-88">Making the Kernel's Dummy Devices</a></h2>
-<p>The CAN and GPIO types are supported because each is flown against the
-kernel's dummy device for it: a virtual CAN bus, <tt class="docutils literal">vcan0</tt>, and a chip of
-<tt class="docutils literal"><span class="pre">gpio-sim</span></tt> with eight lines. The experimental IIO type has a test written
-the same way, against a sensor of <tt class="docutils literal">iio_dummy</tt> whose buffer an <tt class="docutils literal">hrtimer</tt>
-trigger fills a hundred times a second, where the kernel's <tt class="docutils literal">iio_dummy</tt> has a
-buffer. Making any of them needs root, so the scripts that do are kept apart,
+<p>The CAN, GPIO and IIO types are supported because each is flown against the
+kernel's dummy device for it: a virtual CAN bus, <tt class="docutils literal">vcan0</tt>, a chip of
+<tt class="docutils literal"><span class="pre">gpio-sim</span></tt> with eight lines, and a sensor of <tt class="docutils literal">iio_dummy</tt> whose buffer an
+<tt class="docutils literal">hrtimer</tt> trigger fills a hundred times a second, where the kernel's
+<tt class="docutils literal">iio_dummy</tt> has a buffer. Making any of them needs root, so the scripts
+that do are kept apart,
 in tcs-helpers' <tt class="docutils literal">bin/</tt>, and run as root only where asked.</p>
 <p>The scripts are never installed or packaged, and are run from the tcs-helpers
 checkout beside this one. Each refuses to run while anyone but you can read,
@@ -7609,7 +7614,10 @@ reads them. The configuration names <tt class="docutils literal"><span class="pr
 on a host with one bus of its own; write the number the script printed.
 <tt class="docutils literal">make <span class="pre">-C</span> examples <span class="pre">run-i2c</span></tt> runs tcs-moc on the example, and
 <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies it, writing and reading the chips'
-registers itself. Every port is in the thirty-two to thirty-seven hundreds,
+registers itself, and <tt class="docutils literal"><span class="pre">tcspecial/tests/simulated-devices.rs</span></tt> flies its
+sensor at a <tt class="docutils literal">sim_address</tt>. tcs-sim's own half, the monitor's registers as it
+writes them, is tested in the same virtual machine by a test of its own,
+beside its I2C simulation. Every port is in the thirty-two to thirty-seven hundreds,
 ending in 60 or 70.</p>
 </div>
 <div class="section" id="the-iio-example">
@@ -7628,8 +7636,8 @@ ground, a gateway_radio node, and down to the MOC.</object>
 buffer is read and never written, so <tt class="docutils literal">gateway</tt> has no <tt class="docutils literal"><span class="pre">moc-out</span></tt>. Which
 channels are in a set and how often one is taken are the sensor's settings,
 made in <tt class="docutils literal">sysfs</tt> by whoever brings it up, and nothing in the configuration.</p>
-<p>The <tt class="docutils literal">iio</tt> type is experimental, and this example is what its test flies: see
-<a class="reference internal" href="#an-iio-device">An IIO Device</a>. The sensor is one of the kernel's <tt class="docutils literal">iio_dummy</tt>, which <tt class="docutils literal">sudo
+<p>This example is what the <tt class="docutils literal">iio</tt> type's test flies: see <a class="reference internal" href="#an-iio-device">An IIO Device</a>.
+The sensor is one of the kernel's <tt class="docutils literal">iio_dummy</tt>, which <tt class="docutils literal">sudo
 <span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> iio</tt> makes where the
 kernel's has a buffer, its buffer filled by a timer, so the dummy device is the
 whole of it and tcs-sim makes nothing. The configuration names

@@ -388,10 +388,10 @@ Languages:
 Each is one of the device types whose far end is a device the kernel makes
 rather than a file or a socket tcs-sim can make, and each is flown against the
 kernel's dummy device for it by `tcspecial/tests/kernel-dummies.rs`,
-which plays the device's far end through the kernel: that is what makes CAN
-and GPIO supported. IIO stays experimental until its test has passed, which it
-cannot on a kernel whose `iio_dummy` has no buffer, such as Ubuntu's: see
-"What Is Supported and What Is Experimental" in `docs/tcspecial-design.rst`. The
+which plays the device's far end through the kernel: that is what makes CAN,
+GPIO and IIO supported. The IIO test cannot pass on a kernel whose `iio_dummy`
+has no buffer, such as Ubuntu's: see "What Is Supported and What Is
+Experimental" in `docs/tcspecial-design.rst`. The
 devices need root to make, so nothing here makes them. The scripts that do
 are tcs-helpers', in the checkout beside this one, never installed. Each
 refuses to run while anyone but you can use any of them, saying what `chmod`
@@ -426,7 +426,7 @@ Dummy Devices".
 | `can` | A motor controller, an ODrive S1, on the CAN bus `vcan0`, as two devices: its Heartbeat frames, identifier 0x121, go to the ground, and each command the ground sends goes to it as a Set_Axis_State frame, identifier 0x127. |
 | `gpio` | Two lines of a GPIO chip: a TI DRV5032 Hall switch on line 0, a `gpio_in`, reports its level to the ground twice a second as a `u8`, and a `u8` 1 or 0 from the ground drives a lamp on line 1, a `gpio_out`, through a TI TPS22918 load switch. |
 | `i2c` | Two chips on an I2C bus: a TI INA226 power monitor at 0x40, an `i2c`, set up when it is opened and read for its bus voltage twice a second, which goes to the ground as a `u16`, and a TI TMP117 temperature sensor at 0x48, an `i2c_tmass`, read once a second, whose reading goes to the ground in kelvin. Nothing goes up. |
-| `iio` | Experimental. A sensor's sample buffer, read through the kernel's IIO subsystem, its whole sample sets going to the ground. Nothing goes up: a buffer is read and never written. |
+| `iio` | A sensor's sample buffer, read through the kernel's IIO subsystem, its whole sample sets going to the ground. Nothing goes up: a buffer is read and never written. |
 
 Table: The examples on the kernel's dummy devices
 

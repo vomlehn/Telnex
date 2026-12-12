@@ -808,12 +808,13 @@ mod tests {
     /// The scan works on the machine it is running on, whichever answer that
     /// machine has.
     ///
-    /// There is no test here of a bus carrying data, and there cannot be
-    /// without a stub loaded and a node somebody may open: the module needs
-    /// root to load, and its node belongs to root until a udev rule or a group
-    /// says otherwise. What can be required of any machine is that the scan
-    /// reads the real adapters and comes back with either a stub to use or the
-    /// command that makes one -- never with something unusable.
+    /// A bus carrying data needs a stub loaded and a node somebody may open:
+    /// the module needs root to load, and its node belongs to root until a
+    /// udev rule or a group says otherwise, so that test is ignored here and
+    /// run in a virtual machine (see below). What can be required of any
+    /// machine is that the scan reads the real adapters and comes back with
+    /// either a stub to use or the command that makes one -- never with
+    /// something unusable.
     #[test]
     fn the_real_adapters_give_a_stub_or_say_how_to_make_one() {
         match find_stub(Path::new(I2C_ADAPTERS)) {
@@ -836,5 +837,121 @@ mod tests {
         let root =
             adapters(&[("i2c-11", STUB_ADAPTER), ("i2c-4", STUB_ADAPTER)]);
         assert_eq!(find_stub(root.path()).expect("a stub"), "/dev/i2c-4");
+    }
+
+    /// The i2c example's power monitor, simulated as tcs-sim simulates it,
+    /// puts its measurements in the stub's register bank, as an INA226 at
+    /// 0x40 holds them, and takes what the vehicle writes into its model:
+    /// tcs-sim's half of the bus a desk's run shares with tcspecial, whose
+    /// half, reading the bank, `tcspecial/tests/kernel-dummies.rs` tests.
+    ///
+    /// Needs the kernel's i2c-stub with a chip at 0x40, which needs root to
+    /// make, so a plain `cargo test` leaves it out and `make
+    /// kernel-dummies-test` runs it in a virtual machine.
+    #[test]
+    #[ignore = "needs the kernel's i2c-stub: make kernel-dummies-test"]
+    fn the_i2c_examples_power_monitor_is_simulated_on_the_stub_bus() {
+        use crate::device::{SimulatedDevice, MOST};
+        use crate::node::chip::ina226::{BUS_STEP, SHUNT_STEP};
+
+        let stub = match find_stub(Path::new(I2C_ADAPTERS)) {
+            Ok(stub) => stub,
+            Err(why) => return tcs_testing::dummy_missing("i2c", &why),
+        };
+
+        // The example, on the stub rather than the bus it names.
+        let root =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/i2c");
+        let text = tcsos::fs::read_to_string(root.join("i2c.ytcs"))
+            .expect("the example reads");
+        let dir = tempfile::tempdir().expect("a directory");
+        let configuration = dir.path().join("i2c.ytcs");
+        tcsos::fs::write(
+            &configuration,
+            text.replace("\"/dev/i2c-1\"", &format!("\"{stub}\"")),
+        )
+        .expect("written");
+        let sim_file =
+            tcsprotocol::SimConfigFile::load(root.join("i2c-sim.yaml"))
+                .expect("the simulator file reads");
+        let graph = tcsprotocol::graph::Graph::load(&configuration)
+            .expect("the example loads");
+        let handlers =
+            tcsprotocol::graph::simulated::handlers(&graph, &sim_file)
+                .expect("it can be simulated");
+        let sims = sim_file.resolve(&handlers).expect("the file fits");
+        let (joined, _, depends) =
+            crate::joined_to_the_world(&sim_file, &[&graph], &sims, &handlers)
+                .expect("the world is made");
+        let at = handlers
+            .iter()
+            .position(|dh| dh.name.0 == "monitor")
+            .expect("the monitor is simulated");
+        let mut config = crate::endpoint::device_config_attached(
+            &handlers[at],
+            &sims[at],
+            joined.get("monitor").cloned(),
+        )
+        .expect("a device");
+        config.depends = depends.get("monitor").cloned();
+        let mut device = SimulatedDevice::new(config);
+        // Enabled, as tcs-sim enables a device its simulator file says to
+        // simulate: a disabled chip is unpowered and converts nothing.
+        device.send(true);
+        device.start_and_wait();
+        // Two steps, so that the bank holds a conversion of the world.
+        assert!(
+            device.within(MOST, |stats| stats.packets_sent >= 2),
+            "the monitor put nothing in the bank"
+        );
+
+        let bus = File::options()
+            .read(true)
+            .write(true)
+            .open(&stub)
+            .expect("the stub opens");
+        tcsos::linux::i2c::set_address(&bus, 0x40).expect("the chip");
+        let register = |number: u8| {
+            let mut value = [0u8; 2];
+            get_register(&bus, number, &mut value).expect("it reads");
+            u16::from_be_bytes(value)
+        };
+
+        // The battery, six tenths charged between 24 V and 33.2 V, gives a
+        // bus voltage of 29.52 V less what its 0.05 ohm drops at the
+        // avionics' half an amp; the shunt, 2 milliohms, drops a millivolt.
+        assert_eq!(register(0x00), 0x4127, "the configuration at reset");
+        let volts = f64::from(register(0x02)) * BUS_STEP;
+        assert!(
+            (volts - (29.52 - 0.5 * 0.05)).abs() < 0.1,
+            "the bus voltage register says {volts} V"
+        );
+        let shunt = f64::from(register(0x01) as i16).abs() * SHUNT_STEP;
+        assert!(
+            (shunt - 0.5 * 0.002).abs() < 2.0 * SHUNT_STEP,
+            "the shunt voltage register says {shunt} V"
+        );
+
+        // What the vehicle writes reaches the model: calibrated, the chip
+        // works out the current, which it leaves at nought uncalibrated.
+        assert_eq!(register(0x04), 0, "no current before calibration");
+        let came = device.stats().packets_recv;
+        put_register(&bus, 0x05, &2560u16.to_be_bytes()).expect("written");
+        assert!(
+            device.within(MOST, |stats| stats.packets_recv > came),
+            "the calibration did not reach the model"
+        );
+        let sent = device.stats().packets_sent;
+        assert!(
+            device.within(MOST, |stats| stats.packets_sent >= sent + 2),
+            "the monitor stopped putting its measurements in the bank"
+        );
+        let shunt_counts = i64::from(register(0x01) as i16);
+        assert_eq!(
+            i64::from(register(0x04) as i16),
+            shunt_counts * 2560 / 2048,
+            "the current is the shunt voltage times calibration over 2048"
+        );
+        device.stop();
     }
 }

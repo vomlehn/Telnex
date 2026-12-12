@@ -1,10 +1,9 @@
 //! IIO devices: a sensor's buffered samples.
 //!
-//! **Experimental, and not yet supported.** The terms parse and reach a
-//! handler, and the handler reads the device; nothing has been run against a
-//! real sensor, nor yet against the kernel's `iio_dummy`, whose test is
-//! written and skips on a kernel built without its buffer. See "What Is
-//! Supported and What Is Experimental" in `docs/tcspecial-design.rst`.
+//! Supported: the handler has been run against the kernel's `iio_dummy`, on
+//! a kernel built with its buffer, by `tcspecial/tests/kernel-dummies.rs`.
+//! See "What Is Supported and What Is Experimental" in
+//! `docs/tcspecial-design.rst`.
 //!
 //! The kernel's Industrial I/O subsystem is what a thermistor, an
 //! accelerometer or an ADC looks like on Linux. A driver offers channels, and

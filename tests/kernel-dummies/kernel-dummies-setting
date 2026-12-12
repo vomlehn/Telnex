@@ -233,8 +233,8 @@ def main():
               f"chosen: {KEY} is ask in {path}, and there is no terminal "
               f"to ask on, or no answer that was one of on, off and "
               f"ask. Set it to on or off there, or give KERNEL_DUMMIES=on "
-              f"for one run; see \"Choosing Whether to Run Them\" in "
-              f"docs/tcspecial.rst.", file=sys.stderr)
+              f"for one run; see \"The Setting for the Tests on Dummy "
+              f"Devices\" in docs/tcspecial.rst.", file=sys.stderr)
         decided = "off"
     print(decided)
 

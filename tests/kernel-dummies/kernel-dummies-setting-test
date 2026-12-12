@@ -98,6 +98,30 @@ if [ -f "$work/home9/.tcs/tcspecial/settings.yaml" ] &&
 	failed=1
 fi
 
+# Every section of the manual that what was said names is one the manual
+# has: the fault this guards against named one that was never there.
+docs="$here/../../docs/tcspecial.rst"
+sections=0 missing=0
+while IFS= read -r section; do
+	sections=$((sections + 1))
+	if ! grep -qxF -- "$section" "$docs"; then
+		echo "FAIL: what was said names \"$section\" in" \
+			"docs/tcspecial.rst, which has no such section"
+		missing=1
+	fi
+done < <(cat "$work"/err* "$work"/tty* 2> /dev/null | tr -s ' \n' '  ' |
+	grep -o '"[^"]*" in docs/tcspecial\.rst' | sed 's/^"\(.*\)" in .*/\1/' |
+	sort -u)
+if [ "$sections" -lt 2 ]; then
+	echo "FAIL: what was said named $sections sections of the manual," \
+		"and should name at least 2"
+	failed=1
+elif [ "$missing" -ne 0 ]; then
+	failed=1
+else
+	echo "ok: the $sections sections of the manual named are there"
+fi
+
 if [ "$failed" -ne 0 ]; then
 	exit 1
 fi

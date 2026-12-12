@@ -1,7 +1,7 @@
 //! The IIO endpoint: a sensor's buffer, read and never written.
 //!
-//! **Experimental, and not yet supported.** Written to be run against the
-//! kernel's dummy sensor by `tests/kernel-dummies.rs`, which has not yet run;
+//! Supported: run against the kernel's dummy sensor by
+//! `tests/kernel-dummies.rs`, on a kernel whose `iio_dummy` has a buffer;
 //! see "What Is Supported and What Is Experimental" in
 //! `docs/tcspecial-design.rst`.
 //!

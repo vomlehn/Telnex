@@ -1,0 +1,108 @@
+//! tcspecial flown against simulated devices of the types whose far end is a
+//! device the kernel makes: what tcs-sim is to a node that gives a
+//! `sim_address`, a socket on the loopback interface, which the test plays
+//! itself. Each type here is also flown against the kernel's dummy device for
+//! it by `kernel-dummies.rs`; this is the other half, the path a run on a
+//! desk takes, and it needs no root, so a plain `cargo test` runs it.
+//!
+//! Each test flies an example -- `examples/iio` or `examples/i2c` -- with its
+//! sockets moved to ports nothing holds and its device given a
+//! `sim_address`, and checks that what the simulated device sends reaches
+//! the ground.
+
+use tcsos::net::{SocketAddr, UdpSocket};
+
+mod common;
+
+use common::flown::{heard_while, uncounted, Flown};
+
+/// A socket that plays tcs-sim, and the address it sends to: the
+/// `sim_address` a device that speaks first is reached at, which tcspecial
+/// binds.
+///
+/// # Returns
+///
+/// The socket and the address, a port found free on the loopback interface.
+fn tcs_sim() -> (UdpSocket, SocketAddr) {
+    let socket = common::bound();
+    let at = format!("127.0.0.1:{}", common::free())
+        .parse()
+        .expect("an address");
+    (socket, at)
+}
+
+/// A simulated IIO sensor's sample sets reach the ground as they are sent:
+/// a desk's run reads the sensor over UDP at its `sim_address`, and nothing
+/// of the buffer the kernel would have is wanted.
+#[test]
+fn an_iio_device_is_flown_at_its_sim_address() {
+    let (tcs_sim, at) = tcs_sim();
+    let path = "path: \"/dev/iio:device1\"";
+    let given = format!("{path}\n                sim_address: \"{at}\"");
+    let flown = Flown::fly("iio", 40, (path, &given, 1));
+    let ground = flown.ground_of("sensor");
+
+    // One sample set of the example's read_size, sixteen bytes.
+    let set: Vec<u8> = (0x10..0x20).collect();
+    let heard = heard_while(
+        &ground,
+        || {
+            tcs_sim.send_to(&set, at).expect("sent");
+        },
+        |datum| !datum.is_empty(),
+    );
+    assert_eq!(uncounted(&heard), set.as_slice());
+}
+
+/// A simulated temperature sensor on a thermal mass is read at its
+/// `sim_address`, and what it reads reaches the ground converted, as the
+/// example says, to micro-kelvin: tcs-sim's answer is the sensor's own
+/// encoding, two bytes, signed, most significant first.
+#[test]
+fn an_i2c_temperature_sensor_is_flown_at_its_sim_address() {
+    let (tcs_sim, at) = tcs_sim();
+    let polled = "path: \"/dev/i2c-1\"\n                poll_interval: \"1 s\"";
+    let given = format!("{polled}\n                sim_address: \"{at}\"");
+    // The example's other chip, the power monitor, is left out: it has no
+    // sim_address, so under simulate: all it is opened on the bus the
+    // example names, and on a host with a bus of its own there that is a
+    // real bus, which a test never writes a chip's setup to.
+    let example = tcsos::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../examples/i2c/i2c.ytcs"
+    ))
+    .expect("the example reads");
+    let from = example.find("  - type i2c:\n").expect("the monitor's type");
+    let to = example
+        .find("  - type i2c_tmass:")
+        .expect("the sensor's type");
+    let monitor = &example[from..to];
+    let flown = Flown::fly_with(
+        "i2c",
+        60,
+        (polled, &given, 1),
+        &[
+            (monitor, ""),
+            ("world-in: [kelvin, monitor]", "world-in: [kelvin]"),
+            ("    - { node: monitor, x: 34, y: 34 }\n", ""),
+        ],
+    );
+    let ground = flown.ground_of("kelvin");
+
+    // 25 degrees Celsius: 3200 counts of 7.8125 thousandths of a degree.
+    let reading = 3200i16.to_be_bytes();
+    let per_kelvin = tcsprotocol::unit::Unit::Kelvin.per_unit();
+    let wanted = (298.15 * per_kelvin).round() as i32;
+    let heard = heard_while(
+        &ground,
+        || {
+            tcs_sim.send_to(&reading, at).expect("sent");
+        },
+        |datum| datum.len() == 4,
+    );
+    let got = i32::from_be_bytes(heard.try_into().expect("four bytes"));
+    assert!(
+        (got - wanted).abs() <= 1,
+        "{got} micro-kelvin reached the ground, and {wanted} was wanted"
+    );
+}

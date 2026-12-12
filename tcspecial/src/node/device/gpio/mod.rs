@@ -1305,4 +1305,46 @@ mod tests {
         let n = tcs_sim.recv(&mut said).expect("the drive");
         assert_eq!(&said[..n], b"00");
     }
+
+    /// A simulated gpio_out sends tcs-sim what its lines are driven to, one
+    /// character for each line in the order the file gives them, and passes
+    /// each drive on vehicleward once; it reports nothing groundward, which
+    /// is a gpio_inout's part.
+    #[test]
+    fn simulated_gpio_out_lines_send_what_they_are_driven_to() {
+        let config = GpioConfig {
+            kind: tcsprotocol::node::device::gpio::Kind::Out,
+            path: "/dev/gpiochip1".to_string(),
+            inputs: Vec::new(),
+            outputs: vec![4, 5],
+            bias: Bias::None,
+            debounce: None,
+            state_interval: None,
+            sim_address: None,
+        };
+        let (tcs_sim, config) = simulated(config);
+        let mut endpoint =
+            GpioEndpoint::new("lamps", &config).expect("the lines are reached");
+        let mut said = [0u8; 8];
+        assert_eq!(tcs_sim.recv(&mut said).expect("a hello"), 0);
+
+        // Line 4 on and line 5 off: bit 0, the first line's character.
+        endpoint.write(&[0b01]).expect("driven");
+        let n = tcs_sim.recv(&mut said).expect("the drive");
+        assert_eq!(&said[..n], b"10");
+
+        let mut buffer = [0u8; 16];
+        assert_eq!(endpoint.read(&mut buffer).expect("passed on"), 1);
+        assert_eq!(
+            (buffer[0], endpoint.stream()),
+            (0b01, Some(Stream::Vehicleward))
+        );
+        assert!(!endpoint.due(), "passed on once, and nothing reported");
+        assert_eq!(endpoint.read(&mut buffer).expect("nothing"), 0);
+
+        // Line 5 on and line 4 off.
+        endpoint.write(&[0b10]).expect("driven");
+        let n = tcs_sim.recv(&mut said).expect("the drive");
+        assert_eq!(&said[..n], b"01");
+    }
 }
