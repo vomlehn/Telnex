@@ -8,17 +8,22 @@
 //!
 //! See [`crate::device`] for the pacing, which is common to every kind.
 
-use std::io::{Read, Write};
 use tcsos::net::{TcpListener, TcpStream};
-use tcsos::sync::atomic::{AtomicBool, Ordering};
 use tcsos::sync::Arc;
-use tcsos::time::Instant;
 
-use crate::device::{
-    a_packet, could_not_simulate, hangs_up, hung_up, ignore_this_request,
-    lateness, send_in_segments, wait_out_packet, wait_while_running, works,
-    DeviceConfig, DeviceStats, Pacing, Produce,
-};
+use crate::device::{could_not_simulate, DeviceConfig, DeviceStats};
+use crate::exchange::{exchange, Listens, StreamLink};
+use crate::running::Running;
+
+impl Listens for TcpListener {
+    type Stream = TcpStream;
+
+    fn take(&self) -> std::io::Result<TcpStream> {
+        let (stream, _) = self.accept()?;
+        stream.set_nonblocking(true)?;
+        Ok(stream)
+    }
+}
 
 /// Runs a simulated device reached over TCP, which listens where the
 /// handler connects.
@@ -30,7 +35,7 @@ use crate::device::{
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_tcp_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let addr = format!("{}:{}", config.address, config.port);
@@ -51,103 +56,16 @@ pub fn run_tcp_node(
     // Listening, which is what a handler connecting to it needs.
     config.standing.made();
 
-    let mut connection: Option<TcpStream> = None;
-    let mut rng = rand::thread_rng();
-    // Packets that have gone, which the faults that are counted rather than
-    // random ask about.
-    let mut sent = 0u64;
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // Accept a connection, but not while the device is off: there is
-        // no part at its end to answer.
-        if connection.is_none() && works(&config, sent) {
-            if let Ok((stream, _)) = listener.accept() {
-                stream.set_nonblocking(true).ok();
-                connection = Some(stream);
-            }
-        }
-
-        if let Some(ref mut stream) = connection {
-            // Read first, so that a trigger is answered in the pass it
-            // arrives in rather than the one after.
-            let mut asked = 0;
-            let mut buf = vec![0u8; 4096];
-            if let Ok(n) = stream.read(&mut buf) {
-                if n > 0 {
-                    asked = n;
-                    let mut guard = stats.lock().unwrap();
-                    guard.a_packet_has_come(&buf[..n]);
-                    guard.bytes_recv += n as u64;
-                }
-            }
-
-            if pacing.a_packet_is_due(config.triggered, asked)
-                && !ignore_this_request(&config, &mut rng)
-            {
-                let late = lateness(&config, &mut rng);
-                let packet = match a_packet(&config, &pacing, sent, &mut rng) {
-                    Produce::Send(packet) => packet,
-                    // Dropped, or gone quiet: nothing goes, and nothing is
-                    // counted, because nothing moved.
-                    Produce::Nothing => Vec::new(),
-                };
-                // However late this one is being made, before it goes.
-                wait_while_running(late, &running);
-                let (bytes, whole) = send_in_segments(
-                    &packet,
-                    pacing.segment_size,
-                    pacing.segment_interval,
-                    &running,
-                    &mut |segment| stream.write(segment),
-                );
-
-                if bytes > 0 {
-                    let mut guard = stats.lock().unwrap();
-                    guard.bytes_sent += bytes;
-                    if whole {
-                        guard.a_packet_has_gone(&packet);
-                        sent += 1;
-                    }
-                }
-            }
-
-            // And hanging up, for a device told to. Dropping the stream
-            // closes it, which the handler sees as the end of its link; the
-            // next pass listens again, so a device that hung up is one that
-            // can be reconnected to rather than one that has gone for good.
-            if hangs_up(&config, sent) {
-                if config.depends.as_ref().is_some_and(|d| d.was_off()) {
-                    eprintln!(
-                        "{}: hanging up, its power or its temperature out of \
-                         its range",
-                        config.name
-                    );
-                } else {
-                    eprintln!(
-                        "{}: hanging up after {sent} packets",
-                        config.name
-                    );
-                }
-                connection = None;
-                sent = 0;
-                hung_up(&config);
-            }
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
+    exchange(&config, &running, &stats, &mut StreamLink::new(listener));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::device::{DeviceProtocol, SimulatedDevice};
-    use tcsos::net::TcpStream;
+    use std::io::{Read, Write};
     use tcsos::sync::atomic::AtomicU32;
-    use tcsos::time::Duration;
+    use tcsos::time::{Duration, Instant};
     use tcsprotocol::Faults;
 
     /// Makes a working simulated TCP device on 127.0.0.1, sending twelve-byte

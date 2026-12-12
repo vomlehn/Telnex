@@ -1365,23 +1365,51 @@ Requirement
     what it is for, so a packet of its own would be bytes nothing reads.
 
 Requirement
-    Its packet interval is how often it looks for what the vehicle decided.
-    It is the one thing pacing still means for an actuator that sends nothing,
-    and it is part of how promptly the loop responds: the vehicle cannot see
-    a band crossed until its next sample, and the heaters cannot hear about
-    it until they next look, so the overshoot is their heat over the sum of
-    the two.
-
-Requirement
-    It acts on the last thing the vehicle said and not on the next thing in
-    the queue. A decision is not a reading -- it says what the actuator should
-    be now -- so a vehicle deciding faster than the simulated device looks
-    must not leave it acting on a decision that is older every pass.
+    It acts on what the vehicle decided as it arrives, whatever its packet
+    interval, so how promptly a loop responds is the vehicle's affair alone:
+    the vehicle cannot see a band crossed until its next sample, and the
+    overshoot is the heaters' heat over that. A decision is not a reading --
+    it says what the actuator should be now -- so none may wait for the
+    device to look, behind others that are older. Lines on ``gpio-sim`` are
+    looked at every 20 ms, as "What a simulated device waits for" says.
 
 Requirement
     It must be a kind of device the simulator can be driven through: a
     socket, or discrete lines on ``gpio-sim``, whose simulated device
     watches the lines the vehicle drives.
+
+**What a simulated device waits for**
+
+Requirement
+    A simulated device's thread sleeps until there is something for it to do,
+    and is woken by that thing: what the vehicle sent, or its connecting; the
+    moment of the device's next packet; a change in what the device signals,
+    foreseen or driven; its being enabled in its panel; and its being
+    stopped. It does not wake to see whether one of them has happened. What
+    it does is then as prompt as a real device's, and not a matter of how
+    often it looks, and a device with nothing to do costs nothing.
+
+Requirement
+    Where nothing says that something has happened, the device looks, and
+    these are the only places it does. Each is looked at every packet
+    interval, or every 10 ms by a device that has none, but for the lines of
+    ``gpio-sim``, every 20 ms.
+
+    - The registers of a chip on ``i2c-stub``: the kernel says nothing of
+      what is written to them.
+    - The lines of a ``gpio-sim`` chip that the vehicle drives: the kernel
+      says nothing of their changing.
+    - A pseudo-terminal whose far end was opened and then closed, until it
+      is opened again: the kernel has it ready at once for as long as it is
+      closed, so a wait on it would never sleep.
+    - Whether a device is back on, for a stream with no connection that
+      depends on its power or its temperature, which are not foreseen.
+    - A connection the system could not give, as with no descriptors left.
+
+Requirement
+    A stream whose far end goes away listens again, and takes the next
+    connection, as a device that hangs up does. A vehicle started again then
+    finds its devices, without their being started again too.
 
 **Physically Realistic Noise**
 

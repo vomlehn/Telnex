@@ -1307,8 +1307,8 @@ connection too: two would each switch it over the other. A heater's ``on`` that
 nothing drives is refused, being a part nothing can switch, and so is a
 component nothing is joined to, which is most likely a misspelled ``connects``.
 A GPIO device that watches lines is pulled rather than signalled: each of its
-lines is held high while its terminal's decision is on, and looked at every
-packet interval -- a line sensing a heater, pulled to the heater's ``heating``,
+lines is held high while its terminal's decision is on, and moved as that
+changes -- a line sensing a heater, pulled to the heater's ``heating``,
 which is on only while the heater is really heating, so a heater disabled in
 tcs-sim reads low whatever it is told. One terminal for each line is required,
 and a list of terminals anywhere else is refused. The settings that joined a
@@ -1323,12 +1323,10 @@ readings reach no conversion, or two, or one in another unit than its
 terminal, is refused.
 
 A simulated heater sends nothing: being driven is the whole of what it is
-for. Its packet interval is how often it looks for what the vehicle decided,
-which is the one thing pacing still means for an actuator that sends nothing,
-and it wants to be shorter than the sample interval: the vehicle cannot see
-the band crossed until its next sample and the heaters cannot hear about it
-until they next look, so the zone overshoots by their heat over the sum of
-the two.
+for. It acts on what the vehicle decided as it arrives, whatever its packet
+interval, so how far the zone overshoots is up to the sample interval alone:
+the vehicle cannot see the band crossed until its next sample, and the
+heaters heat until then.
 
 A simulated heater has to be a device the simulator can be driven through:
 a socket, or a set of discrete lines, which tcs-sim watches as the vehicle
@@ -1462,7 +1460,7 @@ A simulator file with a model, and its devices joined to it:
      - type network:
          - device: heaters_1
            connects: heater_1.on
-           packet_interval: 20 ms   # how often it looks for a decision
+           packet_interval: 20 ms   # unused: it hears as it is told
            protocol: udp
          - device: heaters_2
            connects: heater_2.on

@@ -61,6 +61,7 @@ use crate::node::vehicle::thermostat::Thermostat;
 
 pub mod controls_view;
 mod endpoint;
+mod exchange;
 mod grid;
 pub mod scale;
 // Public for a ground station that draws the lander as tcs-sim does: see
@@ -76,6 +77,7 @@ mod node;
 #[cfg(target_os = "linux")]
 mod pty;
 mod ready;
+mod running;
 #[cfg(test)]
 mod shots;
 

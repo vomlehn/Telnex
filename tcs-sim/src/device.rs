@@ -30,12 +30,14 @@ use tcsos::fs::symlink;
 use tcsos::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use tcsos::sync::Arc;
 use tcsos::thread::{self, JoinHandle};
-use tcsos::time::{Duration, Instant};
+use tcsos::time::Duration;
 
 use rand::Rng;
 use tcsprotocol::DHSample;
 
 use tcsprotocol::Faults;
+
+use crate::running::Running;
 
 /// Device configuration
 #[derive(Clone)]
@@ -152,7 +154,7 @@ pub struct DeviceConfig {
 /// * `stats`   - Where it counts what it sends and receives.
 fn run_kind(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     match config.protocol {
@@ -309,7 +311,8 @@ impl DeviceStats {
 /// Simulated device
 pub struct SimulatedDevice {
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    /// Made as it is started: `None` until then.
+    running: Option<Arc<Running>>,
     thread_handle: Option<JoinHandle<()>>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 }
@@ -327,7 +330,7 @@ impl SimulatedDevice {
     pub fn new(config: DeviceConfig) -> Self {
         Self {
             config,
-            running: Arc::new(AtomicBool::new(false)),
+            running: None,
             thread_handle: None,
             stats: Arc::new(tcsos::sync::Mutex::new(DeviceStats::default())),
         }
@@ -339,9 +342,10 @@ impl SimulatedDevice {
     ///
     /// # Errors
     ///
-    /// `"Already running"` if it has been started and not stopped.
+    /// `"Already running"` if it has been started and not stopped, or why
+    /// there is nothing to wake it through.
     pub fn start(&mut self) -> Result<(), String> {
-        if self.running.load(Ordering::SeqCst) {
+        if self.running.as_ref().is_some_and(|r| r.is_on()) {
             return Err("Already running".to_string());
         }
 
@@ -355,8 +359,13 @@ impl SimulatedDevice {
             );
         }
 
-        self.running.store(true, Ordering::SeqCst);
-        let running = self.running.clone();
+        let running = Arc::new(Running::new().map_err(|e| {
+            format!("{}: nothing to stop it through: {e}", self.config.name)
+        })?);
+        if let Some(attachment) = &self.config.attachment {
+            attachment.wakes(&running);
+        }
+        self.running = Some(running.clone());
         let config = self.config.clone();
         let stats = self.stats.clone();
 
@@ -369,7 +378,7 @@ impl SimulatedDevice {
             // stopped being simulated, whether or not it said why: the
             // readiness socket says so, and keeps the first reason it was
             // given.
-            if still_running.load(Ordering::SeqCst) {
+            if still_running.is_on() {
                 standing.failed(&format!(
                     "{name}: stopped being simulated; see what tcs-sim said"
                 ));
@@ -393,6 +402,9 @@ impl SimulatedDevice {
         self.config.sending.store(sending, Ordering::SeqCst);
         if let Some(attachment) = &self.config.attachment {
             attachment.enable(sending);
+        }
+        if let Some(running) = &self.running {
+            running.look_again();
         }
     }
 
@@ -427,7 +439,9 @@ impl SimulatedDevice {
     /// everything that was written has been counted, so what is to be held
     /// to [`Self::stats`] asks for them after it.
     pub fn stop(&mut self) {
-        self.running.store(false, Ordering::SeqCst);
+        if let Some(running) = &self.running {
+            running.stop();
+        }
         if let Some(handle) = self.thread_handle.take() {
             let _ = handle.join();
         }
@@ -435,7 +449,7 @@ impl SimulatedDevice {
 
     /// Check if the device is running
     pub fn _is_running(&self) -> bool {
-        self.running.load(Ordering::SeqCst)
+        self.running.as_ref().is_some_and(|r| r.is_on())
     }
 
     /// This device's name, as the tcspecial configuration file gives it.
@@ -485,7 +499,7 @@ impl SimulatedDevice {
     /// * `rng` - Where the random faults come from.
     pub fn take_a_turn(&self, at: tcsprotocol::Timestamp, rng: &mut impl Rng) {
         let pacing = Pacing::read(&self.config);
-        if !pacing.a_packet_is_due(self.config.triggered, 0) {
+        if !pacing.a_packet_is_due(self.config.triggered, 0, true) {
             return;
         }
         let mut guard = self.stats.lock().unwrap();
@@ -664,45 +678,6 @@ pub(crate) fn make_the_path_lead_to(
     })
 }
 
-/// How long a wait is taken in one go.
-///
-/// The waits here are as long as the simulator file says, up to ten seconds,
-/// and Stop has to be answered sooner than that: a thread asleep for a packet
-/// interval cannot see that it has been told to stop. So every wait is taken
-/// in slices and the flag is read between them.
-const WAIT_SLICE: Duration = Duration::from_millis(50);
-
-/// Waits, giving up early if the device has been stopped.
-///
-/// # Arguments
-///
-/// * `how_long` - How long to wait; taken in slices of `WAIT_SLICE`.
-/// * `running`  - The device's flag, read between slices.
-///
-/// # Returns
-///
-/// Whether it is still running, so a caller can abandon the rest of what
-/// it was doing.
-pub(crate) fn wait_while_running(
-    how_long: Duration,
-    running: &AtomicBool,
-) -> bool {
-    let until = Instant::now() + how_long;
-
-    loop {
-        if !running.load(Ordering::SeqCst) {
-            return false;
-        }
-
-        let left = until.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return true;
-        }
-
-        thread::sleep(left.min(WAIT_SLICE));
-    }
-}
-
 /// Sends one packet, a segment at a time.
 ///
 /// What a simulator file means by a segment: a packet of `packet` bytes
@@ -738,7 +713,7 @@ pub(crate) fn send_in_segments(
     packet: &[u8],
     segment_size: usize,
     segment_interval: Duration,
-    running: &AtomicBool,
+    running: &Running,
     send: &mut impl FnMut(&[u8]) -> std::io::Result<usize>,
 ) -> (u64, bool) {
     if packet.is_empty() {
@@ -753,7 +728,7 @@ pub(crate) fn send_in_segments(
 
     let mut sent = 0;
     for (n, segment) in packet.chunks(size).enumerate() {
-        if n > 0 && !wait_while_running(segment_interval, running) {
+        if n > 0 && !running.wait(segment_interval) {
             return (sent, false);
         }
 
@@ -801,6 +776,7 @@ pub(crate) enum Produce {
 /// # Returns
 ///
 /// The bytes to send, or nothing.
+#[cfg(test)]
 pub(crate) fn a_packet(
     config: &DeviceConfig,
     pacing: &Pacing,
@@ -842,9 +818,7 @@ pub(crate) fn a_packet_from<R: Rng>(
 
     // A heater sends nothing. What it is for is being driven: the vehicle
     // writes a decision to it and the heater it is joined to is switched, so a
-    // packet of its own would be bytes nothing reads. Its packet interval is
-    // how often it looks for that decision, which is the one thing its pacing
-    // still means.
+    // packet of its own would be bytes nothing reads.
     if matches!(
         config.attachment,
         Some(crate::node::physical::Attachment::Drives { .. })
@@ -1094,8 +1068,8 @@ impl Pacing {
 
     /// Whether a packet is due now.
     ///
-    /// For a device that sends on its own, every pass of its loop: the
-    /// interval is waited out at the end of the pass rather than tested here.
+    /// For a device that sends on its own, when it has a turn: see
+    /// `crate::exchange::Turns`.
     /// For one that answers requests, exactly when a request has arrived, so
     /// that a trigger is answered once and silence is answered not at all.
     ///
@@ -1107,6 +1081,8 @@ impl Pacing {
     /// * `triggered` - Whether the device answers requests rather than
     ///                 sending on its own.
     /// * `asked`     - The bytes of request just read, for one that answers.
+    /// * `turn`      - Whether the device has a turn now, for one that sends
+    ///                 on its own.
     ///
     /// # Returns
     ///
@@ -1115,54 +1091,23 @@ impl Pacing {
         &self,
         triggered: bool,
         asked: usize,
+        turn: bool,
     ) -> bool {
         if !self.sending {
             false
         } else if triggered {
             asked > 0
         } else {
-            self.produces()
+            turn && self.produces()
         }
     }
-}
-
-/// Waits out what is left of the packet interval after a packet has gone.
-///
-/// The segments of a packet are sent inside the interval rather than on top
-/// of it, so the packet rate is what the file says for as long as the
-/// segments fit in it. A segmentation that takes longer than the interval
-/// makes packets late instead of overlapping the next one, which is the
-/// lesser of two wrong answers: the alternative is a device that quietly
-/// sends more than it was asked to.
-///
-/// # Arguments
-///
-/// * `pacing`  - The pacing, which gives the packet interval.
-/// * `since`   - When this pass began.
-/// * `running` - The device's flag; cleared, the wait ends early.
-pub(crate) fn wait_out_packet(
-    pacing: &Pacing,
-    since: Instant,
-    running: &AtomicBool,
-) {
-    let left = pacing
-        .packet_interval
-        .saturating_sub(since.elapsed())
-        // A device that produces nothing still has to notice Stop, and a
-        // loop with no wait in it at all would spin.
-        .max(Duration::from_millis(if pacing.produces() {
-            0
-        } else {
-            10
-        }));
-
-    wait_while_running(left, running);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use tcsos::sync::atomic::AtomicU32;
+    use tcsos::time::Instant;
 
     /// Makes a device with faults, for the tests below. Everything else is
     /// what a device that works has.
@@ -1434,7 +1379,7 @@ mod tests {
     #[test]
     fn a_packet_is_cut_into_segments_of_the_size_asked_for() {
         let packet: Vec<u8> = (0..12).collect();
-        let running = AtomicBool::new(true);
+        let running = Running::new().expect("a wakeup");
 
         let mut went: Vec<Vec<u8>> = Vec::new();
         let (bytes, whole) = send_in_segments(
@@ -1469,7 +1414,7 @@ mod tests {
     #[test]
     fn a_packet_goes_whole_when_nothing_divides_it() {
         let packet: Vec<u8> = (0..12).collect();
-        let running = AtomicBool::new(true);
+        let running = Running::new().expect("a wakeup");
 
         for segment_size in [0, 12, 100] {
             let mut went: Vec<Vec<u8>> = Vec::new();
@@ -1502,7 +1447,7 @@ mod tests {
     #[test]
     fn the_wait_falls_between_segments_and_nowhere_else() {
         let packet = vec![0u8; 3];
-        let running = AtomicBool::new(true);
+        let running = Running::new().expect("a wakeup");
 
         let started = Instant::now();
         let (_, whole) = send_in_segments(
@@ -1531,7 +1476,7 @@ mod tests {
     #[test]
     fn a_stop_abandons_the_rest_of_the_packet() {
         let packet: Vec<u8> = (0..12).collect();
-        let running = AtomicBool::new(true);
+        let running = Running::new().expect("a wakeup");
 
         let mut segments = 0;
         let (bytes, whole) = send_in_segments(
@@ -1542,7 +1487,7 @@ mod tests {
             &mut |segment| {
                 segments += 1;
                 if segments == 2 {
-                    running.store(false, Ordering::SeqCst);
+                    running.stop();
                 }
                 Ok(segment.len())
             },
@@ -1554,46 +1499,39 @@ mod tests {
     }
 
     /// The segments are sent inside the packet interval rather than on top of
-    /// it: what is waited afterwards is the rest of the interval, and nothing
-    /// at all where the segments took longer than the whole of it.
+    /// it: the next turn is a packet interval after the last was taken,
+    /// however long the packet took, and at once where it took longer.
     #[test]
     fn the_segments_are_sent_inside_the_packet_interval() {
-        let running = AtomicBool::new(true);
-        let pacing = Pacing {
+        use crate::exchange::Turns;
+
+        let mut pacing = Pacing {
             sending: true,
             packet_size: 3,
             segment_size: 1,
-            packet_interval: Duration::from_millis(100),
+            packet_interval: Duration::from_secs(3600),
             segment_interval: Duration::from_millis(40),
         };
+        let mut turns = Turns::default();
+        let before = Instant::now();
+        assert!(turns.take(&pacing), "the first is due at once");
+        let after = Instant::now();
+        let next = turns.next(&pacing).expect("another comes");
+        assert!((before + pacing.packet_interval
+            ..=after + pacing.packet_interval)
+            .contains(&next));
+        assert!(!turns.take(&pacing), "the next is not due for an hour");
 
-        // 80 ms of a 100 ms interval already spent on segments.
-        let at = Instant::now();
-        wait_out_packet(
-            &pacing,
-            Instant::now() - Duration::from_millis(80),
-            &running,
-        );
-        let waited = at.elapsed();
-        assert!(
-            waited >= Duration::from_millis(20)
-                && waited < Duration::from_millis(60),
-            "waited {waited:?} of the 20 ms left of the interval"
-        );
+        // Its panel shortens the interval to less than has gone by.
+        pacing.packet_interval = Duration::from_nanos(1);
+        assert!(turns.take(&pacing), "late, and so due at once");
 
-        // More spent than the interval allows: the packet is late, and no
-        // more waiting is added to it.
-        let at = Instant::now();
-        wait_out_packet(
-            &pacing,
-            Instant::now() - Duration::from_millis(200),
-            &running,
-        );
-        let waited = at.elapsed();
-        assert!(
-            waited < Duration::from_millis(20),
-            "waited {waited:?} after an interval that was already spent"
-        );
+        // Silent, or with no interval, it takes none.
+        pacing.sending = false;
+        assert!(!turns.take(&pacing) && turns.next(&pacing).is_none());
+        pacing.sending = true;
+        pacing.packet_interval = Duration::ZERO;
+        assert!(!turns.take(&pacing) && turns.next(&pacing).is_none());
     }
 
     #[test]

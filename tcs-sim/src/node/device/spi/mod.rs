@@ -21,17 +21,12 @@
 //!
 //! See [`crate::device`] for the pacing, and [`crate::pty`] for the pty.
 
-use std::io::{Read, Write};
-use tcsos::sync::atomic::{AtomicBool, Ordering};
 use tcsos::sync::Arc;
-use tcsos::time::Instant;
 
-use crate::device::{
-    a_packet, could_not_simulate, ignore_this_request, lateness,
-    send_in_segments, wait_out_packet, wait_while_running, DeviceConfig,
-    DeviceStats, Pacing, Produce,
-};
+use crate::device::{could_not_simulate, DeviceConfig, DeviceStats};
+use crate::exchange::exchange;
 use crate::pty::SimulatedNode;
+use crate::running::Running;
 
 /// Runs a simulated device on a SPI link.
 ///
@@ -47,7 +42,7 @@ use crate::pty::SimulatedNode;
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_spi_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let mut node = match SimulatedNode::open(
@@ -65,62 +60,8 @@ pub fn run_spi_node(
     };
     config.standing.made();
 
-    let mut rng = rand::thread_rng();
-    // Packets that have gone, which the faults that are counted rather than
-    // random ask about.
-    let mut sent = 0u64;
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // Whatever the handler has sent this way.
-        let mut buf = vec![0u8; 4096];
-        let mut asked = 0;
-        if let Ok(n) = node.master.read(&mut buf) {
-            if n > 0 {
-                asked = n;
-                let mut guard = stats.lock().unwrap();
-                guard.a_packet_has_come(&buf[..n]);
-                guard.bytes_recv += n as u64;
-            }
-        }
-
-        if pacing.a_packet_is_due(config.triggered, asked)
-            && !ignore_this_request(&config, &mut rng)
-        {
-            let late = lateness(&config, &mut rng);
-            let packet = match a_packet(&config, &pacing, sent, &mut rng) {
-                Produce::Send(packet) => packet,
-                // Dropped, or gone quiet: nothing goes, and nothing
-                // is counted, because nothing moved.
-                Produce::Nothing => Vec::new(),
-            };
-            // However late this one is being made, before it goes.
-            wait_while_running(late, &running);
-            let (bytes, whole) = send_in_segments(
-                &packet,
-                pacing.segment_size,
-                pacing.segment_interval,
-                &running,
-                &mut |segment| node.master.write(segment),
-            );
-
-            if bytes > 0 {
-                let mut guard = stats.lock().unwrap();
-                guard.bytes_sent += bytes;
-                if whole {
-                    guard.a_packet_has_gone(&packet);
-                    sent += 1;
-                }
-            }
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
-
-    // The link goes with the node; see SimulatedNode::drop.
-    drop(node);
+    // The link goes with it: see SimulatedNode::drop.
+    exchange(&config, &running, &stats, &mut node);
 }
 
 #[cfg(test)]
@@ -129,6 +70,7 @@ mod tests {
     use crate::device::{
         arrives_within, DeviceProtocol, SimulatedDevice, MOST,
     };
+    use std::io::Read;
     use std::path::{Path, PathBuf};
     use tcsos::fs::File;
     use tcsos::linux::pty::make_raw;

@@ -28,14 +28,12 @@
 //! See [`crate::device`] for the pacing, which is common to every kind.
 
 use std::io;
-use tcsos::sync::atomic::{AtomicBool, Ordering};
 use tcsos::sync::Arc;
-use tcsos::time::Instant;
+use tcsos::wait::{Source, Waitable};
 
-use crate::device::{
-    a_packet, ignore_this_request, lateness, send_in_segments, wait_out_packet,
-    wait_while_running, DeviceConfig, DeviceStats, Pacing, Produce,
-};
+use crate::device::{DeviceConfig, DeviceStats};
+use crate::exchange::{exchange, Link};
+use crate::running::Running;
 
 /// A socket on the bus, as this end of the link: the kernel's part is
 /// `tcsos::linux::can`'s, which tcspecial's CAN node shares.
@@ -142,6 +140,26 @@ impl BusMember {
     }
 }
 
+impl Link for BusMember {
+    fn source(&self) -> Option<Source> {
+        Some(self.0.source())
+    }
+
+    fn receive(&mut self, into: &mut [u8]) -> usize {
+        BusMember::receive(self, into)
+    }
+
+    fn segment_size(&self, asked: usize) -> usize {
+        // A segment per frame, and a segment no larger than a frame: a file
+        // that asked for more is refused where it is read.
+        asked.min(self.frame_bytes())
+    }
+
+    fn send(&mut self, segment: &[u8]) -> std::io::Result<usize> {
+        BusMember::send(self, segment)
+    }
+}
+
 /// Runs a simulated device on a CAN bus.
 ///
 /// The same loop every other kind has: read whatever the handler sent, send a
@@ -156,10 +174,10 @@ impl BusMember {
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_can_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
-    let bus = match BusMember::join(&config) {
+    let mut bus = match BusMember::join(&config) {
         Ok(bus) => bus,
         Err(e) => {
             eprintln!("{e}");
@@ -169,56 +187,7 @@ pub fn run_can_node(
     };
     config.standing.made();
 
-    let mut rng = rand::thread_rng();
-    let mut sent = 0u64;
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // What the handler has put on the bus, which is a trigger for a
-        // device that answers requests.
-        let mut buf = vec![0u8; 64];
-        let asked = bus.receive(&mut buf);
-        if asked > 0 {
-            let mut guard = stats.lock().unwrap();
-            guard.a_packet_has_come(&buf[..asked]);
-            guard.bytes_recv += asked as u64;
-        }
-
-        if pacing.a_packet_is_due(config.triggered, asked)
-            && !ignore_this_request(&config, &mut rng)
-        {
-            let late = lateness(&config, &mut rng);
-            let packet = match a_packet(&config, &pacing, sent, &mut rng) {
-                Produce::Send(packet) => packet,
-                Produce::Nothing => Vec::new(),
-            };
-            wait_while_running(late, &running);
-
-            // A segment per frame, and a segment no larger than a frame: a
-            // file that asked for more is refused where it is read, so what
-            // arrives here fits.
-            let (bytes, whole) = send_in_segments(
-                &packet,
-                pacing.segment_size.min(bus.frame_bytes()),
-                pacing.segment_interval,
-                &running,
-                &mut |segment| bus.send(segment),
-            );
-
-            if bytes > 0 {
-                let mut guard = stats.lock().unwrap();
-                guard.bytes_sent += bytes;
-                if whole {
-                    guard.a_packet_has_gone(&packet);
-                    sent += 1;
-                }
-            }
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
+    exchange(&config, &running, &stats, &mut bus);
 }
 
 #[cfg(test)]

@@ -25,18 +25,16 @@
 //!
 //! See [`crate::device`] for the pacing, which is common to every kind.
 
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use tcsos::linux::net::{UnixDatagram, UnixListener, UnixStream};
-use tcsos::sync::atomic::{AtomicBool, Ordering};
-use tcsos::sync::Arc;
-use tcsos::time::Instant;
-
-use crate::device::{
-    a_packet, could_not_simulate, hangs_up, hung_up, ignore_this_request,
-    lateness, send_in_segments, wait_out_packet, wait_while_running, works,
-    DeviceConfig, DeviceStats, Pacing, Produce,
+use tcsos::linux::net::{
+    UnixDatagram, UnixListener, UnixSocketAddr, UnixStream,
 };
+use tcsos::sync::Arc;
+use tcsos::wait::{Source, Waitable};
+
+use crate::device::{could_not_simulate, DeviceConfig, DeviceStats};
+use crate::exchange::{exchange, Link, Listens, StreamLink};
+use crate::running::Running;
 
 /// What a datagram device's own path is called, given the handler's.
 ///
@@ -120,6 +118,52 @@ fn clear_a_dead_socket(path: &Path) -> Result<(), String> {
     }
 }
 
+impl Listens for UnixListener {
+    type Stream = UnixStream;
+
+    fn take(&self) -> std::io::Result<UnixStream> {
+        let (stream, _) = self.accept()?;
+        stream.set_nonblocking(true)?;
+        Ok(stream)
+    }
+}
+
+/// A datagram device's link.
+struct DatagramLink {
+    /// Its socket, whose reads and writes do not wait.
+    socket: UnixDatagram,
+    /// Where its packets go, for a device that speaks first.
+    handler: Option<PathBuf>,
+    /// Who last asked, for one that answers: where its answer goes.
+    asker: Option<UnixSocketAddr>,
+}
+
+impl Link for DatagramLink {
+    fn source(&self) -> Option<Source> {
+        Some(self.socket.source())
+    }
+
+    fn receive(&mut self, into: &mut [u8]) -> usize {
+        match self.socket.recv_from(into) {
+            Ok((n, from)) => {
+                self.asker = Some(from);
+                n
+            }
+            Err(_) => 0,
+        }
+    }
+
+    fn send(&mut self, segment: &[u8]) -> std::io::Result<usize> {
+        // A send before the handler has bound its path fails, and is
+        // counted as nothing sent: the handler is not there yet.
+        match (&self.handler, &self.asker) {
+            (Some(handler), _) => self.socket.send_to(segment, handler),
+            (None, Some(asker)) => self.socket.send_to_addr(segment, asker),
+            (None, None) => Err(std::io::ErrorKind::NotConnected.into()),
+        }
+    }
+}
+
 /// Runs a simulated Unix-domain stream device.
 ///
 /// The simulator listens at the configured path and the handler connects to
@@ -134,7 +178,7 @@ fn clear_a_dead_socket(path: &Path) -> Result<(), String> {
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_unix_stream_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let path = PathBuf::from(&config.address);
@@ -165,94 +209,7 @@ pub fn run_unix_stream_node(
         path.display()
     );
 
-    let mut connection: Option<UnixStream> = None;
-    let mut rng = rand::thread_rng();
-    // Packets that have gone, which the faults that are counted rather than
-    // random ask about.
-    let mut sent = 0u64;
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // Not while the device is off: there is no part at its end to
-        // answer.
-        if connection.is_none() && works(&config, sent) {
-            if let Ok((stream, _)) = listener.accept() {
-                stream.set_nonblocking(true).ok();
-                connection = Some(stream);
-            }
-        }
-
-        if let Some(ref mut stream) = connection {
-            // Read first, so that a trigger is answered in the pass it
-            // arrives in rather than the one after.
-            let mut asked = 0;
-            let mut buf = vec![0u8; 4096];
-            if let Ok(n) = stream.read(&mut buf) {
-                if n > 0 {
-                    asked = n;
-                    let mut guard = stats.lock().unwrap();
-                    guard.a_packet_has_come(&buf[..n]);
-                    guard.bytes_recv += n as u64;
-                }
-            }
-
-            if pacing.a_packet_is_due(config.triggered, asked)
-                && !ignore_this_request(&config, &mut rng)
-            {
-                let late = lateness(&config, &mut rng);
-                let packet = match a_packet(&config, &pacing, sent, &mut rng) {
-                    Produce::Send(packet) => packet,
-                    // Dropped, or gone quiet: nothing goes, and nothing
-                    // is counted, because nothing moved.
-                    Produce::Nothing => Vec::new(),
-                };
-                // However late this one is being made, before it goes.
-                wait_while_running(late, &running);
-                let (bytes, whole) = send_in_segments(
-                    &packet,
-                    pacing.segment_size,
-                    pacing.segment_interval,
-                    &running,
-                    &mut |segment| stream.write(segment),
-                );
-
-                if bytes > 0 {
-                    let mut guard = stats.lock().unwrap();
-                    guard.bytes_sent += bytes;
-                    if whole {
-                        guard.a_packet_has_gone(&packet);
-                        sent += 1;
-                    }
-                }
-            }
-
-            // And hanging up, for a device told to. Dropping the stream
-            // closes it, which the handler sees as the end of its link; the
-            // next pass listens again, so a device that hung up is one that
-            // can be reconnected to rather than one that has gone for good.
-            if hangs_up(&config, sent) {
-                if config.depends.as_ref().is_some_and(|d| d.was_off()) {
-                    eprintln!(
-                        "{}: hanging up, its power or its temperature out of \
-                         its range",
-                        config.name
-                    );
-                } else {
-                    eprintln!(
-                        "{}: hanging up after {sent} packets",
-                        config.name
-                    );
-                }
-                connection = None;
-                sent = 0;
-                hung_up(&config);
-            }
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
+    exchange(&config, &running, &stats, &mut StreamLink::new(listener));
 }
 
 /// Runs a simulated Unix-domain datagram device.
@@ -272,7 +229,7 @@ pub fn run_unix_stream_node(
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_unix_dgram_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let handler = PathBuf::from(&config.address);
@@ -346,71 +303,12 @@ pub fn run_unix_dgram_node(
             mine.display()
         );
     }
-    // Who last asked, for a device that answers: where its answer goes.
-    let mut asker = None;
-
-    let mut rng = rand::thread_rng();
-    // Packets that have gone, which the faults that are counted rather than
-    // random ask about.
-    let mut sent = 0u64;
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // Whatever the handler has sent down.
-        let mut buf = vec![0u8; 4096];
-        let mut asked = 0;
-        if let Ok((n, from)) = socket.recv_from(&mut buf) {
-            if n > 0 {
-                asked = n;
-                asker = Some(from);
-                let mut guard = stats.lock().unwrap();
-                guard.a_packet_has_come(&buf[..n]);
-                guard.bytes_recv += n as u64;
-            }
-        }
-
-        // And a packet of its own, asked for or not. A send before the
-        // handler has bound its path fails, which is counted as nothing sent
-        // rather than as a packet: the handler is not there yet.
-        if pacing.a_packet_is_due(config.triggered, asked)
-            && !ignore_this_request(&config, &mut rng)
-        {
-            let late = lateness(&config, &mut rng);
-            let packet = match a_packet(&config, &pacing, sent, &mut rng) {
-                Produce::Send(packet) => packet,
-                // Dropped, or gone quiet: nothing goes, and nothing
-                // is counted, because nothing moved.
-                Produce::Nothing => Vec::new(),
-            };
-            // However late this one is being made, before it goes.
-            wait_while_running(late, &running);
-            let (bytes, whole) = send_in_segments(
-                &packet,
-                pacing.segment_size,
-                pacing.segment_interval,
-                &running,
-                &mut |segment| match &asker {
-                    Some(to) if !speaks_first => {
-                        socket.send_to_addr(segment, to)
-                    }
-                    _ => socket.send_to(segment, &handler),
-                },
-            );
-
-            if bytes > 0 {
-                let mut guard = stats.lock().unwrap();
-                guard.bytes_sent += bytes;
-                if whole {
-                    guard.a_packet_has_gone(&packet);
-                    sent += 1;
-                }
-            }
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
+    let mut link = DatagramLink {
+        socket,
+        handler: speaks_first.then_some(handler),
+        asker: None,
+    };
+    exchange(&config, &running, &stats, &mut link);
 }
 
 /// Plays a datagram actuator: a device the vehicle drives and never
@@ -435,7 +333,7 @@ pub fn run_unix_dgram_node(
 /// * `at`      - The path to bind, which the vehicle's end sends to.
 fn run_driven_unix_dgram_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
     at: &Path,
 ) {
@@ -472,48 +370,21 @@ fn run_driven_unix_dgram_node(
         at.display()
     );
 
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // Everything that has arrived, and not one datagram a pass: a
-        // decision says what the device should be *now*, so an older one is
-        // superseded rather than queued. Taking one a pass means a vehicle
-        // deciding faster than this device looks leaves it acting on a
-        // decision that is older every pass -- which is a heater that goes on
-        // when it is told to and stays on through every later word to the
-        // contrary. The reasoning is `run_driven_udp_node`'s, which found it
-        // the hard way.
-        let mut buf = vec![0u8; 4096];
-        while let Ok((n, _from)) = socket.recv_from(&mut buf) {
-            if n == 0 {
-                break;
-            }
-            // The world is told before the statistics are, so that nothing
-            // holds the stats lock across the world's own. Where the panel has
-            // the device disabled, what arrives is counted, as every simulated
-            // device counts it, and kept as the latest, and the part stays
-            // off: see `crate::node::physical::Power`.
-            crate::node::physical::driven(
-                &config.attachment,
-                &config.name,
-                &buf[..n],
-            );
-            let mut guard = stats.lock().unwrap();
-            guard.a_packet_has_come(&buf[..n]);
-            guard.bytes_recv += n as u64;
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
+    let mut link = DatagramLink {
+        socket,
+        handler: None,
+        asker: None,
+    };
+    exchange(&config, &running, &stats, &mut link);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::device::{DeviceProtocol, SimulatedDevice, MOST};
+    use std::io::Read;
     use tcsos::sync::atomic::AtomicU32;
-    use tcsos::time::Duration;
+    use tcsos::time::{Duration, Instant};
 
     /// Makes a path in the temporary directory unique to this process and
     /// test thread.

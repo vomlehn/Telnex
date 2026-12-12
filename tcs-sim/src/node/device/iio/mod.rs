@@ -27,16 +27,12 @@
 //!
 //! See [`crate::device`] for the pacing, which is common to every kind.
 
-use std::io::Write;
-use tcsos::sync::atomic::{AtomicBool, Ordering};
 use tcsos::sync::Arc;
-use tcsos::time::Instant;
 
-use crate::device::{
-    a_packet, could_not_simulate, lateness, send_in_segments, wait_out_packet,
-    wait_while_running, DeviceConfig, DeviceStats, Pacing, Produce,
-};
+use crate::device::{could_not_simulate, DeviceConfig, DeviceStats};
+use crate::exchange::exchange;
 use crate::pty::SimulatedNode;
+use crate::running::Running;
 
 /// Runs a simulated device that is a sensor's sample buffer.
 ///
@@ -51,7 +47,7 @@ use crate::pty::SimulatedNode;
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_iio_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     // A sensor of the kernel's iio_dummy, made by tcs-helpers' bin/mkiio, is a
@@ -70,11 +66,9 @@ pub fn run_iio_node(
             config.name, config.address
         );
         config.standing.made();
-        while running.load(Ordering::SeqCst) {
-            crate::device::wait_while_running(
-                tcsos::time::Duration::from_millis(100),
-                &running,
-            );
+        // There is nothing for this device to do but be stopped.
+        while running.is_on() {
+            running.wait_on(tcsos::wait::Source::NONE, None);
         }
         return;
     }
@@ -94,45 +88,8 @@ pub fn run_iio_node(
     };
     config.standing.made();
 
-    let mut rng = rand::thread_rng();
-    let mut sent = 0u64;
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // Nothing is read: a sample buffer is one way, which is why an IIO
-        // device cannot be triggered. `a_packet_is_due` is asked all the
-        // same, so that a device whose interval is nought is silent here as
-        // it is everywhere else.
-        if pacing.a_packet_is_due(false, 0) {
-            let late = lateness(&config, &mut rng);
-            let packet = match a_packet(&config, &pacing, sent, &mut rng) {
-                Produce::Send(packet) => packet,
-                Produce::Nothing => Vec::new(),
-            };
-            wait_while_running(late, &running);
-
-            let (bytes, whole) = send_in_segments(
-                &packet,
-                pacing.segment_size,
-                pacing.segment_interval,
-                &running,
-                &mut |segment| buffer.master.write(segment),
-            );
-
-            if bytes > 0 {
-                let mut guard = stats.lock().unwrap();
-                guard.bytes_sent += bytes;
-                if whole {
-                    guard.a_packet_has_gone(&packet);
-                    sent += 1;
-                }
-            }
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
+    // The link goes with it: see SimulatedNode::drop.
+    exchange(&config, &running, &stats, &mut buffer);
 }
 
 #[cfg(test)]

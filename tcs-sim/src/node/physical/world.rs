@@ -43,11 +43,13 @@
 //! have their room from the start.
 
 use tcsos::sync::atomic::{AtomicBool, Ordering};
-use tcsos::sync::{Condvar, Mutex, MutexGuard};
+use tcsos::sync::{Arc, Mutex, MutexGuard, Weak};
 use tcsos::time::Instant;
 
 use tcsprotocol::node::physical::terminal::{Direction, Terminal};
 use tcsprotocol::node::physical::{Joined, Model, Place, Resolution};
+
+use crate::running::Running;
 
 use super::battery::Battery;
 use super::body::Body;
@@ -92,10 +94,9 @@ pub struct World {
     /// The model's connections.
     connections: Vec<Joined>,
     state: Mutex<State>,
-    /// Told whenever a simulated device drives an input, which can bring an
-    /// event sooner than a waiting device was waiting for: see
-    /// [`World::await_change`].
-    driven: Condvar,
+    /// The simulated devices to wake whenever an input is driven: see
+    /// [`World::wakes`].
+    watching: Mutex<Vec<Weak<Running>>>,
     /// Whether the log has said that a battery and its loads did not
     /// agree at a step: said once a run.
     unsettled: AtomicBool,
@@ -280,7 +281,7 @@ impl World {
             names,
             terminals,
             connections,
-            driven: Condvar::new(),
+            watching: Mutex::new(Vec::new()),
             unsettled: AtomicBool::new(false),
             state: Mutex::new(State {
                 now: 0.0,
@@ -331,7 +332,7 @@ impl World {
     /// * `now` - The moment it is resumed at.
     pub fn resume(&self, now: Instant) {
         self.clock.resume(now);
-        self.driven.notify_all();
+        self.wake();
     }
 
     /// Says whether the world is paused.
@@ -423,7 +424,7 @@ impl World {
         state.driven[place.component][place.terminal] = value;
         self.hold(&mut state);
         drop(state);
-        self.driven.notify_all();
+        self.wake();
     }
 
     /// Says what every terminal of a component is, for a window watching
@@ -505,7 +506,7 @@ impl World {
         state.driven[place.component][place.terminal] = value;
         self.hold(&mut state);
         drop(state);
-        self.driven.notify_all();
+        self.wake();
     }
 
     /// Moves a control by hand, from tcs-sim's Panel: at a moment of the
@@ -526,7 +527,7 @@ impl World {
         state.components[component].by_hand(position);
         self.hold(&mut state);
         drop(state);
-        self.driven.notify_all();
+        self.wake();
     }
 
     /// Says where a control is: see [`Component::position`].
@@ -542,54 +543,42 @@ impl World {
         self.held().components[component].position()
     }
 
-    /// Waits for an output to change from what it was, and says what it
-    /// changed to.
-    ///
-    /// What a simulated device that signals a decision waits in, so that the
-    /// vehicle hears of the change -- a lander's contact with the ground -- at
-    /// the moment it happens, and not at the device's next turn to send. The
-    /// world is advanced to each event it foresees at that event's moment on
-    /// the wall clock, unasked by anything else: a change comes at an event, or
-    /// at a simulated device's drive, which wakes the wait too.
+    /// Has a simulated device woken whenever something is driven, set by
+    /// hand or resumed: what can change an output, or bring an event sooner
+    /// than [`World::next_event`] said.
     ///
     /// # Arguments
     ///
-    /// * `place` - The output.
-    /// * `from`  - What it was, as the simulated device last said it.
-    /// * `until` - When to stop waiting, on the wall clock.
+    /// * `running` - What wakes the device, for as long as it lives.
+    pub fn wakes(&self, running: &Arc<Running>) {
+        let mut watching =
+            self.watching.lock().unwrap_or_else(|e| e.into_inner());
+        watching.retain(|one| one.strong_count() > 0);
+        watching.push(Arc::downgrade(running));
+    }
+
+    /// Wakes every device that asked to be: see [`World::wakes`].
+    fn wake(&self) {
+        let watching = self.watching.lock().unwrap_or_else(|e| e.into_inner());
+        for running in watching.iter().filter_map(Weak::upgrade) {
+            running.look_again();
+        }
+    }
+
+    /// Says when the next event the world foresees is, on the wall clock.
+    ///
+    /// What a simulated device that signals a decision waits for, so that the
+    /// vehicle hears of the change -- a lander's contact with the ground -- at
+    /// the moment it happens, and not at the device's next turn to send: a
+    /// change comes at an event, or when something is driven.
     ///
     /// # Returns
     ///
-    /// What it changed to, or `None` where it had not by `until`.
-    pub fn await_change(
-        &self,
-        place: Place,
-        from: f64,
-        until: Instant,
-    ) -> Option<f64> {
+    /// The moment, or `None` where it foresees none.
+    pub fn next_event(&self) -> Option<Instant> {
         let mut state = self.held();
-        loop {
-            let now = Instant::now();
-            self.advance_to(&mut state, self.clock.at(now));
-            let is = state.components[place.component].output(place.terminal);
-            // By the bits: a control's value is held as its bits, which may
-            // be a NaN's, and a NaN is never equal to itself.
-            if is.to_bits() != from.to_bits() {
-                return Some(is);
-            }
-            if now >= until {
-                return None;
-            }
-            let wake = state
-                .queue
-                .first()
-                .map_or(until, |(at, _)| self.clock.instant_of(at).min(until));
-            let (held, _) = self
-                .driven
-                .wait_timeout(state, wake.saturating_duration_since(now))
-                .unwrap_or_else(|e| e.into_inner());
-            state = held;
-        }
+        self.advance_to(&mut state, self.clock.at(Instant::now()));
+        state.queue.first().map(|(at, _)| self.clock.instant_of(at))
     }
 
     /// The lock, taken through one place so a poisoned one is dealt with

@@ -12,15 +12,18 @@
 //! to the slave for as long as the device runs. Opening the pty and taking
 //! the line discipline out of the way are `tcsos::linux::pty`'s.
 
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use tcsos::fs::File;
+use tcsos::wait::{Source, Waitable};
 
 use crate::device::make_the_path_lead_to;
+use crate::exchange::Link;
 
 /// A pty whose slave a configured path leads to, for as long as this lives.
 pub(crate) struct SimulatedNode {
     /// The master: this end of the line.
-    pub(crate) master: File,
+    master: File,
     /// The slave's name, as the kernel chose it. Kept for the log line that
     /// says where the configured path leads, which is the one place the name
     /// is of any use to somebody watching.
@@ -28,6 +31,9 @@ pub(crate) struct SimulatedNode {
     slave: String,
     /// The path a handler was told to open, which is a link to the slave.
     named: PathBuf,
+    /// Whether the far end was shut when it was last read from: opened once,
+    /// and let go since.
+    shut: bool,
 }
 
 impl SimulatedNode {
@@ -67,6 +73,7 @@ impl SimulatedNode {
             master,
             slave,
             named,
+            shut: false,
         })
     }
 
@@ -74,6 +81,38 @@ impl SimulatedNode {
     #[cfg(test)]
     pub(crate) fn slave(&self) -> &str {
         &self.slave
+    }
+}
+
+impl Link for SimulatedNode {
+    fn source(&self) -> Option<Source> {
+        // With the far end let go, the system has the pty ready at once for
+        // as long as nobody opens it again, and nothing says when somebody
+        // does: so it is looked at.
+        (!self.shut).then(|| self.master.source())
+    }
+
+    fn receive(&mut self, into: &mut [u8]) -> usize {
+        match self.master.read(into) {
+            Ok(n) => {
+                self.shut = n == 0;
+                n
+            }
+            Err(e) => {
+                self.shut = !matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                );
+                0
+            }
+        }
+    }
+
+    fn send(&mut self, segment: &[u8]) -> io::Result<usize> {
+        // A write rather than a datagram: a line has no edges, so what
+        // divides a packet for a handler reading one is when the bytes
+        // arrive, which is what the segment interval decides.
+        self.master.write(segment)
     }
 }
 

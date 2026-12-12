@@ -19,18 +19,16 @@
 //!
 //! See [`crate::device`] for that pacing, which is common to every kind.
 
+use rand::rngs::ThreadRng;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use tcsos::fs::{File, OpenOptions};
-use tcsos::sync::atomic::{AtomicBool, Ordering};
 use tcsos::sync::Arc;
-use tcsos::time::Instant;
+use tcsos::wait::Source;
 
-use crate::device::{
-    a_packet_from, could_not_simulate, lateness, send_in_segments,
-    wait_out_packet, wait_while_running, DeviceConfig, DeviceStats, Pacing,
-    Produce,
-};
+use crate::device::{could_not_simulate, DeviceConfig, DeviceStats};
+use crate::exchange::{exchange, Link};
+use crate::running::Running;
 
 /// The text the file is made of, a packet at a time.
 pub(crate) const LOREM: &str = include_str!("lorem.txt");
@@ -38,8 +36,12 @@ pub(crate) const LOREM: &str = include_str!("lorem.txt");
 /// The file a simulated device file writes its text into, removed when it
 /// is dropped.
 struct TextFile {
+    /// The file, open to be added to.
     file: File,
+    /// Where it is, which the configuration names.
     path: PathBuf,
+    /// How many bytes of the text have been taken.
+    taken: usize,
 }
 
 impl TextFile {
@@ -84,7 +86,32 @@ impl TextFile {
         Ok(TextFile {
             file,
             path: path.to_path_buf(),
+            taken: 0,
         })
+    }
+}
+
+impl Link for TextFile {
+    fn source(&self) -> Option<Source> {
+        // Read by the vehicle, and never written by it.
+        Some(Source::NONE)
+    }
+
+    fn is_up(&self) -> bool {
+        // Until the text runs out.
+        self.taken < LOREM.len()
+    }
+
+    fn generate(&mut self, _rng: &mut ThreadRng, size: usize) -> Vec<u8> {
+        let end = (self.taken + size).min(LOREM.len());
+        let packet = LOREM.as_bytes()[self.taken..end].to_vec();
+        self.taken = end;
+        packet
+    }
+
+    fn send(&mut self, segment: &[u8]) -> std::io::Result<usize> {
+        self.file.write_all(segment)?;
+        Ok(segment.len())
     }
 }
 
@@ -107,7 +134,7 @@ impl Drop for TextFile {
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_device_file_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let mut text = match TextFile::make(Path::new(&config.address)) {
@@ -122,61 +149,8 @@ pub fn run_device_file_node(
     };
     config.standing.made();
 
-    let mut rng = rand::thread_rng();
-    // Packets that have gone, which the faults that are counted rather than
-    // random ask about.
-    let mut sent = 0u64;
-    // How much of the text has been taken.
-    let mut taken = 0usize;
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        if taken < LOREM.len() && pacing.a_packet_is_due(config.triggered, 0) {
-            let late = lateness(&config, &mut rng);
-            let produced =
-                a_packet_from(&config, &pacing, sent, &mut rng, |_, size| {
-                    let end = (taken + size).min(LOREM.len());
-                    let packet = LOREM.as_bytes()[taken..end].to_vec();
-                    taken = end;
-                    packet
-                });
-            let packet = match produced {
-                Produce::Send(packet) => packet,
-                // Dropped, or gone quiet: nothing goes, and nothing
-                // is counted, because nothing moved.
-                Produce::Nothing => Vec::new(),
-            };
-            // However late this one is being made, before it goes.
-            wait_while_running(late, &running);
-            let (bytes, whole) = send_in_segments(
-                &packet,
-                pacing.segment_size,
-                pacing.segment_interval,
-                &running,
-                &mut |segment| {
-                    text.file.write_all(segment)?;
-                    Ok(segment.len())
-                },
-            );
-
-            if bytes > 0 {
-                let mut guard = stats.lock().unwrap();
-                guard.bytes_sent += bytes;
-                if whole {
-                    guard.a_packet_has_gone(&packet);
-                    sent += 1;
-                }
-            }
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
-
-    // The file goes with the device; see TextFile::drop. Named here so that
-    // it is plain the file is not merely dropped at the end of a scope.
-    drop(text);
+    // The file goes with the device: see TextFile::drop.
+    exchange(&config, &running, &stats, &mut text);
 }
 
 #[cfg(test)]
@@ -184,6 +158,7 @@ mod tests {
     use super::*;
     use crate::device::{DeviceProtocol, SimulatedDevice, MOST};
     use std::io::Read;
+    use tcsos::sync::atomic::AtomicBool;
     use tcsos::sync::atomic::AtomicU32;
     use tcsos::time::Duration;
 

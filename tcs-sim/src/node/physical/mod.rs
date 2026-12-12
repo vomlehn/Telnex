@@ -40,12 +40,14 @@ pub mod world;
 
 use tcsos::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tcsos::sync::{Arc, Mutex, MutexGuard};
-use tcsos::time::{Duration, Instant};
+use tcsos::time::Instant;
 
 use tcsprotocol::link_type::Basic;
 use tcsprotocol::node::physical::{typed, Place};
 use tcsprotocol::node::vehicle::compute::{from_value, Format, ToValueParams};
 use tcsprotocol::unit::Unit;
+
+use crate::running::Running;
 
 use sensor::Sensor;
 use world::World;
@@ -534,43 +536,65 @@ impl Attachment {
         }
     }
 
-    /// Waits until a signalling device's decision changes from what it last
-    /// said, or until a moment, whichever is first.
-    ///
-    /// What lets the vehicle hear of a change the moment it happens rather than
-    /// at the device's next turn to send: see [`World::await_change`]. A
-    /// simulated device of any other kind is not woken early, and waits out
-    /// the time.
+    /// Has a device woken when the world can have changed what it signals
+    /// or what its lines are pulled to: see [`World::wakes`]. One of any
+    /// other kind goes by its own pace, and is not.
     ///
     /// # Arguments
     ///
-    /// * `until`   - The moment to stop waiting, on the wall clock.
-    /// * `running` - The device's flag: cleared, the wait ends within a
-    ///               twentieth of a second.
+    /// * `running` - What wakes the device.
+    pub fn wakes(&self, running: &Arc<Running>) {
+        if let Attachment::Signals { world, .. }
+        | Attachment::Pulls { world, .. } = self
+        {
+            world.wakes(running);
+        }
+    }
+
+    /// Says when the world foresees that what a device signals, or what its
+    /// lines are pulled to, can change.
     ///
     /// # Returns
     ///
-    /// Whether it changed.
-    pub fn await_change(&self, until: Instant, running: &AtomicBool) -> bool {
+    /// The moment, or `None` where it foresees none, and for a device of any
+    /// other kind.
+    pub fn next_change(&self) -> Option<Instant> {
+        match self {
+            Attachment::Signals { world, .. }
+            | Attachment::Pulls { world, .. } => world.next_event(),
+            _ => None,
+        }
+    }
+
+    /// Says whether a signalling device's decision is another than it last
+    /// said, or last noticed: see [`Attachment::notice`].
+    ///
+    /// # Returns
+    ///
+    /// Whether it is; false for a device of any other kind.
+    pub fn has_changed(&self) -> bool {
         let Attachment::Signals {
             world, place, said, ..
         } = self
         else {
             return false;
         };
-        let from = f64::from_bits(said.load(Ordering::Relaxed));
-        while running.load(Ordering::SeqCst) {
-            // In slices, so that a device told to stop does not wait out a
-            // packet interval first.
-            let slice = (Instant::now() + Duration::from_millis(50)).min(until);
-            if world.await_change(*place, from, slice).is_some() {
-                return true;
-            }
-            if Instant::now() >= until {
-                return false;
-            }
+        // By the bits: a control's value is held as its bits, which may be
+        // a NaN's, and a NaN is never equal to itself.
+        world.read(*place, Instant::now()).to_bits()
+            != said.load(Ordering::Relaxed)
+    }
+
+    /// Takes a signalling device's decision as it is now for what it last
+    /// said, whether or not a packet goes to say it.
+    pub fn notice(&self) {
+        if let Attachment::Signals {
+            world, place, said, ..
+        } = self
+        {
+            let is = world.read(*place, Instant::now());
+            said.store(is.to_bits(), Ordering::Relaxed);
         }
-        false
     }
 }
 
@@ -975,10 +999,13 @@ connections:
             basic: None,
         };
         assert_eq!(contact.reading(), Some(b"0".to_vec()));
-        let running = AtomicBool::new(true);
-        assert!(
-            contact.await_change(started + Duration::from_secs(5), &running)
-        );
+        let running = Running::new().expect("a wakeup");
+        // Once for each event, of which there is the one.
+        while !contact.has_changed() {
+            let until = contact.next_change();
+            assert!(until.is_some(), "the world foresees the touchdown");
+            running.wait_on(tcsos::wait::Source::NONE, until);
+        }
         let woken = started.elapsed().as_secs_f64();
         // 2 - t - 0.81 t^2 = 0.
         let landed = (-1.0 + (1.0f64 + 4.0 * 0.81 * 2.0).sqrt()) / 1.62;
@@ -1236,8 +1263,8 @@ connections:
     /// * `at`         - The loopback UDP port it uses.
     /// * `bytes`      - Its packet size, and its segment size too.
     /// * `every`      - The packet interval in ms: for a sensor how often it
-    ///                  reports, and for a heater -- which sends nothing --
-    ///                  how often it looks for what the vehicle decided.
+    ///                  reports, and for a heater, which sends nothing,
+    ///                  nothing.
     /// * `attachment` - What it is to the world.
     ///
     /// # Returns
@@ -1313,13 +1340,10 @@ connections:
     const HALF_BAND: f64 = 2.0;
     /// The example's sample rate: how often each sensor reports.
     const SAMPLE_MS: u32 = 100;
-    /// How often a heater looks for a decision.
-    ///
-    /// Faster than the sensors sample, and for a reason the overshoot
-    /// shows: a decision is only as prompt as the slower of the two, so a
-    /// heater that looked every sample would double the time the vehicle
-    /// spends heating a zone that has already arrived.
-    const LOOK_MS: u32 = 20;
+    /// A heater's packet interval: an hour, since it is to act on a decision
+    /// as it arrives and never to look for one, which in an hour it would
+    /// not do within the test.
+    const HEATER_MS: u32 = 3_600_000;
     /// What each heater adds, in kelvin a second: sixty watts on twenty
     /// joules a kelvin.
     const HEATER_RATE: f64 = 3.0;
@@ -1415,7 +1439,7 @@ connections:
                 &format!("heaters_{}", n + 1),
                 *at,
                 1,
-                LOOK_MS,
+                HEATER_MS,
                 Attachment::Drives {
                     world: world.clone(),
                     place: place(&format!("heater_{}.on", n + 1)),
@@ -1545,14 +1569,13 @@ connections:
         );
 
         // And from then on it is held, within what the loop cannot help.
-        // Three delays make the overshoot here: the vehicle does not see the
-        // band crossed until the next sample, the heaters do not hear about
-        // it until they next look, and the first word to switch them off was
-        // thrown away -- so one more sample of heating before the next
-        // assertion corrects it. A tenth of a kelvin on top of that is the
+        // Two delays make the overshoot here: the vehicle does not see the
+        // band crossed until the next sample, and the first word to switch
+        // the heaters off was thrown away -- so one more sample of heating
+        // before the next assertion corrects it. A tenth of a kelvin on top of that is the
         // scheduler, which is a thirtieth of the interval and not a
         // trajectory this test is holding anybody to.
-        let delay = (2 * SAMPLE_MS + LOOK_MS) as f64 / 1000.0;
+        let delay = (2 * SAMPLE_MS) as f64 / 1000.0;
         let slack = 2.0 * HEATER_RATE * delay + 0.1;
         assert!(
             highest <= SETPOINT + HALF_BAND + slack,

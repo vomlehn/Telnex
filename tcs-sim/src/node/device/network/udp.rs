@@ -8,16 +8,50 @@
 //!
 //! See [`crate::device`] for the pacing, which is common to every kind.
 
-use tcsos::net::UdpSocket;
-use tcsos::sync::atomic::{AtomicBool, Ordering};
+use tcsos::net::{SocketAddr, UdpSocket};
 use tcsos::sync::Arc;
-use tcsos::time::Instant;
+use tcsos::wait::{Source, Waitable};
 
-use crate::device::{
-    a_packet, could_not_simulate, ignore_this_request, lateness,
-    send_in_segments, wait_out_packet, wait_while_running, DeviceConfig,
-    DeviceStats, Pacing, Produce,
-};
+use crate::device::{could_not_simulate, DeviceConfig, DeviceStats};
+use crate::exchange::{exchange, Link};
+use crate::running::Running;
+
+/// A datagram device's link.
+struct DatagramLink {
+    /// Its socket, whose reads and writes do not wait.
+    socket: UdpSocket,
+    /// Whether the device speaks first: the socket is then connected to the
+    /// handler, so what comes is the handler's and nobody else's.
+    speaks_first: bool,
+    /// Who last asked, for one that answers: where its answer goes.
+    asker: Option<SocketAddr>,
+}
+
+impl Link for DatagramLink {
+    fn source(&self) -> Option<Source> {
+        Some(self.socket.source())
+    }
+
+    fn receive(&mut self, into: &mut [u8]) -> usize {
+        match self.socket.recv_from(into) {
+            Ok((n, from)) => {
+                self.asker = Some(from);
+                n
+            }
+            // Nothing waiting, or what the system said of an earlier send.
+            Err(_) => 0,
+        }
+    }
+
+    fn send(&mut self, segment: &[u8]) -> std::io::Result<usize> {
+        // Each segment is a datagram, so a packet in four segments arrives
+        // as four reads at the handler.
+        match self.asker {
+            Some(to) if !self.speaks_first => self.socket.send_to(segment, to),
+            _ => self.socket.send(segment),
+        }
+    }
+}
 
 /// Run a simulated device reached over UDP.
 ///
@@ -45,7 +79,7 @@ use crate::device::{
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_udp_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let handler = format!("{}:{}", config.address, config.port);
@@ -113,101 +147,21 @@ pub fn run_udp_node(
         }
     }
     config.standing.made();
-    // Who last asked, for a device that answers: where its answer goes.
-    let mut asker = None;
-
     socket.set_nonblocking(true).ok();
-
-    let mut rng = rand::thread_rng();
-    // Packets that have gone, which the faults that are counted rather than
-    // random ask about.
-    let mut sent = 0u64;
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // Whatever the handler has sent down. A device that speaks first is
-        // connected, so this is the handler's data and nobody else's; one
-        // that is asked answers whoever asked.
-        let mut buf = vec![0u8; 4096];
-        let mut asked = 0;
-        if let Ok((n, from)) = socket.recv_from(&mut buf) {
-            if n > 0 {
-                asked = n;
-                asker = Some(from);
-                // A heater is driven by what arrives: the world is told
-                // before the statistics are, so that nothing holds the stats
-                // lock across the world's own.
-                crate::node::physical::driven(
-                    &config.attachment,
-                    &config.name,
-                    &buf[..n],
-                );
-                let mut guard = stats.lock().unwrap();
-                guard.a_packet_has_come(&buf[..n]);
-                guard.bytes_recv += n as u64;
-            }
-        }
-
-        // And a packet of its own, asked for or not. Each segment is a
-        // datagram, so a packet in four segments arrives as four reads at the
-        // handler.
-        if pacing.a_packet_is_due(config.triggered, asked)
-            && !ignore_this_request(&config, &mut rng)
-        {
-            let late = lateness(&config, &mut rng);
-            let packet = match a_packet(&config, &pacing, sent, &mut rng) {
-                Produce::Send(packet) => packet,
-                // Dropped, or gone quiet: nothing goes, and nothing
-                // is counted, because nothing moved.
-                Produce::Nothing => Vec::new(),
-            };
-            // However late this one is being made, before it goes.
-            wait_while_running(late, &running);
-            let (bytes, whole) = send_in_segments(
-                &packet,
-                pacing.segment_size,
-                pacing.segment_interval,
-                &running,
-                &mut |segment| match asker {
-                    Some(to) if !speaks_first => socket.send_to(segment, to),
-                    _ => socket.send(segment),
-                },
-            );
-
-            if bytes > 0 {
-                let mut guard = stats.lock().unwrap();
-                guard.bytes_sent += bytes;
-                if whole {
-                    guard.a_packet_has_gone(&packet);
-                    sent += 1;
-                }
-            }
-        }
-
-        // A device signalling a decision is woken by the decision
-        // changing, so that the vehicle hears of a touchdown when it
-        // happens; every other waits out its interval.
-        let until = started + pacing.packet_interval;
-        let changed = pacing.sending
-            && config
-                .attachment
-                .as_ref()
-                .is_some_and(|a| a.await_change(until, &running));
-        if !changed {
-            wait_out_packet(&pacing, started, &running);
-        }
-    }
+    let mut link = DatagramLink {
+        socket,
+        speaks_first,
+        asker: None,
+    };
+    exchange(&config, &running, &stats, &mut link);
 }
 
 /// Plays an actuator: a device the vehicle drives and never reads.
 ///
 /// The loop is the ordinary one with the sending taken out: whatever the
 /// vehicle writes is counted and acted on, and nothing goes the other way.
-/// The pacing is still the file's, and for a device that sends nothing it
-/// means the one thing left -- how often it looks for what the vehicle
-/// decided.
+/// The pacing is still the file's, and means nothing for a device that sends
+/// nothing: it acts on what the vehicle decided as it arrives.
 ///
 /// # Arguments
 ///
@@ -217,7 +171,7 @@ pub fn run_udp_node(
 /// * `at`      - The address to bind, which the vehicle's end sends to.
 fn run_driven_udp_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
     at: &str,
 ) {
@@ -234,47 +188,15 @@ fn run_driven_udp_node(
     socket.set_nonblocking(true).ok();
     config.standing.made();
 
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // Everything that has arrived, and not one datagram a pass. A
-        // decision is not a reading: what the vehicle sends is what the
-        // device should be *now*, so an older one is superseded rather than
-        // queued. Taking one a pass means a vehicle deciding faster than this
-        // device looks fills the socket and the device acts on a decision
-        // that is older every pass -- a heater that goes on when it is told
-        // to and stays on through every later word to the contrary.
-        //
-        // So the queue is drained and the last word wins. Each is applied in
-        // turn because each is a real thing the vehicle said, and the world
-        // is advanced by each, which over the no time between them changes
-        // nothing but keeps one rule for how a decision is acted on.
-        let mut buf = vec![0u8; 4096];
-        // From whoever sent it. The vehicle's end of this link is a port it
-        // was given rather than one the file names, so there is nothing to
-        // check an address against.
-        while let Ok((n, _from)) = socket.recv_from(&mut buf) {
-            if n == 0 {
-                break;
-            }
-            // The world is told before the statistics are, so that nothing
-            // holds the stats lock across the world's own. Where the panel has
-            // the device disabled, what arrives is counted, as every simulated
-            // device counts it, and kept as the latest, and the part stays
-            // off: see `crate::node::physical::Power`.
-            crate::node::physical::driven(
-                &config.attachment,
-                &config.name,
-                &buf[..n],
-            );
-            let mut guard = stats.lock().unwrap();
-            guard.a_packet_has_come(&buf[..n]);
-            guard.bytes_recv += n as u64;
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
+    // Each datagram is taken the moment it arrives, so the last the vehicle
+    // sent is what the part is doing: none waits behind another for this
+    // device to look.
+    let mut link = DatagramLink {
+        socket,
+        speaks_first: false,
+        asker: None,
+    };
+    exchange(&config, &running, &stats, &mut link);
 }
 
 #[cfg(test)]
@@ -282,7 +204,7 @@ mod tests {
     use super::*;
     use crate::device::{DeviceProtocol, SimulatedDevice, MOST};
     use tcsos::sync::atomic::AtomicU32;
-    use tcsos::time::Duration;
+    use tcsos::time::{Duration, Instant};
     use tcsprotocol::Faults;
     use tcsprotocol::Timestamp;
 

@@ -40,13 +40,13 @@
 
 use std::path::{Path, PathBuf};
 use tcsos::net::{SocketAddr, UdpSocket};
-use tcsos::sync::atomic::{AtomicBool, Ordering};
 use tcsos::sync::Arc;
 use tcsos::time::Instant;
+use tcsos::wait::{Source, Waitable};
 
-use crate::device::{
-    could_not_simulate, wait_out_packet, DeviceConfig, DeviceStats, Pacing,
-};
+use crate::device::{could_not_simulate, DeviceConfig, DeviceStats, Pacing};
+use crate::exchange::{sooner, Turns};
+use crate::running::Running;
 
 /// Where the kernel puts a simulated chip's lines: see
 /// [`tcsprotocol::node::device::gpio::simulated_chips`].
@@ -84,7 +84,8 @@ impl SimulatedLine {
     }
 }
 
-/// How often a driven chip's lines are looked at. Far quicker than any
+/// How often a driven chip's lines are looked at: gpio-sim says nothing when
+/// the vehicle drives one, so they are read. Far quicker than any
 /// decision a vehicle makes about a heater, and slow enough to cost nothing.
 const WATCH_EVERY: tcsos::time::Duration =
     tcsos::time::Duration::from_millis(20);
@@ -150,7 +151,7 @@ pub(crate) fn how_to_make_one(chip: &str) -> String {
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_gpio_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let lines = match lines_of(
@@ -180,15 +181,15 @@ pub fn run_gpio_node(
     // What each line is being pulled to, which is what moving it means.
     let mut high = false;
 
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
+    let mut turns = Turns::default();
+    while running.is_on() {
         let pacing = Pacing::read(&config);
 
         // Nothing is read: these are inputs, which is why a GPIO device
         // cannot be triggered. A device whose interval is nought is a chip
         // whose lines do not move, as a device with no interval is silent
         // everywhere else.
-        if pacing.sending && pacing.produces() {
+        if turns.take(&pacing) {
             high = !high;
             let pull = if high { "pull-up" } else { "pull-down" };
 
@@ -215,7 +216,7 @@ pub fn run_gpio_node(
             }
         }
 
-        wait_out_packet(&pacing, started, &running);
+        running.wait_on(Source::NONE, turns.next(&Pacing::read(&config)));
     }
 }
 
@@ -238,12 +239,12 @@ pub fn run_gpio_node(
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_gpio_udp_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let at = format!("{}:{}", config.address, config.port);
     let socket = match UdpSocket::bind(&at).and_then(|socket| {
-        socket.set_read_timeout(Some(WATCH_EVERY))?;
+        socket.set_nonblocking(true)?;
         Ok(socket)
     }) {
         Ok(socket) => socket,
@@ -269,7 +270,25 @@ pub fn run_gpio_udp_node(
     let mut high = false;
     let mut moved = Instant::now();
 
-    while running.load(Ordering::SeqCst) {
+    // Whether the vehicle could not be told, and is to be told again.
+    let mut untold = false;
+
+    while running.is_on() {
+        // Lines the vehicle drives are moved by what it sends and nothing
+        // else. Watched lines also follow the world, which says when it
+        // foresees a change, or move every packet interval.
+        let mut until = untold.then(|| Instant::now() + WATCH_EVERY);
+        if !config.driven {
+            let pacing = Pacing::read(&config);
+            let moves = match &config.attachment {
+                Some(world) => world.next_change(),
+                None => {
+                    pacing.produces().then(|| moved + pacing.packet_interval)
+                }
+            };
+            until = sooner(until, moves.filter(|_| pacing.sending));
+        }
+        running.wait_on(socket.source(), until);
         match socket.recv_from(&mut datagram) {
             Ok((0, from)) => {
                 // A hello: say the lines again, to where it came from.
@@ -300,7 +319,7 @@ pub fn run_gpio_udp_node(
                     "{}: cannot hear the vehicle at {at}: {e}",
                     config.name
                 );
-                crate::device::wait_while_running(WATCH_EVERY, &running);
+                running.wait(WATCH_EVERY);
             }
         }
         if config.driven {
@@ -331,6 +350,7 @@ pub fn run_gpio_udp_node(
                 Some(if high { (1u64 << count) - 1 } else { 0 })
             }
         };
+        untold = false;
         if let (Some(to), Some(now)) = (vehicle, now) {
             if said != Some(now) {
                 let state =
@@ -342,11 +362,14 @@ pub fn run_gpio_udp_node(
                         guard.bytes_sent += lines_bytes(count);
                         guard.a_packet_has_gone(&state);
                     }
-                    Err(e) => eprintln!(
-                        "{}: cannot tell the vehicle at {to} what its lines \
-                         are: {e}",
-                        config.name
-                    ),
+                    Err(e) => {
+                        eprintln!(
+                            "{}: cannot tell the vehicle at {to} what its \
+                             lines are: {e}",
+                            config.name
+                        );
+                        untold = true;
+                    }
                 }
             }
         }
@@ -401,10 +424,9 @@ fn took_a_drive(
 /// Pulls each line of a chip to what the world says it senses -- a line on a
 /// heater, high while the heater is heating -- rather than to a pattern.
 ///
-/// Looked at every packet interval, which is how often this device looks
-/// at the world, and a line is moved only when what it senses changes, so
-/// the vehicle, polling or watching for edges, reads what the part is doing
-/// within an interval of its doing it.
+/// Looked at when the world changes, and every packet interval, and a line is
+/// moved only when what it senses changes, so the vehicle, polling or
+/// watching for edges, reads what the part is doing as it does it.
 /// While the device is disabled in its panel its lines are left where they
 /// are, as a disabled device sends nothing.
 ///
@@ -418,7 +440,7 @@ fn took_a_drive(
 fn pull_to_the_world(
     config: &DeviceConfig,
     world: &crate::node::physical::Attachment,
-    running: &AtomicBool,
+    running: &Running,
     stats: &tcsos::sync::Mutex<DeviceStats>,
     lines: &[SimulatedLine],
 ) {
@@ -427,9 +449,10 @@ fn pull_to_the_world(
     // every line.
     let mut levels = vec![false; lines.len()];
     let mut pulled: Vec<Option<bool>> = vec![None; lines.len()];
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
+    let mut turns = Turns::default();
+    while running.is_on() {
         let pacing = Pacing::read(config);
+        turns.take(&pacing);
         if pacing.sending && world.levels(&mut levels) {
             let mut moved = 0u64;
             for ((line, &level), was) in
@@ -457,7 +480,12 @@ fn pull_to_the_world(
                 guard.a_packet_has_gone(b"pulled");
             }
         }
-        wait_out_packet(&pacing, started, running);
+        // Until what a line senses can have changed: the model says when it
+        // foresees a change, and wakes this device when something is driven.
+        running.wait_on(
+            Source::NONE,
+            sooner(turns.next(&Pacing::read(config)), world.next_change()),
+        );
     }
 }
 
@@ -472,14 +500,14 @@ fn pull_to_the_world(
 /// * `lines`   - The chip's lines, from [`lines_of`].
 fn watch_driven_lines(
     config: &DeviceConfig,
-    running: &AtomicBool,
+    running: &Running,
     stats: &tcsos::sync::Mutex<DeviceStats>,
     lines: &[SimulatedLine],
 ) {
     let mut driven = DrivenLines::new(lines);
-    while running.load(Ordering::SeqCst) {
+    while running.is_on() {
         driven.look(config, stats);
-        crate::device::wait_while_running(WATCH_EVERY, running);
+        running.wait(WATCH_EVERY);
     }
 }
 
@@ -577,6 +605,7 @@ impl DrivenLines {
 mod tests {
     use super::*;
     use crate::device::{SimulatedDevice, MOST};
+    use tcsos::sync::atomic::AtomicBool;
 
     /// A simulated chip is found by the node it became, not by its number.
     ///
@@ -623,7 +652,7 @@ mod tests {
     /// datum is counted as received, and nothing is counted while they stay.
     #[test]
     fn a_driven_chip_counts_each_move_of_its_lines() {
-        use tcsos::sync::atomic::{AtomicBool, AtomicU32};
+        use tcsos::sync::atomic::AtomicU32;
         use tcsos::sync::{Arc, Mutex};
 
         let tree = tempfile::tempdir().expect("a tree of our own");

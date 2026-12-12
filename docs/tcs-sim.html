@@ -1605,8 +1605,8 @@ connection too: two would each switch it over the other. A heater's <tt class="d
 nothing drives is refused, being a part nothing can switch, and so is a
 component nothing is joined to, which is most likely a misspelled <tt class="docutils literal">connects</tt>.
 A GPIO device that watches lines is pulled rather than signalled: each of its
-lines is held high while its terminal's decision is on, and looked at every
-packet interval -- a line sensing a heater, pulled to the heater's <tt class="docutils literal">heating</tt>,
+lines is held high while its terminal's decision is on, and moved as that
+changes -- a line sensing a heater, pulled to the heater's <tt class="docutils literal">heating</tt>,
 which is on only while the heater is really heating, so a heater disabled in
 tcs-sim reads low whatever it is told. One terminal for each line is required,
 and a list of terminals anywhere else is refused. The settings that joined a
@@ -1619,12 +1619,10 @@ in two files is a scale that can disagree with itself -- so a sensor whose
 readings reach no conversion, or two, or one in another unit than its
 terminal, is refused.</p>
 <p>A simulated heater sends nothing: being driven is the whole of what it is
-for. Its packet interval is how often it looks for what the vehicle decided,
-which is the one thing pacing still means for an actuator that sends nothing,
-and it wants to be shorter than the sample interval: the vehicle cannot see
-the band crossed until its next sample and the heaters cannot hear about it
-until they next look, so the zone overshoots by their heat over the sum of
-the two.</p>
+for. It acts on what the vehicle decided as it arrives, whatever its packet
+interval, so how far the zone overshoots is up to the sample interval alone:
+the vehicle cannot see the band crossed until its next sample, and the
+heaters heat until then.</p>
 <p>A simulated heater has to be a device the simulator can be driven through:
 a socket, or a set of discrete lines, which tcs-sim watches as the vehicle
 drives them.</p>
@@ -1747,7 +1745,7 @@ its devices, as it does every other setting.</p>
   </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">type network</span><span class="punctuation">:</span><span class="whitespace">
       </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">device</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">heaters_1</span><span class="whitespace">
         </span><span class="name tag">connects</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">heater_1.on</span><span class="whitespace">
-        </span><span class="name tag">packet_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">20 ms</span><span class="whitespace">   </span><span class="comment single"># how often it looks for a decision</span><span class="whitespace">
+        </span><span class="name tag">packet_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">20 ms</span><span class="whitespace">   </span><span class="comment single"># unused: it hears as it is told</span><span class="whitespace">
         </span><span class="name tag">protocol</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">udp</span><span class="whitespace">
       </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">device</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">heaters_2</span><span class="whitespace">
         </span><span class="name tag">connects</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">heater_2.on</span><span class="whitespace">

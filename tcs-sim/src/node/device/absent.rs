@@ -12,7 +12,7 @@
 //! build.
 
 use crate::device::{could_not_simulate, DeviceConfig, DeviceStats};
-use tcsos::sync::atomic::AtomicBool;
+use crate::running::Running;
 use tcsos::sync::{Arc, Mutex};
 use tcsprotocol::simulate::Judged;
 
@@ -26,7 +26,7 @@ use tcsprotocol::simulate::Judged;
 /// * `stats`   - Unused: nothing is sent or received.
 pub fn run_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<Mutex<DeviceStats>>,
 ) {
     let _ = (running, stats);
@@ -70,7 +70,7 @@ mod tests {
     /// with, rather than one only a web page's build would find.
     #[test]
     fn each_stand_in_has_its_simulations_signature() {
-        type Run = fn(DeviceConfig, Arc<AtomicBool>, Arc<Mutex<DeviceStats>>);
+        type Run = fn(DeviceConfig, Arc<Running>, Arc<Mutex<DeviceStats>>);
         let runs: [Run; 9] = [
             run_node,
             real::can::run_can_node,

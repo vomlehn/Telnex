@@ -25,19 +25,20 @@
 
 use std::path::{Path, PathBuf};
 use tcsos::fs::File;
-use tcsos::sync::atomic::{AtomicBool, Ordering};
 use tcsos::sync::Arc;
 use tcsos::time::Instant;
+use tcsos::wait::Source;
 // The stub's adapter is found by tcsprotocol's name for it, which judges a
 // bus by it, so that the bus tcs-sim simulates on is the one judged a dummy.
 use tcsprotocol::node::device::i2c::STUB_ADAPTER;
 use tcsprotocol::simulate::{Judged, Verdict};
 
 use crate::device::{
-    a_packet, could_not_simulate, lateness, make_the_path_lead_to,
-    send_in_segments, wait_out_packet, wait_while_running, DeviceConfig,
-    DeviceStats, Pacing, Produce,
+    could_not_simulate, make_the_path_lead_to, DeviceConfig, DeviceStats,
+    Pacing,
 };
+use crate::exchange::{exchange, Link};
+use crate::running::Running;
 
 /// Where the kernel lists its I2C adapters.
 ///
@@ -480,7 +481,7 @@ fn run_chip(
     config: &DeviceConfig,
     bus: &File,
     sim: &tcsprotocol::sim_config::ChipSim,
-    running: &AtomicBool,
+    running: &Running,
     stats: &tcsos::sync::Mutex<DeviceStats>,
 ) {
     let Some(mut chip) = crate::node::chip::Chip::of(sim) else {
@@ -519,7 +520,7 @@ fn run_chip(
     let mut measured = Vec::new();
     let mut first = true;
 
-    while running.load(Ordering::SeqCst) {
+    while running.is_on() {
         let pacing = Pacing::read(config);
         let seconds = attachment.world().seconds(Instant::now());
 
@@ -574,7 +575,55 @@ fn run_chip(
             guard.bytes_sent += wrote as u64;
         }
         first = false;
-        wait_while_running(pacing.packet_interval, running);
+        running.wait(pacing.packet_interval);
+    }
+}
+
+/// A device's link by way of its chip's register bank.
+struct BankLink {
+    /// The stub's bus, addressed to the chip.
+    bus: SimulatedBus,
+    /// What the bank held when this end last looked or wrote.
+    watched: Watched,
+}
+
+impl Link for BankLink {
+    fn source(&self) -> Option<Source> {
+        // The stub says nothing of what is written to it: its bank is read,
+        // and what has changed is what the vehicle wrote.
+        None
+    }
+
+    fn receive(&mut self, into: &mut [u8]) -> usize {
+        // An init, a trigger, a decision: counted as received, as every
+        // other simulated device counts what arrives. What this end wrote
+        // itself is not: see `Watched`.
+        let Some(now) = self.watched.changed(&self.bus.bus) else {
+            return 0;
+        };
+        let bytes = &now.block[1..];
+        into[..bytes.len()].copy_from_slice(bytes);
+        bytes.len()
+    }
+
+    fn segment_size(&self, asked: usize) -> usize {
+        match asked {
+            0 => I2C_SMBUS_BLOCK_MAX,
+            asked => asked.min(I2C_SMBUS_BLOCK_MAX),
+        }
+    }
+
+    fn send(&mut self, segment: &[u8]) -> std::io::Result<usize> {
+        let mut bytes = SmbusData {
+            block: [0u8; I2C_SMBUS_BLOCK_MAX + 2],
+        };
+        bytes.block[0] = segment.len() as u8;
+        bytes.block[1..=segment.len()].copy_from_slice(segment);
+        block_write(&self.bus.bus, &mut bytes).map(|()| segment.len())
+    }
+
+    fn has_sent(&mut self) {
+        self.watched.after_our_write(&self.bus.bus);
     }
 }
 
@@ -594,7 +643,7 @@ fn run_chip(
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_i2c_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let bus = match SimulatedBus::open(
@@ -620,74 +669,12 @@ pub fn run_i2c_node(
         return;
     }
 
-    let mut rng = rand::thread_rng();
-    // Packets that have gone, which the faults that are counted rather than
-    // random ask about.
-    let mut sent = 0u64;
-    let fd = &bus.bus;
-    let mut watched = Watched::new();
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // What the vehicle wrote to the bank since this end last looked -- an
-        // init, a trigger, a decision -- counted as received, as every other
-        // simulated device counts what arrives. What this end wrote itself is
-        // not counted: see `Watched`.
-        if let Some(now) = watched.changed(fd) {
-            let bytes = &now.block[1..];
-            let mut guard = stats.lock().unwrap();
-            guard.a_packet_has_come(bytes);
-            guard.bytes_recv += bytes.len() as u64;
-        }
-
-        if pacing.a_packet_is_due(config.triggered, 0) {
-            let late = lateness(&config, &mut rng);
-            let packet = match a_packet(&config, &pacing, sent, &mut rng) {
-                Produce::Send(packet) => packet,
-                // Dropped, or gone quiet: nothing goes, and nothing
-                // is counted, because nothing moved.
-                Produce::Nothing => Vec::new(),
-            };
-            let segment_size = match pacing.segment_size {
-                0 => I2C_SMBUS_BLOCK_MAX,
-                asked => asked.min(I2C_SMBUS_BLOCK_MAX),
-            };
-
-            // However late this one is being made, before it goes.
-            wait_while_running(late, &running);
-            let (bytes, whole) = send_in_segments(
-                &packet,
-                segment_size,
-                pacing.segment_interval,
-                &running,
-                &mut |segment| {
-                    let mut bytes = SmbusData {
-                        block: [0u8; I2C_SMBUS_BLOCK_MAX + 2],
-                    };
-                    bytes.block[0] = segment.len() as u8;
-                    bytes.block[1..=segment.len()].copy_from_slice(segment);
-                    block_write(fd, &mut bytes).map(|()| segment.len())
-                },
-            );
-
-            if bytes > 0 {
-                let mut guard = stats.lock().unwrap();
-                guard.bytes_sent += bytes;
-                if whole {
-                    guard.a_packet_has_gone(&packet);
-                    sent += 1;
-                }
-            }
-            watched.after_our_write(fd);
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
-
-    // The link goes with the device; see SimulatedBus::drop.
-    drop(bus);
+    // The link goes with the device: see SimulatedBus::drop.
+    let mut link = BankLink {
+        bus,
+        watched: Watched::new(),
+    };
+    exchange(&config, &running, &stats, &mut link);
 }
 
 #[cfg(test)]

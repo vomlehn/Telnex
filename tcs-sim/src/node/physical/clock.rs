@@ -31,11 +31,6 @@
 use tcsos::sync::{Arc, Mutex, OnceLock};
 use tcsos::time::{Duration, Instant};
 
-/// How soon a thread waiting for a simulated moment is told to look again
-/// while the clock is paused: the moment is no moment of the wall clock's
-/// until the clock goes on.
-const PAUSED_LOOK_AGAIN: Duration = Duration::from_millis(100);
-
 /// Whether a clock is paused, and how long it has been.
 #[derive(Debug, Default)]
 struct Pause {
@@ -224,9 +219,9 @@ impl Clock {
     /// # Returns
     ///
     /// The moment; the start for a time before it, and a day after now for
-    /// one beyond anything a wait could mean, which is no time at all. While
-    /// the clock is paused, a moment a little after now, for the waiting
-    /// thread to look again.
+    /// one beyond anything a wait could mean, which is no time at all, or
+    /// while the clock is paused, when no moment of the wall clock is it:
+    /// the world wakes what waits on it when the clock goes on.
     pub fn instant_of(&self, seconds: f64) -> Instant {
         let wall = (seconds / self.rate).max(0.0);
         let now = Instant::now();
@@ -234,7 +229,7 @@ impl Clock {
         let held = {
             let pause = self.pause.lock().unwrap();
             if pause.since.is_some() {
-                return now + PAUSED_LOOK_AGAIN;
+                return day;
             }
             pause.held
         };

@@ -23,17 +23,12 @@
 //!
 //! See [`crate::device`] for the pacing, which is common to every kind.
 
-use std::io::{Read, Write};
-use tcsos::sync::atomic::{AtomicBool, Ordering};
 use tcsos::sync::Arc;
-use tcsos::time::Instant;
 
-use crate::device::{
-    a_packet, could_not_simulate, ignore_this_request, lateness,
-    send_in_segments, wait_out_packet, wait_while_running, DeviceConfig,
-    DeviceStats, Pacing, Produce,
-};
+use crate::device::{could_not_simulate, DeviceConfig, DeviceStats};
+use crate::exchange::exchange;
 use crate::pty::SimulatedNode;
+use crate::running::Running;
 
 /// Runs a simulated device on an rpmsg channel.
 ///
@@ -44,7 +39,7 @@ use crate::pty::SimulatedNode;
 /// * `stats`   - Where it counts what it sends and receives.
 pub fn run_rpmsg_node(
     config: DeviceConfig,
-    running: Arc<AtomicBool>,
+    running: Arc<Running>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
     let mut channel = match SimulatedNode::open(
@@ -62,56 +57,8 @@ pub fn run_rpmsg_node(
     };
     config.standing.made();
 
-    let mut rng = rand::thread_rng();
-    let mut sent = 0u64;
-
-    while running.load(Ordering::SeqCst) {
-        let started = Instant::now();
-        let pacing = Pacing::read(&config);
-
-        // Whatever the handler has sent down the channel, which is a request
-        // for a device that answers them.
-        let mut buf = vec![0u8; 4096];
-        let mut asked = 0;
-        if let Ok(n) = channel.master.read(&mut buf) {
-            if n > 0 {
-                asked = n;
-                let mut guard = stats.lock().unwrap();
-                guard.a_packet_has_come(&buf[..n]);
-                guard.bytes_recv += n as u64;
-            }
-        }
-
-        if pacing.a_packet_is_due(config.triggered, asked)
-            && !ignore_this_request(&config, &mut rng)
-        {
-            let late = lateness(&config, &mut rng);
-            let packet = match a_packet(&config, &pacing, sent, &mut rng) {
-                Produce::Send(packet) => packet,
-                Produce::Nothing => Vec::new(),
-            };
-            wait_while_running(late, &running);
-
-            let (bytes, whole) = send_in_segments(
-                &packet,
-                pacing.segment_size,
-                pacing.segment_interval,
-                &running,
-                &mut |segment| channel.master.write(segment),
-            );
-
-            if bytes > 0 {
-                let mut guard = stats.lock().unwrap();
-                guard.bytes_sent += bytes;
-                if whole {
-                    guard.a_packet_has_gone(&packet);
-                    sent += 1;
-                }
-            }
-        }
-
-        wait_out_packet(&pacing, started, &running);
-    }
+    // The link goes with it: see SimulatedNode::drop.
+    exchange(&config, &running, &stats, &mut channel);
 }
 
 #[cfg(test)]
@@ -120,6 +67,7 @@ mod tests {
     use crate::device::{
         arrives_within, DeviceProtocol, SimulatedDevice, MOST,
     };
+    use std::io::{Read, Write};
     use tcsos::fs::OpenOptions;
     use tcsos::sync::atomic::AtomicU32;
     use tcsos::time::Duration;
