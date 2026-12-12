@@ -1678,6 +1678,13 @@ tools-test:
 kernel-dummies-setting-test:
 	tests/kernel-dummies/kernel-dummies-setting-test
 
+# The tests of the part of kernel-dummies-test that runs in the virtual
+# machine, run here with stand-ins for what it runs, so that nothing is made;
+# make check runs them.
+.PHONY: kernel-dummies-guest-test
+kernel-dummies-guest-test:
+	tests/kernel-dummies/kernel-dummies-guest-test
+
 .PHONY: check
 check:
 	@$(MAKE) --no-print-directory rust-current
@@ -1703,6 +1710,7 @@ check:
 	$(MAKE) --no-print-directory comparespellings
 	$(MAKE) --no-print-directory tools-test
 	$(MAKE) --no-print-directory kernel-dummies-setting-test
+	$(MAKE) --no-print-directory kernel-dummies-guest-test
 	$(MAKE) --no-print-directory xtce-check
 	$(MAKE) --no-print-directory wasm-check
 	$(MAKE) --no-print-directory operational-names

@@ -53,7 +53,10 @@ inside() {
 	# mk-kernel-dummies gives what it makes to SUDO_USER, the user who runs
 	# the tests, as it would under sudo.
 	export SUDO_USER="$user"
-	trap '"$helpers/bin/rm-kernel-dummies" all || true' EXIT
+	# The path is put into the command now: the trap runs as the script
+	# exits, after this function has returned and its locals are gone.
+	# shellcheck disable=SC2064
+	trap "$(printf '%q' "$helpers/bin/rm-kernel-dummies") all || true" EXIT
 	"$helpers/bin/mk-kernel-dummies" all
 
 	# As the user, as the tests are run on a desk. The guest has no
