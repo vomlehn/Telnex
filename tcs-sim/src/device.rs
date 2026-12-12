@@ -245,7 +245,7 @@ pub enum DeviceProtocol {
     Can,
     /// A sensor's sample buffer, which the simulator simulates with a pty --
     /// the samples but not the sysfs around them: see
-    /// [`crate::node::device::iio`]. Experimental.
+    /// [`crate::node::device::iio`].
     Iio,
     /// An rpmsg channel to another core, which the simulator simulates with a
     /// pty: see [`crate::node::device::rpmsg`]. Experimental.

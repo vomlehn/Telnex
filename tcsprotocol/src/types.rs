@@ -262,7 +262,7 @@ pub enum DHType {
     Can,
     /// A handler whose device is a sensor's buffered samples.
     ///
-    /// Experimental; see [`crate::node::device::iio`].
+    /// See [`crate::node::device::iio`].
     Iio,
     /// A handler whose device is software on another core, reached over an
     /// rpmsg channel.
@@ -1301,7 +1301,7 @@ pub struct RpmsgConfig {
 
 /// Configuration for an endpoint that is a sensor's sample buffer
 ///
-/// Experimental; see [`crate::node::device::iio`].
+/// See [`crate::node::device::iio`].
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct IioConfig {
     /// The character device the buffer is read from: `/dev/iio:device0`.
@@ -1383,7 +1383,7 @@ pub enum EndpointConfig {
     SpiTmass(SpiConfig),
     /// See [`CanConfig`].
     Can(CanConfig),
-    /// Experimental; see [`IioConfig`].
+    /// See [`IioConfig`].
     Iio(IioConfig),
     /// Experimental; see [`RpmsgConfig`].
     Rpmsg(RpmsgConfig),

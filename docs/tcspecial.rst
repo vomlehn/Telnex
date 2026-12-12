@@ -3412,18 +3412,22 @@ its simulator file in one run, so that the two are given the same numbers.
 
 Supported and experimental interfaces
 -------------------------------------
-Nine types of device are supported: ``network``, ``device-file``,
-``serial``, ``i2c``, ``spi``, ``can``, and the three kinds of discrete
-lines, ``gpio_in``, ``gpio_out`` and ``gpio_inout``.
+Ten types of device are supported: ``network``, ``device-file``,
+``serial``, ``i2c``, ``spi``, ``can``, ``iio``, and the three kinds of
+discrete lines, ``gpio_in``, ``gpio_out`` and ``gpio_inout``.
 
-CAN and the discrete lines were experimental until each was flown against the kernel's
-dummy device for it, which is what supported means for them: tcspecial's
-node code is run against a CAN bus of the kernel's ``vcan`` and a chip of its
-``gpio-sim``, the far end of each played through the kernel and not by
-tcs-sim, by ``tcspecial/tests/kernel-dummies.rs``. Each test checks that the
-device's data reaches the ground and that the ground's commands reach the
-device. Each type has an example that the test flies, in ``examples/can`` and
-``examples/gpio``.
+CAN, IIO and the discrete lines were experimental until each was flown
+against the kernel's dummy device for it, which is what supported means for
+them: tcspecial's node code is run against a CAN bus of the kernel's
+``vcan``, a sensor of its ``iio_dummy`` and a chip of its ``gpio-sim``, the
+far end of each played through the kernel and not by tcs-sim, by
+``tcspecial/tests/kernel-dummies.rs``. Each test checks that the device's
+data reaches the ground and, where the type has an output, that the ground's
+commands reach the device. Each type has an example that the test flies, in
+``examples/can``, ``examples/iio`` and ``examples/gpio``. The IIO test needs
+a kernel whose ``iio_dummy`` has the buffer tcspecial reads, which a stock
+distribution kernel such as Ubuntu's lacks and the one the tests build has
+(see `An IIO Device`_).
 The devices need root to make, so a plain ``cargo test`` leaves these tests
 out, and ``make kernel-dummies-test`` runs them in a virtual machine: see
 `Making the Kernel's Dummy Devices`_. A test whose device is not there fails,
@@ -3432,16 +3436,11 @@ real controller, chip or sensor: a bus's bitrate and errors, a line's
 electrical behaviour, a driver's own channels.
 
 Some of what follows is still marked **experimental, not yet supported**:
-RS-485 on a serial line, and the ``iio``, ``rpmsg`` and ``hdlc`` types of
-device. Each is written, parses, reaches a handler and has tests of its
-rules; none has been run against the hardware it describes or a dummy device
-the kernel makes. ``iio`` has such a dummy device, ``iio_dummy``, and an
-example and
-a test written to fly it, but a stock distribution kernel such as Ubuntu's
-builds the module without the buffer tcspecial reads, so the test has not
-run: the type is promoted once it has passed against a kernel that has the
-buffer (see `An IIO Device`_). The others stay experimental because the
-kernel has no dummy device for them, so there is nothing to fly them against
+RS-485 on a serial line, and the ``rpmsg`` and ``hdlc`` types of device.
+Each is written, parses, reaches a handler and has tests of its rules; none
+has been run against the hardware it describes or a dummy device the kernel
+makes. They stay experimental because the kernel has no dummy device for
+them, so there is nothing to fly them against
 short of the hardware: an rpmsg channel needs a remote processor and its
 firmware, a synchronous HDLC line needs a card, and RS-485's direction
 control is the driver of a real UART, which a pseudo-terminal refuses.
@@ -3467,8 +3466,8 @@ Attributes Every Device Has
    * - ``type``
      - not an attribute but the type it is written under, as - type network: or
        <type name="network">, one of network | device-file | serial | i2c | spi
-       | can | gpio_in | gpio_out | gpio_inout, or one of the experimental iio
-       | rpmsg | hdlc
+       | can | iio | gpio_in | gpio_out | gpio_inout, or one of the
+       experimental rpmsg | hdlc
 
 How a device is driven
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -4446,10 +4445,11 @@ device writes faster than the handler reads.
 
 An IIO Device
 --------------
-Keyword ``type iio``. **Experimental, not yet supported**, until its test has
-run against a kernel whose dummy sensor has a buffer: see `Supported and
-experimental interfaces`_. A sensor's buffered samples, read from a character
-device: what a thermistor, an accelerometer or an ADC looks like on Linux.
+Keyword ``type iio``. Supported: its test runs against a kernel whose dummy
+sensor has a buffer, which a stock distribution kernel's has not; see
+`Supported and experimental interfaces`_. A sensor's buffered samples, read
+from a character device: what a thermistor, an accelerometer or an ADC looks
+like on Linux.
 
 .. list-table:: The attribute of an IIO device
    :header-rows: 1
@@ -4489,14 +4489,15 @@ the node to name in a configuration, and tcs-helpers' ``bin/rmiio`` takes it
 away; a host's own sensors sit in the same numbering and are left alone, which
 is why the scripts go by name and not by number.
 
-``tcspecial/tests/kernel-dummies.rs`` is written to fly `The iio example`_ on
+``tcspecial/tests/kernel-dummies.rs`` flies `The iio example`_ on
 the dummy, checking that what reaches the ground is the kernel's samples, in
 whole sample sets. The dummy has a buffer only where the kernel was built with
 ``CONFIG_IIO_SIMPLE_DUMMY_BUFFER``, which a stock distribution kernel's is not
 -- Ubuntu's is not -- and without one there is no ``/dev/iio:deviceN`` to read;
 ``sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host iio`` says so before
-making anything, and the test says so where it skips. That test is what promotes
-the type, once it has passed.
+making anything, and the test fails saying so, unless the run leaves IIO out.
+That test, passed on a kernel built with the buffer, is what makes the type
+supported.
 
 A Serial Device
 ----------------
@@ -5029,12 +5030,12 @@ A build has each as a Cargo feature of its own, which brings in its bus's:
 
 Making the Kernel's Dummy Devices
 ---------------------------------
-The CAN and GPIO types are supported because each is flown against the
-kernel's dummy device for it: a virtual CAN bus, ``vcan0``, and a chip of
-``gpio-sim`` with eight lines. The experimental IIO type has a test written
-the same way, against a sensor of ``iio_dummy`` whose buffer an ``hrtimer``
-trigger fills a hundred times a second, where the kernel's ``iio_dummy`` has a
-buffer. Making any of them needs root, so the scripts that do are kept apart,
+The CAN, GPIO and IIO types are supported because each is flown against the
+kernel's dummy device for it: a virtual CAN bus, ``vcan0``, a chip of
+``gpio-sim`` with eight lines, and a sensor of ``iio_dummy`` whose buffer an
+``hrtimer`` trigger fills a hundred times a second, where the kernel's
+``iio_dummy`` has a buffer. Making any of them needs root, so the scripts
+that do are kept apart,
 in tcs-helpers' ``bin/``, and run as root only where asked.
 
 The scripts are never installed or packaged, and are run from the tcs-helpers
@@ -7386,8 +7387,8 @@ buffer is read and never written, so ``gateway`` has no ``moc-out``. Which
 channels are in a set and how often one is taken are the sensor's settings,
 made in ``sysfs`` by whoever brings it up, and nothing in the configuration.
 
-The ``iio`` type is experimental, and this example is what its test flies: see
-`An IIO Device`_. The sensor is one of the kernel's ``iio_dummy``, which ``sudo
+This example is what the ``iio`` type's test flies: see `An IIO Device`_.
+The sensor is one of the kernel's ``iio_dummy``, which ``sudo
 ../tcs-helpers/bin/mk-kernel-dummies --on-this-host iio`` makes where the
 kernel's has a buffer, its buffer filled by a timer, so the dummy device is the
 whole of it and tcs-sim makes nothing. The configuration names

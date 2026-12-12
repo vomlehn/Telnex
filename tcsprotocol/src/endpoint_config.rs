@@ -284,7 +284,7 @@ pub enum GroupKind {
     Spi(SpiParams),
     /// See [`crate::node::device::can`].
     Can(CanParams),
-    /// Experimental; see [`crate::node::device::iio`].
+    /// See [`crate::node::device::iio`].
     Iio(IioParams),
     /// Experimental; see [`crate::node::device::rpmsg`].
     Rpmsg(RpmsgParams),

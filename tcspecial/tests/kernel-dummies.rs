@@ -1,8 +1,8 @@
 //! tcspecial flown against the kernel's dummy devices for a CAN bus, a GPIO
-//! chip, an I2C bus and an IIO sensor: what holds CAN, GPIO and I2C, which
-//! are supported, to the kernel's interface, and what will promote IIO, which
-//! stays experimental until its test has passed against a kernel whose
-//! `iio_dummy` has a buffer -- which a stock distribution kernel's has not.
+//! chip, an I2C bus and an IIO sensor: what holds CAN, GPIO, I2C and IIO,
+//! which are supported, to the kernel's interface. The IIO test needs a
+//! kernel whose `iio_dummy` has a buffer, which a stock distribution kernel's
+//! has not.
 //!
 //! Each test flies an example -- `examples/can`, `examples/gpio`,
 //! `examples/i2c` or `examples/iio` -- with its sockets moved to ports nothing

@@ -180,10 +180,10 @@ endpoint
 
 endpoint type
     What an endpoint is made of, and so what locates it and what else must be
-    said about it. Nine are supported -- ``network``, ``device-file``,
-    ``serial``, ``i2c``, ``spi``, ``can``, and the discrete lines
-    ``gpio_in``, ``gpio_out`` and ``gpio_inout`` -- and three more are
-    experimental: ``iio``, ``rpmsg`` and ``hdlc``. A type is not a protocol --
+    said about it. Ten are supported -- ``network``, ``device-file``,
+    ``serial``, ``i2c``, ``spi``, ``can``, ``iio``, and the discrete lines
+    ``gpio_in``, ``gpio_out`` and ``gpio_inout`` -- and two more are
+    experimental: ``rpmsg`` and ``hdlc``. A type is not a protocol --
     a network endpoint
     carries the protocol it runs over, and no other type is addressed that
     way.
@@ -10559,12 +10559,12 @@ Requirement
 
 What Is Supported and What Is Experimental
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Nine types of device are supported: ``network``, ``device-file``,
-``serial``, ``i2c``, ``spi``, ``can``, and the three kinds of discrete
-lines, ``gpio_in``, ``gpio_out`` and ``gpio_inout``. CAN and the discrete
-lines were experimental, and became supported when each was flown against
-the kernel's own dummy device: a CAN bus of ``vcan`` and a chip of
-``gpio-sim``.
+Ten types of device are supported: ``network``, ``device-file``,
+``serial``, ``i2c``, ``spi``, ``can``, ``iio``, and the three kinds of
+discrete lines, ``gpio_in``, ``gpio_out`` and ``gpio_inout``. CAN, IIO and
+the discrete lines were experimental, and became supported when each was
+flown against the kernel's own dummy device: a CAN bus of ``vcan``, a
+sensor of ``iio_dummy`` and a chip of ``gpio-sim``.
 
 Requirement
     A type of device is supported only once tcspecial's own node code for it
@@ -10572,10 +10572,9 @@ Requirement
     against the kernel's dummy device for it, with the device's far end
     played through the kernel and not by tcs-sim. The test shows the device's
     data reaching the ground and, where the type has an output, the ground's
-    commands reaching the device. For ``can`` and the discrete lines that
-    test is
-    ``tcspecial/tests/kernel-dummies.rs``, and it flies ``examples/can``
-    and ``examples/gpio``. Why: a type
+    commands reaching the device. For ``can``, ``iio`` and the discrete
+    lines that test is ``tcspecial/tests/kernel-dummies.rs``, and it flies
+    ``examples/can``, ``examples/iio`` and ``examples/gpio``. Why: a type
     whose rules are tested and whose code has never met a device is a type
     whose first meeting with one is in flight, which the ranking of
     reliability first forbids.
@@ -10586,8 +10585,9 @@ Requirement
     never on the machine the tests are run from, unless asked to. One script,
     tcs-helpers' ``bin/mk-kernel-dummies``, makes them -- the CAN bus, the
     GPIO chip and the I\ :sup:`2`\ C stub bus, and the user's hold on
-    ``uinput``, unless told otherwise, the IIO sensor where it is named (see
-    `IIO stays experimental`_), and with ``all`` every one the kernel can --
+    ``uinput``, unless told otherwise, the IIO sensor where it is named
+    (see `IIO needs a kernel with the buffer`_), and with ``all`` every one
+    the kernel can --
     and gives them to the user who ran it, and ``bin/rm-kernel-dummies``
     removes them, all or those named, going on past one that fails and naming
     it. The script checks, before it changes anything, that the kernel has
@@ -10630,25 +10630,24 @@ Requirement
     presents.
 
 Some of what follows is still **experimental and not yet supported**: RS-485
-on a serial line, and the ``iio``, ``rpmsg`` and ``hdlc`` types of device.
-Each is written, parses, reaches a handler and has tests of its rules; none
-has been run against the hardware it describes or against a dummy device
-the kernel makes, and the one shipped configuration that uses one,
-``examples/iio``, is there for the test below to fly.
+on a serial line, and the ``rpmsg`` and ``hdlc`` types of device. Each is
+written, parses, reaches a handler and has tests of its rules; none has been
+run against the hardware it describes or against a dummy device the kernel
+makes.
 
-.. _IIO stays experimental:
+.. _IIO needs a kernel with the buffer:
 
 Requirement
-    ``iio`` stays experimental although the kernel has a dummy device for it,
-    ``iio_dummy``, because a stock distribution kernel -- Ubuntu's among
-    them -- builds that module without ``CONFIG_IIO_SIMPLE_DUMMY_BUFFER``,
-    and without the buffer the dummy has no ``/dev/iio:deviceN`` for
-    tcspecial to read: the IIO test of ``tcspecial/tests/kernel-dummies.rs``
-    has not run. It is written, flies ``examples/iio``, and fails saying
-    why, unless the run leaves IIO out (``LEFT_OUT=iio``). The type is
-    promoted once that test has passed against a kernel that has the option,
-    by the requirement above; until then it is no better attested than the
-    other experimental types, and is not called supported.
+    The IIO test of ``tcspecial/tests/kernel-dummies.rs`` is run on a kernel
+    whose ``iio_dummy`` is built with ``CONFIG_IIO_SIMPLE_DUMMY_BUFFER``, as
+    the one ``make kernel-dummies-test`` builds is. A stock distribution
+    kernel -- Ubuntu's among them -- builds the module without it, and
+    without the buffer the dummy has no ``/dev/iio:deviceN`` for tcspecial
+    to read, so on one the test fails saying why, unless the run leaves IIO
+    out (``LEFT_OUT=iio``). ``iio`` was experimental until that test passed
+    against such a kernel, and is supported by the requirement above. Why:
+    a type is attested by its test, and a run on a kernel that cannot pass
+    it attests nothing.
 
 Requirement
     A type stays experimental while the kernel has no dummy device for it, and
@@ -10897,8 +10896,8 @@ Requirement
 
 IIO Devices: a Sensor's Buffer
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-**Experimental, not yet supported**, until its test has run against a kernel
-whose ``iio_dummy`` has a buffer: see `IIO stays experimental`_.
+Supported, attested by its test against a kernel whose ``iio_dummy`` has a
+buffer: see `IIO needs a kernel with the buffer`_.
 
 The kernel's Industrial I/O subsystem is what a sensor looks like on Linux. A
 program that wants a stream of samples enables the channels it cares about and
@@ -13414,10 +13413,10 @@ Where a note calls something **experimental**, it means what this document
 and ``tcspecial.rst`` mean by it: written, parsing, reaching a handler and
 tested, but never run against the hardware it describes and in no
 configuration this tree ships.
-Four things are in that state, all of them types of device interface:
-RS-485 on a serial line, and the ``iio``, ``rpmsg`` and ``hdlc`` types. The
-``can`` type and the discrete lines were once, and are supported now that
-each has been flown against the kernel's dummy device for it.
+Three things are in that state, all of them types of device interface:
+RS-485 on a serial line, and the ``rpmsg`` and ``hdlc`` types. The ``can``
+and ``iio`` types and the discrete lines were once, and are supported now
+that each has been flown against the kernel's dummy device for it.
 
 The name of the project is TCSpecial
 ------------------------------------

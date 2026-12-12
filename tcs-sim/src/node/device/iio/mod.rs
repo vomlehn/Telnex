@@ -1,8 +1,8 @@
 //! A simulated device that plays a sensor's sample buffer.
 //!
-//! **Experimental, and not yet supported**: see "What Is Supported and What Is
-//! Experimental" in `docs/tcs-sim-design.rst`. This simulates the buffer with a
-//! pseudo-terminal where there is no `iio_dummy`.
+//! This simulates the buffer with a pseudo-terminal where there is no
+//! `iio_dummy`; the type itself is supported, by "What Is Supported and What
+//! Is Experimental" in `docs/tcspecial-design.rst`.
 //!
 //! What a handler does with an IIO device is open `/dev/iio:deviceN` and
 //! read packed samples out of it. The simulator can be the other end of

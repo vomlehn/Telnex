@@ -807,10 +807,10 @@ dummy devices</h1>
 makes rather than a file or a socket tcs-sim can make, and each is flown
 against the kernel’s dummy device for it by
 <code>tcspecial/tests/kernel-dummies.rs</code>, which plays the device’s
-far end through the kernel: that is what makes CAN and GPIO supported.
-IIO stays experimental until its test has passed, which it cannot on a
-kernel whose <code>iio_dummy</code> has no buffer, such as Ubuntu’s: see
-“What Is Supported and What Is Experimental” in
+far end through the kernel: that is what makes CAN, GPIO and IIO
+supported. The IIO test cannot pass on a kernel whose
+<code>iio_dummy</code> has no buffer, such as Ubuntu’s: see “What Is
+Supported and What Is Experimental” in
 <code>docs/tcspecial-design.rst</code>. The devices need root to make,
 so nothing here makes them. The scripts that do are tcs-helpers’, in the
 checkout beside this one, never installed. Each refuses to run while
@@ -877,9 +877,9 @@ up.</td>
 </tr>
 <tr>
 <td><code>iio</code></td>
-<td>Experimental. A sensor’s sample buffer, read through the kernel’s
-IIO subsystem, its whole sample sets going to the ground. Nothing goes
-up: a buffer is read and never written.</td>
+<td>A sensor’s sample buffer, read through the kernel’s IIO subsystem,
+its whole sample sets going to the ground. Nothing goes up: a buffer is
+read and never written.</td>
 </tr>
 </tbody>
 </table>
