@@ -446,7 +446,7 @@ component FieldRow inherits HorizontalLayout {
         horizontal-stretch: 1;
         // Named for a screen reader, and so a test can find it, by the
         // attribute it is a box for.
-        accessible-label: root.field.name;
+        label: root.field.name;
         changed has-focus => {
             if (self.has-focus) {
                 root.came();
@@ -483,7 +483,7 @@ component AddressField inherits HorizontalLayout {
         text: root.address;
         read-only: Session.read-only;
         hint: "https://...";
-        accessible-label: "datasheet address";
+        label: "datasheet address";
         horizontal-stretch: 1;
         accepted => { root.given(self.text); }
         changed has-focus => {
@@ -529,7 +529,7 @@ component NameField inherits HorizontalLayout {
         text: root.name;
         read-only: Session.read-only;
         font-size: Fonts.window;
-        accessible-label: "name";
+        label: "name";
         horizontal-stretch: 1;
         accepted => { root.take(); }
         changed has-focus => {

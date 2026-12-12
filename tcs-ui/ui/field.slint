@@ -47,6 +47,10 @@ export component Field {
     in-out property <string> text <=> edit.text;
     // What to type, shown while the field is empty.
     in property <string> hint;
+    // What it is called, for a screen reader: given here and not as an
+    // accessible-label, which would name this wrapper as well as the
+    // LineEdit, and be read out twice.
+    in property <string> label;
     // Whether it may be typed in, as a LineEdit's.
     in property <bool> read-only <=> edit.read-only;
     // Whether it may be used at all, as a LineEdit's.
@@ -73,8 +77,9 @@ export component Field {
     vertical-stretch: 0;
     // focus() gives the LineEdit the keyboard.
     forward-focus: edit;
-    // The field is the LineEdit to a screen reader, not this wrapper.
-    accessible-role: none;
+    // No accessible-* property is set on the wrapper, not even a role of
+    // none: the field is the LineEdit to a screen reader, and with no role
+    // here Slint refuses an accessible-label given where a Field is used.
 
     edit := LineEdit {
         width: 100%;
@@ -83,7 +88,7 @@ export component Field {
         // the hint; a screen reader is told the hint in its place.
         placeholder-text: "";
         accessible-placeholder-text: root.hint;
-        accessible-label: root.accessible-label;
+        accessible-label: root.label;
     }
 
     Text {
