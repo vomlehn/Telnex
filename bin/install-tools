@@ -55,15 +55,26 @@ top=$(cd "$(dirname "$0")/.." && pwd)
 # kernel-dummies/kernel-dummies-setting decides, asking where it is ask. The
 # flag is taken out here, since tcs-helpers' script does not know it.
 force=0
+help=0
 for arg in "$@"; do
 	shift
-	if [ "$arg" = --kernel-dummies ]; then
+	case $arg in
+	--kernel-dummies)
 		force=1
-	else
+		;;
+	*)
+		case $arg in
+		-h | --help)
+			help=1
+			;;
+		esac
 		set -- "$@" "$arg"
-	fi
+		;;
+	esac
 done
 settings_file=$HOME/.tcs/tcspecial/settings.yaml
+# Shown in the usage line by tcs-helpers' script, 0.22.0 or later.
+PROJECT_OPTIONS="[--kernel-dummies]"
 # Says, as the run ends, that what only the tests on the kernel's dummy
 # devices need was skipped, and how to install it later; said only where the
 # run succeeded, keeping its exit status.
@@ -72,9 +83,10 @@ skipped_notice() {
 	if [ "$status" -eq 0 ]; then
 		echo
 		echo "install-tools: skipped what only the tests on the"
-		echo "  kernel's dummy devices need: virtme-ng, QEMU, flex, bison"
-		echo "  and libelf-dev. You need them only to run those tests, make"
-		echo "  kernel-dummies-test. To install them later, run"
+		echo "  kernel's dummy devices need: virtme-ng, QEMU, flex,"
+		echo "  bison and libelf-dev. You need them only to run those"
+		echo "  tests, make kernel-dummies-test. To install them later,"
+		echo "  run"
 		echo "      make install-tools KERNEL_DUMMIES=on"
 		echo "  or set kernel-dummies: on in"
 		echo "      $settings_file"
@@ -82,7 +94,10 @@ skipped_notice() {
 	fi
 	exit "$status"
 }
-if [ "$force" = 1 ]; then
+if [ "$help" = 1 ]; then
+	# Only the usage line is wanted: nothing is asked, or said skipped.
+	dummies=help
+elif [ "$force" = 1 ]; then
 	dummies=on
 elif [ "${KERNEL_DUMMIES:-}" = on ] || [ "${KERNEL_DUMMIES:-}" = off ]; then
 	dummies=$KERNEL_DUMMIES
@@ -117,7 +132,7 @@ if [ "$dummies" = on ]; then
 	DNF_BUILD="$DNF_BUILD flex bison bc elfutils-libelf-devel openssl-devel"
 	# The device the virtual machine runs on, which no package gives.
 	DEVICES="/dev/kvm"
-else
+elif [ "$dummies" = off ]; then
 	# Said last, after the package manager's output, where it is seen,
 	# and only where the run succeeded.
 	trap skipped_notice EXIT

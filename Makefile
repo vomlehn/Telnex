@@ -1671,6 +1671,13 @@ endif
 tools-test:
 	python3 -m unittest discover -s tools/tests
 
+# The tests of what decides whether the tests on the kernel's dummy devices
+# are run, and their tools installed: kernel-dummies in
+# ~/.tcs/tcspecial/settings.yaml. make check runs them.
+.PHONY: kernel-dummies-setting-test
+kernel-dummies-setting-test:
+	tests/kernel-dummies/kernel-dummies-setting-test
+
 .PHONY: check
 check:
 	@$(MAKE) --no-print-directory rust-current
@@ -1695,6 +1702,7 @@ check:
 	cd $(RUST) && cargo fmt -- --check
 	$(MAKE) --no-print-directory comparespellings
 	$(MAKE) --no-print-directory tools-test
+	$(MAKE) --no-print-directory kernel-dummies-setting-test
 	$(MAKE) --no-print-directory xtce-check
 	$(MAKE) --no-print-directory wasm-check
 	$(MAKE) --no-print-directory operational-names
