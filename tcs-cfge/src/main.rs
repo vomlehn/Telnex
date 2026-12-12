@@ -16009,16 +16009,58 @@ mod tests {
         );
     }
 
-    /// In high contrast every text field of a node's window has a black
-    /// edge, its name and its comment among them, and in the other themes
-    /// the edge Slint gives it. Read from the window as it is drawn, since
-    /// Slint's own edge, which is too faint for high contrast, is set where
-    /// no property of ours shows it.
-    #[test]
-    fn every_text_field_has_a_black_edge_in_high_contrast() {
+    /// Whether each widget of some kinds is drawn with a black edge, read
+    /// from the window as it is drawn: Slint's own edges, too faint for high
+    /// contrast, are set where no property of ours shows them.
+    ///
+    /// # Arguments
+    ///
+    /// * `window` - The window, made on [`headless::Headless`].
+    /// * `size`   - The size to draw it at, in pixels.
+    /// * `kinds`  - The widgets' type names, Slint's own.
+    ///
+    /// # Returns
+    ///
+    /// For each widget in view, its kind, its label, and whether its left
+    /// edge, halfway down, is black.
+    fn black_edges<W: slint::ComponentHandle + 'static>(
+        window: &W,
+        size: (u32, u32),
+        kinds: &[&'static str],
+    ) -> Vec<(&'static str, String, bool)> {
         use i_slint_backend_testing::ElementHandle;
 
-        const SIZE: (u32, u32) = (600, 1000);
+        window.show().expect("the window shows");
+        // Once for the rows to be made, and once as they stand.
+        headless::drawn(window.window(), size);
+        let pixels = headless::drawn(window.window(), size);
+
+        let mut found = Vec::new();
+        for &kind in kinds {
+            for widget in ElementHandle::find_by_element_type_name(window, kind)
+            {
+                let (at, its) = (widget.absolute_position(), widget.size());
+                let (x, y) = (at.x.round(), at.y + its.height / 2.0);
+                if its.width == 0.0 || x as u32 >= size.0 || y as u32 >= size.1
+                {
+                    continue;
+                }
+                let pixel = (y as usize * size.0 as usize + x as usize) * 4;
+                found.push((
+                    kind,
+                    widget.accessible_label().unwrap_or_default().to_string(),
+                    pixels[pixel..pixel + 3] == [0, 0, 0],
+                ));
+            }
+        }
+        found
+    }
+
+    /// In high contrast everything typed in or pressed has a black edge, and
+    /// in the other themes the edge Slint gives it: a node's window's fields,
+    /// its comment and its buttons, and a drop-down list.
+    #[test]
+    fn what_is_typed_in_or_pressed_has_a_black_edge_in_high_contrast() {
         let where_ = tempfile::tempdir().expect("a directory");
         let path = where_.path().join("vehicle.ytcs");
         std::fs::write(
@@ -16033,39 +16075,34 @@ mod tests {
         slint::platform::set_platform(Box::new(headless::Headless))
             .expect("no other platform on this thread");
         for theme in [Theme::HighContrast, Theme::Light, Theme::Dark] {
-            let window = NodeWindow::new().expect("a window");
-            window.global::<Colors>().set_theme(theme);
-            put_node(&window, &editor, "bay");
-            window.show().expect("the window shows");
-            // Once for the rows to be made, and once as they stand.
-            headless::drawn(window.window(), SIZE);
-            let pixels = headless::drawn(window.window(), SIZE);
-
-            let mut seen = [0, 0];
-            for (kind, name) in ["LineEdit", "TextEdit"].iter().enumerate() {
-                for field in
-                    ElementHandle::find_by_element_type_name(&window, name)
-                {
-                    let (at, size) = (field.absolute_position(), field.size());
-                    let (x, y) = (at.x.round(), at.y + size.height / 2.0);
-                    if y as u32 >= SIZE.1 || size.width == 0.0 {
-                        continue;
-                    }
-                    seen[kind] += 1;
-                    // The left edge, halfway down.
-                    let pixel = (y as usize * SIZE.0 as usize + x as usize) * 4;
-                    assert_eq!(
-                        pixels[pixel..pixel + 3] == [0, 0, 0],
-                        theme == Theme::HighContrast,
-                        "{theme:?}: the {name} at {x}, {y} has the edge {:?}",
-                        &pixels[pixel..pixel + 3]
-                    );
-                }
-            }
-            assert!(
-                seen[0] > 2 && seen[1] == 1,
-                "{theme:?}: too few fields drawn to judge by: {seen:?}"
+            let node = NodeWindow::new().expect("a window");
+            node.global::<Colors>().set_theme(theme);
+            put_node(&node, &editor, "bay");
+            let mut found = black_edges(
+                &node,
+                (600, 1000),
+                &["LineEdit", "TextEdit", "Button"],
             );
+            let group = SimWindow::new().expect("a window");
+            group.global::<Colors>().set_theme(theme);
+            found.extend(black_edges(&group, (600, 600), &["ComboBox"]));
+
+            for (kind, least) in [
+                ("LineEdit", 3),
+                ("TextEdit", 1),
+                ("Button", 2),
+                ("ComboBox", 1),
+            ] {
+                let seen = found.iter().filter(|f| f.0 == kind).count();
+                assert!(seen >= least, "{theme:?}: {seen} of {kind} drawn");
+            }
+            for (kind, label, black) in found {
+                assert_eq!(
+                    black,
+                    theme == Theme::HighContrast,
+                    "{theme:?}: the {kind} {label:?}"
+                );
+            }
         }
     }
 

@@ -1,8 +1,9 @@
-import {
-    Button, CheckBox, ComboBox, ScrollView, TextEdit
-} from "std-widgets.slint";
+import { CheckBox, ScrollView, TextEdit } from "std-widgets.slint";
+import { Button } from "../../tcs-ui/ui/button.slint";
+import { ComboBox } from "../../tcs-ui/ui/combobox.slint";
 import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
-import { Field, FieldEdge } from "../../tcs-ui/ui/field.slint";
+import { Edge } from "../../tcs-ui/ui/edge.slint";
+import { Field } from "../../tcs-ui/ui/field.slint";
 import { Fonts } from "../../tcs-ui/ui/fonts.slint";
 import { Colors, ThemeFollower } from "../../tcs-ui/ui/colors.slint";
 // Exported so that the program can set each window's theme: see `session!`
@@ -543,7 +544,7 @@ component NameField inherits HorizontalLayout {
     Button {
         text: "x";
         enabled: !Session.read-only;
-        accessible-label: "clear the name";
+        label: "clear the name";
         clicked => {
             field.text = "";
             field.focus();
@@ -1219,7 +1220,7 @@ component Surface inherits Rectangle {
             Button {
                 icon: @image-url("save.svg");
                 colorize-icon: true;
-                accessible-label: "Save";
+                label: "Save";
                 enabled: !Session.read-only;
                 clicked => { root.save-clicked(); }
             }
@@ -4232,7 +4233,7 @@ export component NodeWindow inherits Window {
                     }
                 }
             }
-            FieldEdge {
+            Edge {
                 width: 100%;
                 height: 100%;
                 focused: note.has-focus;

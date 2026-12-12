@@ -317,52 +317,83 @@ fn no_hint_is_drawn_in_slints_own_grey() {
     }
 }
 
-/// Every text field has an edge that high contrast draws black.
+/// Everything a person types in or presses has an edge that high contrast
+/// draws black.
 ///
-/// Slint's own edge stands about 1.1 to 1 from a white window, which no
-/// setting reaches. `ui/field.slint`'s Field draws one over it, so every
-/// one-line field is a Field and not a bare LineEdit; a TextEdit, of several
-/// lines, is given a FieldEdge, so a file has as many of the one as of the
-/// other. Read from the files, so that a window added later is held to it
-/// without being named.
+/// Slint's own edges stand about 1.1 to 1 from a white window, which no
+/// setting reaches. tcs-ui wraps each of those widgets with an `Edge` over
+/// it (`ui/edge.slint`), so no window imports Slint's own; a TextEdit, of
+/// several lines, is given an Edge where it is, so a file has as many of the
+/// one as of the other. Read from the files, so that a window added later is
+/// held to it without being named.
 #[test]
-fn every_text_field_has_the_themes_edge() {
+fn everything_typed_in_or_pressed_has_the_themes_edge() {
+    // Slint's widget, and the file of tcs-ui's that wraps it.
+    const WRAPPED: [(&str, &str); 3] = [
+        ("Button", "button.slint"),
+        ("ComboBox", "combobox.slint"),
+        ("LineEdit", "field.slint"),
+    ];
+
     let mut files = Vec::new();
     slint_files(&root(), &mut Vec::new(), &mut files);
 
+    let mut wrapped = 0;
     for file in &files {
-        // The wrapper itself, which has the one bare LineEdit.
-        if file.ends_with("tcs-ui/ui/field.slint") {
-            continue;
-        }
         let text = tcsos::fs::read_to_string(file).expect("it reads");
-        let (mut areas, mut edges) = (0, 0);
-        for (at, line) in text.lines().enumerate() {
-            let code = line.split("//").next().unwrap_or("");
-            // As one word, so that no component whose name ends in one of
-            // these is taken for it.
-            let made = |widget: &str| {
-                code.trim_end()
-                    .strip_suffix('{')
-                    .and_then(|code| code.split_whitespace().last())
-                    == Some(widget)
+        let code: String = text
+            .lines()
+            .map(|line| line.split("//").next().unwrap_or(""))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        // What it imports from Slint's widgets, however the import is laid
+        // out and whatever name it is given here.
+        for statement in code.split(';') {
+            let Some((names, _)) = statement
+                .split_once("import")
+                .filter(|(_, rest)| rest.contains("\"std-widgets.slint\""))
+                .and_then(|(_, rest)| rest.split_once('}'))
+            else {
+                continue;
             };
-            assert!(
-                !made("LineEdit"),
-                "{}:{}: a LineEdit, whose edge high contrast cannot blacken; \
-                 use tcs-ui's Field (ui/field.slint)",
-                file.display(),
-                at + 1
-            );
-            areas += usize::from(made("TextEdit"));
-            edges += usize::from(made("FieldEdge"));
+            for name in names.trim().trim_start_matches('{').split(',') {
+                let name = name.split_whitespace().next().unwrap_or("");
+                let Some((_, wrapper)) =
+                    WRAPPED.iter().find(|(widget, _)| *widget == name)
+                else {
+                    continue;
+                };
+                if file.ends_with(format!("tcs-ui/ui/{wrapper}")) {
+                    wrapped += 1;
+                    continue;
+                }
+                panic!(
+                    "{}: imports Slint's own {name}, whose edge high \
+                     contrast cannot blacken; use tcs-ui's \
+                     (ui/{wrapper})",
+                    file.display()
+                );
+            }
         }
-        assert_eq!(
-            areas,
-            edges,
-            "{}: give each TextEdit a FieldEdge (tcs-ui's ui/field.slint) \
-             over it",
-            file.display()
-        );
+
+        // A widget made, as `Widget {` or `name := Widget {`: the word
+        // before the brace, whole.
+        let made = |widget: &str| {
+            code.lines()
+                .filter_map(|line| line.trim_end().strip_suffix('{'))
+                .filter(|line| line.split_whitespace().last() == Some(widget))
+                .count()
+        };
+        if made("TextEdit") > 0 {
+            assert_eq!(
+                made("TextEdit"),
+                made("Edge"),
+                "{}: give each TextEdit an Edge (tcs-ui's ui/edge.slint) \
+                 over it",
+                file.display()
+            );
+        }
     }
+    assert_eq!(wrapped, WRAPPED.len(), "each wrapper wraps Slint's own");
 }

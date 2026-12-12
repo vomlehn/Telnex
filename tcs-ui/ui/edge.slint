@@ -1,0 +1,28 @@
+// The edge of something a person types in or presses, in high contrast:
+// black, and twice as wide while it has the keyboard.
+//
+// Slint's own edges for its fields, buttons and drop-down lists stand about
+// 1.1 to 1 from a white window, which no setting reaches, and high contrast
+// promises every edge black. In the other themes this draws nothing, and
+// Slint's edge is what is seen. tcs-ui's Field, Button and ComboBox each
+// have one; a TextEdit, of several lines, is given its own, over it and as
+// wide and as tall:
+//
+//     import { Edge } from "../../tcs-ui/ui/edge.slint";
+
+import { Colors, Theme } from "colors.slint";
+
+export component Edge inherits Rectangle {
+    // Whether what it is round has the keyboard.
+    in property <bool> focused;
+    // Whether what it is round may be used: grey where it may not, so that
+    // a button that does nothing is not drawn as one that does.
+    in property <bool> enabled: true;
+
+    visible: Colors.theme == Theme.high-contrast;
+    border-width: root.focused ? 2px : 1px;
+    border-color: root.enabled ? Colors.edge : Colors.step-5;
+    // As round as the Fluent style's own edges, which it covers.
+    border-radius: 4px;
+    accessible-role: none;
+}

@@ -1,0 +1,47 @@
+// A drop-down list: Slint's own, with an edge high contrast draws black.
+//
+// See edge.slint. It has Slint's name, as button.slint's Button has, so that
+// a window uses it as it would Slint's, imported by path in place of it:
+//
+//     import { ComboBox } from "../../tcs-ui/ui/combobox.slint";
+
+import { ComboBox as SlintComboBox } from "std-widgets.slint";
+import { Edge } from "edge.slint";
+
+export component ComboBox {
+    // What there is to choose from, as Slint's list has.
+    in property <[string]> model <=> list.model;
+    // Whether it may be used.
+    in property <bool> enabled <=> list.enabled;
+    // Which is chosen, counted from 0.
+    in-out property <int> current-index <=> list.current-index;
+    // What the one chosen says.
+    in-out property <string> current-value <=> list.current-value;
+    // Whether it has the keyboard.
+    out property <bool> has-focus <=> list.has-focus;
+
+    // One was chosen, which is passed.
+    callback selected <=> list.selected;
+
+    // The list's own sizes, so that it is laid out as Slint's is.
+    min-width: list.min-width;
+    min-height: list.min-height;
+    preferred-width: list.preferred-width;
+    preferred-height: list.preferred-height;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    // focus() gives the list the keyboard.
+    forward-focus: list;
+
+    list := SlintComboBox {
+        width: 100%;
+        height: 100%;
+    }
+
+    Edge {
+        width: 100%;
+        height: 100%;
+        focused: root.has-focus;
+        enabled: root.enabled;
+    }
+}

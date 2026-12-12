@@ -696,9 +696,8 @@ contrast).</p>
 </tr>
 <tr><td><tt class="docutils literal">high_contrast</tt></td>
 <td>Black words on white, every kind of text at least 7 to 1 from the
-window, as WCAG's AAA level asks, and every edge the programs draw
-black, text fields' among them. Slint draws the edges of buttons and
-of drop-down lists, which stay faint.</td>
+window, as WCAG's AAA level asks, and every edge black, but for
+the grey round what cannot be used just then.</td>
 </tr>
 </tbody>
 </table>
@@ -758,8 +757,9 @@ theme turns over, as Radix Colors' and Material Design's tonal scales do.
 A text field's hint -- what to type, shown while it is empty -- is drawn in
 that scale too (<tt class="docutils literal"><span class="pre">tcs-ui/ui/field.slint</span></tt>), since Slint's own placeholder
 grey, about 5.7 to 1 on white, is short of high contrast's 7 to 1. In high
-contrast the same file draws a text field's edge black, and twice as wide
-while the field has the keyboard, since Slint's own edge is about 1.1 to 1.</p>
+contrast the edges of text fields, buttons and drop-down lists are drawn
+black, and twice as wide while one has the keyboard
+(<tt class="docutils literal"><span class="pre">tcs-ui/ui/edge.slint</span></tt>), since Slint's own edges are about 1.1 to 1.</p>
 <p>Problems with any of this are bugs: open an issue at
 <a class="reference external" href="https://github.com/vomlehn/tcspecial/issues">https://github.com/vomlehn/tcspecial/issues</a> and say what you use -- the
 screen reader, the desktop, the scale factor -- and what went wrong.</p>

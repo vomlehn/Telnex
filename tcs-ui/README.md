@@ -17,11 +17,13 @@ windows, is `tcs-ui/python`; the indicator's colours and their rule are
 It also holds what every window is drawn in: the colours, stated once in
 `ui/colors.slint` for each theme -- light, dark and high contrast -- and
 the reader of the person's own `~/.tcs/tcs-ui/settings.yaml`, which says
-which theme (`src/settings.rs`); and `ui/field.slint`'s `Field`, a text
-field whose hint is drawn in the theme's colour rather than Slint's own
-pale grey, which falls short of high contrast's 7 to 1, and whose edge is
-black in high contrast (`FieldEdge`, which a field of several lines is
-given on its own). See
+which theme (`src/settings.rs`). And it wraps what a person types in or
+presses: `ui/button.slint`'s `Button`, `ui/combobox.slint`'s `ComboBox` and
+`ui/field.slint`'s `Field`, a text field whose hint is drawn in the theme's
+colour, Slint's own pale grey falling short of high contrast's 7 to 1. Each
+has an edge that is black in high contrast (`ui/edge.slint`), Slint's own
+being too faint there, so a window uses
+these and never Slint's. See
 [Accessibility](https://vomlehn.github.io/tcspecial/docs/accessibility.html),
 "Themes".
 

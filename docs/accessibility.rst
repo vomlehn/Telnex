@@ -270,9 +270,8 @@ The windows can be drawn in three themes:
      - Light words on a near-black, for a dark room.
    * - ``high_contrast``
      - Black words on white, every kind of text at least 7 to 1 from the
-       window, as WCAG's AAA level asks, and every edge the programs draw
-       black, text fields' among them. Slint draws the edges of buttons and
-       of drop-down lists, which stay faint.
+       window, as WCAG's AAA level asks, and every edge black, but for
+       the grey round what cannot be used just then.
 
 Which one is a person's own choice, not the configuration's: two people
 reading one configuration may each read it in their own theme. It is chosen
@@ -328,8 +327,9 @@ theme turns over, as Radix Colors' and Material Design's tonal scales do.
 A text field's hint -- what to type, shown while it is empty -- is drawn in
 that scale too (``tcs-ui/ui/field.slint``), since Slint's own placeholder
 grey, about 5.7 to 1 on white, is short of high contrast's 7 to 1. In high
-contrast the same file draws a text field's edge black, and twice as wide
-while the field has the keyboard, since Slint's own edge is about 1.1 to 1.
+contrast the edges of text fields, buttons and drop-down lists are drawn
+black, and twice as wide while one has the keyboard
+(``tcs-ui/ui/edge.slint``), since Slint's own edges are about 1.1 to 1.
 
 Problems with any of this are bugs: open an issue at
 https://github.com/vomlehn/tcspecial/issues and say what you use -- the
