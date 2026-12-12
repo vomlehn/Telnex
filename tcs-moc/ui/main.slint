@@ -1365,8 +1365,8 @@ export component PlotWindow inherits Window {
     // Okabe and Ito's yellow and orange, paled toward the window: a quarter
     // of each on a light one, and a tenth on a dark one, where the traces
     // stand less far from the window to begin with and a quarter would take
-    // most of what is left (Okabe-Ito blue, 3.4 to 1 on the dark window,
-    // would fall to 2.0).
+    // most of what is left (Okabe-Ito blue, the fourth trace there at 3.4
+    // to 1 on the dark window, would fall to 2.0).
     property <float> band-tint: Colors.dark ? 0.10 : 0.25;
     property <color> band-near: #F0E442.mix(Colors.window, root.band-tint);
     property <color> band-far: #E69F00.mix(Colors.window, root.band-tint);

@@ -304,8 +304,16 @@ What a theme does not change:
   same in every theme, red among them.
 * An error's orange fill and a concern's yellow fill; their words are
   darkened or lightened to be read on the window.
-* The colours of a plot's lines and of the kinds of node, which tell the
-  lines apart.
+* The colours of a plot's lines and of the kinds of node, which tell them
+  apart -- but in the dark theme a plot's black line is drawn white and its
+  first line sky blue (its blue moves to the fourth line), and the
+  configuration's drawing in tcs-cfge is shown in a dark palette of its
+  own, the same families turned over: dark panes, lighter lines and light
+  nodes written on in black (see `the tcs-cfge design
+  <tcs-cfge-design.html#the-dark-palette>`__).
+* tcs-sim's hardware faces -- switch plates, knobs, lamp lenses, a bar
+  graph's face -- and the lander's scene, which look as the things they
+  stand for do, whatever the room's light.
 * tcspecial's visual window, which is light: tcspecial is flight software,
   and reads nothing of a person's own.
 

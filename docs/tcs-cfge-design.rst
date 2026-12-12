@@ -1212,6 +1212,34 @@ shape, and a five-pixel line is read far more easily than its contrast ratio
 suggests -- but it is a trade and it is written down here rather than left to
 be noticed.
 
+The dark palette
+~~~~~~~~~~~~~~~~
+
+Requirement
+    In the dark theme the drawing is shown in a dark palette of its own,
+    made by the rules above turned over: the tiers still run pane, line,
+    body, each further from the window than the one before, so the panes
+    are dark tints a little lighter than the window, the lines lighter, and
+    the bodies lightest, written on in black. Each light colour has one
+    dark counterpart, in the same family; the light and high contrast
+    themes, which draw on white, show the light palette.
+
+Why: the light palette's dark bodies all but vanish on a dark window, and
+its pastel panes glare in a window that is otherwise dark. Turning the
+tiers over keeps every rule above with its direction reversed -- "darker
+than" becomes "further from the window" -- and the tests hold both palettes
+to all of them: the tiers of eight, the ramps of 2.5 a rung, black marks at
+4.5 to one on every body, every body 3 to one from its pane, the families'
+hues, the lines 35 from the fault's orange, and the floor of 12 between any
+two colours of different panels under each way of seeing, which the dark
+palette clears at 17.0. Its panes lie between 16 and 30 of lightness, where
+the window is at 8, and its ramps stop at 87, where the families converge
+towards white as they do towards black at 13. The palette was searched for
+offline, as the light one was, and is written down in
+``tcs_diagram::look::DARK``; ``look::shown`` turns a light colour into the
+one a scheme shows, which tcs-cfge does as each colour is given to its
+window.
+
 Lines
 -----
 

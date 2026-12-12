@@ -1108,10 +1108,10 @@ export component SheetGround inherits Rectangle {
     // Light grey and italic, which is this window's way of saying
     // "not part of the drawing": a label in the colour and the
     // face of a node would read as something placed. The words are on
-    // the band, whose tint is the pane's and stays light in every theme
-    // (see tcs_diagram::look::ground_of), so they follow the band, not
-    // the window: Colors.on-tint-faint, the same grey in light and dark,
-    // and black in high contrast.
+    // the band, whose tint is the pane's (see tcs_diagram::look::ground_of
+    // and look::DARK), so they follow the band: Colors.on-tint-faint, a
+    // grey that reads on the tints of each theme, and black in high
+    // contrast.
     Rectangle {
         x: 0;
         y: 0;
@@ -1196,7 +1196,7 @@ export component PhysicalGround inherits Rectangle {
             y: Space.tight;
             text: "Physical";
             // On the band's tint, as SheetGround's headings are, and so
-            // the same grey in every theme.
+            // in their grey.
             font-size: Type.small;
             font-italic: true;
             color: Colors.on-tint-faint;

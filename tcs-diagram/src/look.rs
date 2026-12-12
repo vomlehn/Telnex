@@ -8,15 +8,15 @@
 //! Every colour is a hex string, `#rrggbb`. Each program turns one into its
 //! own toolkit's colour with [`rgb`].
 //!
-//! The same in every theme a person may choose for the windows (tcs-ui's
-//! settings): these are the drawing's own colours, which say what a node or
-//! a line is, not the window's. A body carries its marks in [`MARK`]
-//! whatever is under it; the lines stand at least three to one from the
-//! dark theme's window as from the light one's; and the panes' tints are
-//! bands that the words on them follow. What is the window's -- the sheet,
-//! its grid, a selection's ring -- is taken from tcs-ui's `Colors` in
-//! `diagram.slint`, and so follows the theme without this crate knowing of
-//! it.
+//! These are the drawing's own colours, which say what a node or a line
+//! is, not the window's: the light palette, for a white window. A dark
+//! window (tcs-ui's dark theme) shows each as its counterpart in [`DARK`],
+//! which [`shown`] gives; high contrast draws on white, and shows the light
+//! palette. In both the lines stand at least three to one from the window,
+//! and the panes' tints are bands that the words on them follow. What is
+//! the window's -- the sheet, its grid, a selection's ring -- is taken from
+//! tcs-ui's `Colors` in `diagram.slint`, and so follows the theme without
+//! this crate knowing of it.
 
 use crate::pane::{pane_of, Pane};
 use crate::style::{self, NodeType};
@@ -281,14 +281,184 @@ pub fn came_later(node_type: NodeType) -> u8 {
 /// The pane's colour, `#rrggbb`.
 pub fn ground_of(ground: style::Ground) -> String {
     match ground {
-        style::Ground::Gateway => "#dee2fc",
-        style::Ground::Vehicle => "#e8e4ca",
-        style::Ground::Devices => "#bad2d0",
-        // The palest of the reddish purple Okabe and Ito give: a hue no other
-        // pane is in, and the Physical pane's heading says "Physical" besides.
-        style::Ground::Physical => "#f2dcea",
+        style::Ground::Gateway => GATEWAY_GROUND,
+        style::Ground::Vehicle => VEHICLE_GROUND,
+        style::Ground::Devices => DEVICE_GROUND,
+        style::Ground::Physical => PHYSICAL_GROUND,
     }
     .to_string()
+}
+
+/// The gateway pane's ground: a pale blue.
+pub const GATEWAY_GROUND: &str = "#dee2fc";
+/// The vehicle pane's ground: a pale olive.
+pub const VEHICLE_GROUND: &str = "#e8e4ca";
+/// The device pane's ground: a pale teal.
+pub const DEVICE_GROUND: &str = "#bad2d0";
+/// The Physical pane's ground: the palest of the reddish purple Okabe and
+/// Ito give, a hue no other pane is in; the Physical pane's heading says
+/// "Physical" besides.
+pub const PHYSICAL_GROUND: &str = "#f2dcea";
+
+/// Which of the drawing's two palettes a window shows.
+///
+/// The colours above are the light palette, drawn on a white window. A dark
+/// window has a palette of its own, [`DARK`], made by the same rules turned
+/// over: the tiers still run pane, line, body, but each tier stands further
+/// from the window than the one before, so on a dark window the panes are
+/// dark, the lines lighter and the bodies lightest, written on in black. A
+/// body as dark as the light palette's would all but vanish on a dark
+/// window. High contrast draws on white, and so shows the light palette.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scheme {
+    /// The colours above, for a white window.
+    Light,
+    /// [`DARK`], for a dark window.
+    Dark,
+}
+
+impl Scheme {
+    /// Both palettes, for the tests that hold each to the rules.
+    pub const ALL: [Scheme; 2] = [Scheme::Light, Scheme::Dark];
+}
+
+/// Every colour of one palette, by what it paints.
+///
+/// One structure for both, so that [`shown`] can turn a light colour into
+/// its dark counterpart by its place, and a colour added to one is added to
+/// the other.
+#[derive(Debug, Clone, Copy)]
+pub struct Palette {
+    /// What is written on a body: see [`MARK`].
+    pub mark: &'static str,
+    /// The device stream's line: see [`DEVICE_LINE`].
+    pub device_line: &'static str,
+    /// The ground's stream's line: see [`GATEWAY_LINE`].
+    pub gateway_line: &'static str,
+    /// A physical component's body: see [`PHYSICAL_TINT`].
+    pub physical_tint: &'static str,
+    /// A physical link: see [`PHYSICAL_LINE`].
+    pub physical_line: &'static str,
+    /// The panes' grounds: gateway, vehicle, devices, physical.
+    pub grounds: [&'static str; 4],
+    /// The gateway panel's ramp: see [`GATEWAY_RUNGS`].
+    pub gateway_rungs: &'static [&'static str],
+    /// The vehicle panel's ramp: see [`VEHICLE_RUNGS`].
+    pub vehicle_rungs: &'static [&'static str],
+    /// The device panel's ramp: see [`DEVICE_RUNGS`].
+    pub device_rungs: &'static [&'static str],
+}
+
+impl Palette {
+    /// Every colour of the palette, in one fixed order, the same for both
+    /// palettes.
+    ///
+    /// # Returns
+    ///
+    /// The colours, `#rrggbb`.
+    pub fn colours(&self) -> impl Iterator<Item = &'static str> {
+        [
+            self.mark,
+            self.device_line,
+            self.gateway_line,
+            self.physical_tint,
+            self.physical_line,
+        ]
+        .into_iter()
+        .chain(self.grounds)
+        .chain(self.gateway_rungs.iter().copied())
+        .chain(self.vehicle_rungs.iter().copied())
+        .chain(self.device_rungs.iter().copied())
+    }
+}
+
+/// The light palette: the colours above.
+pub const LIGHT: Palette = Palette {
+    mark: MARK,
+    device_line: DEVICE_LINE,
+    gateway_line: GATEWAY_LINE,
+    physical_tint: PHYSICAL_TINT,
+    physical_line: PHYSICAL_LINE,
+    grounds: [
+        GATEWAY_GROUND,
+        VEHICLE_GROUND,
+        DEVICE_GROUND,
+        PHYSICAL_GROUND,
+    ],
+    gateway_rungs: GATEWAY_RUNGS,
+    vehicle_rungs: VEHICLE_RUNGS,
+    device_rungs: DEVICE_RUNGS,
+};
+
+/// The dark palette, for a dark window (tcs-ui's dark theme).
+///
+/// The light palette's hues, each family where it was, at lightnesses
+/// turned over: panes between 16 and 30 of lightness, a little lighter
+/// than the window and of low chroma, as the light panes are a little
+/// darker than white; lines about the middle; bodies from 8 above the
+/// lines up, ramps that grow lighter down each panel, written on in black,
+/// which stands at least 4.5 to 1 from every one. Searched offline, as the
+/// light palette was, against the same rules with their direction turned:
+/// tcs-cfge's palette tests hold both. The closest two colours of different
+/// panels are 17.0 apart under any of the four ways of seeing, where the
+/// light palette's are 12.5.
+pub const DARK: Palette = Palette {
+    mark: "#000000",
+    device_line: "#127f92",
+    gateway_line: "#236ea9",
+    // Okabe and Ito's reddish purple again, at the dark palette's tiers,
+    // its body light enough to be written on in black (9.2 to 1).
+    physical_tint: "#dc96c2",
+    physical_line: "#a96791",
+    grounds: ["#3f4459", "#3f3d29", "#182b2c", "#422f3b"],
+    gateway_rungs: &["#84bbf8"],
+    vehicle_rungs: &["#b5c295", "#bdcb9d", "#c5d3a4", "#cedbac"],
+    device_rungs: &[
+        "#6b9c9d", "#73a3a4", "#7babac", "#83b2b3", "#8cb9ba", "#94c1c2",
+        "#9dc9c9", "#a5d0d1", "#aed8d9", "#b6e0e0",
+    ],
+};
+
+/// The palette a scheme shows.
+///
+/// # Arguments
+///
+/// * `scheme` - The scheme.
+///
+/// # Returns
+///
+/// Its palette.
+pub fn palette(scheme: Scheme) -> &'static Palette {
+    match scheme {
+        Scheme::Light => &LIGHT,
+        Scheme::Dark => &DARK,
+    }
+}
+
+/// What a colour of the light palette is shown as in a scheme.
+///
+/// Every colour this crate gives -- [`tint_of`], [`ground_of`],
+/// [`line_ink`], [`MARK`] -- is the light palette's, which says what a
+/// thing is; a window turns it into the colour it is shown in here, as it
+/// turns it into its toolkit's colour. A colour that is in no palette, such
+/// as `style::ERROR_TINT` or [`LINE_GREY`], is shown as it is in every
+/// scheme.
+///
+/// # Arguments
+///
+/// * `scheme` - The window's scheme.
+/// * `hex`    - A colour this crate gave, `#rrggbb`.
+///
+/// # Returns
+///
+/// The colour to show, `#rrggbb`.
+pub fn shown(scheme: Scheme, hex: &str) -> String {
+    LIGHT
+        .colours()
+        .zip(palette(scheme).colours())
+        .find(|(light, _)| light.eq_ignore_ascii_case(hex))
+        .map_or(hex, |(_, shown)| shown)
+        .to_string()
 }
 
 /// The three parts of a hex colour, `#rrggbb`.
@@ -350,6 +520,33 @@ mod tests {
     fn a_colour_is_read_from_hex_and_anything_else_is_dark_grey() {
         assert_eq!(rgb("#289aa2"), (0x28, 0x9a, 0xa2));
         assert_eq!(rgb("not a colour"), (0x33, 0x33, 0x33));
+    }
+
+    /// Each light colour has a dark counterpart in the same place, and a
+    /// colour in no palette is shown as it is.
+    #[test]
+    fn a_colour_is_shown_in_its_schemes_palette() {
+        assert_eq!(LIGHT.colours().count(), DARK.colours().count());
+        // No colour twice in the light palette, or two things would have to
+        // share one dark counterpart.
+        let mut light: Vec<&str> = LIGHT.colours().collect();
+        light.sort_unstable();
+        light.dedup();
+        assert_eq!(light.len(), LIGHT.colours().count());
+
+        assert_eq!(shown(Scheme::Light, DEVICE_LINE), DEVICE_LINE);
+        assert_eq!(shown(Scheme::Dark, DEVICE_LINE), DARK.device_line);
+        assert_eq!(shown(Scheme::Dark, MARK), "#000000");
+        assert_eq!(shown(Scheme::Dark, DEVICE_RUNGS[9]), DARK.device_rungs[9]);
+        assert_eq!(
+            shown(Scheme::Dark, &ground_of(style::Ground::Physical)),
+            DARK.grounds[3]
+        );
+        // Upper case is the same colour.
+        assert_eq!(shown(Scheme::Dark, "#127F92"), "#127F92");
+        assert_eq!(shown(Scheme::Dark, "#289AA2"), DARK.device_line);
+        assert_eq!(shown(Scheme::Dark, style::ERROR_TINT), style::ERROR_TINT);
+        assert_eq!(shown(Scheme::Dark, LINE_GREY), LINE_GREY);
     }
 
     /// Lighter, and of the same family: each part moves half way to white,

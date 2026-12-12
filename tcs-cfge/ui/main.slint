@@ -206,17 +206,18 @@ component SelectionPane inherits Rectangle {
                 text: root.heading;
                 font-size: Type.body;
                 font-weight: Type.bold;
-                // Black, not the window's words, which a dark theme makes
-                // light: it is on the pane's own tint, which stays light.
-                color: #000000;
+                // On the pane's own tint: black on a light window's pastel,
+                // as near white as the window's headings on a dark one's
+                // dark tint (look::DARK).
+                color: Colors.dark ? Colors.step-10 : #000000;
                 height: 18px;
             }
             if !root.enabled && root.note != "": Text {
                 text: root.note;
                 font-size: Type.small;
                 font-italic: true;
-                // On the pane's own tint, which does not follow the theme,
-                // so in the tint's colour for words, not the window's.
+                // On the pane's own tint, so in the tint's colour for
+                // words, not the window's.
                 color: Colors.on-tint;
                 wrap: word-wrap;
             }

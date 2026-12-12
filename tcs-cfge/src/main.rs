@@ -10878,7 +10878,9 @@ fn node_view(look: tcs_diagram::view::NodeLook, selected: bool) -> NodeView {
 /// The look, as the markup's `LinkView`.
 fn link_view(look: tcs_diagram::view::LinkLook) -> LinkView {
     LinkView {
-        glow: colour(&look::lighter(&look.ink)),
+        // Lighter than the line as it is shown, which in the dark theme is
+        // the dark palette's.
+        glow: colour(&look::lighter(&look::shown(scheme(), &look.ink))),
         ink: colour(&look.ink),
         lit: false,
         route: look.route.into(),
@@ -11159,9 +11161,37 @@ fn the_physical_list_offers_every_type_once() {
     assert_eq!(offered, known);
 }
 
-/// A hex string as a Slint colour. See tcs_diagram::look::rgb.
+/// The drawing's palette for the person's theme: the dark one on a dark
+/// window, the light one on a white window, high contrast's included. See
+/// tcs_diagram::look::Scheme.
+///
+/// # Returns
+///
+/// The scheme the drawing is shown in.
+fn scheme() -> look::Scheme {
+    match tcs_ui::settings::theme() {
+        tcs_ui::settings::Theme::Dark => look::Scheme::Dark,
+        tcs_ui::settings::Theme::Light
+        | tcs_ui::settings::Theme::HighContrast => look::Scheme::Light,
+    }
+}
+
+/// A hex string as a Slint colour, as the person's theme shows it.
+///
+/// Every colour tcs-diagram gives is its light palette's, and every one
+/// reaches the window through here, so this is the one place it is turned
+/// into the dark palette's on a dark window. A colour in neither palette
+/// is shown as it is. See tcs_diagram::look::shown and look::rgb.
+///
+/// # Arguments
+///
+/// * `hex` - The colour, `#rrggbb`.
+///
+/// # Returns
+///
+/// The colour as Slint draws it.
 fn colour(hex: &str) -> slint::Color {
-    let (red, green, blue) = look::rgb(hex);
+    let (red, green, blue) = look::rgb(&look::shown(scheme(), hex));
     slint::Color::from_argb_u8(0xff, red, green, blue)
 }
 
@@ -11196,9 +11226,32 @@ mod tests {
     use slint::Model;
     use style::ERROR_TINT;
     use tcs_diagram::look::{
-        came_later, ramp_order, tint_of, DEVICE_LINE, DEVICE_RUNGS,
-        GATEWAY_LINE, GATEWAY_RUNGS, MARK, VEHICLE_RUNGS,
+        came_later, ramp_order, shown, tint_of, Scheme, DEVICE_LINE,
+        DEVICE_RUNGS, GATEWAY_LINE, GATEWAY_RUNGS, MARK, VEHICLE_RUNGS,
     };
+
+    /// How much further from the window one colour stands than another, in
+    /// CIE lightness: how much darker on the light palette's white window,
+    /// how much lighter on the dark palette's dark one. The palette's tiers
+    /// run away from the window in both, and this is the one statement of
+    /// which way that is.
+    ///
+    /// # Arguments
+    ///
+    /// * `scheme` - The palette, and so the window, asked about.
+    /// * `near`   - The colour nearer the window.
+    /// * `far`    - The colour that should be further from it.
+    ///
+    /// # Returns
+    ///
+    /// How far `far` is beyond `near`; negative if it is nearer.
+    fn beyond(scheme: Scheme, near: (u8, u8, u8), far: (u8, u8, u8)) -> f64 {
+        let darker = sight::lightness(near) - sight::lightness(far);
+        match scheme {
+            Scheme::Light => darker,
+            Scheme::Dark => -darker,
+        }
+    }
 
     /// Where the dividers sit until somebody moves them.
     ///
@@ -11312,127 +11365,133 @@ mod tests {
     /// `no_two_colours_of_the_scheme_look_alike`.
     #[test]
     fn the_palette_runs_from_the_pane_through_the_line_to_the_bodies() {
-        use sight::{contrast, hue, hue_apart, lightness};
+        for scheme in Scheme::ALL {
+            use sight::{contrast, hue, hue_apart, lightness};
 
-        let painted = |hex: &str| {
-            let c = colour(hex);
-            (c.red(), c.green(), c.blue())
-        };
+            let painted = |hex: &str| {
+                let c = colour(&shown(scheme, hex));
+                (c.red(), c.green(), c.blue())
+            };
 
-        let panes = [Pane::Gateway, Pane::Vehicle, Pane::Devices];
-        let lines = [DEVICE_LINE, GATEWAY_LINE];
-        let mark = painted(MARK);
+            let panes = [Pane::Gateway, Pane::Vehicle, Pane::Devices];
+            let lines = [DEVICE_LINE, GATEWAY_LINE];
+            let mark = painted(MARK);
 
-        // Every pane is lighter than every line. Every line crosses every
-        // pane -- a device's data is drawn from the device pane to the
-        // ground one -- so this is asked of all six pairs rather than of each
-        // line against the pane it belongs to.
-        for pane in panes {
-            let ground = painted(&ground_of(style::ground_of(pane)));
-            for line in lines {
-                let step = lightness(ground) - lightness(painted(line));
-                assert!(
-                    step >= 8.0,
-                    "the {} pane is only {step:.1} lighter than a line on it",
-                    pane.label()
-                );
+            // Every pane is lighter than every line. Every line crosses every
+            // pane -- a device's data is drawn from the device pane to the
+            // ground one -- so this is asked of all six pairs rather than of each
+            // line against the pane it belongs to.
+            for pane in panes {
+                let ground = painted(&ground_of(style::ground_of(pane)));
+                for line in lines {
+                    let step = beyond(scheme, ground, painted(line));
+                    assert!(
+                        step >= 8.0,
+                        "{scheme:?}: a line on the {} pane is only {step:.1} \
+                     further from the window than the pane",
+                        pane.label()
+                    );
+                }
             }
-        }
 
-        // And each line is a shade of the pane its data comes from. A
-        // device's readings start in the device pane and generally end at
-        // the ground; what the ground sends starts in the gateway pane and ends
-        // at a device. So the line's colour says which end of the canvas its
-        // data started at, without a reader following it back.
-        //
-        // Twenty degrees, which is "the same colour, darker" rather than "a
-        // related colour": a pane and its line have to be recognisably one
-        // family, and the hue of a wash is a little unsteady -- at a chroma of
-        // 9 a step of one in a channel moves it several degrees.
-        for (what, line, pane) in [
-            ("device", DEVICE_LINE, Pane::Devices),
-            ("gateway", GATEWAY_LINE, Pane::Gateway),
-        ] {
-            let ground = painted(&ground_of(style::ground_of(pane)));
-            let apart = hue_apart(hue(painted(line)), hue(ground));
-            assert!(
+            // And each line is a shade of the pane its data comes from. A
+            // device's readings start in the device pane and generally end at
+            // the ground; what the ground sends starts in the gateway pane and ends
+            // at a device. So the line's colour says which end of the canvas its
+            // data started at, without a reader following it back.
+            //
+            // Twenty degrees, which is "the same colour, darker" rather than "a
+            // related colour": a pane and its line have to be recognisably one
+            // family, and the hue of a wash is a little unsteady -- at a chroma of
+            // 9 a step of one in a channel moves it several degrees.
+            for (what, line, pane) in [
+                ("device", DEVICE_LINE, Pane::Devices),
+                ("gateway", GATEWAY_LINE, Pane::Gateway),
+            ] {
+                let ground = painted(&ground_of(style::ground_of(pane)));
+                let apart = hue_apart(hue(painted(line)), hue(ground));
+                assert!(
                 apart <= 20.0,
                 "the {what} line is {apart:.0} degrees from the {} pane it is \
                  a shade of",
                 pane.label()
             );
-            // Darker than it, and by more than the tier asks: these two are
-            // as light as a line can be and still be seen on a pane, which is
-            // further down than "a bit" -- see DEVICE_LINE.
-            let step = lightness(ground) - lightness(painted(line));
-            assert!(
-                step >= 8.0,
-                "the {what} line is only {step:.1} darker than its own pane"
-            );
-        }
-
-        // And every line is lighter than every body, for the same reason: a
-        // line arrives at nodes of both other panes.
-        for t in NodeType::ALL {
-            let body = painted(&tint_of(t.spelling()));
-            for line in lines {
-                let step = lightness(painted(line)) - lightness(body);
+                // Darker than it, and by more than the tier asks: these two are
+                // as light as a line can be and still be seen on a pane, which is
+                // further down than "a bit" -- see DEVICE_LINE.
+                let step = beyond(scheme, ground, painted(line));
                 assert!(
-                    step >= 8.0,
-                    "{} is only {step:.1} darker than a line that reaches it",
+                step >= 8.0,
+                "{scheme:?}: the {what} line is only {step:.1} beyond its own \
+                 pane"
+            );
+            }
+
+            // And every line is lighter than every body, for the same reason: a
+            // line arrives at nodes of both other panes.
+            for t in NodeType::ALL {
+                let body = painted(&tint_of(t.spelling()));
+                for line in lines {
+                    let step = beyond(scheme, painted(line), body);
+                    assert!(
+                        step >= 8.0,
+                        "{scheme:?}: {} is only {step:.1} beyond a line that \
+                     reaches it",
+                        t.spelling()
+                    );
+                }
+
+                // What is written on a body has to be readable on it: a name is
+                // text, and four and a half to one is the threshold for text.
+                let against = contrast(mark, body);
+                assert!(
+                    against >= 4.5,
+                    "{}'s name is {against:.2} against its own body",
                     t.spelling()
                 );
             }
 
-            // What is written on a body has to be readable on it: a name is
-            // text, and four and a half to one is the threshold for text.
-            let against = contrast(mark, body);
+            // And the bodies are a range of shades rather than one shade: the
+            // tier is "darker still", and a tier of fifteen colours all at one
+            // darkness would not read as the bottom of a scale.
+            //
+            // The span, and not a ladder of one body per rung. A rung per body
+            // was tried: ten device bodies, each a step darker than the last and
+            // each far enough from the rest to be told apart by a reader with a
+            // dichromacy, does not exist. Under protanopia and deuteranopia a
+            // single hue family is very nearly a lightness scale, so ten bodies
+            // at the floor below would want ten steps of fourteen -- a hundred and
+            // forty units of lightness out of the eighty-seven there are. What a
+            // ladder costs is measured: forcing one drops the floor from 12 to
+            // about 10, and re-fitting the family to get it back leaves each
+            // colour's name describing a colour it no longer is.
+            let bodies: Vec<f64> = NodeType::ALL
+                .iter()
+                .map(|t| lightness(painted(&tint_of(t.spelling()))))
+                .collect();
+            let span = bodies.iter().cloned().fold(f64::MIN, f64::max)
+                - bodies.iter().cloned().fold(f64::MAX, f64::min);
             assert!(
-                against >= 4.5,
-                "{}'s name is {against:.2} against its own body",
-                t.spelling()
-            );
-        }
-
-        // And the bodies are a range of shades rather than one shade: the
-        // tier is "darker still", and a tier of fifteen colours all at one
-        // darkness would not read as the bottom of a scale.
-        //
-        // The span, and not a ladder of one body per rung. A rung per body
-        // was tried: ten device bodies, each a step darker than the last and
-        // each far enough from the rest to be told apart by a reader with a
-        // dichromacy, does not exist. Under protanopia and deuteranopia a
-        // single hue family is very nearly a lightness scale, so ten bodies
-        // at the floor below would want ten steps of fourteen -- a hundred and
-        // forty units of lightness out of the eighty-seven there are. What a
-        // ladder costs is measured: forcing one drops the floor from 12 to
-        // about 10, and re-fitting the family to get it back leaves each
-        // colour's name describing a colour it no longer is.
-        let bodies: Vec<f64> = NodeType::ALL
-            .iter()
-            .map(|t| lightness(painted(&tint_of(t.spelling()))))
-            .collect();
-        let span = bodies.iter().cloned().fold(f64::MIN, f64::max)
-            - bodies.iter().cloned().fold(f64::MAX, f64::min);
-        assert!(
             span >= 25.0,
             "the bodies span {span:.1} of lightness, which is not a range of \
              shades"
         );
 
-        // And the two lines are told apart by anybody: the whole point of
-        // colouring them is that a reader can see which stream a line
-        // carries without tracing it to its corner.
-        use sight::{difference, seen, Sight};
-        let device = painted(DEVICE_LINE);
-        let gateway = painted(GATEWAY_LINE);
-        for sight in Sight::ALL {
-            let apart = difference(seen(device, sight), seen(gateway, sight));
-            assert!(
+            // And the two lines are told apart by anybody: the whole point of
+            // colouring them is that a reader can see which stream a line
+            // carries without tracing it to its corner.
+            use sight::{difference, seen, Sight};
+            let device = painted(DEVICE_LINE);
+            let gateway = painted(GATEWAY_LINE);
+            for sight in Sight::ALL {
+                let apart =
+                    difference(seen(device, sight), seen(gateway, sight));
+                assert!(
                 apart >= 14.0,
                 "the two lines are {apart:.1} apart under {sight:?}, which is \
                  the floor the palette is held to"
             );
+            }
         }
     }
 
@@ -13093,24 +13152,29 @@ mod tests {
     /// lets a dark green body exist at all. A line has no second channel.
     #[test]
     fn no_line_is_mistakable_for_a_fault() {
-        use sight::{difference, seen, Sight};
+        for scheme in Scheme::ALL {
+            use sight::{difference, seen, Sight};
 
-        let painted = |hex: &str| {
-            let c = colour(hex);
-            (c.red(), c.green(), c.blue())
-        };
-        let fault = painted(ERROR_TINT);
+            let painted = |hex: &str| {
+                let c = colour(&shown(scheme, hex));
+                (c.red(), c.green(), c.blue())
+            };
+            let fault = painted(ERROR_TINT);
 
-        for (what, line) in [("device", DEVICE_LINE), ("gateway", GATEWAY_LINE)]
-        {
-            for sight in Sight::ALL {
-                let apart =
-                    difference(seen(painted(line), sight), seen(fault, sight));
-                assert!(
+            for (what, line) in
+                [("device", DEVICE_LINE), ("gateway", GATEWAY_LINE)]
+            {
+                for sight in Sight::ALL {
+                    let apart = difference(
+                        seen(painted(line), sight),
+                        seen(fault, sight),
+                    );
+                    assert!(
                     apart >= 35.0,
                     "the {what} line is {apart:.1} from the fault orange under \
                      {sight:?}, which is close enough to read as one"
                 );
+                }
             }
         }
     }
@@ -13137,138 +13201,147 @@ mod tests {
     /// rather than discovering two identical swatches.
     #[test]
     fn every_panel_is_a_ramp_from_its_own_line() {
-        use sight::{contrast, difference, lightness, seen, Sight};
+        for scheme in Scheme::ALL {
+            use sight::{contrast, difference, lightness, seen, Sight};
 
-        let painted = |hex: &str| {
-            let c = colour(hex);
-            (c.red(), c.green(), c.blue())
-        };
-        let mark = painted(MARK);
+            let painted = |hex: &str| {
+                let c = colour(&shown(scheme, hex));
+                (c.red(), c.green(), c.blue())
+            };
+            let mark = painted(MARK);
 
-        for (pane, rungs, from) in [
-            (Pane::Gateway, GATEWAY_RUNGS, GATEWAY_LINE),
-            (Pane::Devices, DEVICE_RUNGS, DEVICE_LINE),
-            // The vehicle panel has no line of its own, so it starts below
-            // the darker of the two that cross it.
-            (Pane::Vehicle, VEHICLE_RUNGS, DEVICE_LINE),
-        ] {
-            let order = ramp_order(pane);
-            assert!(
-                !order.is_empty(),
-                "the {} panel offers nothing",
-                pane.label()
-            );
-
-            // Alphabetical, the rest, then the apps, then the types that came
-            // after them, which is the order the ramp is walked in: see
-            // ramp_order.
-            let mut sorted = order.clone();
-            sorted.sort_by_key(|name| {
-                let t = NodeType::ALL
-                    .into_iter()
-                    .find(|t| t.spelling() == *name)
-                    .expect("a type of its own");
-                (came_later(t), *name)
-            });
-            assert_eq!(
-                order,
-                sorted,
-                "the {} panel is out of order",
-                pane.label()
-            );
-
-            // The first rung is darker than the line, by the eight the tiers
-            // ask -- and twelve *apart* from it, which is the rule that
-            // actually binds and the reason the first step is bigger than the
-            // ones after it. Lightness carries the whole of that difference
-            // for the ground station, whose line and body are one hue; for
-            // the others the hue helps, so their first rung needs less
-            // lightness to make the twelve.
-            let line = lightness(painted(from));
-            let first = lightness(painted(rungs[0]));
-            assert!(
-                line - first >= 8.0,
-                "the {} panel starts {:.1} below its line, and the tier is 8",
-                pane.label(),
-                line - first
-            );
-            for sight in Sight::ALL {
-                let apart = difference(
-                    seen(painted(rungs[0]), sight),
-                    seen(painted(from), sight),
-                );
+            for (pane, rungs, from) in [
+                (Pane::Gateway, GATEWAY_RUNGS, GATEWAY_LINE),
+                (Pane::Devices, DEVICE_RUNGS, DEVICE_LINE),
+                // The vehicle panel has no line of its own, so it starts below
+                // the darker of the two that cross it.
+                (Pane::Vehicle, VEHICLE_RUNGS, DEVICE_LINE),
+            ] {
+                let order = ramp_order(pane);
                 assert!(
+                    !order.is_empty(),
+                    "the {} panel offers nothing",
+                    pane.label()
+                );
+
+                // Alphabetical, the rest, then the apps, then the types that came
+                // after them, which is the order the ramp is walked in: see
+                // ramp_order.
+                let mut sorted = order.clone();
+                sorted.sort_by_key(|name| {
+                    let t = NodeType::ALL
+                        .into_iter()
+                        .find(|t| t.spelling() == *name)
+                        .expect("a type of its own");
+                    (came_later(t), *name)
+                });
+                assert_eq!(
+                    order,
+                    sorted,
+                    "the {} panel is out of order",
+                    pane.label()
+                );
+
+                // The first rung is darker than the line, by the eight the tiers
+                // ask -- and twelve *apart* from it, which is the rule that
+                // actually binds and the reason the first step is bigger than the
+                // ones after it. Lightness carries the whole of that difference
+                // for the ground station, whose line and body are one hue; for
+                // the others the hue helps, so their first rung needs less
+                // lightness to make the twelve.
+                let first = beyond(scheme, painted(from), painted(rungs[0]));
+                assert!(
+                first >= 8.0,
+                "{scheme:?}: the {} panel starts {first:.1} beyond its line, \
+                 and the tier is 8",
+                pane.label()
+            );
+                for sight in Sight::ALL {
+                    let apart = difference(
+                        seen(painted(rungs[0]), sight),
+                        seen(painted(from), sight),
+                    );
+                    assert!(
                     apart >= 12.0,
                     "the {} panel's first node is {apart:.1} from the line it \
                      comes below, under {sight:?}",
                     pane.label()
                 );
-            }
+                }
 
-            // And each rung is darker than the one before, by enough to be
-            // seen beside it: two and a half units, where two is "the same
-            // colour in two printings".
-            for pair in rungs.windows(2) {
-                let (above, below) =
-                    (lightness(painted(pair[0])), lightness(painted(pair[1])));
-                assert!(
-                    above - below >= 2.5,
-                    "two rungs of the {} panel are {:.1} apart in lightness",
-                    pane.label(),
-                    above - below
-                );
-            }
+                // And each rung is darker than the one before, by enough to be
+                // seen beside it: two and a half units, where two is "the same
+                // colour in two printings".
+                for pair in rungs.windows(2) {
+                    let step =
+                        beyond(scheme, painted(pair[0]), painted(pair[1]));
+                    assert!(
+                        step >= 2.5,
+                        "{scheme:?}: two rungs of the {} panel are {step:.1} \
+                     apart in lightness",
+                        pane.label()
+                    );
+                }
 
-            // Every rung stays above the floor where the three families stop
-            // being told apart, and every rung can be written on.
-            for rung in rungs {
-                let body = painted(rung);
-                assert!(
-                    lightness(body) >= 13.0,
-                    "a rung of the {} panel is at {:.1} of lightness, below \
-                     the floor where the families converge",
-                    pane.label(),
-                    lightness(body)
-                );
-                let legible = contrast(mark, body);
-                assert!(
+                // Every rung stays above the floor where the three families stop
+                // being told apart, and every rung can be written on.
+                for rung in rungs {
+                    let body = painted(rung);
+                    // At 13 of lightness on the light palette; at 87 on the
+                    // dark, where the families converge towards white.
+                    let bound = match scheme {
+                        Scheme::Light => lightness(body) >= 13.0,
+                        Scheme::Dark => lightness(body) <= 87.0,
+                    };
+                    assert!(
+                        bound,
+                        "{scheme:?}: a rung of the {} panel is at {:.1} of \
+                     lightness, past where the families converge",
+                        pane.label(),
+                        lightness(body)
+                    );
+                    let legible = contrast(mark, body);
+                    assert!(
                     legible >= 4.5,
                     "a rung of the {} panel reads {legible:.2} against its own \
                      label",
                     pane.label()
                 );
-            }
+                }
 
-            // The ramp is walked in order, and wraps where it runs out.
-            for (at, name) in order.iter().enumerate() {
-                assert_eq!(
-                    tint_of(name),
-                    rungs[at % rungs.len()],
-                    "{name} should take rung {} of the {} panel",
-                    at % rungs.len(),
-                    pane.label()
-                );
-            }
-            // Two of the three panels wrap, and that is said here
-            // deliberately, which is what this assertion is for. The vehicle
-            // has seven types since the three apps joined the computation, the
-            // pass-through and the log, and four rungs; the devices have
-            // twelve since the two that are programs joined the ten kinds of
-            // hardware, and ten rungs. The apps are the ones that wrap, taking
-            // the top of the ramp again, so the types that were there first
-            // keep the colours they had. Allowed because colour is the fourth
-            // channel in this scheme and not the first -- every pair of types
-            // differs in two things that are not colour, which
-            // `every_pair_of_types_differs_in_two_things_that_are_not_colour`
-            // in `style::tests` is the statement of -- so two nodes
-            // sharing a tint are still two shapes nobody can confuse. The
-            // ramp is walked in order either way, which the loop above is
-            // what checks.
-            // And the gateway panel, since the F´ gateway joined the ground
-            // station: two types and one rung, the two being told apart by
-            // their edge and their label rather than by colour.
-            if !matches!(pane, Pane::Vehicle | Pane::Devices | Pane::Gateway) {
-                assert!(
+                // The ramp is walked in order, and wraps where it runs out.
+                for (at, name) in order.iter().enumerate() {
+                    assert_eq!(
+                        tint_of(name),
+                        rungs[at % rungs.len()],
+                        "{name} should take rung {} of the {} panel",
+                        at % rungs.len(),
+                        pane.label()
+                    );
+                }
+                // Two of the three panels wrap, and that is said here
+                // deliberately, which is what this assertion is for. The vehicle
+                // has seven types since the three apps joined the computation, the
+                // pass-through and the log, and four rungs; the devices have
+                // twelve since the two that are programs joined the ten kinds of
+                // hardware, and ten rungs. The apps are the ones that wrap, taking
+                // the top of the ramp again, so the types that were there first
+                // keep the colours they had. Allowed because colour is the fourth
+                // channel in this scheme and not the first -- every pair of types
+                // differs in two things that are not colour, which
+                // `every_pair_of_types_differs_in_two_things_that_are_not_colour`
+                // in `style::tests` is the statement of -- so two nodes
+                // sharing a tint are still two shapes nobody can confuse. The
+                // ramp is walked in order either way, which the loop above is
+                // what checks.
+                // And the gateway panel, since the F´ gateway joined the ground
+                // station: two types and one rung, the two being told apart by
+                // their edge and their label rather than by colour.
+                if !matches!(
+                    pane,
+                    Pane::Vehicle | Pane::Devices | Pane::Gateway
+                ) {
+                    assert!(
                     order.len() <= rungs.len(),
                     "the {} panel has {} nodes and {} rungs, so it wraps -- \
                      which is allowed, and this is where to say so \
@@ -13277,6 +13350,7 @@ mod tests {
                     order.len(),
                     rungs.len()
                 );
+                }
             }
         }
     }
@@ -13312,76 +13386,79 @@ mod tests {
     /// nudged.
     #[test]
     fn no_two_colours_of_the_scheme_look_alike() {
-        use sight::{difference, seen, Sight};
+        for scheme in Scheme::ALL {
+            use sight::{difference, seen, Sight};
 
-        let painted = |hex: &str| {
-            let c = colour(hex);
-            (c.red(), c.green(), c.blue())
-        };
+            let painted = |hex: &str| {
+                let c = colour(&shown(scheme, hex));
+                (c.red(), c.green(), c.blue())
+            };
 
-        // Everything on the canvas, each tagged with the panel whose ramp it
-        // belongs to -- or none, for the panes and the lines, which belong to
-        // no ramp.
-        type Rgb = (u8, u8, u8);
-        let mut scheme: Vec<(String, Option<Pane>, Rgb)> = Vec::new();
-        for pane in [Pane::Gateway, Pane::Vehicle, Pane::Devices] {
+            // Everything on the canvas, each tagged with the panel whose ramp it
+            // belongs to -- or none, for the panes and the lines, which belong to
+            // no ramp.
+            type Rgb = (u8, u8, u8);
+            let mut scheme: Vec<(String, Option<Pane>, Rgb)> = Vec::new();
+            for pane in [Pane::Gateway, Pane::Vehicle, Pane::Devices] {
+                scheme.push((
+                    format!("the {} pane", pane.label()),
+                    None,
+                    painted(&ground_of(style::ground_of(pane))),
+                ));
+            }
             scheme.push((
-                format!("the {} pane", pane.label()),
+                "the device line".to_string(),
                 None,
-                painted(&ground_of(style::ground_of(pane))),
+                painted(DEVICE_LINE),
             ));
-        }
-        scheme.push((
-            "the device line".to_string(),
-            None,
-            painted(DEVICE_LINE),
-        ));
-        scheme.push((
-            "the gateway line".to_string(),
-            None,
-            painted(GATEWAY_LINE),
-        ));
-        for t in NodeType::ALL {
             scheme.push((
-                t.spelling().to_string(),
-                Some(pane_of(t.spelling())),
-                painted(&tint_of(t.spelling())),
+                "the gateway line".to_string(),
+                None,
+                painted(GATEWAY_LINE),
             ));
-        }
+            for t in NodeType::ALL {
+                scheme.push((
+                    t.spelling().to_string(),
+                    Some(pane_of(t.spelling())),
+                    painted(&tint_of(t.spelling())),
+                ));
+            }
 
-        let mut closest =
-            (f64::MAX, Sight::Normal, String::new(), String::new());
-        for (i, (one, mine, a)) in scheme.iter().enumerate() {
-            for (two, theirs, b) in &scheme[i + 1..] {
-                // Two nodes of one panel are the exemption, and it is
-                // arithmetic rather than a relaxation somebody chose: a
-                // panel's bodies are a ramp down from its own line -- see
-                // `tint_of` -- so neighbours in it are three or four units
-                // apart by construction. Ten steps of twelve would want a
-                // hundred and twenty units of lightness out of the
-                // eighty-seven there are. What tells two nodes of one panel
-                // apart is the shape, the edge, the border width, the size
-                // and the label, two of which differ for every pair; what
-                // their colour says is which panel they are in and how far
-                // down it they sit.
-                if mine.is_some() && mine == theirs {
-                    continue;
-                }
-                for sight in Sight::ALL {
-                    let apart = difference(seen(*a, sight), seen(*b, sight));
-                    if apart < closest.0 {
-                        closest = (apart, sight, one.clone(), two.clone());
+            let mut closest =
+                (f64::MAX, Sight::Normal, String::new(), String::new());
+            for (i, (one, mine, a)) in scheme.iter().enumerate() {
+                for (two, theirs, b) in &scheme[i + 1..] {
+                    // Two nodes of one panel are the exemption, and it is
+                    // arithmetic rather than a relaxation somebody chose: a
+                    // panel's bodies are a ramp down from its own line -- see
+                    // `tint_of` -- so neighbours in it are three or four units
+                    // apart by construction. Ten steps of twelve would want a
+                    // hundred and twenty units of lightness out of the
+                    // eighty-seven there are. What tells two nodes of one panel
+                    // apart is the shape, the edge, the border width, the size
+                    // and the label, two of which differ for every pair; what
+                    // their colour says is which panel they are in and how far
+                    // down it they sit.
+                    if mine.is_some() && mine == theirs {
+                        continue;
+                    }
+                    for sight in Sight::ALL {
+                        let apart =
+                            difference(seen(*a, sight), seen(*b, sight));
+                        if apart < closest.0 {
+                            closest = (apart, sight, one.clone(), two.clone());
+                        }
                     }
                 }
             }
-        }
 
-        let (apart, sight, a, b) = closest;
-        assert!(
-            apart >= 12.0,
-            "{a} and {b} are only {apart:.1} apart to a reader with \
+            let (apart, sight, a, b) = closest;
+            assert!(
+                apart >= 12.0,
+                "{a} and {b} are only {apart:.1} apart to a reader with \
              {sight:?}, and the floor is 12"
-        );
+            );
+        }
     }
 
     /// Every node is legible on its own pane, and is in that pane's family.
@@ -13397,100 +13474,112 @@ mod tests {
     /// colour can tell at a glance when a node is drawn in the wrong one.
     #[test]
     fn every_node_is_legible_on_its_own_pane_and_in_its_family() {
-        use sight::{chroma, contrast, hue, hue_apart, lightness};
+        for scheme in Scheme::ALL {
+            use sight::{chroma, contrast, hue, hue_apart, lightness};
 
-        let painted = |hex: &str| {
-            let c = colour(hex);
-            (c.red(), c.green(), c.blue())
-        };
+            let painted = |hex: &str| {
+                let c = colour(&shown(scheme, hex));
+                (c.red(), c.green(), c.blue())
+            };
 
-        for t in NodeType::ALL {
-            let node = painted(&tint_of(t.spelling()));
-            let pane = pane_of(t.spelling());
-            let ground = painted(&ground_of(style::ground_of(pane)));
+            for t in NodeType::ALL {
+                let node = painted(&tint_of(t.spelling()));
+                let pane = pane_of(t.spelling());
+                let ground = painted(&ground_of(style::ground_of(pane)));
 
-            let against = contrast(node, ground);
-            assert!(
-                against >= 3.0,
-                "{} has {against:.2} contrast against the {} pane",
-                t.spelling(),
-                pane.label()
-            );
-            // Darker than its ground, and by enough to read as something
-            // drawn on it rather than as a hole in it.
-            assert!(
-                lightness(ground) - lightness(node) >= 25.0,
-                "{} is {:.0} and its pane is {:.0}",
-                t.spelling(),
-                lightness(node),
-                lightness(ground)
-            );
-            // And in its own family's hue, which is declared rather than
-            // read off the pane: a pane may be near enough neutral to have no
-            // hue worth measuring against. See `family_hue`.
-            let apart = hue_apart(hue(node), family_hue(pane));
-            assert!(
-                apart <= 40.0,
-                "{}'s hue is {apart:.0} degrees from the {} family's",
-                t.spelling(),
-                pane.label()
-            );
-        }
+                let against = contrast(node, ground);
+                assert!(
+                    against >= 3.0,
+                    "{} has {against:.2} contrast against the {} pane",
+                    t.spelling(),
+                    pane.label()
+                );
+                // Darker than its ground, and by enough to read as something
+                // drawn on it rather than as a hole in it.
+                assert!(
+                    beyond(scheme, ground, node) >= 25.0,
+                    "{scheme:?}: {} is {:.0} and its pane is {:.0}",
+                    t.spelling(),
+                    lightness(node),
+                    lightness(ground)
+                );
+                // And in its own family's hue, which is declared rather than
+                // read off the pane: a pane may be near enough neutral to have no
+                // hue worth measuring against. See `family_hue`.
+                let apart = hue_apart(hue(node), family_hue(pane));
+                assert!(
+                    apart <= 40.0,
+                    "{}'s hue is {apart:.0} degrees from the {} family's",
+                    t.spelling(),
+                    pane.label()
+                );
+            }
 
-        // The three families, far enough apart that a reader can tell which
-        // one a colour belongs to. Sixty degrees: a hue family spans forty on
-        // either side of its own centre, so anything less would let two
-        // families overlap and a node's colour would stop saying which pane
-        // it belongs in -- which is the whole of what the rule above is for.
-        for (one, two) in [
-            (Pane::Gateway, Pane::Vehicle),
-            (Pane::Gateway, Pane::Devices),
-            (Pane::Vehicle, Pane::Devices),
-        ] {
-            let apart = hue_apart(family_hue(one), family_hue(two));
-            assert!(
-                apart >= 60.0,
-                "the {} and {} families are {apart:.0} degrees apart",
-                one.label(),
-                two.label()
-            );
-        }
+            // The three families, far enough apart that a reader can tell which
+            // one a colour belongs to. Sixty degrees: a hue family spans forty on
+            // either side of its own centre, so anything less would let two
+            // families overlap and a node's colour would stop saying which pane
+            // it belongs in -- which is the whole of what the rule above is for.
+            for (one, two) in [
+                (Pane::Gateway, Pane::Vehicle),
+                (Pane::Gateway, Pane::Devices),
+                (Pane::Vehicle, Pane::Devices),
+            ] {
+                let apart = hue_apart(family_hue(one), family_hue(two));
+                assert!(
+                    apart >= 60.0,
+                    "the {} and {} families are {apart:.0} degrees apart",
+                    one.label(),
+                    two.label()
+                );
+            }
 
-        // The three grounds: light, neutral, and far enough apart that
-        // somebody with any of the three dichromacies can tell which pane
-        // they are looking at.
-        use sight::{difference, seen, Sight};
-        let grounds: Vec<(Pane, (u8, u8, u8))> =
-            [Pane::Gateway, Pane::Vehicle, Pane::Devices]
-                .into_iter()
-                .map(|pane| (pane, painted(&ground_of(style::ground_of(pane)))))
-                .collect();
-        for (pane, ground) in &grounds {
-            assert!(
-                lightness(*ground) >= 82.0,
-                "the {} pane is {:.0} light, and a working pane is a light \
-                 ground",
-                pane.label(),
-                lightness(*ground)
-            );
-            assert!(
+            // The three grounds: light, neutral, and far enough apart that
+            // somebody with any of the three dichromacies can tell which pane
+            // they are looking at.
+            use sight::{difference, seen, Sight};
+            let grounds: Vec<(Pane, (u8, u8, u8))> =
+                [Pane::Gateway, Pane::Vehicle, Pane::Devices]
+                    .into_iter()
+                    .map(|pane| {
+                        (pane, painted(&ground_of(style::ground_of(pane))))
+                    })
+                    .collect();
+            for (pane, ground) in &grounds {
+                // A light ground on the light palette; on the dark one, a dark
+                // ground, yet lighter than the dark window (8 of lightness), so
+                // that a pane is seen as a pane.
+                let near = match scheme {
+                    Scheme::Light => lightness(*ground) >= 82.0,
+                    Scheme::Dark => (16.0..=30.0).contains(&lightness(*ground)),
+                };
+                assert!(
+                    near,
+                    "{scheme:?}: the {} pane is {:.0} light, too far from the \
+                 window a working pane is a ground on",
+                    pane.label(),
+                    lightness(*ground)
+                );
+                assert!(
                 chroma(*ground) <= 14.0,
                 "the {} pane has a chroma of {:.0}, and a ground is neutral",
                 pane.label(),
                 chroma(*ground)
             );
-        }
-        for (i, (one, a)) in grounds.iter().enumerate() {
-            for (two, b) in &grounds[i + 1..] {
-                for sight in Sight::ALL {
-                    let apart = difference(seen(*a, sight), seen(*b, sight));
-                    assert!(
+            }
+            for (i, (one, a)) in grounds.iter().enumerate() {
+                for (two, b) in &grounds[i + 1..] {
+                    for sight in Sight::ALL {
+                        let apart =
+                            difference(seen(*a, sight), seen(*b, sight));
+                        assert!(
                         apart >= 14.0,
                         "the {} and {} panes are {apart:.1} apart to a reader \
                          with {sight:?}",
                         one.label(),
                         two.label()
                     );
+                    }
                 }
             }
         }

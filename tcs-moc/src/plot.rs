@@ -1655,10 +1655,13 @@ pub fn show(
     timer
 }
 
-/// A trace's colour in a theme: [`TRACE_COLOURS`]' own, but for black,
-/// which on a dark window is drawn white, as it would otherwise vanish
-/// (1.2 to 1). The other four stand at least 3 to 1 from the dark window,
-/// as WCAG asks of a line that must be seen.
+/// A trace's colour in a theme: [`TRACE_COLOURS`]' own, but on a dark
+/// window black is drawn white, as it would otherwise vanish (1.2 to 1),
+/// and the blue and the sky blue change places, so that the first value,
+/// which is often the only one, is drawn in the sky blue that stands
+/// furthest from the dark window (7.0 to 1) rather than in the blue (3.4 to
+/// 1). All five stand at least 3 to 1 from the dark window, as WCAG asks
+/// of a line that must be seen, and stay five colours.
 ///
 /// # Arguments
 ///
@@ -1670,8 +1673,11 @@ pub fn show(
 ///
 /// The colour, as `0xRRGGBB`.
 fn trace_colour(i: usize, theme: tcs_ui::settings::Theme) -> u32 {
+    let dark = theme == tcs_ui::settings::Theme::Dark;
     match TRACE_COLOURS[i % TRACE_COLOURS.len()] {
-        0x000000 if theme == tcs_ui::settings::Theme::Dark => 0xFFFFFF,
+        0x000000 if dark => 0xFFFFFF,
+        0x0072B2 if dark => 0x56B4E9,
+        0x56B4E9 if dark => 0x0072B2,
         rgb => rgb,
     }
 }
@@ -1685,14 +1691,22 @@ fn colour(rgb: u32) -> Color {
 pub(crate) mod tests {
     use super::*;
 
-    /// The black trace is white on a dark window, and every trace keeps its
-    /// colour in the other themes.
+    /// On a dark window the black trace is white and the first is sky
+    /// blue, the five stay five colours, and every trace keeps its colour
+    /// in the other themes.
     #[test]
     fn the_black_trace_is_white_on_a_dark_window() {
         use tcs_ui::settings::Theme;
         assert_eq!(trace_colour(4, Theme::Dark), 0xFFFFFF);
         assert_eq!(trace_colour(9, Theme::Dark), 0xFFFFFF);
-        assert_eq!(trace_colour(0, Theme::Dark), 0x0072B2);
+        assert_eq!(trace_colour(0, Theme::Dark), 0x56B4E9);
+        assert_eq!(trace_colour(3, Theme::Dark), 0x0072B2);
+        let mut dark: Vec<u32> = (0..TRACE_COLOURS.len())
+            .map(|i| trace_colour(i, Theme::Dark))
+            .collect();
+        dark.sort_unstable();
+        dark.dedup();
+        assert_eq!(dark.len(), TRACE_COLOURS.len());
         for theme in [Theme::Light, Theme::HighContrast] {
             for (i, &rgb) in TRACE_COLOURS.iter().enumerate() {
                 assert_eq!(trace_colour(i, theme), rgb);
