@@ -1895,7 +1895,7 @@ cfs-test:
 # root makes the devices with tcs-helpers' mk-kernel-dummies, runs them, and
 # removes the devices: see tests/kernel-dummies/kernel-dummies-test. Nothing
 # asks for sudo, or changes this machine. A test whose device could not be
-# made fails; LEFT_OUT, a comma-separated list of kinds (can, gpio, iio),
+# made fails; LEFT_OUT, a comma-separated list of kinds (can, gpio, i2c, iio),
 # lets those this kernel cannot make pass instead, as LEFT_OUT=iio for a
 # distribution kernel built without the IIO dummy's buffer. The tests bind
 # no fixed port, so they take no lock.

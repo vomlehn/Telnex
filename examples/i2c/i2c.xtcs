@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../tcsprotocol/schema/tcspecial.xsd">
+    <description>Two chips on an I2C bus: a power monitor's bus voltage and a temperature sensor's reading, each to the ground</description>
+    <tcspecial>
+        <!-- Every port is in the thirty-two hundreds to thirty-seven
+             hundreds, ending in 60 or 70, which no other example uses, so
+             this one can be left running while another is looked at. -->
+        <beacon>
+            <default_interval>5 s</default_interval>
+            <recv>127.0.0.45:3570</recv>
+            <reset_interval>1 s</reset_interval>
+            <send>127.0.0.46:3560</send>
+        </beacon>
+        <gateway>radio</gateway>
+        <interface>f15fb48a4356b5fb0a946594c2429773</interface>
+        <log>
+            <directory>/tmp/telemetry/i2c</directory>
+            <segment_size>65536</segment_size>
+        </log>
+        <max_consolidator_inputs>32</max_consolidator_inputs>
+        <device_command>
+            <dest_base>127.0.0.46:3360</dest_base>
+            <source_base>127.0.0.45:3370</source_base>
+        </device_command>
+        <device_telemetry>
+            <dest_base>127.0.0.45:3470</dest_base>
+            <source_base>127.0.0.46:3460</source_base>
+        </device_telemetry>
+        <!-- tcspecial keeps in this file which configuration the next start is
+             to run, the last one the ground confirmed, and how many starts of
+             it have ended before a matching CONNECT, so on a vehicle it must be
+             on storage that survives a power cycle. -->
+        <state_file>/tmp/tcspecial-i2c.state</state_file>
+        <tcs_cmd>
+            <recv>127.0.0.46:3260</recv>
+            <send>127.0.0.45:3270</send>
+        </tcs_cmd>
+    </tcspecial>
+    <gateways>
+        <type name="gateway_radio">
+            <!-- The ground's end of the link. Nothing goes up to the chips,
+                 which are read and never commanded, so nothing leaves this
+                 node by moc-out; what comes down arrives at ground_base plus
+                 the node id of the node that sent it: the sensor's
+                 temperature, from kelvin, node id 1, at 127.0.0.45:3761, and
+                 the monitor's reading, node id 2, at 127.0.0.45:3762. -->
+            <gateway name="gateway">
+                <address>127.0.0.46:3660</address>
+                <ground_base>127.0.0.45:3760</ground_base>
+                <moc-out-optional>true</moc-out-optional>
+                <world-in>kelvin</world-in>
+                <world-in>monitor</world-in>
+            </gateway>
+        </type>
+    </gateways>
+    <vehicle>
+        <type name="compute">
+            <!-- The sensor's reading, to kelvin, for the ground: the TMP117
+                 counts in 7.8125 thousandths of a degree. -->
+            <compute name="kelvin">
+                <function>to_kelvin</function>
+                <offset>273.15</offset>
+                <scale>0.0078125</scale>
+                <type-in>i16</type-in>
+                <world-out>gateway.kelvin</world-out>
+                <world-in>sensor</world-in>
+            </compute>
+        </type>
+    </vehicle>
+    <devices>
+        <type name="i2c">
+            <manufacturer name="ti">
+                <part name="ina226">
+                    <!-- Two chips on one bus, told apart by their addresses.
+                         The bus here is /dev/i2c-1, which is what the kernel's
+                         i2c-stub bus is numbered on a host with one bus of its
+                         own; tcs-helpers' bin/mk-kernel-dummies makes that bus,
+                         with chips at 0x40, 0x48 and 0x49, and prints the
+                         number it was given, which is the path to write here.
+                         A TI INA226 power monitor at 0x40, read register by
+                         register: set up for continuous conversions of the
+                         shunt and the bus, its configuration register's value
+                         at reset, and read for its bus voltage register twice
+                         a second, two bytes, most significant first, 1.25 mV a
+                         count. -->
+                    <device name="monitor">
+                        <address>0x40</address>
+                        <moc-in-optional>true</moc-in-optional>
+                        <path>/dev/i2c-1</path>
+                        <poll_interval>500 ms</poll_interval>
+                        <setup>
+                            <register>0x00</register>
+                            <bytes>2</bytes>
+                            <value>0x4127</value>
+                        </setup>
+                        <reads><register>0x02</register><bytes>2</bytes></reads>
+                        <world-out-type>u16</world-out-type>
+                        <world-out>gateway.monitor</world-out>
+                    </device>
+                </part>
+            </manufacturer>
+        </type>
+        <type name="i2c_tmass">
+            <manufacturer name="ti">
+                <part name="tmp117">
+                    <!-- A TI TMP117 temperature sensor at 0x48, fixed to the
+                         thermal mass it measures: its temperature register,
+                         which a read gives from power-up, is two bytes, signed,
+                         most significant first, 7.8125 thousandths of a degree
+                         a count, read once a second. No sim_address, so the
+                         bus is opened on a desk as in flight. -->
+                    <device name="sensor">
+                        <address>0x48</address>
+                        <moc-in-optional>true</moc-in-optional>
+                        <path>/dev/i2c-1</path>
+                        <poll_interval>1 s</poll_interval>
+                        <read_size>2</read_size>
+                        <world-out-type>i16</world-out-type>
+                        <world-out>kelvin.sensor</world-out>
+                    </device>
+                </part>
+            </manufacturer>
+        </type>
+    </devices>
+    <tcs-cfge>
+        <nodes>
+            <node name="gateway" x="469" y="34"/>
+            <node name="kelvin" x="252" y="134"/>
+            <node name="monitor" x="34" y="34"/>
+            <node name="sensor" x="34" y="134"/>
+        </nodes>
+    </tcs-cfge>
+</configuration>

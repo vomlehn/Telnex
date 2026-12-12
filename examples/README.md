@@ -425,6 +425,7 @@ Dummy Devices".
 |---|---|
 | `can` | A motor controller, an ODrive S1, on the CAN bus `vcan0`, as two devices: its Heartbeat frames, identifier 0x121, go to the ground, and each command the ground sends goes to it as a Set_Axis_State frame, identifier 0x127. |
 | `gpio` | Two lines of a GPIO chip: a TI DRV5032 Hall switch on line 0, a `gpio_in`, reports its level to the ground twice a second as a `u8`, and a `u8` 1 or 0 from the ground drives a lamp on line 1, a `gpio_out`, through a TI TPS22918 load switch. |
+| `i2c` | Two chips on an I2C bus: a TI INA226 power monitor at 0x40, an `i2c`, set up when it is opened and read for its bus voltage twice a second, which goes to the ground as a `u16`, and a TI TMP117 temperature sensor at 0x48, an `i2c_tmass`, read once a second, whose reading goes to the ground in kelvin. Nothing goes up. |
 | `iio` | Experimental. A sensor's sample buffer, read through the kernel's IIO subsystem, its whole sample sets going to the ground. Nothing goes up: a buffer is read and never written. |
 
 Table: The examples on the kernel's dummy devices
@@ -461,6 +462,25 @@ tcs-helpers' `bin/mk-kernel-dummies` printed.
 make run-gpio
 ```
 
+### i2c
+
+Its configuration, printed by tcs-cfge: [`i2c.pdf`](i2c/i2c.pdf).
+
+The monitor is an `i2c` read register by register: each time tcspecial opens
+it, it writes the INA226's configuration register and reads it back, and then
+reads the bus voltage register at each poll. The sensor is an `i2c_tmass`,
+which is read as an `i2c` is; `kelvin`, a `to_kelvin` node, turns its count
+into kelvin for the ground. The bus is the kernel's `i2c-stub`, an adapter whose
+chips are banks of registers in memory: tcs-sim writes them from what the
+simulator file joins each chip to -- a battery for the monitor, a thermal mass
+for the sensor -- and tcspecial reads them. The configuration names
+`/dev/i2c-1`, which is what the stub is on a host with one bus of its own;
+write the number tcs-helpers' `bin/mk-kernel-dummies` printed.
+
+```
+make run-i2c
+```
+
 ### iio
 
 Its configuration, printed by tcs-cfge: [`iio.pdf`](iio/iio.pdf).
@@ -478,12 +498,12 @@ own; write the number tcs-helpers' `bin/mk-kernel-dummies` printed.
 make run-iio
 ```
 
-Languages, for all three:
+Languages, for all four:
 
 - MOC: Rust -- tcs-moc.
 - Vehicle: Rust -- tcspecial.
 - Device: the kernel's dummy device, with tcs-sim playing the device's far end
-  for CAN and GPIO.
+  for CAN, GPIO and I2C.
 
 ## More complex examples
 

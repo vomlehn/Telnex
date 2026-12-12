@@ -5121,7 +5121,8 @@ you, in ``~/.cache/tcspecial/kernel-dummies``.
 
       $ make kernel-dummies-test LEFT_OUT=iio
 
-   ``LEFT_OUT`` takes a comma-separated list: ``can``, ``gpio``, ``iio``.
+   ``LEFT_OUT`` takes a comma-separated list: ``can``, ``gpio``, ``i2c``,
+   ``iio``.
 
 To boot this machine's own kernel instead, and build none, give
 ``KERNEL=host``. A stock distribution kernel has no IIO dummy buffer, so
@@ -5199,7 +5200,8 @@ again. ``bin/install-tools --kernel-dummies`` does the same as the first.
 
 Making Them on This Machine
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-To fly the ``can``, ``gpio``, ``iio`` or ``battery`` example on your desk, make
+To fly the ``can``, ``gpio``, ``i2c``, ``iio`` or ``battery`` example on your
+desk, make
 the devices here, giving ``--on-this-host`` first, which the scripts refuse to
 run on a machine that is not a virtual machine without; sudo asks for your
 password:
@@ -7326,6 +7328,44 @@ the lamp's changes. ``tcspecial/tests/kernel-dummies.rs`` flies it, pulling and
 reading the lines itself. Every port is in the thirty-two to thirty-seven
 hundreds, ending in 20 or 30.
 
+The i2c example
+---------------
+.. figure:: ../examples/i2c/i2c.svg
+   :alt: The i2c example: two chips on the kernel's i2c-stub bus. monitor, a
+         TI INA226, is read for its bus voltage and it goes to gateway, a
+         gateway_radio node, and down to the MOC; sensor, a TI TMP117, is
+         read for its temperature, which kelvin turns into kelvin for
+         gateway and the MOC.
+   :width: 100%
+
+   ``examples/i2c``: a power monitor and a temperature sensor on one bus.
+
+Its configuration, printed by tcs-cfge:
+`i2c.pdf <../examples/i2c/i2c.pdf>`__.
+
+Two chips on one bus, each a device of its own, told apart by their
+addresses. ``monitor``, an ``i2c``, is a TI INA226 power monitor at ``0x40``,
+read register by register: each time tcspecial opens it, it writes the
+configuration register its ``setup`` names and reads it back, and twice a
+second it reads the bus voltage register, whose two bytes go by its
+``world-out`` to ``gateway`` and down to the MOC at ``127.0.0.45:3762``.
+``sensor``, an ``i2c_tmass``, is a TI TMP117 temperature sensor at ``0x48``,
+read once a second as a stream of two bytes; ``kelvin``, a ``to_kelvin``
+node, turns its count into kelvin, which goes to ``gateway`` and down to the
+MOC at ``127.0.0.45:3761``. Nothing goes up: neither chip is commanded.
+
+The bus is the kernel's ``i2c-stub``, which ``sudo
+../tcs-helpers/bin/mk-kernel-dummies --on-this-host i2c`` makes, with chips at
+``0x40``, ``0x48`` and ``0x49``: an adapter whose chips are banks of registers
+in memory. tcs-sim writes them from what the simulator file joins each chip to
+-- a battery for the monitor, a thermal mass for the sensor -- and tcspecial
+reads them. The configuration names ``/dev/i2c-1``, which is what the stub is
+on a host with one bus of its own; write the number the script printed.
+``make -C examples run-i2c`` runs tcs-moc on the example, and
+``tcspecial/tests/kernel-dummies.rs`` flies it, writing and reading the chips'
+registers itself. Every port is in the thirty-two to thirty-seven hundreds,
+ending in 60 or 70.
+
 The iio example
 ---------------
 .. figure:: ../examples/iio/iio.svg
@@ -7403,7 +7443,7 @@ tcs-moc's window stays at ``Disconnected``
     need a desktop: run them from a terminal on one.
 
 ``can (needs the kernel's dummy devices)``, in ``tcsx``'s list
-    The ``can``, ``gpio`` and ``iio`` examples run against devices the
+    The ``can``, ``gpio``, ``i2c`` and ``iio`` examples run against devices the
     kernel makes, and refuse to start without them, saying, for ``can``,
     ``there is no network interface called vcan0``. Make them, as root,
     with ``mk-kernel-dummies`` from a tcs-helpers checkout, which is never

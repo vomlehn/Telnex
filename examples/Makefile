@@ -84,6 +84,8 @@ help:
 		"the kernel's virtual CAN bus"
 	@echo "  make run-gpio        - Run tcs-moc on the gpio example, on" \
 		"the kernel's gpio-sim chip"
+	@echo "  make run-i2c         - Run tcs-moc on the i2c example, on" \
+		"the kernel's i2c-stub bus"
 	@echo "  make run-iio         - Run tcs-moc on the iio example, on" \
 		"the kernel's iio_dummy sensor"
 	@echo "  make check-python3   - Check for the Python 3 simple-app's" \
@@ -200,10 +202,10 @@ run-cfs:
 	$(call runexample_on,cfs)
 
 # Run tcs-moc on the examples whose devices are the kernel's dummy devices:
-# a virtual CAN bus, a gpio-sim chip and an iio_dummy sensor. Each
-# device has to be there first, and making one needs root, so these do not:
-# `sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host can gpio iio`,
-# in the top-level directory, makes all three, where the kernel allows, and
+# a virtual CAN bus, a gpio-sim chip, an i2c-stub bus and an iio_dummy
+# sensor. Each device has to be there first, and making one needs root, so
+# these do not: `sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host
+# all`, in the top-level directory, makes all four, where the kernel allows, and
 # gives them to the user who ran it. See "Devices on the kernel's dummy devices" in README.md.
 .PHONY: run-can
 run-can:
@@ -212,6 +214,10 @@ run-can:
 .PHONY: run-gpio
 run-gpio:
 	$(call runexample_on,gpio)
+
+.PHONY: run-i2c
+run-i2c:
+	$(call runexample_on,i2c)
 
 .PHONY: run-iio
 run-iio:

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What the vehicle sends the ground, flying the configuration
+     i2c: each node whose data reaches it, as a parameter named
+     for the node, of the type the node sends, in a container of its own.
+     Each attribute a command binding sets is a command, as the SET_NODE
+     that sets it goes, its value an argument of the attribute's type.
+     The types are tcsprotocol/xtce/types.xtce's, copied: a string or bytes
+     after a 32-bit count of its bytes, as each is sent where the ground
+     decodes it by XTCE (under Yamcs). Where no XTCE decodes it, the count
+     is sent in groups of seven bits instead, least significant first, each
+     in a byte whose top bit says another follows. How each gateway frames
+     what it sends is the ground station's to add.
+
+     Written by tcs-verify, asked for it by its xtce option, from the
+     configuration and types.xtce, and not to be edited: see "The
+     configuration's own XTCE" in tcspecial's docs/tcspecial-design.rst. -->
+<SpaceSystem xmlns="http://www.omg.org/spec/XTCE/20250214" name="i2c">
+  <TelemetryMetaData>
+    <ParameterTypeSet>
+      <IntegerParameterType name="u16" signed="false" sizeInBits="16">
+        <IntegerDataEncoding sizeInBits="16" encoding="unsigned"/>
+      </IntegerParameterType>
+      <FloatParameterType name="kelvin" sizeInBits="64"
+          shortDescription="Temperature.">
+        <AncillaryDataSet>
+          <AncillaryData name="tcspecial.name">kelvin</AncillaryData>
+          <AncillaryData name="tcspecial.step">micro-kelvin</AncillaryData>
+        </AncillaryDataSet>
+        <UnitSet>
+          <Unit>K</Unit>
+        </UnitSet>
+        <IntegerDataEncoding sizeInBits="32" encoding="twosComplement">
+          <DefaultCalibrator>
+            <PolynomialCalibrator>
+              <Term coefficient="0.000001" exponent="1"/>
+            </PolynomialCalibrator>
+          </DefaultCalibrator>
+        </IntegerDataEncoding>
+      </FloatParameterType>
+    </ParameterTypeSet>
+    <ParameterSet>
+      <Parameter name="kelvin" parameterTypeRef="kelvin"/>
+      <Parameter name="monitor" parameterTypeRef="u16"/>
+    </ParameterSet>
+    <ContainerSet>
+      <SequenceContainer name="kelvin_packet">
+        <EntryList>
+          <ParameterRefEntry parameterRef="kelvin"/>
+        </EntryList>
+      </SequenceContainer>
+      <SequenceContainer name="monitor_packet">
+        <EntryList>
+          <ParameterRefEntry parameterRef="monitor"/>
+        </EntryList>
+      </SequenceContainer>
+    </ContainerSet>
+  </TelemetryMetaData>
+</SpaceSystem>

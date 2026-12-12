@@ -270,6 +270,7 @@ dummy devices</a>
 <ul>
 <li><a href="#can" id="toc-can">can</a></li>
 <li><a href="#gpio" id="toc-gpio">gpio</a></li>
+<li><a href="#i2c" id="toc-i2c">i2c</a></li>
 <li><a href="#iio" id="toc-iio">iio</a></li>
 </ul></li>
 <li><a href="#more-complex-examples" id="toc-more-complex-examples">More
@@ -866,6 +867,15 @@ lamp on line 1, a <code>gpio_out</code>, through a TI TPS22918 load
 switch.</td>
 </tr>
 <tr>
+<td><code>i2c</code></td>
+<td>Two chips on an I2C bus: a TI INA226 power monitor at 0x40, an
+<code>i2c</code>, set up when it is opened and read for its bus voltage
+twice a second, which goes to the ground as a <code>u16</code>, and a TI
+TMP117 temperature sensor at 0x48, an <code>i2c_tmass</code>, read once
+a second, whose reading goes to the ground in kelvin. Nothing goes
+up.</td>
+</tr>
+<tr>
 <td><code>iio</code></td>
 <td>Experimental. A sensor’s sample buffer, read through the kernel’s
 IIO subsystem, its whole sample sets going to the ground. Nothing goes
@@ -898,6 +908,22 @@ what the simulated chip is on a host with one chip of its own; the
 number is given as chips appear, so write the one tcs-helpers’
 <code>bin/mk-kernel-dummies</code> printed.</p>
 <pre><code>make run-gpio</code></pre>
+<h2 id="i2c">i2c</h2>
+<p>Its configuration, printed by tcs-cfge: <a
+href="i2c/i2c.pdf"><code>i2c.pdf</code></a>.</p>
+<p>The monitor is an <code>i2c</code> read register by register: each
+time tcspecial opens it, it writes the INA226’s configuration register
+and reads it back, and then reads the bus voltage register at each poll.
+The sensor is an <code>i2c_tmass</code>, which is read as an
+<code>i2c</code> is; <code>kelvin</code>, a <code>to_kelvin</code> node,
+turns its count into kelvin for the ground. The bus is the kernel’s
+<code>i2c-stub</code>, an adapter whose chips are banks of registers in
+memory: tcs-sim writes them from what the simulator file joins each chip
+to – a battery for the monitor, a thermal mass for the sensor – and
+tcspecial reads them. The configuration names <code>/dev/i2c-1</code>,
+which is what the stub is on a host with one bus of its own; write the
+number tcs-helpers’ <code>bin/mk-kernel-dummies</code> printed.</p>
+<pre><code>make run-i2c</code></pre>
 <h2 id="iio">iio</h2>
 <p>Its configuration, printed by tcs-cfge: <a
 href="iio/iio.pdf"><code>iio.pdf</code></a>.</p>
@@ -912,12 +938,12 @@ experimental. The configuration names <code>/dev/iio:device1</code>,
 which is what the dummy is on a host with one sensor of its own; write
 the number tcs-helpers’ <code>bin/mk-kernel-dummies</code> printed.</p>
 <pre><code>make run-iio</code></pre>
-<p>Languages, for all three:</p>
+<p>Languages, for all four:</p>
 <ul>
 <li>MOC: Rust – tcs-moc.</li>
 <li>Vehicle: Rust – tcspecial.</li>
 <li>Device: the kernel’s dummy device, with tcs-sim playing the device’s
-far end for CAN and GPIO.</li>
+far end for CAN, GPIO and I2C.</li>
 </ul>
 <h1 id="more-complex-examples">More complex examples</h1>
 <p>Each puts the vehicle to work on its devices: what they send, and

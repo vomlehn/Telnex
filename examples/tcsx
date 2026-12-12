@@ -29,7 +29,7 @@
 #
 # The examples through Yamcs use the Yamcs release YAMCS_HOME names, or, where
 # it names none, the one their ground station fetches the first time and keeps
-# in ~/.cache/tcspecial. can, gpio and iio need the kernel's dummy devices,
+# in ~/.cache/tcspecial. can, gpio, i2c and iio need the kernel's dummy devices,
 # which tcs-helpers' bin/mk-kernel-dummies makes as root.
 
 set -eu
@@ -70,7 +70,7 @@ SEVERAL="lander"
 PARTS="lander-a lander-b"
 
 # The examples whose devices are the kernel's dummy devices.
-KERNEL_DUMMIES="can gpio iio"
+KERNEL_DUMMIES="can gpio i2c iio"
 
 # How long simple-app's ground station is given to print its line, several
 # times what it takes, so that a vehicle that never answers fails the run
