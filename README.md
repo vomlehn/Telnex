@@ -135,6 +135,11 @@ From a checkout, with the two checkouts every build needs beside it:
      make                 # build tcspecial, then run every test
      make check           # cargo check, clippy, rustfmt, and the rest
 
+`make install-tools` also installs virtme-ng, QEMU, flex, bison and
+libelf-dev, which only the tests on the kernel's dummy devices need:
+you need none of them unless you run those tests. See
+[Only for the tests on dummy devices](https://vomlehn.github.io/tcspecial/docs/tcspecial.html#only-for-the-tests-on-dummy-devices).
+
 [Building from the Source](https://vomlehn.github.io/tcspecial/docs/tcspecial.html#building-from-the-source),
 in the manual, says what each step needs and does, lists the other
 targets, and covers the packages, the cFS and F´ sides, and the other

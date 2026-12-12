@@ -7444,6 +7444,11 @@ Building and testing
 
       $ make install-tools
 
+   Among them are virtme-ng, QEMU, flex, bison and libelf-dev, which
+   only the tests on the kernel's dummy devices need: if you will not run
+   those, you need none of the five (see `Only for the tests on dummy
+   devices`_).
+
 3. Build, test and check:
 
    .. code-block:: console
@@ -7514,12 +7519,24 @@ tcs-helpers' checks need, and the two checkouts below.
    $ make install-tools DRY_RUN=1
    $ make install-tools
 
-Among what it installs are virtme-ng, QEMU and what building a kernel
-needs, used only by ``make kernel-dummies-test``, which makes the kernel's
-dummy devices in a virtual machine on a kernel it builds (see `Running the
-Tests on Dummy Devices`_):
+Only for the tests on dummy devices
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-.. table:: What make kernel-dummies-test needs installed
+.. note::
+
+   You need nothing in this part unless you will run the tests on the
+   kernel's dummy devices. Building tcspecial, running the examples,
+   ``cargo test``, ``make check`` and the rest of the tests need none of
+   it. If you are not sure, you do not need it.
+
+A dummy device is one the Linux kernel makes under a real device's name with
+no hardware behind it: a virtual CAN bus, a GPIO chip, an I2C bus, an IIO
+sensor. A few of tcspecial's tests fly it on them, with ``make
+kernel-dummies-test``, making them in a throwaway virtual machine on a
+kernel they build for it (see `Running the Tests on Dummy Devices`_). Those
+tests need these, which ``make install-tools`` installs with the rest:
+
+.. table:: What only the tests on dummy devices need installed
 
    +------------------------+----------------------+--------------------------+
    | What                   | Debian and Ubuntu    | Fedora and Red Hat's     |
