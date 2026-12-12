@@ -92,7 +92,9 @@ class WriteYamcsTest(unittest.TestCase):
                               ping_yamcs.NODE_COMMANDS)
         self.assertEqual(wrapper_apids(self.run / "tcs-ccsds.xtce"),
                          {("BeaconPacket", 0x100), ("AnswerPacket", 0x101),
-                          ("Connect", 0x101), ("QueryThreads", 0x101),
+                          ("Connect", 0x101), ("QueryVersion", 0x101),
+                          ("QueryStatusVersion", 0x101),
+                          ("QueryThreads", 0x101),
                           ("QueryConsolidator", 0x101),
                           ("QueryStatus", 0x101),
                           ("Ping", 0x200),
@@ -115,7 +117,9 @@ class WriteYamcsTest(unittest.TestCase):
                           ("ping-downlink", 16701)])
         self.assertEqual([(stream["name"], stream["tcPatterns"])
                           for stream in instance["streamConfig"]["tc"]],
-                         [("tc_commands", ["/TcsYamcs/Connect"]),
+                         [("tc_commands", ["/TcsYamcs/Connect",
+                                           "/TcsYamcs/QueryVersion",
+                                           "/TcsYamcs/QueryStatusVersion"]),
                           ("tc_node_commands",
                            ["/TcsYamcs/QueryThreads",
                             "/TcsYamcs/QueryConsolidator",
@@ -136,7 +140,9 @@ class WriteYamcsTest(unittest.TestCase):
         # gateway 0, ping 1, pong 2, sensor 3, tank 4.
         self.assertEqual(wrapper_apids(self.run / "tcs-ccsds.xtce"),
                          {("BeaconPacket", 0x100), ("AnswerPacket", 0x101),
-                          ("Connect", 0x101), ("QueryThreads", 0x101),
+                          ("Connect", 0x101), ("QueryVersion", 0x101),
+                          ("QueryStatusVersion", 0x101),
+                          ("QueryThreads", 0x101),
                           ("QueryConsolidator", 0x101),
                           ("QueryStatus", 0x101),
                           ("Ping", 0x200),

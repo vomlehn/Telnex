@@ -338,8 +338,14 @@ fn rust_apids(path: &Path) -> BTreeSet<(String, u16)> {
         let names = match &used.carries {
             ApidCarries::Beacon => vec!["BeaconPacket".to_string()],
             ApidCarries::Commands => {
-                let mut names =
-                    vec!["AnswerPacket".to_string(), "Connect".to_string()];
+                // The answers, and the fixed commands every station has:
+                // CONNECT and the fixed queries.
+                let mut names = vec![
+                    "AnswerPacket".to_string(),
+                    "Connect".to_string(),
+                    "QueryVersion".to_string(),
+                    "QueryStatusVersion".to_string(),
+                ];
                 names.extend(node_commands(&here().join("ping_yamcs.py")));
                 names
             }

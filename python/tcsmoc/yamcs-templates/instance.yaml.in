@@ -38,6 +38,9 @@ mdb:
       file: $xtce_dir/fixed.xtce
   - type: xtce
     args:
+      file: $xtce_dir/fixed-queries.xtce
+  - type: xtce
+    args:
       file: $xtce_dir/beacon.xtce
   - type: xtce
     args:

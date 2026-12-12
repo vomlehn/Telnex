@@ -111,7 +111,8 @@
       </SequenceContainer>
       <!-- An answer to a command, on tcs_cmd.apid, which
            tcsprotocol/yamcs.py restricts it to: a fixed command's
-           (RESTART_ARM 2, RESTART 3, CONNECT 4) or another's. -->
+           (RESTART_ARM 2, RESTART 3, CONNECT 4), a fixed query's
+           (QUERY_VERSION 5, QUERY_STATUS_VERSION 6) or another's. -->
       <SequenceContainer name="AnswerPacket">
         <EntryList>
           <ParameterRefEntry parameterRef="AnswerOpcode"/>
@@ -137,6 +138,25 @@
           </RestrictionCriteria>
         </BaseContainer>
       </SequenceContainer>
+      <SequenceContainer name="FixedQueryAnswerPacket">
+        <EntryList>
+          <ContainerRefEntry containerRef="/TcsFixedQueries/FixedQueryAnswer">
+            <LocationInContainerInBits referenceLocation="containerStart">
+              <FixedValue>48</FixedValue>
+            </LocationInContainerInBits>
+          </ContainerRefEntry>
+        </EntryList>
+        <BaseContainer containerRef="AnswerPacket">
+          <RestrictionCriteria>
+            <ComparisonList>
+              <Comparison parameterRef="AnswerOpcode" value="5"
+                          comparisonOperator="&gt;="/>
+              <Comparison parameterRef="AnswerOpcode" value="6"
+                          comparisonOperator="&lt;="/>
+            </ComparisonList>
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
       <SequenceContainer name="LinkAnswerPacket">
         <EntryList>
           <ContainerRefEntry containerRef="/TcsLink/AnswerLayout">
@@ -157,7 +177,7 @@
                 <Condition>
                   <ParameterInstanceRef parameterRef="AnswerOpcode"/>
                   <ComparisonOperator>&gt;</ComparisonOperator>
-                  <Value>4</Value>
+                  <Value>6</Value>
                 </Condition>
               </ORedConditions>
             </BooleanExpression>
@@ -285,6 +305,39 @@
             <ArgumentRefEntry argumentRef="Opcode"/>
             <ArgumentRefEntry argumentRef="Sequence"/>
             <ArgumentRefEntry argumentRef="Checksum"/>
+          </EntryList>
+          <BaseContainer containerRef="CcsdsTcContainer"/>
+        </CommandContainer>
+      </MetaCommand>
+      <!-- QUERY_VERSION and QUERY_STATUS_VERSION, on tcs_cmd.apid, as
+           CONNECT is: the fixed queries of tcsprotocol/xtce/fixed-queries.xtce,
+           opcodes 5 and 6, behind the header, stated again here for the
+           reason CONNECT is; tcsprotocol pins their digest too. Their
+           answers are read by FixedQueryAnswerPacket. -->
+      <MetaCommand name="QueryVersion">
+        <BaseMetaCommand metaCommandRef="CcsdsTc"/>
+        <ArgumentList>
+          <Argument name="Opcode" argumentTypeRef="U8Arg" initialValue="5"/>
+          <Argument name="Sequence" argumentTypeRef="U32Arg"/>
+        </ArgumentList>
+        <CommandContainer name="QueryVersionPacket">
+          <EntryList>
+            <ArgumentRefEntry argumentRef="Opcode"/>
+            <ArgumentRefEntry argumentRef="Sequence"/>
+          </EntryList>
+          <BaseContainer containerRef="CcsdsTcContainer"/>
+        </CommandContainer>
+      </MetaCommand>
+      <MetaCommand name="QueryStatusVersion">
+        <BaseMetaCommand metaCommandRef="CcsdsTc"/>
+        <ArgumentList>
+          <Argument name="Opcode" argumentTypeRef="U8Arg" initialValue="6"/>
+          <Argument name="Sequence" argumentTypeRef="U32Arg"/>
+        </ArgumentList>
+        <CommandContainer name="QueryStatusVersionPacket">
+          <EntryList>
+            <ArgumentRefEntry argumentRef="Opcode"/>
+            <ArgumentRefEntry argumentRef="Sequence"/>
           </EntryList>
           <BaseContainer containerRef="CcsdsTcContainer"/>
         </CommandContainer>

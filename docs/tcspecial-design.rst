@@ -4858,8 +4858,9 @@ shipped example can be: that is worth having and is not what this is.
 What each command means
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Ten commands. Which link each belongs on is ``CommandType::link``, the one table
-both ends read; what follows is what a vehicle made of nodes does with each.
+Fourteen commands. Which link each belongs on is ``CommandType::link``, the
+one table both ends read; what follows is what a vehicle made of nodes does
+with each.
 
 ``PING``
     Answers. It says the interpreter is reading its socket, which is a
@@ -4871,6 +4872,12 @@ both ends read; what follows is what a vehicle made of nodes does with each.
     being flown. Asked as the link comes up, and
     what licenses every command that carries a node id: see `How a
     command names a node`_.
+
+``QUERY_VERSION`` and ``QUERY_STATUS_VERSION``
+    The fixed queries, answered at any time: this build's version, and the
+    status version, the number of the layout of QUERY_STATUS's answer. A
+    station asks the second before it reads the status: see `The vehicle's
+    status`_.
 
 ``RESTART_ARM`` and ``RESTART``
     The process is what restarts: a vehicle that comes back loads the
@@ -6484,6 +6491,40 @@ Requirement
     thread from ``runtime::vehicle_status``.
 
 Requirement
+    The layout of QUERY_STATUS's answer has a number, the *status
+    version*, which QUERY_STATUS_VERSION answers with, and QUERY_STATUS's
+    answer does not carry. It changes when, and only when, that layout
+    changes -- a field added, removed or moved, or a type changed, an
+    error number added among them -- and never for a change elsewhere in
+    the interface. A ground station asks it before QUERY_STATUS and reads
+    the answer by the layout it names; one it does not know, from a vehicle
+    built after the station, is refused before QUERY_STATUS is sent, saying
+    both, rather than read by the wrong layout. The build's version, which
+    QUERY_VERSION answers, says nothing about the layout, and the status
+    version nothing about the build.
+
+    Asking the two in turn leaves a window: a vehicle that restarts as
+    another build between them answers QUERY_STATUS in a layout the station
+    did not ask about. A restart sets the beacon's restart flag, and every
+    command but the fixed ones is refused ``Unmatched`` until a CONNECT, so
+    the QUERY_STATUS of a station that has not seen the restart is refused
+    rather than misread.
+
+    **Built** (2026-12-12): the status version is
+    ``tcsprotocol::status_version::StatusVersion``, an enum written by
+    ``make status-version`` in ``tcsprotocol/``, from the MD5 of the
+    answer's fields and of each of their types as tcs-xtce resolves them
+    (``--size-report`` and ``--dump-types``). Each version and its digest
+    is a line of ``tcsprotocol/xtce/status-versions.txt``, which only ever
+    grows: a digest not on it is a new version, the next number. ``make
+    generated-check``, part of ``make check``, fails while the list or the
+    enum is stale. The stations that read it are ``tcsmoc``'s
+    ``TcsClient::query_status``, through which tcs-moc, tcsmoc-c and the F´
+    bridge ask, whose match on the version a new one does not compile
+    without; and Python's ``tcsmoc.yamcs_ground.query_status``, whose
+    ``STATUS_LAYOUTS`` a test holds to the versions the Rust knows.
+
+Requirement
     The error numbers are one list, for everything the status answers for,
     stated once for the vehicle and every ground station, in
     ``tcsprotocol::status::ErrorNumber``, and in ``link.xtce`` as
@@ -6867,13 +6908,14 @@ Requirement
 The fixed commands
 ~~~~~~~~~~~~~~~~~~
 
-CONNECT, RESTART_ARM and RESTART are taken at any time, whatever either end
-is running, so that two ends that agree on nothing else can
-still agree on these. Their opcodes and layouts, and those of their answers, are
+CONNECT, RESTART_ARM and RESTART, and the two fixed queries, QUERY_VERSION
+and QUERY_STATUS_VERSION, are taken at any time, whatever either end is
+running, so that two ends that agree on nothing else can still agree on
+these. Their opcodes and layouts, and those of their answers, are
 fixed for ever: no build and no configuration changes them.
 
 Requirement
-    Opcodes 0x00 to 0x0F belong to the fixed commands for ever. Three are
+    Opcodes 0x00 to 0x0F belong to the fixed commands for ever. Five are
     used; the rest are kept so that a fixed command could be added without
     taking an opcode another command has had. No other command uses them.
 
@@ -6884,18 +6926,28 @@ Requirement
 
     .. table:: The fixed commands' layouts
 
-       ============  ======  ===================================================
-       Packet        Opcode  Layout (bytes)
-       ============  ======  ===================================================
-       RESTART_ARM   0x02    opcode 1, sequence 4, arm key 8, target checksum 16
-       its answer    0x02    opcode 1, sequence 4, status 1, time 8
-       RESTART       0x03    opcode 1, sequence 4, arm key 8, target checksum 16
-       its answer    0x03    opcode 1, sequence 4, status 1, time 8
-       CONNECT       0x04    opcode 1, sequence 4, checksum 16 (the ground's)
-       its answer    0x04    opcode 1, sequence 4, status 1, time 8,
-                             running checksum 16, build version 3 (major,
-                             minor, patch), newest sequence taken 4
-       ============  ======  ===================================================
+       ====================  ======  ==========================================
+       Packet                Opcode  Layout (bytes)
+       ====================  ======  ==========================================
+       RESTART_ARM           0x02    opcode 1, sequence 4, arm key 8, target
+                                     checksum 16
+       its answer            0x02    opcode 1, sequence 4, status 1, time 8
+       RESTART               0x03    opcode 1, sequence 4, arm key 8, target
+                                     checksum 16
+       its answer            0x03    opcode 1, sequence 4, status 1, time 8
+       CONNECT               0x04    opcode 1, sequence 4, checksum 16 (the
+                                     ground's)
+       its answer            0x04    opcode 1, sequence 4, status 1, time 8,
+                                     running checksum 16, build version 3
+                                     (major, minor, patch), newest sequence
+                                     taken 4
+       QUERY_VERSION         0x05    opcode 1, sequence 4
+       its answer            0x05    opcode 1, sequence 4, status 1, time 8,
+                                     build version 3 (major, minor, patch)
+       QUERY_STATUS_VERSION  0x06    opcode 1, sequence 4
+       its answer            0x06    opcode 1, sequence 4, status 1, time 8,
+                                     status version 2
+       ====================  ======  ==========================================
 
 Requirement
     The status values the fixed answers use keep their meanings for ever:
@@ -6916,8 +6968,17 @@ Requirement
     what it is to that station.
 
 Requirement
-    The digests of ``fixed.xtce`` and of ``beacon.xtce`` are pinned by a
-    test, which fails at any change to either. ``fixed.xtce``'s changed,
+    The fixed queries are stated in a document of their own,
+    ``fixed-queries.xtce``, because ``fixed.xtce`` never changes: a fixed
+    command added after it goes in a new document, as these did on
+    2026-12-12. Their answers are answered from the running build alone,
+    before a match as after it.
+
+Requirement
+    The digests of ``fixed.xtce``, ``fixed-queries.xtce`` and
+    ``beacon.xtce`` are pinned by a test, which fails at any change to
+    one. ``fixed-queries.xtce``'s never changes, as ``fixed.xtce``'s does
+    not. ``fixed.xtce``'s changed,
     deliberately, before the first release that is not a release
     candidate, when the beacon was moved into it, and changed back when the
     beacon was moved out again, into ``beacon.xtce``; from that release on
@@ -6962,24 +7023,27 @@ none -- and every other byte of the file as it was, in YAML and XML alike;
 ``tcs-verify/tests/examples.rs`` fails while one of them is stale.
 
 Requirement
-    The fixed commands are not in that XTCE: they are in a document of their
-    own, ``fixed.xtce``, and the beacon in another, ``beacon.xtce``, whose
-    digests never change, so that no change to the ordinary interface can
-    touch them.
+    The fixed commands are not in that XTCE: they are in documents of their
+    own, ``fixed.xtce`` and ``fixed-queries.xtce``, and the beacon in
+    another, ``beacon.xtce``, whose digests never change, so that no change
+    to the ordinary interface can touch them.
 
 Requirement
-    No digest that goes over the link covers ``fixed.xtce`` or
-    ``beacon.xtce``; every one of them stands for ``link.xtce``. The
-    beacon's ``interface`` field is the digest of ``link.xtce``. Its
-    ``digest`` field, the checksum CONNECT carries and its answer gives
-    back, and the target checksum of RESTART_ARM and of RESTART are
-    configuration checksums, and a configuration's checksum covers its
-    ``interface``, the same digest of ``link.xtce``. ``fixed.xtce`` and
-    ``beacon.xtce`` need no name for the two ends to agree on, because each
-    is the same in every build: what holds them so is the tests
-    ``the_fixed_commands_document_never_changes`` and
-    ``the_beacon_document_never_changes`` in ``tcsprotocol/src/link.rs``,
-    which pin their digests and fail at any change to either.
+    No digest that goes over the link covers ``fixed.xtce``,
+    ``fixed-queries.xtce`` or ``beacon.xtce``; every one of them stands for
+    ``link.xtce``. The beacon's ``interface`` field is the digest of
+    ``link.xtce``. Its ``digest`` field, the checksum CONNECT carries and
+    its answer gives back, and the target checksum of RESTART_ARM and of
+    RESTART are configuration checksums, and a configuration's checksum
+    covers its ``interface``, the same digest of ``link.xtce``.
+    ``fixed.xtce``, ``fixed-queries.xtce`` and ``beacon.xtce`` need no name
+    for the two ends to agree on, because each is the same in every build:
+    what holds them so is the tests
+    ``the_fixed_commands_document_never_changes``,
+    ``the_fixed_queries_document_never_changes`` and
+    ``the_beacon_document_changes_only_deliberately`` in
+    ``tcsprotocol/src/link.rs``, which pin their digests and fail at any
+    change to one.
 
 Framing is a gateway's
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -7585,8 +7649,9 @@ Requirement
     again: the child ends first.
 
 Requirement
-    Over the same span, a command other than CONNECT, RESTART_ARM and
-    RESTART is not acted on, and is answered with a refusal saying the
+    Over the same span, a command other than the fixed commands -- CONNECT,
+    RESTART_ARM, RESTART, QUERY_VERSION and QUERY_STATUS_VERSION -- is not
+    acted on, and is answered with a refusal saying the
     configurations have not been matched. A refusal, rather than silence,
     so that a station that does not watch the beacons learns why, instead
     of taking the command for lost and sending it again.
@@ -7594,7 +7659,7 @@ Requirement
 Requirement
     On taking a CONNECT with a matching checksum, tcspecial drops every
     command already queued on its other command links before reading them
-    again. The ground sends nothing but the three commands before a match,
+    again. The ground sends nothing but the fixed commands before a match,
     so everything queued at that moment was sent before it.
 
 The three commands that always go
@@ -7603,7 +7668,9 @@ The three commands that always go
 Requirement
     CONNECT, RESTART_ARM and RESTART are taken at any time: before a
     matching CONNECT, while a restart is under way, and whatever
-    configuration is running. Their layout on the link, the layout of their
+    configuration is running. So are the fixed queries, QUERY_VERSION and
+    QUERY_STATUS_VERSION, which carry no checksum and change nothing: see
+    `The fixed commands`_. Their layout on the link, the layout of their
     answers and the layout of the beacon never change, in any build or
     configuration, so that a ground station and a vehicle that agree about
     nothing else can still agree about these.

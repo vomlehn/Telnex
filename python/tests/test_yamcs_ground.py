@@ -231,6 +231,82 @@ class SetNodeTest(unittest.TestCase):
         self.assertEqual(yamcs.issued, [])
 
 
+class StatusYamcs:
+    """A Yamcs whose vehicle answers QUERY_STATUS_VERSION with a given
+    number, and QUERY_STATUS with a vehicle whose segsend is missing."""
+
+    def __init__(self, status_version):
+        self.issued = []
+        self.status_version = status_version
+
+    def issue(self, command, args):
+        """Takes a command."""
+        self.issued.append((command, args))
+
+    def parameters(self, names):
+        """The answer to the last command, once one is sent.
+
+        Args:
+            names: The parameters asked for.
+
+        Returns:
+            The answer's values, as :meth:`tcsmoc.yamcs_ground.Yamcs.
+            parameters` gives them, or ``None`` where there is no answer.
+        """
+        if not self.issued:
+            return None
+        command, args = self.issued[-1]
+        sequence = args["Sequence"]
+        if command == "/TcsYamcs/QueryStatusVersion":
+            return ({"/TcsFixedQueries/Sequence": sequence,
+                     "/TcsFixedQueries/Status": "Success",
+                     "/TcsFixedQueries/StatusVersion":
+                         self.status_version}, None)
+        if command == "/TcsYamcs/QueryVersion":
+            return ({"/TcsFixedQueries/Sequence": sequence,
+                     "/TcsFixedQueries/Status": "Success",
+                     "/TcsFixedQueries/Major": 1,
+                     "/TcsFixedQueries/Minor": 2,
+                     "/TcsFixedQueries/Patch": 3}, None)
+        return ({"/TcsLink/Sequence": sequence, "/TcsLink/Status": "Success",
+                 "/TcsLink/Segsend": "NotFound",
+                 "/TcsLink/Signals": "NoError",
+                 "/TcsLink/Nodes": "NoThread"}, None)
+
+
+class StatusTest(unittest.TestCase):
+    def test_every_status_version_the_rust_knows_has_a_layout(self):
+        # A version `make status-version` adds is one this station must be
+        # taught to read, or told it cannot.
+        from tcsprotocol import fixed
+        self.assertEqual(tuple(yamcs_ground.STATUS_LAYOUTS),
+                         fixed.STATUS_VERSIONS)
+
+    def test_the_status_is_read_by_the_version_the_vehicle_says(self):
+        yamcs = StatusYamcs(1)
+        said = yamcs_ground.query_status(yamcs, 7)
+        self.assertEqual(said, {"status": "Success", "segsend": "NotFound",
+                                "signals": "NoError", "nodes": "NoThread"})
+        self.assertEqual(yamcs.issued,
+                         [("/TcsYamcs/QueryStatusVersion", {"Sequence": 7}),
+                          ("/TcsYamcs/QueryStatus", {"Sequence": 8})])
+
+    def test_a_status_this_station_cannot_read_is_not_asked(self):
+        yamcs = StatusYamcs(max(yamcs_ground.STATUS_LAYOUTS) + 1)
+        with self.assertRaisesRegex(yamcs_ground.UnreadableStatus,
+                                    "status version is"):
+            yamcs_ground.query_status(yamcs, 7)
+        self.assertEqual(yamcs.issued,
+                         [("/TcsYamcs/QueryStatusVersion", {"Sequence": 7})])
+
+    def test_the_version_comes_back(self):
+        yamcs = StatusYamcs(1)
+        self.assertEqual(yamcs_ground.query_version(yamcs, 3),
+                         {"status": "Success", "version": (1, 2, 3)})
+        self.assertEqual(yamcs_ground.query_status_version(yamcs, 4),
+                         {"status": "Success", "status_version": 1})
+
+
 class YamcsValueTest(unittest.TestCase):
     """Reading what Yamcs's REST API says."""
 

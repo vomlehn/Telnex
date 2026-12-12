@@ -1,0 +1,5 @@
+# The layouts QUERY_STATUS's answer has had, by status version: a version
+# and the MD5 of its layout a line, from 1. Written by make status-version
+# in tcsprotocol/, which adds a version whenever the layout changes; never
+# edited by hand, and nothing is ever taken out.
+1 e6b081bd73a80f3aa023d2eb842ea22d

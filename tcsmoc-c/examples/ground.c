@@ -189,6 +189,23 @@ int main(int argc, char **argv)
 		               : "sent");
 	}
 
+	/* But the two fixed queries do: what the vehicle is, and how its
+	 * status is laid out, which a station needs before anything else. */
+	tcs_status asked = TCS_STATUS_FAILURE;
+	int major = 0, minor = 0, patch = 0, status_version = 0;
+	if (tcs_client_query_version(client, &asked, &major, &minor, &patch) !=
+	    0) {
+		return fail("version");
+	}
+	printf("version before a match: %s, %d.%d.%d\n", tcs_status_name(asked),
+	       major, minor, patch);
+	if (tcs_client_query_status_version(client, &asked, &status_version) !=
+	    0) {
+		return fail("status version");
+	}
+	printf("status version before a match: %s, %d\n",
+	       tcs_status_name(asked), status_version);
+
 	/* The first beacon: what the vehicle is flying, before anything has
 	 * been asked of it. */
 	tcs_pass pass;

@@ -68,12 +68,14 @@ use tcsos::wait::{Ready, Waitable, Wakeup, Watch};
 
 use tcsprotocol::config_digest::{ConfigDigest, ConfigVersion};
 use tcsprotocol::status::ErrorNumber;
+use tcsprotocol::status_version::StatusVersion;
 use tcsprotocol::{
     answer_to, came_from, sequence_is_before, AnswerPacker, ArmKey, CIConfig,
     Command, CommandLink, CommandStatus, ConnectTelemetry, HostPort,
     NodeTelemetry, PingTelemetry, QueryNodeSampleTelemetry, QueryNodeTelemetry,
     Reason, SetNodeTelemetry, TcsError, TcsResult, Telemetry,
 };
+use tcsprotocol::{QueryStatusVersionTelemetry, QueryVersionTelemetry};
 
 use crate::beacon_send::BeaconSend;
 use crate::runtime::bus::{Arrival, Bus, BusReader, Publisher, Took};
@@ -1114,6 +1116,24 @@ impl Serving {
                     );
                 }
                 Telemetry::Connect(answer)
+            }
+
+            // What the vehicle is and how its status is laid out: read
+            // whatever either end runs, matched or not, and after a RESTART
+            // is taken too, since asking changes nothing aboard.
+            Command::QueryVersion(_) => {
+                Telemetry::QueryVersion(QueryVersionTelemetry::new(
+                    sequence,
+                    CommandStatus::Success,
+                    self.flying.version,
+                ))
+            }
+            Command::QueryStatusVersion(_) => {
+                Telemetry::QueryStatusVersion(QueryStatusVersionTelemetry::new(
+                    sequence,
+                    CommandStatus::Success,
+                    StatusVersion::CURRENT as u16,
+                ))
             }
 
             Command::StartNode(cmd) => {
@@ -2920,6 +2940,57 @@ vehicle:
         // Onto the arm's own: taken.
         assert_eq!(restart(4, armed_onto), CommandStatus::Success);
         assert_eq!(asked_by(&ASKED, 1), 1);
+    }
+
+    /// QUERY_VERSION and QUERY_STATUS_VERSION are answered before any
+    /// CONNECT has matched the station -- they are fixed commands -- with
+    /// this build's version and the status version its QUERY_STATUS
+    /// answers in.
+    #[test]
+    fn the_fixed_queries_are_answered_before_a_match() {
+        use tcsprotocol::FixedQueryCommand;
+        let graph = two_nodes();
+        let (bench, _) = a_pass_answering(|_| Ok(()));
+        let mut serving = Serving {
+            states: Arc::new(NodeStates::of(&graph).expect("states")),
+            bench,
+            flying: flying(),
+            beacon: None,
+            log: TelemetryLog::disabled(),
+            matched: Matched::at_a_start(),
+            stopping: Arc::new(AtomicBool::new(false)),
+            wakeup: Arc::new(Wakeup::new().expect("a wakeup")),
+            malformed: Arc::new(AtomicU64::new(0)),
+            answer: AnswerPacker::new(),
+            armed: None,
+            arm_valid: Duration::from_secs(60),
+            restart: || {},
+            restarting: false,
+            newest: None,
+            state_file: std::path::PathBuf::new(),
+        };
+        assert!(!serving.matched.is_matched());
+
+        match serving.answer(
+            CommandLink::Spacecraft,
+            &Command::QueryVersion(FixedQueryCommand::version(1)),
+        ) {
+            Telemetry::QueryVersion(t) => {
+                assert_eq!(t.header.status, CommandStatus::Success);
+                assert_eq!(t.version, flying().version);
+            }
+            other => panic!("answered {other:?}"),
+        }
+        match serving.answer(
+            CommandLink::Spacecraft,
+            &Command::QueryStatusVersion(FixedQueryCommand::status_version(2)),
+        ) {
+            Telemetry::QueryStatusVersion(t) => {
+                assert_eq!(t.header.status, CommandStatus::Success);
+                assert_eq!(t.status_version, StatusVersion::CURRENT as u16);
+            }
+            other => panic!("answered {other:?}"),
+        }
     }
 
     /// QUERY_NODE says why a node nobody stopped is stopped: its thread

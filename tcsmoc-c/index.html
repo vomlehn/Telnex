@@ -348,10 +348,15 @@ deep each thread has been into its stack
 and how often each of its inputs went into a datum held or as its
 default (<code>tcs_client_query_consolidator</code>,
 <code>TCS_INPUTS_PER_ANSWER</code> inputs to an answer); and arm a
-restart and restart the vehicle. Until the station is matched for
-commanding, every command but connect, arm and restart fails, unsent,
-saying the configurations are not yet matched; the vehicle itself
-answers any other command that reaches it before a match
+restart and restart the vehicle. Ask the vehicle’s build version
+(<code>tcs_client_query_version</code>) and its status version
+(<code>tcs_client_query_status_version</code>) at any time, matched or
+not: they are fixed commands. <code>tcs_client_query_status</code> asks
+the status version itself, and refuses, unsent, a status whose layout
+this library cannot read. Until the station is matched for commanding,
+every command but connect, arm, restart and the two fixed queries fails,
+unsent, saying the configurations are not yet matched; the vehicle
+itself answers any other command that reaches it before a match
 <code>TCS_STATUS_UNMATCHED</code>, and does not act on it. A start of
 the vehicle ends the match, since its beacons carry the restart flag, so
 after one the client again sends nothing but connect, arm and restart

@@ -286,9 +286,11 @@ class MdbTest(unittest.TestCase):
                              "[@argumentName='CcsdsApid']"):
                 assigned[command.get("name")] = int(
                     assignment.get("argumentValue"))
-        # CONNECT, QUERY_THREADS, QUERY_CONSOLIDATOR, QUERY_STATUS and
-        # SET_NODE all on the command links' APID.
-        self.assertEqual(assigned, {"Connect": 0x101, "QueryThreads": 0x101,
+        # CONNECT, the fixed queries, QUERY_THREADS, QUERY_CONSOLIDATOR,
+        # QUERY_STATUS and SET_NODE all on the command links' APID.
+        self.assertEqual(assigned, {"Connect": 0x101, "QueryVersion": 0x101,
+                                    "QueryStatusVersion": 0x101,
+                                    "QueryThreads": 0x101,
                                     "QueryConsolidator": 0x101,
                                     "QueryStatus": 0x101,
                                     "SetNode": 0x101, "m": 0x200})
@@ -403,7 +405,8 @@ class MdbTest(unittest.TestCase):
         # QUERY_STATUS and SET_NODE.
         self.assertEqual([stream["tcPatterns"] for stream
                           in generated.command_streams(config, EVERY)],
-                         [["/TcsYamcs/Connect"],
+                         [["/TcsYamcs/Connect", "/TcsYamcs/QueryVersion",
+                           "/TcsYamcs/QueryStatusVersion"],
                           ["/TcsYamcs/QueryThreads",
                            "/TcsYamcs/QueryConsolidator",
                            "/TcsYamcs/QueryStatus",
@@ -431,7 +434,8 @@ class MdbTest(unittest.TestCase):
         self.assertEqual([stream["tcPatterns"] for stream
                           in generated.command_streams(
                               config, [generated.QUERY_THREADS])],
-                         [["/TcsYamcs/Connect"],
+                         [["/TcsYamcs/Connect", "/TcsYamcs/QueryVersion",
+                           "/TcsYamcs/QueryStatusVersion"],
                           ["/TcsYamcs/QueryThreads"]])
 
     def test_with_no_node_commands_there_is_no_node_command_link(self):

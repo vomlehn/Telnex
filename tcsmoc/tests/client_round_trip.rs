@@ -21,14 +21,15 @@ use tcsprotocol::consolidation::{
     ConsolidatorCounts, InputCounts, INPUTS_PER_ANSWER,
 };
 use tcsprotocol::status::{ErrorNumber, VehicleStatus};
+use tcsprotocol::status_version::StatusVersion;
 use tcsprotocol::{
     ArmKey, Command, CommandStatus, ConfigDigest, ConfigVersion,
     ConnectTelemetry, DHSample, NodeCounts, NodeId, NodeTelemetry,
     PingTelemetry, ProcessMemory, QueryConsolidatorTelemetry,
     QueryNodeSampleTelemetry, QueryNodeTelemetry, QueryStatusTelemetry,
-    QueryThreadsTelemetry, Reason, RestartArmTelemetry, RestartTelemetry,
-    SetNodeTelemetry, Telemetry, ThreadRole, ThreadStack, THREADS_PER_ANSWER,
-    UNLIMITED,
+    QueryStatusVersionTelemetry, QueryThreadsTelemetry, QueryVersionTelemetry,
+    Reason, RestartArmTelemetry, RestartTelemetry, SetNodeTelemetry, Telemetry,
+    ThreadRole, ThreadStack, THREADS_PER_ANSWER, UNLIMITED,
 };
 
 fn stub_sample(first: u8) -> DHSample {
@@ -57,6 +58,24 @@ fn stub_sample(first: u8) -> DHSample {
 /// If its socket cannot be made, or the thread does if what arrives is not
 /// a valid command or the answer cannot be sent.
 fn stub_spacecraft(count: usize) -> (String, thread::JoinHandle<()>) {
+    stub_spacecraft_with(count, StatusVersion::CURRENT as u16)
+}
+
+/// Starts a simulated spacecraft as [`stub_spacecraft`] does, whose
+/// QUERY_STATUS_VERSION answers `status_version`.
+///
+/// # Arguments
+///
+/// * `count`          - How many commands it answers before it stops.
+/// * `status_version` - The status version it says its status has.
+///
+/// # Returns
+///
+/// The `host:port` it answers at, and its thread, to be joined.
+fn stub_spacecraft_with(
+    count: usize,
+    status_version: u16,
+) -> (String, thread::JoinHandle<()>) {
     let socket = UdpSocket::bind("127.0.0.1:0").expect("bind");
     let addr = socket.local_addr().expect("addr").to_string();
     socket
@@ -95,6 +114,22 @@ fn stub_spacecraft(count: usize) -> (String, thread::JoinHandle<()>) {
                 Command::Restart(_) => Telemetry::Restart(
                     RestartTelemetry::new(seq, CommandStatus::Success),
                 ),
+                Command::QueryVersion(_) => {
+                    Telemetry::QueryVersion(QueryVersionTelemetry::new(
+                        seq,
+                        CommandStatus::Success,
+                        ConfigVersion::of_this_build(),
+                    ))
+                }
+                Command::QueryStatusVersion(_) => {
+                    Telemetry::QueryStatusVersion(
+                        QueryStatusVersionTelemetry::new(
+                            seq,
+                            CommandStatus::Success,
+                            status_version,
+                        ),
+                    )
+                }
                 // A node's commands, each answered for the node it named.
                 // Every command has an answer here because the stub reads
                 // whatever arrives, and a command it could not answer would
@@ -428,8 +463,9 @@ fn every_thread_comes_back_across_answers() {
 /// The vehicle's status comes back, each error number as it was sent.
 #[test]
 fn the_vehicles_status_comes_back() {
-    // The CONNECT that matches the client, and the question.
-    let (addr, stub) = stub_spacecraft(2);
+    // The CONNECT that matches the client, the status version, and the
+    // question.
+    let (addr, stub) = stub_spacecraft(3);
     let mut client = client_to(&addr);
 
     let (status, vehicle) = client.query_status().expect("the status");
@@ -439,6 +475,52 @@ fn the_vehicles_status_comes_back() {
     assert_eq!(vehicle.nodes, ErrorNumber::NoThread);
     assert!(vehicle.any_error());
 
+    stub.join()
+        .expect("the simulated spacecraft answered all three");
+}
+
+/// The vehicle's build version and status version come back, before any
+/// CONNECT: both are fixed commands.
+#[test]
+fn the_vehicles_versions_come_back() {
+    let (addr, stub) = stub_spacecraft_with(2, 7);
+    let spacecraft =
+        UdpConnection::new("127.0.0.1:0", &addr).expect("connection");
+    let nodes =
+        UdpConnection::new("127.0.0.1:0", &addr).expect("the node link");
+    let mut client = TcsClient::of_a_graph(
+        Box::new(spacecraft),
+        Box::new(nodes),
+        listening(),
+    );
+    client.set_timeout(Duration::from_secs(10));
+
+    let (status, version) = client.query_version().expect("the version");
+    assert_eq!(status, CommandStatus::Success);
+    assert_eq!(version, ConfigVersion::of_this_build());
+    let (status, number) =
+        client.query_status_version().expect("the status version");
+    assert_eq!(status, CommandStatus::Success);
+    assert_eq!(number, 7);
+
+    stub.join().expect("the simulated spacecraft answered both");
+}
+
+/// A status version this station cannot read is refused, saying which, and
+/// QUERY_STATUS is never sent: the vehicle answers only the CONNECT and the
+/// QUERY_STATUS_VERSION.
+#[test]
+fn a_status_this_station_cannot_read_is_not_asked() {
+    let unknown = StatusVersion::CURRENT as u16 + 1;
+    let (addr, stub) = stub_spacecraft_with(2, unknown);
+    let mut client = client_to(&addr);
+
+    let refused = client.query_status();
+    assert!(
+        matches!(&refused, Err(tcsprotocol::TcsError::Protocol(why))
+            if why.contains(&format!("status version is {unknown}"))),
+        "{refused:?}"
+    );
     stub.join().expect("the simulated spacecraft answered both");
 }
 

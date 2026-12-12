@@ -28,6 +28,7 @@ use tcsprotocol::config_digest::{digest_of_file, ConfigVersion};
 use tcsprotocol::node::vehicle::ping;
 // The link's command, beside std's process Command.
 use tcsprotocol::status::{ErrorNumber, VehicleStatus};
+use tcsprotocol::status_version::StatusVersion;
 use tcsprotocol::Command as LinkCommand;
 use tcsprotocol::{
     Beacon, CommandStatus, ConnectTelemetry, DHSample, NodeCounts, NodeId,
@@ -36,6 +37,7 @@ use tcsprotocol::{
     RestartArmTelemetry, RestartTelemetry, SetNodeTelemetry, Telemetry,
     ThreadRole, ThreadStack, Timestamp, NO_NODE,
 };
+use tcsprotocol::{QueryStatusVersionTelemetry, QueryVersionTelemetry};
 
 fn here() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()
@@ -263,6 +265,23 @@ vehicle:
                         LinkCommand::Ping(_) => Telemetry::Ping(
                             PingTelemetry::new(seq, CommandStatus::Success),
                         ),
+                        // The fixed queries, which go before a match.
+                        LinkCommand::QueryVersion(_) => {
+                            Telemetry::QueryVersion(QueryVersionTelemetry::new(
+                                seq,
+                                CommandStatus::Success,
+                                version,
+                            ))
+                        }
+                        LinkCommand::QueryStatusVersion(_) => {
+                            Telemetry::QueryStatusVersion(
+                                QueryStatusVersionTelemetry::new(
+                                    seq,
+                                    CommandStatus::Success,
+                                    StatusVersion::CURRENT as u16,
+                                ),
+                            )
+                        }
                         // A node left stopped because its thread could
                         // not be started, which the station says.
                         LinkCommand::QueryNode(cmd) => Telemetry::QueryNode(
@@ -437,12 +456,16 @@ vehicle:
     assert_eq!(
         answered,
         [
+            tcsprotocol::CommandType::QueryVersion,
+            tcsprotocol::CommandType::QueryStatusVersion,
             tcsprotocol::CommandType::Connect,
             tcsprotocol::CommandType::Ping,
             tcsprotocol::CommandType::QueryNode,
             tcsprotocol::CommandType::SetNode,
             tcsprotocol::CommandType::QueryNodeSample,
             tcsprotocol::CommandType::QueryThreads,
+            // Asked by tcs_client_query_status, to read the answer by.
+            tcsprotocol::CommandType::QueryStatusVersion,
             tcsprotocol::CommandType::QueryStatus,
             tcsprotocol::CommandType::QueryConsolidator,
             tcsprotocol::CommandType::RestartArm,
@@ -465,6 +488,11 @@ vehicle:
         format!("configuration: md5 {digest}"),
         "ping before a match: refused, unsent".to_string(),
         "send before a match: refused, unsent".to_string(),
+        format!("version before a match: Success, {version}"),
+        format!(
+            "status version before a match: Success, {}",
+            StatusVersion::CURRENT as u16
+        ),
         // The flight check, `test`: the run simulates.
         // The flight check, `test`: the run simulates; and the status
         // flag, set.
@@ -499,10 +527,10 @@ vehicle:
         "ping ping: answered, round trip timed, up and down summing to it \
         yes"
         .to_string(),
-        // Ten answers and two data, every one read: the vehicle beacons
-        // clear and with this configuration's checksum, so nothing it sends
-        // is dropped.
-        "packets: 12 received = 12 processed + 0 malformed + 0 mismatched"
+        // Thirteen answers and two data, every one read: the vehicle
+        // beacons clear and with this configuration's checksum, so nothing
+        // it sends is dropped.
+        "packets: 15 received = 15 processed + 0 malformed + 0 mismatched"
             .to_string(),
     ];
     let lines: Vec<&str> = printed.lines().collect();

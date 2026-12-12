@@ -24,6 +24,13 @@ help:
 	@echo "  make fixed-packet    - Regenerate the fixed commands' Rust" \
 		"and Python codecs"
 	@echo "                         from xtce/fixed.xtce"
+	@echo "  make fixed-queries-packet - Regenerate the fixed queries'" \
+		"Rust codec"
+	@echo "                         from xtce/fixed-queries.xtce"
+	@echo "  make status-version  - Add a status version where" \
+		"QUERY_STATUS's answer has"
+	@echo "                         changed, and write" \
+		"src/status_version.rs"
 	@echo "  make beacon-packet   - Regenerate the beacon's Rust and" \
 		"Python codecs"
 	@echo "                         from xtce/beacon.xtce"
@@ -159,6 +166,38 @@ fixed-packet: $(CODEC_ROOT)/$(FIXED_RS)
 $(CODEC_ROOT)/$(FIXED_RS): $(FIXED_XML) | tcs-xtce
 	$(call codec,$(FIXED_XML),$@,$(LINK_OPEN))
 
+# QUERY_VERSION and QUERY_STATUS_VERSION, fixed commands added after the
+# first three, are stated in a document of their own, xtce/fixed-queries.xtce,
+# which never changes either, as fixed.xtce says one added after it must be.
+FIXED_QUERIES_XML := xtce/fixed-queries.xtce
+FIXED_QUERIES_RS := src/fixed_queries_packet.rs
+
+.PHONY: fixed-queries-packet
+fixed-queries-packet: $(CODEC_ROOT)/$(FIXED_QUERIES_RS)
+
+$(CODEC_ROOT)/$(FIXED_QUERIES_RS): $(FIXED_QUERIES_XML) | tcs-xtce
+	$(call codec,$(FIXED_QUERIES_XML),$@,$(LINK_OPEN))
+
+# The status version: the number naming the layout of QUERY_STATUS's answer,
+# which QUERY_STATUS_VERSION answers with. status-version.py reads the
+# layout as the pinned tcs-xtce resolves it, from xtce/link.xtce and
+# xtce/types.xtce, and adds the next version to xtce/status-versions.txt
+# whenever it has changed, so that nobody has to remember to; then writes
+# src/status_version.rs from the list. Run with link-packet whenever
+# link.xtce changes; generated-check fails where it was not.
+STATUS_LIST := xtce/status-versions.txt
+STATUS_RS := src/status_version.rs
+
+.PHONY: status-version
+status-version: $(CODEC_ROOT)/$(STATUS_RS)
+
+$(CODEC_ROOT)/$(STATUS_RS): $(LINK_XML) $(TYPES_XML) $(STATUS_LIST) \
+		status-version.py | tcs-xtce
+	mkdir -p $(CODEC_ROOT)/xtce
+	python3 status-version.py $(XTCE_COMPILE) $(LINK_XML) $(TYPES_XML) \
+		$(STATUS_LIST) $(CODEC_ROOT)/$(STATUS_LIST) $@
+	rustfmt --edition 2021 --config-path $(CURDIR)/../rustfmt.toml $@
+
 # The beacon is stated in xtce/beacon.xtce, which never changes either, and
 # packed and unpacked by the Rust generated from it in the same way. A
 # ground station in Python reads and packs it through that Rust, by
@@ -207,14 +246,21 @@ $(CODEC_ROOT)/$(TYPES_RS): $(TYPES_XML) | tcs-xtce
 # make check runs it. The old copies are removed first, by name, so that
 # each is generated again.
 CODEC_CHECK := $(CURDIR)/../target/codec-check
-CODECS := $(LINK_RS) $(FIXED_RS) $(BEACON_RS) $(PING_RS) $(TYPES_RS)
+CODECS := $(LINK_RS) $(FIXED_RS) $(FIXED_QUERIES_RS) $(BEACON_RS) \
+	$(PING_RS) $(TYPES_RS) $(STATUS_RS)
 
 .PHONY: generated-check
 generated-check: tcs-xtce
 	mkdir -p $(CODEC_CHECK)/src
-	rm -f $(addprefix $(CODEC_CHECK)/,$(CODECS))
+	rm -f $(addprefix $(CODEC_CHECK)/,$(CODECS) $(STATUS_LIST))
 	$(MAKE) --no-print-directory CODEC_ROOT=$(CODEC_CHECK) \
 		$(foreach f,$(CODECS),$(subst _,-,$(basename $(notdir $(f)))))
+	@cmp -s $(STATUS_LIST) $(CODEC_CHECK)/$(STATUS_LIST) || { \
+		echo "generated-check: QUERY_STATUS's answer has a layout" \
+			"tcsprotocol/$(STATUS_LIST) does not list: run make -C" \
+			"tcsprotocol status-version and commit what it writes," \
+			"a new status version" >&2; \
+		exit 1; }
 	@for f in $(CODECS); do \
 		cmp -s $$f $(CODEC_CHECK)/$$f && continue; \
 		echo "generated-check: tcsprotocol/$$f is not what tcs-xtce" \
@@ -243,9 +289,9 @@ $(UNIT_RS): $(TYPES_XML) unit-table.py
 # The digest of the interface: the tcs-xtce digest of xtce/link.xtce and
 # xtce/types.xtce together, which every beacon carries and every configuration
 # names as its `interface`, so that the ground can tell whether it read the
-# document tcspecial was built from. fixed.xtce and beacon.xtce are not part
-# of it: no change to the ordinary interface can touch the fixed commands or
-# the beacon, and their own digests are pinned by a test in src/link.rs.
+# document tcspecial was built from. fixed.xtce, fixed-queries.xtce and
+# beacon.xtce are not part of it: no change to the ordinary interface can
+# touch the fixed commands or the beacon, and their own digests are pinned by a test in src/link.rs.
 # Generated, and committed, for the reason the codecs are; a test in
 # src/interface.rs computes it again from the document and fails if this has
 # not been rerun.

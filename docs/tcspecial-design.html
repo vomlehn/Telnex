@@ -5215,8 +5215,9 @@ shipped example can be: that is worth having and is not what this is.</p>
 </div>
 <div class="section" id="what-each-command-means">
 <h3><a class="toc-backref" href="#toc-entry-53">What each command means</a></h3>
-<p>Ten commands. Which link each belongs on is <tt class="docutils literal"><span class="pre">CommandType::link</span></tt>, the one table
-both ends read; what follows is what a vehicle made of nodes does with each.</p>
+<p>Fourteen commands. Which link each belongs on is <tt class="docutils literal"><span class="pre">CommandType::link</span></tt>, the
+one table both ends read; what follows is what a vehicle made of nodes does
+with each.</p>
 <dl class="docutils">
 <dt><tt class="docutils literal">PING</tt></dt>
 <dd>Answers. It says the interpreter is reading its socket, which is a
@@ -5227,6 +5228,11 @@ and a PING says this link reaches it.</dd>
 being flown. Asked as the link comes up, and
 what licenses every command that carries a node id: see <a class="reference internal" href="#how-a-command-names-a-node">How a
 command names a node</a>.</dd>
+<dt><tt class="docutils literal">QUERY_VERSION</tt> and <tt class="docutils literal">QUERY_STATUS_VERSION</tt></dt>
+<dd>The fixed queries, answered at any time: this build's version, and the
+status version, the number of the layout of QUERY_STATUS's answer. A
+station asks the second before it reads the status: see <a class="reference internal" href="#the-vehicle-s-status">The vehicle's
+status</a>.</dd>
 <dt><tt class="docutils literal">RESTART_ARM</tt> and <tt class="docutils literal">RESTART</tt></dt>
 <dd>The process is what restarts: a vehicle that comes back loads the
 configuration the RESTART named by its checksum, so a RESTART is how
@@ -6749,6 +6755,38 @@ so a change of the interface digest.</p>
 thread from <tt class="docutils literal"><span class="pre">runtime::vehicle_status</span></tt>.</p>
 </dd>
 <dt>Requirement</dt>
+<dd><p class="first">The layout of QUERY_STATUS's answer has a number, the <em>status
+version</em>, which QUERY_STATUS_VERSION answers with, and QUERY_STATUS's
+answer does not carry. It changes when, and only when, that layout
+changes -- a field added, removed or moved, or a type changed, an
+error number added among them -- and never for a change elsewhere in
+the interface. A ground station asks it before QUERY_STATUS and reads
+the answer by the layout it names; one it does not know, from a vehicle
+built after the station, is refused before QUERY_STATUS is sent, saying
+both, rather than read by the wrong layout. The build's version, which
+QUERY_VERSION answers, says nothing about the layout, and the status
+version nothing about the build.</p>
+<p>Asking the two in turn leaves a window: a vehicle that restarts as
+another build between them answers QUERY_STATUS in a layout the station
+did not ask about. A restart sets the beacon's restart flag, and every
+command but the fixed ones is refused <tt class="docutils literal">Unmatched</tt> until a CONNECT, so
+the QUERY_STATUS of a station that has not seen the restart is refused
+rather than misread.</p>
+<p class="last"><strong>Built</strong> (2026-12-12): the status version is
+<tt class="docutils literal"><span class="pre">tcsprotocol::status_version::StatusVersion</span></tt>, an enum written by
+<tt class="docutils literal">make <span class="pre">status-version</span></tt> in <tt class="docutils literal">tcsprotocol/</tt>, from the MD5 of the
+answer's fields and of each of their types as tcs-xtce resolves them
+(<tt class="docutils literal"><span class="pre">--size-report</span></tt> and <tt class="docutils literal"><span class="pre">--dump-types</span></tt>). Each version and its digest
+is a line of <tt class="docutils literal"><span class="pre">tcsprotocol/xtce/status-versions.txt</span></tt>, which only ever
+grows: a digest not on it is a new version, the next number. <tt class="docutils literal">make
+<span class="pre">generated-check</span></tt>, part of <tt class="docutils literal">make check</tt>, fails while the list or the
+enum is stale. The stations that read it are <tt class="docutils literal">tcsmoc</tt>'s
+<tt class="docutils literal"><span class="pre">TcsClient::query_status</span></tt>, through which tcs-moc, tcsmoc-c and the F´
+bridge ask, whose match on the version a new one does not compile
+without; and Python's <tt class="docutils literal">tcsmoc.yamcs_ground.query_status</tt>, whose
+<tt class="docutils literal">STATUS_LAYOUTS</tt> a test holds to the versions the Rust knows.</p>
+</dd>
+<dt>Requirement</dt>
 <dd>The error numbers are one list, for everything the status answers for,
 stated once for the vehicle and every ground station, in
 <tt class="docutils literal"><span class="pre">tcsprotocol::status::ErrorNumber</span></tt>, and in <tt class="docutils literal">link.xtce</tt> as
@@ -7133,13 +7171,14 @@ restart flag, and which configuration it runs by its checksum.</dd>
 </div>
 <div class="section" id="the-fixed-commands">
 <h3><a class="toc-backref" href="#toc-entry-77">The fixed commands</a></h3>
-<p>CONNECT, RESTART_ARM and RESTART are taken at any time, whatever either end
-is running, so that two ends that agree on nothing else can
-still agree on these. Their opcodes and layouts, and those of their answers, are
+<p>CONNECT, RESTART_ARM and RESTART, and the two fixed queries, QUERY_VERSION
+and QUERY_STATUS_VERSION, are taken at any time, whatever either end is
+running, so that two ends that agree on nothing else can still agree on
+these. Their opcodes and layouts, and those of their answers, are
 fixed for ever: no build and no configuration changes them.</p>
 <dl class="docutils">
 <dt>Requirement</dt>
-<dd>Opcodes 0x00 to 0x0F belong to the fixed commands for ever. Three are
+<dd>Opcodes 0x00 to 0x0F belong to the fixed commands for ever. Five are
 used; the rest are kept so that a fixed command could be added without
 taking an opcode another command has had. No other command uses them.</dd>
 <dt>Requirement</dt>
@@ -7149,9 +7188,9 @@ new fixed command with an opcode of its own.</p>
 <table border="1" class="last docutils">
 <caption>The fixed commands' layouts</caption>
 <colgroup>
-<col width="17%" />
+<col width="29%" />
 <col width="9%" />
-<col width="74%" />
+<col width="62%" />
 </colgroup>
 <thead valign="bottom">
 <tr><th class="head">Packet</th>
@@ -7162,7 +7201,8 @@ new fixed command with an opcode of its own.</p>
 <tbody valign="top">
 <tr><td>RESTART_ARM</td>
 <td>0x02</td>
-<td>opcode 1, sequence 4, arm key 8, target checksum 16</td>
+<td>opcode 1, sequence 4, arm key 8, target
+checksum 16</td>
 </tr>
 <tr><td>its answer</td>
 <td>0x02</td>
@@ -7170,7 +7210,8 @@ new fixed command with an opcode of its own.</p>
 </tr>
 <tr><td>RESTART</td>
 <td>0x03</td>
-<td>opcode 1, sequence 4, arm key 8, target checksum 16</td>
+<td>opcode 1, sequence 4, arm key 8, target
+checksum 16</td>
 </tr>
 <tr><td>its answer</td>
 <td>0x03</td>
@@ -7178,13 +7219,33 @@ new fixed command with an opcode of its own.</p>
 </tr>
 <tr><td>CONNECT</td>
 <td>0x04</td>
-<td>opcode 1, sequence 4, checksum 16 (the ground's)</td>
+<td>opcode 1, sequence 4, checksum 16 (the
+ground's)</td>
 </tr>
 <tr><td>its answer</td>
 <td>0x04</td>
 <td>opcode 1, sequence 4, status 1, time 8,
-running checksum 16, build version 3 (major,
-minor, patch), newest sequence taken 4</td>
+running checksum 16, build version 3
+(major, minor, patch), newest sequence
+taken 4</td>
+</tr>
+<tr><td>QUERY_VERSION</td>
+<td>0x05</td>
+<td>opcode 1, sequence 4</td>
+</tr>
+<tr><td>its answer</td>
+<td>0x05</td>
+<td>opcode 1, sequence 4, status 1, time 8,
+build version 3 (major, minor, patch)</td>
+</tr>
+<tr><td>QUERY_STATUS_VERSION</td>
+<td>0x06</td>
+<td>opcode 1, sequence 4</td>
+</tr>
+<tr><td>its answer</td>
+<td>0x06</td>
+<td>opcode 1, sequence 4, status 1, time 8,
+status version 2</td>
 </tr>
 </tbody>
 </table>
@@ -7206,8 +7267,16 @@ the vehicle worked its configuration out as the station did. A station
 built before then reads every later beacon as not a beacon, which is
 what it is to that station.</dd>
 <dt>Requirement</dt>
-<dd>The digests of <tt class="docutils literal">fixed.xtce</tt> and of <tt class="docutils literal">beacon.xtce</tt> are pinned by a
-test, which fails at any change to either. <tt class="docutils literal">fixed.xtce</tt>'s changed,
+<dd>The fixed queries are stated in a document of their own,
+<tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt>, because <tt class="docutils literal">fixed.xtce</tt> never changes: a fixed
+command added after it goes in a new document, as these did on
+2026-12-12. Their answers are answered from the running build alone,
+before a match as after it.</dd>
+<dt>Requirement</dt>
+<dd>The digests of <tt class="docutils literal">fixed.xtce</tt>, <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt> and
+<tt class="docutils literal">beacon.xtce</tt> are pinned by a test, which fails at any change to
+one. <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt>'s never changes, as <tt class="docutils literal">fixed.xtce</tt>'s does
+not. <tt class="docutils literal">fixed.xtce</tt>'s changed,
 deliberately, before the first release that is not a release
 candidate, when the beacon was moved into it, and changed back when the
 beacon was moved out again, into <tt class="docutils literal">beacon.xtce</tt>; from that release on
@@ -7251,23 +7320,26 @@ none -- and every other byte of the file as it was, in YAML and XML alike;
 <tt class="docutils literal"><span class="pre">tcs-verify/tests/examples.rs</span></tt> fails while one of them is stale.</p>
 <dl class="docutils">
 <dt>Requirement</dt>
-<dd>The fixed commands are not in that XTCE: they are in a document of their
-own, <tt class="docutils literal">fixed.xtce</tt>, and the beacon in another, <tt class="docutils literal">beacon.xtce</tt>, whose
-digests never change, so that no change to the ordinary interface can
-touch them.</dd>
+<dd>The fixed commands are not in that XTCE: they are in documents of their
+own, <tt class="docutils literal">fixed.xtce</tt> and <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt>, and the beacon in
+another, <tt class="docutils literal">beacon.xtce</tt>, whose digests never change, so that no change
+to the ordinary interface can touch them.</dd>
 <dt>Requirement</dt>
-<dd>No digest that goes over the link covers <tt class="docutils literal">fixed.xtce</tt> or
-<tt class="docutils literal">beacon.xtce</tt>; every one of them stands for <tt class="docutils literal">link.xtce</tt>. The
-beacon's <tt class="docutils literal">interface</tt> field is the digest of <tt class="docutils literal">link.xtce</tt>. Its
-<tt class="docutils literal">digest</tt> field, the checksum CONNECT carries and its answer gives
-back, and the target checksum of RESTART_ARM and of RESTART are
-configuration checksums, and a configuration's checksum covers its
-<tt class="docutils literal">interface</tt>, the same digest of <tt class="docutils literal">link.xtce</tt>. <tt class="docutils literal">fixed.xtce</tt> and
-<tt class="docutils literal">beacon.xtce</tt> need no name for the two ends to agree on, because each
-is the same in every build: what holds them so is the tests
-<tt class="docutils literal">the_fixed_commands_document_never_changes</tt> and
-<tt class="docutils literal">the_beacon_document_never_changes</tt> in <tt class="docutils literal">tcsprotocol/src/link.rs</tt>,
-which pin their digests and fail at any change to either.</dd>
+<dd>No digest that goes over the link covers <tt class="docutils literal">fixed.xtce</tt>,
+<tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt> or <tt class="docutils literal">beacon.xtce</tt>; every one of them stands for
+<tt class="docutils literal">link.xtce</tt>. The beacon's <tt class="docutils literal">interface</tt> field is the digest of
+<tt class="docutils literal">link.xtce</tt>. Its <tt class="docutils literal">digest</tt> field, the checksum CONNECT carries and
+its answer gives back, and the target checksum of RESTART_ARM and of
+RESTART are configuration checksums, and a configuration's checksum
+covers its <tt class="docutils literal">interface</tt>, the same digest of <tt class="docutils literal">link.xtce</tt>.
+<tt class="docutils literal">fixed.xtce</tt>, <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt> and <tt class="docutils literal">beacon.xtce</tt> need no name
+for the two ends to agree on, because each is the same in every build:
+what holds them so is the tests
+<tt class="docutils literal">the_fixed_commands_document_never_changes</tt>,
+<tt class="docutils literal">the_fixed_queries_document_never_changes</tt> and
+<tt class="docutils literal">the_beacon_document_changes_only_deliberately</tt> in
+<tt class="docutils literal">tcsprotocol/src/link.rs</tt>, which pin their digests and fail at any
+change to one.</dd>
 </dl>
 </div>
 <div class="section" id="framing-is-a-gateway-s">
@@ -7839,15 +7911,16 @@ to the on-board log, so it is kept, and reaches the ground later as the
 log's segment files do. After a RESTART is taken there is no match
 again: the child ends first.</dd>
 <dt>Requirement</dt>
-<dd>Over the same span, a command other than CONNECT, RESTART_ARM and
-RESTART is not acted on, and is answered with a refusal saying the
+<dd>Over the same span, a command other than the fixed commands -- CONNECT,
+RESTART_ARM, RESTART, QUERY_VERSION and QUERY_STATUS_VERSION -- is not
+acted on, and is answered with a refusal saying the
 configurations have not been matched. A refusal, rather than silence,
 so that a station that does not watch the beacons learns why, instead
 of taking the command for lost and sending it again.</dd>
 <dt>Requirement</dt>
 <dd>On taking a CONNECT with a matching checksum, tcspecial drops every
 command already queued on its other command links before reading them
-again. The ground sends nothing but the three commands before a match,
+again. The ground sends nothing but the fixed commands before a match,
 so everything queued at that moment was sent before it.</dd>
 </dl>
 </div>
@@ -7857,7 +7930,9 @@ so everything queued at that moment was sent before it.</dd>
 <dt>Requirement</dt>
 <dd>CONNECT, RESTART_ARM and RESTART are taken at any time: before a
 matching CONNECT, while a restart is under way, and whatever
-configuration is running. Their layout on the link, the layout of their
+configuration is running. So are the fixed queries, QUERY_VERSION and
+QUERY_STATUS_VERSION, which carry no checksum and change nothing: see
+<a class="reference internal" href="#the-fixed-commands">The fixed commands</a>. Their layout on the link, the layout of their
 answers and the layout of the beacon never change, in any build or
 configuration, so that a ground station and a vehicle that agree about
 nothing else can still agree about these.</dd>

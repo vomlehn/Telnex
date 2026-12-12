@@ -23,7 +23,11 @@ station and the vehicle share -- ping-yamcs and thermostat-yamcs:
   :func:`query_consolidator`, QUERY_CONSOLIDATOR: what a consolidator has
   sent and how often each of its inputs went in held or as its default;
   and :func:`query_status`, QUERY_STATUS: what is wrong with what the
-  vehicle runs beside its nodes, which a beacon's status flag says to ask.
+  vehicle runs beside its nodes, which a beacon's status flag says to ask,
+  read by the layout :func:`query_status_version` names;
+* :func:`query_version` and :func:`query_status_version`, the fixed
+  queries, sent whether or not the vehicle has taken a CONNECT: the
+  vehicle's build version, and the layout of its QUERY_STATUS answer.
 
 Only the standard library is used, but for PyYAML, with which the
 instance's configuration is written.
@@ -49,6 +53,7 @@ from pathlib import Path
 
 from tcsmoc.beacon import Arrived, Beacons
 from tcsmoc.processes import die_with_this_program
+from tcsprotocol import fixed
 from tcsprotocol import yamcs as generated
 
 #: The templates of Yamcs's server and instance configurations.
@@ -787,6 +792,98 @@ def query_threads(yamcs, sequence, first=0, timeout=5.0):
     return None
 
 
+#: The parameters of an answer to QUERY_VERSION, in tcsprotocol's
+#: ``fixed-queries.xtce``: the sequence of the command it answers, and the
+#: vehicle's build version.
+VERSION_PARAMETERS = ("/TcsFixedQueries/Sequence", "/TcsFixedQueries/Status",
+                      "/TcsFixedQueries/Major", "/TcsFixedQueries/Minor",
+                      "/TcsFixedQueries/Patch")
+
+#: The parameters of an answer to QUERY_STATUS_VERSION, likewise.
+STATUS_VERSION_PARAMETERS = ("/TcsFixedQueries/Sequence",
+                             "/TcsFixedQueries/Status",
+                             "/TcsFixedQueries/StatusVersion")
+
+
+def _answer(yamcs, parameters, sequence, timeout):
+    """Reads the answer to one fixed query as Yamcs receives it.
+
+    Args:
+        yamcs:      The :class:`Yamcs` instance asked.
+        parameters: The answer's parameters, its sequence number first.
+        sequence:   The sequence number of the command it answers.
+        timeout:    How long to wait for it, in seconds.
+
+    Returns:
+        Its values by parameter, or ``None`` where no answer to this command
+        arrives.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        said = yamcs.parameters(list(parameters))
+        if said is not None:
+            values, _ = said
+            if values[parameters[0]] == sequence:
+                return values
+        time.sleep(0.05)
+    return None
+
+
+def query_version(yamcs, sequence, timeout=5.0):
+    """Has Yamcs send QUERY_VERSION, a fixed query, and reads the answer.
+
+    Args:
+        yamcs:    The :class:`Yamcs` instance of the tcspecial to ask.
+        sequence: The command's sequence number.
+        timeout:  How long to wait for the answer, in seconds.
+
+    Returns:
+        A dictionary: ``status``, the answer's status as Yamcs names it, and
+        ``version``, the vehicle's build version as ``(major, minor,
+        patch)``. ``None`` where no answer to this command arrives.
+    """
+    yamcs.issue(generated.qualified(generated.QUERY_VERSION),
+                {"Sequence": sequence})
+    values = _answer(yamcs, VERSION_PARAMETERS, sequence, timeout)
+    if values is None:
+        return None
+    return {"status": values["/TcsFixedQueries/Status"],
+            "version": (values["/TcsFixedQueries/Major"],
+                        values["/TcsFixedQueries/Minor"],
+                        values["/TcsFixedQueries/Patch"])}
+
+
+def query_status_version(yamcs, sequence, timeout=5.0):
+    """Has Yamcs send QUERY_STATUS_VERSION, a fixed query, and reads the
+    answer.
+
+    Args:
+        yamcs:    The :class:`Yamcs` instance of the tcspecial to ask.
+        sequence: The command's sequence number.
+        timeout:  How long to wait for the answer, in seconds.
+
+    Returns:
+        A dictionary: ``status``, the answer's status as Yamcs names it, and
+        ``status_version``, the number of the layout the vehicle's
+        QUERY_STATUS answer has, which this station reads only where it is
+        among :data:`STATUS_LAYOUTS`. ``None`` where no
+        answer to this command arrives.
+    """
+    yamcs.issue(generated.qualified(generated.QUERY_STATUS_VERSION),
+                {"Sequence": sequence})
+    values = _answer(yamcs, STATUS_VERSION_PARAMETERS, sequence, timeout)
+    if values is None:
+        return None
+    return {"status": values["/TcsFixedQueries/Status"],
+            "status_version": values["/TcsFixedQueries/StatusVersion"]}
+
+
+class UnreadableStatus(Exception):
+    """The vehicle's QUERY_STATUS answer has a layout this station cannot
+    read, or the vehicle would not say which it has: QUERY_STATUS was not
+    sent."""
+
+
 #: The parameters of an answer to QUERY_STATUS, in tcsprotocol's
 #: ``link.xtce``: the sequence of the command it answers, and each error
 #: number the vehicle's status holds.
@@ -794,15 +891,28 @@ STATUS_PARAMETERS = ("/TcsLink/Sequence", "/TcsLink/Status",
                      "/TcsLink/Segsend", "/TcsLink/Signals",
                      "/TcsLink/Nodes")
 
+#: How this station reads QUERY_STATUS's answer under each status version:
+#: the parameters it reads. A layout added by ``make status-version`` is a
+#: number with no entry here, which tests/test_yamcs_ground.py refuses, so
+#: whoever adds it decides how a station reads it.
+STATUS_LAYOUTS = {1: STATUS_PARAMETERS}
+
 
 def query_status(yamcs, sequence, timeout=5.0):
     """Has Yamcs send QUERY_STATUS, and reads the answer it receives.
 
+    The answer's layout is the vehicle's status version's, so that is asked
+    first, with QUERY_STATUS_VERSION, sent with ``sequence``, and
+    QUERY_STATUS with the number after it. One this station cannot read --
+    a vehicle built after it -- is refused before QUERY_STATUS is sent,
+    rather than read by the wrong layout.
+
     Args:
         yamcs:    The :class:`Yamcs` instance of the tcspecial to ask.
-        sequence: The command's sequence number: past every command this
-                  start of tcspecial has taken, or it is answered Stale.
-        timeout:  How long to wait for the answer, in seconds.
+        sequence: The first of the two commands' sequence numbers: past
+                  every command this start of tcspecial has taken, or
+                  QUERY_STATUS is answered Stale.
+        timeout:  How long to wait for each answer, in seconds.
 
     Returns:
         A dictionary: ``status``, the answer's status as Yamcs names it,
@@ -810,22 +920,37 @@ def query_status(yamcs, sequence, timeout=5.0):
         segsend, of the thread that takes SIGINT and SIGTERM and of the
         nodes' threads, as ``link.xtce`` labels them (``NoError``,
         ``NotFound``, ``NoThread`` and so on). ``None`` where no answer to
-        this command arrives.
+        either command arrives.
+
+    Raises:
+        UnreadableStatus: Where the vehicle refuses QUERY_STATUS_VERSION, or
+                          its status version is not one this station reads.
     """
+    asked = query_status_version(yamcs, sequence, timeout)
+    if asked is None:
+        return None
+    if asked["status"] != "Success":
+        raise UnreadableStatus(
+            f"the vehicle refused QUERY_STATUS_VERSION ({asked['status']}), "
+            "so its status cannot be read: QUERY_STATUS is not sent")
+    number = asked["status_version"]
+    if number not in STATUS_LAYOUTS:
+        known = ", ".join(str(n) for n in STATUS_LAYOUTS)
+        raise UnreadableStatus(
+            f"the vehicle's status version is {number}, and this station "
+            f"reads only {known}: a vehicle built after this station, whose "
+            "status it cannot read -- use a station built from the "
+            "vehicle's release or later")
+    sequence += 1
     yamcs.issue(generated.qualified(generated.QUERY_STATUS),
                 {"Sequence": sequence})
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        said = yamcs.parameters(list(STATUS_PARAMETERS))
-        if said is not None:
-            values, _ = said
-            if values["/TcsLink/Sequence"] == sequence:
-                return {"status": values["/TcsLink/Status"],
-                        "segsend": values["/TcsLink/Segsend"],
-                        "signals": values["/TcsLink/Signals"],
-                        "nodes": values["/TcsLink/Nodes"]}
-        time.sleep(0.05)
-    return None
+    values = _answer(yamcs, STATUS_LAYOUTS[number], sequence, timeout)
+    if values is None:
+        return None
+    return {"status": values["/TcsLink/Status"],
+            "segsend": values["/TcsLink/Segsend"],
+            "signals": values["/TcsLink/Signals"],
+            "nodes": values["/TcsLink/Nodes"]}
 
 
 #: The parameters of an answer to QUERY_CONSOLIDATOR, in tcsprotocol's

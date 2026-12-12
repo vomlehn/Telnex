@@ -233,7 +233,17 @@ them, <code>src/fixed_packet.rs</code> and
 <code>make link-packet</code> here after changing
 <code>link.xtce</code>, and <code>make interface-digest</code>. A test
 pins <code>fixed.xtce</code>’s digest, and fails, saying it must never
-change, if it does.</li>
+change, if it does. The fixed queries – QUERY_VERSION and
+QUERY_STATUS_VERSION – came after it, so they are in a document of their
+own, <code>xtce/fixed-queries.xtce</code>, pinned the same way, and
+packed and unpacked by <code>src/fixed_queries_packet.rs</code>
+(<code>make fixed-queries-packet</code>).</li>
+<li><code>status_version</code>: the status version, the number of the
+layout of QUERY_STATUS’s answer, which QUERY_STATUS_VERSION answers
+with. <code>make status-version</code> writes it from
+<code>xtce/status-versions.txt</code>, adding a version when, and only
+when, that layout’s digest is not on the list;
+<code>make generated-check</code> fails while either is stale.</li>
 <li><code>beacon</code>: the beacon, a line of text with seven fields
 between colons,
 <code>tcspecial:1.2.3:&lt;md5&gt;:42:normal:&lt;links&gt;:&lt;interface&gt;</code>,

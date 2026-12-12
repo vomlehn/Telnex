@@ -22,10 +22,10 @@ use tcsprotocol::status::ErrorNumber;
 use tcsprotocol::{
     sequence_is_before, ArmKey, Command, CommandLink, CommandStatus,
     CommandType, ConfigDigest, ConfigVersion, ConnectCommand,
-    ConsolidatorCommand, DHSample, NodeCommand, NodeCounts, NodeId,
-    PingCommand, ProcessMemory, Reason, RestartArmCommand, RestartCommand,
-    SetNodeCommand, StatusCommand, TcsError, TcsResult, Telemetry, ThreadStack,
-    ThreadsCommand, Timestamp,
+    ConsolidatorCommand, DHSample, FixedQueryCommand, NodeCommand, NodeCounts,
+    NodeId, PingCommand, ProcessMemory, Reason, RestartArmCommand,
+    RestartCommand, SetNodeCommand, StatusCommand, TcsError, TcsResult,
+    Telemetry, ThreadStack, ThreadsCommand, Timestamp,
 };
 
 use crate::connection::Connection;
@@ -924,10 +924,66 @@ impl TcsClient {
         }
     }
 
+    /// The vehicle's build version: QUERY_VERSION, a fixed command, asked
+    /// whether or not this station is matched with the vehicle.
+    ///
+    /// # Returns
+    ///
+    /// The status the vehicle answered with, and its build version.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`TcsClient::query_threads`].
+    pub fn query_version(
+        &mut self,
+    ) -> TcsResult<(CommandStatus, ConfigVersion)> {
+        let seq = self.next_sequence();
+        let cmd = Command::QueryVersion(FixedQueryCommand::version(seq));
+        match self.send_command(cmd)? {
+            Telemetry::QueryVersion(tm) => Ok((tm.header.status, tm.version)),
+            _ => {
+                Err(TcsError::Protocol("Unexpected telemetry type".to_string()))
+            }
+        }
+    }
+
+    /// The layout of the vehicle's QUERY_STATUS answer, by number:
+    /// QUERY_STATUS_VERSION, a fixed command, asked whether or not this
+    /// station is matched with the vehicle.
+    ///
+    /// # Returns
+    ///
+    /// The status the vehicle answered with, and the number it gave, which
+    /// may be one this build has not heard of:
+    /// [`tcsprotocol::status_version::StatusVersion::of`] says.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`TcsClient::query_threads`].
+    pub fn query_status_version(&mut self) -> TcsResult<(CommandStatus, u16)> {
+        let seq = self.next_sequence();
+        let cmd =
+            Command::QueryStatusVersion(FixedQueryCommand::status_version(seq));
+        match self.send_command(cmd)? {
+            Telemetry::QueryStatusVersion(tm) => {
+                Ok((tm.header.status, tm.status_version))
+            }
+            _ => {
+                Err(TcsError::Protocol("Unexpected telemetry type".to_string()))
+            }
+        }
+    }
+
     /// What is wrong with what the vehicle runs beside its nodes, each
     /// thing as an error number: QUERY_STATUS. Asked when a beacon's
     /// status flag says to (see [`tcsprotocol::Beacon::ask_status`]), and
     /// at any time.
+    ///
+    /// The answer's layout is the vehicle's status version's, so that is
+    /// asked first, with QUERY_STATUS_VERSION, and the answer read by the
+    /// layout it names. One this build does not know -- a vehicle built
+    /// after it -- is refused before QUERY_STATUS is sent, rather than read
+    /// by the wrong layout.
     ///
     /// # Returns
     ///
@@ -935,10 +991,40 @@ impl TcsClient {
     ///
     /// # Errors
     ///
-    /// Those of [`TcsClient::query_threads`].
+    /// Those of [`TcsClient::query_threads`]; [`TcsError::Protocol`] for a
+    /// status version this build cannot read, and the status of a
+    /// QUERY_STATUS_VERSION that was refused.
     pub fn query_status(
         &mut self,
     ) -> TcsResult<(CommandStatus, tcsprotocol::status::VehicleStatus)> {
+        use tcsprotocol::status_version::StatusVersion;
+        let (asked, number) = self.query_status_version()?;
+        if !asked.is_success() {
+            return Err(TcsError::Protocol(format!(
+                "the vehicle refused QUERY_STATUS_VERSION ({asked:?}), so \
+                 its status cannot be read: QUERY_STATUS is not sent"
+            )));
+        }
+        // Each layout this build knows, read by its own codec. A layout
+        // added by `make status-version` is a new variant, which this match
+        // does not compile without: whoever adds it decides how a station
+        // reads it, and whether this one still reads the old.
+        match StatusVersion::of(number) {
+            Some(StatusVersion::V1) => {}
+            None => {
+                return Err(TcsError::Protocol(format!(
+                    "the vehicle's status version is {number}, and this \
+                     station reads only {}: a vehicle built after this \
+                     station, whose status it cannot read -- use a station \
+                     built from the vehicle's release or later",
+                    StatusVersion::ALL
+                        .iter()
+                        .map(|v| (*v as u16).to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )));
+            }
+        }
         let seq = self.next_sequence();
         let cmd = Command::QueryStatus(StatusCommand::new(seq));
         match self.send_command(cmd)? {
@@ -1257,7 +1343,9 @@ mod tests {
 
     /// While the station is not matched for commanding, every command but
     /// CONNECT, RESTART_ARM and RESTART is refused unsent, saying the
-    /// configurations are not yet matched; the three go, and a CONNECT
+    /// configurations are not yet matched; the three go (as the fixed
+    /// queries do: see `the_vehicles_versions_come_back` in
+    /// `tests/client_round_trip.rs`), and a CONNECT
     /// answered with the station's checksum makes it matched for commanding
     /// once it is matched for listening.
     #[test]

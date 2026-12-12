@@ -131,8 +131,13 @@ peer (see "A vehicle on a cFS software bus" in
   (`tcs_client_query_threads`), or what a consolidator has sent and how
   often each of its inputs went into a datum held or as its default
   (`tcs_client_query_consolidator`, `TCS_INPUTS_PER_ANSWER` inputs to an
-  answer); and arm a restart and restart the vehicle. Until the station is matched
-  for commanding, every command but connect, arm and restart fails, unsent,
+  answer); and arm a restart and restart the vehicle. Ask the vehicle's build
+  version (`tcs_client_query_version`) and its status version
+  (`tcs_client_query_status_version`) at any time, matched or not: they are
+  fixed commands. `tcs_client_query_status` asks the status version itself,
+  and refuses, unsent, a status whose layout this library cannot read. Until
+  the station is matched for commanding, every command but connect, arm,
+  restart and the two fixed queries fails, unsent,
   saying the configurations are not yet matched; the vehicle itself answers
   any other command that reaches it before a match `TCS_STATUS_UNMATCHED`,
   and does not act on it. A start of the vehicle ends the match, since its

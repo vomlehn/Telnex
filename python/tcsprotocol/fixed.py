@@ -23,6 +23,12 @@ _fixed = _rust.fixed
 #: The status a successful answer carries.
 SUCCESS = _fixed.SUCCESS
 
+#: The status versions this build reads QUERY_STATUS's answer by, oldest
+#: first: the numbers QUERY_STATUS_VERSION may answer with that a station
+#: built from it understands. They are ``tcsprotocol::status_version``'s,
+#: which ``make status-version`` writes.
+STATUS_VERSIONS = tuple(_fixed.STATUS_VERSIONS)
+
 
 @dataclass(frozen=True)
 class Answer:

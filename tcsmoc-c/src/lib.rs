@@ -2830,6 +2830,87 @@ pub extern "C" fn tcs_error_number_meaning(number: c_int) -> *const c_char {
         .as_ptr()
 }
 
+/// Sends QUERY_VERSION, a fixed command, to ask the vehicle's build version.
+///
+/// # Arguments
+///
+/// * `client` - The client.
+/// * `status` - Where what the vehicle answered is written.
+/// * `major`  - Where the major version is written.
+/// * `minor`  - Where the minor version is written.
+/// * `patch`  - Where the patch version is written.
+///
+/// # Returns
+///
+/// 0, or -1 on an error.
+///
+/// # Safety
+///
+/// As [`tcs_client_connect`]; `status`, `major`, `minor` and `patch` NULL
+/// or writable.
+#[no_mangle]
+pub unsafe extern "C" fn tcs_client_query_version(
+    client: *mut tcs_client,
+    status: *mut c_int,
+    major: *mut c_int,
+    minor: *mut c_int,
+    patch: *mut c_int,
+) -> c_int {
+    guard(-1, || {
+        let link = handle_of_mut(client, "the client")?;
+        let status_out = out_of(status, "the status")?;
+        let major_out = out_of(major, "the major version")?;
+        let minor_out = out_of(minor, "the minor version")?;
+        let patch_out = out_of(patch, "the patch version")?;
+        let (answered, version) = link
+            .client
+            .query_version()
+            .map_err(|e| fail(format_args!("QUERY_VERSION: {e}")))?;
+        *status_out = status_number(answered);
+        *major_out = c_int::from(version.major);
+        *minor_out = c_int::from(version.minor);
+        *patch_out = c_int::from(version.patch);
+        Ok(0)
+    })
+}
+
+/// Sends QUERY_STATUS_VERSION, a fixed command, to ask the layout of the
+/// vehicle's QUERY_STATUS answer, by number.
+///
+/// # Arguments
+///
+/// * `client`         - The client.
+/// * `status`         - Where what the vehicle answered is written.
+/// * `status_version` - Where the number is written.
+///
+/// # Returns
+///
+/// 0, or -1 on an error.
+///
+/// # Safety
+///
+/// As [`tcs_client_connect`]; `status` and `status_version` NULL or
+/// writable.
+#[no_mangle]
+pub unsafe extern "C" fn tcs_client_query_status_version(
+    client: *mut tcs_client,
+    status: *mut c_int,
+    status_version: *mut c_int,
+) -> c_int {
+    guard(-1, || {
+        let link = handle_of_mut(client, "the client")?;
+        let status_out = out_of(status, "the status")?;
+        let number_out = out_of(status_version, "the status version")?;
+        let (answered, number) = link
+            .client
+            .query_status_version()
+            .map_err(|e| fail(format_args!("QUERY_STATUS_VERSION: {e}")))?;
+        *status_out = status_number(answered);
+        *number_out = c_int::from(number);
+        Ok(0)
+    })
+}
+
 /// Sends QUERY_STATUS, to ask what is wrong with what the vehicle runs
 /// beside its nodes.
 ///

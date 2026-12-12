@@ -2158,8 +2158,9 @@ for, and every configuration states it:
      interface: "f15fb48a4356b5fb0a946594c2429773"
 
 It is the digest of the ``tcsprotocol/xtce/link.xtce`` a build was made from
--- the layouts of every command but CONNECT, RESTART_ARM and RESTART -- as 32
-lower-case hex digits. A build speaks only the interface it was made from, so
+-- the layouts of every command but the fixed ones (CONNECT, RESTART_ARM,
+RESTART, QUERY_VERSION and QUERY_STATUS_VERSION) -- as 32 lower-case hex
+digits. A build speaks only the interface it was made from, so
 tcs-verify, tcspecial, tcs-moc and the libraries all refuse a configuration
 whose ``interface`` is not their build's, saying both digests: a vehicle reading
 commands with other layouts than the ground's would be doing whatever each
@@ -2568,6 +2569,33 @@ parameters:
 
    status: Success, segsend NotFound: the program is not there
    status: signals NoError, nodes NoError
+
+The answer's layout has a number of its own, the *status version*, which
+changes when, and only when, the layout does; a vehicle built later may
+answer in a layout a station built earlier cannot read. So a station asks
+QUERY_STATUS_VERSION first, and reads the answer by the layout it names. All
+of the above do so for you. A station that meets a status version it does
+not know refuses to read the status, and says so:
+
+.. code-block:: text
+
+   the vehicle's status version is 2, and this station reads only 1: a
+   vehicle built after this station, whose status it cannot read -- use a
+   station built from the vehicle's release or later
+
+Use a ground station built from the vehicle's release, or a later one.
+
+QUERY_STATUS_VERSION, and QUERY_VERSION, which answers with the vehicle's
+build version (major, minor and patch), are fixed commands, like CONNECT:
+they are answered at any time, before a CONNECT has matched the station as
+after it, and their layouts never change. From Rust they are
+``TcsClient::query_status_version`` and ``TcsClient::query_version``; from C
+and C++, ``tcs_client_query_status_version`` and
+``tcs_client_query_version``; from Python through Yamcs,
+``tcsmoc.yamcs_ground.query_status_version`` and ``query_version``, and the
+``QueryStatusVersion`` and ``QueryVersion`` commands, whose answers are the
+``/TcsFixedQueries/StatusVersion`` parameter and the
+``/TcsFixedQueries/Major``, ``Minor`` and ``Patch`` parameters.
 
 ``RUST_LOG`` sets the logging, which the Makefile leaves at ``info``; it
 overrides the quieter default as well.
@@ -3201,10 +3229,10 @@ error but a file parsed as the wrong language. Nothing was written in it
 that was not also written in YAML.
 
 (The links carry packets stated in XTCE: the fixed commands in
-``tcsprotocol/xtce/fixed.xtce``, the beacon in
-``tcsprotocol/xtce/beacon.xtce`` and the rest in
+``tcsprotocol/xtce/fixed.xtce`` and ``tcsprotocol/xtce/fixed-queries.xtce``,
+the beacon in ``tcsprotocol/xtce/beacon.xtce`` and the rest in
 ``tcsprotocol/xtce/link.xtce``. Those are not configuration files and are
-unaffected; a configuration names the second, as its ``interface``: see `Which
+unaffected; a configuration names the last, as its ``interface``: see `Which
 interface it is written for`_.)
 
 TCS Files

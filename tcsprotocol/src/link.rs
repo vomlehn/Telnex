@@ -36,21 +36,24 @@ use tcsxtce::packet::{
 
 use crate::commands::{
     Attribute, Command, CommandHeader, CommandType, ConnectCommand,
-    ConsolidatorCommand, NodeCommand, PingCommand, RestartArmCommand,
-    RestartCommand, SetNodeCommand, StatusCommand, ThreadsCommand, Value,
+    ConsolidatorCommand, FixedQueryCommand, NodeCommand, PingCommand,
+    RestartArmCommand, RestartCommand, SetNodeCommand, StatusCommand,
+    ThreadsCommand, Value,
 };
 use crate::config_digest::{ConfigDigest, ConfigVersion};
 use crate::consolidation::{
     ConsolidatorCounts, InputCounts, INPUTS_PER_ANSWER,
 };
 use crate::fixed_packet as fixed;
+use crate::fixed_queries_packet as queries;
 use crate::link_packet as packet;
 use crate::status::{ErrorNumber, VehicleStatus};
 use crate::telemetry::{
     ConnectTelemetry, NodeTelemetry, PingTelemetry, QueryConsolidatorTelemetry,
     QueryNodeSampleTelemetry, QueryNodeTelemetry, QueryStatusTelemetry,
-    QueryThreadsTelemetry, Reason, RestartArmTelemetry, RestartTelemetry,
-    SetNodeTelemetry, Telemetry, TelemetryHeader, TelemetryType,
+    QueryStatusVersionTelemetry, QueryThreadsTelemetry, QueryVersionTelemetry,
+    Reason, RestartArmTelemetry, RestartTelemetry, SetNodeTelemetry, Telemetry,
+    TelemetryHeader, TelemetryType,
 };
 use crate::threads::{
     ProcessMemory, ThreadRole, ThreadStack, THREADS_PER_ANSWER,
@@ -82,14 +85,20 @@ const fn larger(a: usize, b: usize) -> usize {
 /// attribute and value.
 pub const COMMAND_BYTES: usize = larger(
     packet::TcsCommandKind::MAX_BYTES,
-    fixed::FixedCommandKind::MAX_BYTES,
+    larger(
+        fixed::FixedCommandKind::MAX_BYTES,
+        queries::FixedQueryKind::MAX_BYTES,
+    ),
 );
 
 /// The longest answer there is, in bytes: a SET_NODE's with the longest
 /// reason.
 pub const ANSWER_BYTES: usize = larger(
     packet::AnswerLayoutKind::MAX_BYTES,
-    fixed::FixedAnswerKind::MAX_BYTES,
+    larger(
+        fixed::FixedAnswerKind::MAX_BYTES,
+        queries::FixedQueryAnswerKind::MAX_BYTES,
+    ),
 );
 
 /// Why a datagram is not a command or an answer.
@@ -143,6 +152,24 @@ impl fmt::Display for LinkError {
 }
 
 impl std::error::Error for LinkError {}
+
+/// Says whether a kind is one of the two fixed queries, which
+/// `xtce/fixed-queries.xtce` states, rather than one of the fixed commands
+/// `xtce/fixed.xtce` states.
+///
+/// # Arguments
+///
+/// * `kind` - The kind the opcode names.
+///
+/// # Returns
+///
+/// `true` for QUERY_VERSION and QUERY_STATUS_VERSION.
+fn is_fixed_query(kind: CommandType) -> bool {
+    matches!(
+        kind,
+        CommandType::QueryVersion | CommandType::QueryStatusVersion
+    )
+}
 
 /// Reads which command a datagram is, or answers, by its opcode. The kinds
 /// [`CommandType::taken_unmatched`] names are the fixed commands, which
@@ -247,7 +274,19 @@ impl Command {
     /// [`LinkError::Value`] for a SET_NODE attribute or value too long for
     /// the command to hold.
     pub fn read(datagram: &[u8]) -> Result<Command, LinkError> {
-        if opcode_of(datagram)?.taken_unmatched() {
+        let kind = opcode_of(datagram)?;
+        if is_fixed_query(kind) {
+            use queries::FixedQueryKind as Q;
+            return Ok(match whole::<Q>(datagram)? {
+                Q::QueryVersion(p) => Command::QueryVersion(
+                    FixedQueryCommand::version(p.sequence),
+                ),
+                Q::QueryStatusVersion(p) => Command::QueryStatusVersion(
+                    FixedQueryCommand::status_version(p.sequence),
+                ),
+            });
+        }
+        if kind.taken_unmatched() {
             use fixed::FixedCommandKind as F;
             return Ok(match whole::<F>(datagram)? {
                 F::RestartArm(p) => Command::RestartArm(RestartArmCommand {
@@ -323,6 +362,7 @@ impl Command {
 /// when the packer is: packing allocates nothing after that.
 pub struct CommandPacker {
     fixed: Codec,
+    queries: Codec,
     ordinary: Codec,
 }
 
@@ -336,6 +376,7 @@ impl CommandPacker {
     pub fn new() -> Self {
         Self {
             fixed: Codec::for_packet::<fixed::FixedCommandKind>(),
+            queries: Codec::for_packet::<queries::FixedQueryKind>(),
             ordinary: Codec::for_packet::<packet::TcsCommandKind>(),
         }
     }
@@ -381,6 +422,22 @@ impl CommandPacker {
                         sequence,
                         checksum: fixed_bytes(&c.digest.0),
                     }),
+                )
+            }
+            Command::QueryVersion(_) => {
+                return encoded(
+                    &mut self.queries,
+                    &queries::FixedQueryKind::QueryVersion(
+                        queries::QueryVersion { sequence },
+                    ),
+                )
+            }
+            Command::QueryStatusVersion(_) => {
+                return encoded(
+                    &mut self.queries,
+                    &queries::FixedQueryKind::QueryStatusVersion(
+                        queries::QueryStatusVersion { sequence },
+                    ),
                 )
             }
             Command::Ping(_) => K::Ping(packet::Ping { sequence }),
@@ -555,7 +612,29 @@ impl Telemetry {
                 }
             };
         }
-        if opcode_of(datagram)?.taken_unmatched() {
+        let kind = opcode_of(datagram)?;
+        if is_fixed_query(kind) {
+            use queries::FixedQueryAnswerKind as Q;
+            return Ok(match whole::<Q>(datagram)? {
+                Q::QueryVersionAnswer(p) => {
+                    Telemetry::QueryVersion(QueryVersionTelemetry {
+                        header: head!(p, TelemetryType::QueryVersion),
+                        version: ConfigVersion {
+                            major: p.major,
+                            minor: p.minor,
+                            patch: p.patch,
+                        },
+                    })
+                }
+                Q::QueryStatusVersionAnswer(p) => {
+                    Telemetry::QueryStatusVersion(QueryStatusVersionTelemetry {
+                        header: head!(p, TelemetryType::QueryStatusVersion),
+                        status_version: p.status_version,
+                    })
+                }
+            });
+        }
+        if kind.taken_unmatched() {
             use fixed::FixedAnswerKind as F;
             return Ok(match whole::<F>(datagram)? {
                 F::RestartArmAnswer(p) => {
@@ -722,6 +801,7 @@ impl Telemetry {
 /// Two codecs, one for each document, as [`CommandPacker`] has.
 pub struct AnswerPacker {
     fixed: Codec,
+    queries: Codec,
     ordinary: Codec,
 }
 
@@ -735,6 +815,7 @@ impl AnswerPacker {
     pub fn new() -> Self {
         Self {
             fixed: Codec::for_packet::<fixed::FixedAnswerKind>(),
+            queries: Codec::for_packet::<queries::FixedQueryAnswerKind>(),
             ordinary: Codec::for_packet::<packet::AnswerLayoutKind>(),
         }
     }
@@ -789,6 +870,29 @@ impl AnswerPacker {
                         newest_taken: t.newest_taken,
                 ));
                 return encoded(&mut self.fixed, &p);
+            }
+            Telemetry::QueryVersion(t) => {
+                let p =
+                    queries::FixedQueryAnswerKind::QueryVersionAnswer(fill!(
+                        queries,
+                        QueryVersionAnswer,
+                        t.header;
+                            major: t.version.major,
+                            minor: t.version.minor,
+                            patch: t.version.patch,
+                    ));
+                return encoded(&mut self.queries, &p);
+            }
+            Telemetry::QueryStatusVersion(t) => {
+                let p = queries::FixedQueryAnswerKind::QueryStatusVersionAnswer(
+                    fill!(
+                        queries,
+                        QueryStatusVersionAnswer,
+                        t.header;
+                            status_version: t.status_version,
+                    ),
+                );
+                return encoded(&mut self.queries, &p);
             }
             Telemetry::Ping(t) => {
                 K::PingAnswer(fill!(packet, PingAnswer, t.header;))
@@ -982,6 +1086,12 @@ mod tests {
     /// release on it never changes.
     const FIXED_DIGEST: &str = "87aa3a5da4546803bba49afe56c66ba8";
 
+    /// The tcs-xtce digest of `xtce/fixed-queries.xtce`, QUERY_VERSION's
+    /// and QUERY_STATUS_VERSION's, which must never change, for the reason
+    /// [`FIXED_DIGEST`] must not: a station asks them of a vehicle it
+    /// knows nothing else about.
+    const FIXED_QUERIES_DIGEST: &str = "8987e6aa88e02c471c742b9191d8d7d8";
+
     /// The tcs-xtce digest of `xtce/beacon.xtce`, which changes only
     /// deliberately, for the reason [`FIXED_DIGEST`] must not change at all:
     /// every ground station reads the beacon of every vehicle.
@@ -1011,6 +1121,8 @@ mod tests {
         vec![
             Command::Ping(PingCommand::new(1)),
             Command::Connect(ConnectCommand::new(2, ConfigDigest([0x5a; 16]))),
+            Command::QueryVersion(FixedQueryCommand::version(21)),
+            Command::QueryStatusVersion(FixedQueryCommand::status_version(22)),
             Command::RestartArm(RestartArmCommand::new(
                 3,
                 ArmKey(0x1234),
@@ -1077,6 +1189,20 @@ mod tests {
                 ConfigVersion::of_this_build(),
                 ConfigDigest([0xa5; 16]),
                 0x0102_0304,
+            )),
+            Telemetry::QueryVersion(QueryVersionTelemetry::new(
+                21,
+                CommandStatus::Success,
+                ConfigVersion {
+                    major: 1,
+                    minor: 2,
+                    patch: 3,
+                },
+            )),
+            Telemetry::QueryStatusVersion(QueryStatusVersionTelemetry::new(
+                22,
+                CommandStatus::Success,
+                0x0102,
             )),
             Telemetry::RestartArm(RestartArmTelemetry::new(
                 3,
@@ -1355,6 +1481,22 @@ mod tests {
         );
     }
 
+    /// The fixed queries' document is pinned as the fixed commands' is: see
+    /// [`FIXED_QUERIES_DIGEST`].
+    #[test]
+    fn the_fixed_queries_document_never_changes() {
+        assert_eq!(
+            digest_of_document("fixed-queries.xtce"),
+            FIXED_QUERIES_DIGEST,
+            "tcsprotocol/xtce/fixed-queries.xtce has changed, and it must \
+             never change: the layouts of QUERY_VERSION and \
+             QUERY_STATUS_VERSION are what a ground station asks of a vehicle \
+             it knows nothing else about. Undo the change, and make a new \
+             fixed command, with an opcode of its own from 0x00 to 0x0F, in a \
+             document of its own"
+        );
+    }
+
     /// The beacon's document is the one its layout is pinned by: see
     /// [`BEACON_DIGEST`].
     #[test]
@@ -1494,7 +1636,7 @@ mod tests {
         }
         assert_eq!(Command::read(b""), Err(LinkError::Empty));
         assert_eq!(Telemetry::read(b""), Err(LinkError::Empty));
-        for opcode in [0x00, 0x05, 0x0f, 0x20, 0x81, 0x84, 0xff] {
+        for opcode in [0x00, 0x07, 0x0f, 0x20, 0x81, 0x84, 0xff] {
             let datagram = [opcode, 0, 0, 0, 1];
             assert_eq!(
                 Command::read(&datagram),

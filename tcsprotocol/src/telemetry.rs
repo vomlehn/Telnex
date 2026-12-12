@@ -75,6 +75,10 @@ pub enum TelemetryType {
     Connect,
     RestartArm,
     Restart,
+    /// The answer to a QUERY_VERSION: see [`QueryVersionTelemetry`].
+    QueryVersion,
+    /// And to a QUERY_STATUS_VERSION: see [`QueryStatusVersionTelemetry`].
+    QueryStatusVersion,
     /// The answer to a START_NODE: see [`NodeTelemetry`].
     StartNode,
     /// And to a STOP_NODE.
@@ -106,6 +110,10 @@ impl TelemetryType {
             TelemetryType::Connect => CommandType::Connect,
             TelemetryType::RestartArm => CommandType::RestartArm,
             TelemetryType::Restart => CommandType::Restart,
+            TelemetryType::QueryVersion => CommandType::QueryVersion,
+            TelemetryType::QueryStatusVersion => {
+                CommandType::QueryStatusVersion
+            }
             TelemetryType::StartNode => CommandType::StartNode,
             TelemetryType::StopNode => CommandType::StopNode,
             TelemetryType::SetNode => CommandType::SetNode,
@@ -146,6 +154,10 @@ impl TelemetryType {
             CommandType::Connect => TelemetryType::Connect,
             CommandType::RestartArm => TelemetryType::RestartArm,
             CommandType::Restart => TelemetryType::Restart,
+            CommandType::QueryVersion => TelemetryType::QueryVersion,
+            CommandType::QueryStatusVersion => {
+                TelemetryType::QueryStatusVersion
+            }
             CommandType::StartNode => TelemetryType::StartNode,
             CommandType::StopNode => TelemetryType::StopNode,
             CommandType::SetNode => TelemetryType::SetNode,
@@ -245,6 +257,81 @@ pub struct ConnectTelemetry {
     /// would otherwise have every command answered `Stale`; this is where
     /// it starts its count again. Nought in a refusal, which knows none.
     pub newest_taken: u32,
+}
+
+/// The answer to a QUERY_VERSION: the vehicle's build version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QueryVersionTelemetry {
+    pub header: TelemetryHeader,
+    /// The version of the vehicle's build, as CONNECT's answer gives it.
+    pub version: ConfigVersion,
+}
+
+impl QueryVersionTelemetry {
+    /// Makes the answer to a QUERY_VERSION, made now.
+    ///
+    /// # Arguments
+    ///
+    /// * `sequence` - The sequence number of the command it answers.
+    /// * `status`   - How the command went.
+    /// * `version`  - The version of this end's build.
+    ///
+    /// # Returns
+    ///
+    /// The answer.
+    pub fn new(
+        sequence: u32,
+        status: CommandStatus,
+        version: ConfigVersion,
+    ) -> Self {
+        Self {
+            header: TelemetryHeader::new(
+                sequence,
+                TelemetryType::QueryVersion,
+                status,
+            ),
+            version,
+        }
+    }
+}
+
+/// The answer to a QUERY_STATUS_VERSION: the layout of the vehicle's
+/// QUERY_STATUS answer, by number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QueryStatusVersionTelemetry {
+    pub header: TelemetryHeader,
+    /// The status version, as the vehicle gives it: a number this build
+    /// may not know, from a vehicle built after it, which
+    /// [`crate::status_version::StatusVersion::of`] says.
+    pub status_version: u16,
+}
+
+impl QueryStatusVersionTelemetry {
+    /// Makes the answer to a QUERY_STATUS_VERSION, made now.
+    ///
+    /// # Arguments
+    ///
+    /// * `sequence`       - The sequence number of the command it answers.
+    /// * `status`         - How the command went.
+    /// * `status_version` - The layout of this build's QUERY_STATUS answer.
+    ///
+    /// # Returns
+    ///
+    /// The answer.
+    pub fn new(
+        sequence: u32,
+        status: CommandStatus,
+        status_version: u16,
+    ) -> Self {
+        Self {
+            header: TelemetryHeader::new(
+                sequence,
+                TelemetryType::QueryStatusVersion,
+                status,
+            ),
+            status_version,
+        }
+    }
 }
 
 impl ConnectTelemetry {
@@ -885,6 +972,21 @@ pub fn answer_to(
         Command::Restart(_) => {
             Telemetry::Restart(RestartTelemetry::new(sequence, status))
         }
+        // A refusal knows the answers all the same, which are this build's.
+        Command::QueryVersion(_) => {
+            Telemetry::QueryVersion(QueryVersionTelemetry::new(
+                sequence,
+                status,
+                ConfigVersion::of_this_build(),
+            ))
+        }
+        Command::QueryStatusVersion(_) => {
+            Telemetry::QueryStatusVersion(QueryStatusVersionTelemetry::new(
+                sequence,
+                status,
+                crate::status_version::StatusVersion::CURRENT as u16,
+            ))
+        }
         // The id the command carried, refused or not: an answer about a node
         // says which node, and an id out of range is exactly the case where
         // the ground needs to see which one it sent.
@@ -943,6 +1045,8 @@ pub enum Telemetry {
     Connect(ConnectTelemetry),
     RestartArm(RestartArmTelemetry),
     Restart(RestartTelemetry),
+    QueryVersion(QueryVersionTelemetry),
+    QueryStatusVersion(QueryStatusVersionTelemetry),
     StartNode(NodeTelemetry),
     StopNode(NodeTelemetry),
     SetNode(SetNodeTelemetry),
@@ -965,6 +1069,8 @@ impl Telemetry {
             Telemetry::Connect(tm) => &tm.header,
             Telemetry::RestartArm(tm) => &tm.header,
             Telemetry::Restart(tm) => &tm.header,
+            Telemetry::QueryVersion(tm) => &tm.header,
+            Telemetry::QueryStatusVersion(tm) => &tm.header,
             Telemetry::StartNode(tm) | Telemetry::StopNode(tm) => &tm.header,
             Telemetry::SetNode(tm) => &tm.header,
             Telemetry::QueryNode(tm) => &tm.header,
@@ -986,6 +1092,8 @@ impl Telemetry {
             Telemetry::Connect(tm) => &mut tm.header,
             Telemetry::RestartArm(tm) => &mut tm.header,
             Telemetry::Restart(tm) => &mut tm.header,
+            Telemetry::QueryVersion(tm) => &mut tm.header,
+            Telemetry::QueryStatusVersion(tm) => &mut tm.header,
             Telemetry::StartNode(tm) | Telemetry::StopNode(tm) => {
                 &mut tm.header
             }
@@ -1143,6 +1251,16 @@ mod tests {
             Telemetry::Restart(RestartTelemetry::new(
                 4,
                 CommandStatus::Success,
+            )),
+            Telemetry::QueryVersion(QueryVersionTelemetry::new(
+                5,
+                CommandStatus::Success,
+                ConfigVersion::of_this_build(),
+            )),
+            Telemetry::QueryStatusVersion(QueryStatusVersionTelemetry::new(
+                6,
+                CommandStatus::Success,
+                1,
             )),
             Telemetry::StartNode(NodeTelemetry::started(
                 11,

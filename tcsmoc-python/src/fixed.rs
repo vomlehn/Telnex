@@ -1,6 +1,6 @@
 //! `tcsprotocol._rust.fixed`: CONNECT, RESTART_ARM and RESTART and their
 //! answers, as they go on the link, by `tcsprotocol::Command` and
-//! `tcsprotocol::Telemetry`.
+//! `tcsprotocol::Telemetry`, and the status versions this build reads.
 //!
 //! A ground station sends CONNECT and reads the fixed answers; a test that
 //! stands in for the vehicle reads a CONNECT and answers it. Both halves are
@@ -198,5 +198,15 @@ pub fn module(py: Python<'_>) -> PyResult<Bound<'_, PyModule>> {
     module.add_function(wrap_pyfunction!(read_connect, &module)?)?;
     module.add_function(wrap_pyfunction!(connect_answer, &module)?)?;
     module.add("SUCCESS", CommandStatus::Success.number())?;
+    // The layouts of QUERY_STATUS's answer this build reads, by the number
+    // QUERY_STATUS_VERSION answers with: a station reads the status only
+    // where the vehicle's is among them.
+    module.add(
+        "STATUS_VERSIONS",
+        tcsprotocol::status_version::StatusVersion::ALL
+            .iter()
+            .map(|version| *version as u16)
+            .collect::<Vec<u16>>(),
+    )?;
     Ok(module)
 }

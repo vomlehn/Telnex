@@ -4547,8 +4547,10 @@ pub(crate) mod tests {
     fn the_vehicles_status_is_said_by_name_and_meaning() {
         use tcsos::net::UdpSocket;
         use tcsprotocol::status::{ErrorNumber, VehicleStatus};
+        use tcsprotocol::status_version::StatusVersion;
         use tcsprotocol::{
-            Command, ConfigDigest, HostPort, QueryStatusTelemetry, Telemetry,
+            Command, ConfigDigest, HostPort, QueryStatusTelemetry,
+            QueryStatusVersionTelemetry, Telemetry,
         };
 
         let ours = ConfigDigest([0x5Au8; 16]);
@@ -4563,6 +4565,20 @@ pub(crate) mod tests {
         let at = vehicle.local_addr().expect("where it is").to_string();
         let answering = tcsos::thread::spawn(move || {
             let mut buffer = [0u8; 256];
+            // The status version first, which the status is read by.
+            let (size, from) = vehicle.recv_from(&mut buffer).expect("asked");
+            let command = Command::read(&buffer[..size]).expect("a command");
+            let Command::QueryStatusVersion(asked) = &command else {
+                panic!("the window sent {:?}", command.cmd_type());
+            };
+            let answer = Telemetry::QueryStatusVersion(
+                QueryStatusVersionTelemetry::new(
+                    asked.header.sequence,
+                    tcsprotocol::CommandStatus::Success,
+                    StatusVersion::CURRENT as u16,
+                ),
+            );
+            vehicle.send_to(&answer.to_bytes(), from).expect("answered");
             let (size, from) = vehicle.recv_from(&mut buffer).expect("asked");
             let command = Command::read(&buffer[..size]).expect("a command");
             let Command::QueryStatus(asked) = &command else {

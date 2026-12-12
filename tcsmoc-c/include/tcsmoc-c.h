@@ -1773,10 +1773,37 @@ const char *tcs_error_number_name(int number);
  *                this library does not know; static, never freed. */
 const char *tcs_error_number_meaning(int number);
 
+/** Sends QUERY_VERSION, a fixed command, to ask the vehicle's build version.
+ * Sent whether or not the station is matched: it is how a station learns
+ * what a vehicle is before the two agree about anything else.
+ *
+ * @param client  The client.
+ * @param status  Where what the vehicle answered is written.
+ * @param major   Where the major version is written.
+ * @param minor   Where the minor version is written.
+ * @param patch   Where the patch version is written.
+ * @return        0, or -1 on an error. */
+int tcs_client_query_version(tcs_client *client, tcs_status *status,
+                             int *major, int *minor, int *patch);
+
+/** Sends QUERY_STATUS_VERSION, a fixed command, to ask the layout of the
+ * vehicle's QUERY_STATUS answer, by number. Sent whether or not the station
+ * is matched. tcs_client_query_status() asks it first itself, and refuses a
+ * layout this library cannot read.
+ *
+ * @param client          The client.
+ * @param status          Where what the vehicle answered is written.
+ * @param status_version  Where the number is written.
+ * @return                0, or -1 on an error. */
+int tcs_client_query_status_version(tcs_client *client, tcs_status *status,
+                                    int *status_version);
+
 /** Sends QUERY_STATUS, to ask what is wrong with what the vehicle runs
  * beside its nodes. Asked when a beacon's status flag says to (the
  * ask_status of a tcs_pass), and at any time; asking changes nothing
- * aboard.
+ * aboard. The answer's layout is the vehicle's status version's, which is
+ * asked first, with QUERY_STATUS_VERSION: one this library cannot read --
+ * a vehicle built after it -- is an error, and QUERY_STATUS is not sent.
  *
  * @param client   The client.
  * @param status   Where what the vehicle answered is written.

@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The fixed queries and their answers, as they go on the command link:
+     the whole of each datagram.
+
+     QUERY_VERSION and QUERY_STATUS_VERSION are fixed commands, as CONNECT,
+     RESTART_ARM and RESTART in fixed.xtce are: taken at any time, whatever
+     either end is running, so that a ground station can learn what a
+     vehicle is, and how to read its status, before the two agree about
+     anything else. They are in a document of their own, as fixed.xtce
+     says a fixed command added after it must be, and like it this document
+     is never changed: a change to one of them is a new fixed command, with
+     an opcode of its own from 0x00 to 0x0F, in a document of its own. A
+     test in tcsprotocol/src/link.rs pins the digest of this document, and
+     fails, saying so, if it is changed.
+
+     The two answers are independent of each other, and of every other
+     answer's layout:
+
+       QUERY_VERSION         the vehicle's build version, major, minor and
+                             patch, as CONNECT's answer and the beacon carry
+                             it, but asked without matching anything.
+       QUERY_STATUS_VERSION  the status version: the number naming the
+                             layout of QUERY_STATUS's answer, which a ground
+                             station reads that answer by. It changes when,
+                             and only when, that layout changes:
+                             tcsprotocol/xtce/status-versions.txt lists
+                             every one there has been.
+
+     A command and an answer begin as fixed.xtce's do (opcode, sequence;
+     and opcode, sequence, status, time) with the same status values, and
+     every number is most significant byte first. A datagram whose length is
+     not exactly what its opcode's layout gives is refused, not answered and
+     not acted on.
+
+     The Rust in tcsprotocol/src/fixed_queries_packet.rs is generated from
+     this file by `make fixed-queries-packet` in tcsprotocol/. See "The
+     fixed commands" in docs/tcspecial-design.rst. -->
+<SpaceSystem xmlns="http://www.omg.org/spec/XTCE/20250214"
+    name="TcsFixedQueries">
+  <TelemetryMetaData>
+    <ParameterTypeSet>
+      <IntegerParameterType name="U8Type" signed="false">
+        <IntegerDataEncoding sizeInBits="8" encoding="unsigned"/>
+      </IntegerParameterType>
+      <IntegerParameterType name="U16Type" signed="false">
+        <IntegerDataEncoding sizeInBits="16" encoding="unsigned"/>
+      </IntegerParameterType>
+      <IntegerParameterType name="U32Type" signed="false">
+        <IntegerDataEncoding sizeInBits="32" encoding="unsigned"/>
+      </IntegerParameterType>
+      <IntegerParameterType name="U64Type" signed="false">
+        <IntegerDataEncoding sizeInBits="64" encoding="unsigned"/>
+      </IntegerParameterType>
+      <EnumeratedParameterType name="StatusType">
+        <IntegerDataEncoding sizeInBits="8" encoding="unsigned"/>
+        <EnumerationList>
+          <Enumeration value="0" label="Success"/>
+          <Enumeration value="1" label="Failure"/>
+          <Enumeration value="2" label="InvalidCommand"/>
+          <Enumeration value="3" label="InvalidParameter"/>
+          <Enumeration value="4" label="NotArmed"/>
+          <Enumeration value="5" label="NotFound"/>
+          <Enumeration value="9" label="Stale"/>
+          <Enumeration value="10" label="Unmatched"/>
+        </EnumerationList>
+      </EnumeratedParameterType>
+    </ParameterTypeSet>
+    <ParameterSet>
+      <Parameter name="Opcode" parameterTypeRef="U8Type"/>
+      <Parameter name="Sequence" parameterTypeRef="U32Type"/>
+      <Parameter name="Status" parameterTypeRef="StatusType"/>
+      <Parameter name="Timestamp" parameterTypeRef="U64Type"/>
+      <!-- The version of the vehicle's build: major, minor, patch. -->
+      <Parameter name="Major" parameterTypeRef="U8Type"/>
+      <Parameter name="Minor" parameterTypeRef="U8Type"/>
+      <Parameter name="Patch" parameterTypeRef="U8Type"/>
+      <!-- The layout of the vehicle's QUERY_STATUS answer, by number. -->
+      <Parameter name="StatusVersion" parameterTypeRef="U16Type"/>
+    </ParameterSet>
+    <ContainerSet>
+      <!-- What every fixed answer holds first. -->
+      <SequenceContainer name="FixedQueryAnswer" abstract="true">
+        <EntryList>
+          <ParameterRefEntry parameterRef="Opcode"/>
+          <ParameterRefEntry parameterRef="Sequence"/>
+          <ParameterRefEntry parameterRef="Status"/>
+          <ParameterRefEntry parameterRef="Timestamp"/>
+        </EntryList>
+      </SequenceContainer>
+      <SequenceContainer name="QueryVersionAnswer">
+        <EntryList>
+          <ParameterRefEntry parameterRef="Major"/>
+          <ParameterRefEntry parameterRef="Minor"/>
+          <ParameterRefEntry parameterRef="Patch"/>
+        </EntryList>
+        <BaseContainer containerRef="FixedQueryAnswer">
+          <RestrictionCriteria>
+            <Comparison parameterRef="Opcode" value="5"/>
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+      <SequenceContainer name="QueryStatusVersionAnswer">
+        <EntryList>
+          <ParameterRefEntry parameterRef="StatusVersion"/>
+        </EntryList>
+        <BaseContainer containerRef="FixedQueryAnswer">
+          <RestrictionCriteria>
+            <Comparison parameterRef="Opcode" value="6"/>
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+    </ContainerSet>
+  </TelemetryMetaData>
+  <CommandMetaData>
+    <ArgumentTypeSet>
+      <IntegerArgumentType name="U8Arg" signed="false">
+        <IntegerDataEncoding sizeInBits="8" encoding="unsigned"/>
+      </IntegerArgumentType>
+      <IntegerArgumentType name="U32Arg" signed="false">
+        <IntegerDataEncoding sizeInBits="32" encoding="unsigned"/>
+      </IntegerArgumentType>
+    </ArgumentTypeSet>
+    <MetaCommandSet>
+      <!-- What every fixed query holds: an opcode and a sequence, and
+           nothing more. -->
+      <MetaCommand name="FixedQuery" abstract="true">
+        <ArgumentList>
+          <Argument name="Opcode" argumentTypeRef="U8Arg"/>
+          <Argument name="Sequence" argumentTypeRef="U32Arg"/>
+        </ArgumentList>
+        <CommandContainer name="FixedQueryContainer">
+          <EntryList>
+            <ArgumentRefEntry argumentRef="Opcode"/>
+            <ArgumentRefEntry argumentRef="Sequence"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+      <!-- Asks the vehicle's build version. -->
+      <MetaCommand name="QueryVersion">
+        <BaseMetaCommand metaCommandRef="FixedQuery">
+          <ArgumentAssignmentList>
+            <ArgumentAssignment argumentName="Opcode" argumentValue="5"/>
+          </ArgumentAssignmentList>
+        </BaseMetaCommand>
+        <CommandContainer name="QueryVersionContainer">
+          <EntryList/>
+          <BaseContainer containerRef="FixedQueryContainer"/>
+        </CommandContainer>
+      </MetaCommand>
+      <!-- Asks the layout of the vehicle's QUERY_STATUS answer. -->
+      <MetaCommand name="QueryStatusVersion">
+        <BaseMetaCommand metaCommandRef="FixedQuery">
+          <ArgumentAssignmentList>
+            <ArgumentAssignment argumentName="Opcode" argumentValue="6"/>
+          </ArgumentAssignmentList>
+        </BaseMetaCommand>
+        <CommandContainer name="QueryStatusVersionContainer">
+          <EntryList/>
+          <BaseContainer containerRef="FixedQueryContainer"/>
+        </CommandContainer>
+      </MetaCommand>
+    </MetaCommandSet>
+  </CommandMetaData>
+</SpaceSystem>

@@ -35,7 +35,15 @@ the editor is the one the vehicle would have refused the file with.
   `src/link_packet.rs`, is generated from those files: run `make
   link-packet` here after changing `link.xtce`, and `make interface-digest`.
   A test pins `fixed.xtce`'s digest, and fails, saying it must never change,
-  if it does.
+  if it does. The fixed queries -- QUERY_VERSION and QUERY_STATUS_VERSION --
+  came after it, so they are in a document of their own,
+  `xtce/fixed-queries.xtce`, pinned the same way, and packed and unpacked
+  by `src/fixed_queries_packet.rs` (`make fixed-queries-packet`).
+- `status_version`: the status version, the number of the layout of
+  QUERY_STATUS's answer, which QUERY_STATUS_VERSION answers with. `make
+  status-version` writes it from `xtce/status-versions.txt`, adding a
+  version when, and only when, that layout's digest is not on the list;
+  `make generated-check` fails while either is stale.
 - `beacon`: the beacon, a line of text with seven fields between colons,
   `tcspecial:1.2.3:<md5>:42:normal:<links>:<interface>`, at most 139 bytes,
   the link digest being of what was worked out of the configuration

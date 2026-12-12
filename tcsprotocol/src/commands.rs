@@ -26,6 +26,13 @@ pub enum CommandType {
     Connect,
     RestartArm,
     Restart,
+    /// The vehicle's build version, major, minor and patch: a fixed
+    /// command, answered whatever either end is running.
+    QueryVersion,
+    /// The status version, the number naming the layout of QUERY_STATUS's
+    /// answer, which a ground station reads that answer by: a fixed
+    /// command too. See [`crate::status_version`].
+    QueryStatusVersion,
     /// Enable a node.
     ///
     /// The five below are what answer for a node, which a command names by
@@ -114,7 +121,11 @@ impl CommandType {
             CommandType::Ping
             | CommandType::Connect
             | CommandType::RestartArm
-            | CommandType::Restart => CommandLink::Spacecraft,
+            | CommandType::Restart
+            // About the vehicle itself, and what a station asks before it
+            // can read anything else: never behind a device's statistics.
+            | CommandType::QueryVersion
+            | CommandType::QueryStatusVersion => CommandLink::Spacecraft,
 
             CommandType::StartNode
             | CommandType::StopNode
@@ -143,7 +154,8 @@ impl CommandType {
     /// Tells whether a command of this kind is taken however old its
     /// sequence is.
     ///
-    /// PING and CONNECT, and nothing else: CONNECT is where a ground station
+    /// PING, CONNECT and the two fixed queries, and nothing else: CONNECT
+    /// is where a ground station
     /// whose count has gone back -- started again, or a second station --
     /// learns where to start it again, and neither changes anything aboard
     /// that a later command could have meant otherwise, so neither can do
@@ -153,10 +165,15 @@ impl CommandType {
     ///
     /// # Returns
     ///
-    /// `true` for PING and CONNECT, `false` for every other kind.
+    /// `true` for PING, CONNECT, QUERY_VERSION and QUERY_STATUS_VERSION,
+    /// `false` for every other kind.
     pub fn always_taken(&self) -> bool {
         match self {
-            CommandType::Ping | CommandType::Connect => true,
+            CommandType::Ping
+            | CommandType::Connect
+            // Asking changes nothing aboard, so a late one does no harm.
+            | CommandType::QueryVersion
+            | CommandType::QueryStatusVersion => true,
 
             CommandType::RestartArm
             | CommandType::Restart
@@ -176,10 +193,12 @@ impl CommandType {
     /// tcspecial, and from its taking a RESTART, until it takes a CONNECT
     /// whose configuration checksum is the one it is running.
     ///
-    /// CONNECT, RESTART_ARM and RESTART, and nothing else. CONNECT is how
-    /// the two ends match; RESTART_ARM and RESTART are how the ground
-    /// rescues a vehicle that will not match, and none of the three carries
-    /// anything a configuration gives a meaning to. Every other command
+    /// CONNECT, RESTART_ARM, RESTART, QUERY_VERSION and
+    /// QUERY_STATUS_VERSION, and nothing else. CONNECT is how the two ends
+    /// match; RESTART_ARM and RESTART are how the ground rescues a vehicle
+    /// that will not match; the two queries say what the vehicle is and how
+    /// to read its status, which a station needs to know first; and none of
+    /// them carries anything a configuration gives a meaning to. Every other command
     /// names a node, an attribute or a value that means what one
     /// configuration says, so the vehicle answers it `Unmatched` and does
     /// not act on it, and a ground station's client does not send it. PING
@@ -192,18 +211,20 @@ impl CommandType {
     /// They are also the *fixed* commands, and for the same reason: taken
     /// whatever either end is running, their layouts can never change, and
     /// they are stated apart from every other command, in
-    /// `xtce/fixed.xtce`, with opcodes from [`FIXED_OPCODES`]. See "The
+    /// `xtce/fixed.xtce` and, for the two queries added after it,
+    /// `xtce/fixed-queries.xtce`, with opcodes from [`FIXED_OPCODES`]. See "The
     /// fixed commands" in `docs/tcspecial-design.rst`.
     ///
     /// # Returns
     ///
-    /// `true` for CONNECT, RESTART_ARM and RESTART, `false` for every other
-    /// kind.
+    /// `true` for the fixed commands, `false` for every other kind.
     pub fn taken_unmatched(&self) -> bool {
         match self {
             CommandType::Connect
             | CommandType::RestartArm
-            | CommandType::Restart => true,
+            | CommandType::Restart
+            | CommandType::QueryVersion
+            | CommandType::QueryStatusVersion => true,
 
             CommandType::Ping
             | CommandType::StartNode
@@ -232,6 +253,8 @@ impl CommandType {
             CommandType::Connect => 0x04,
             CommandType::RestartArm => 0x02,
             CommandType::Restart => 0x03,
+            CommandType::QueryVersion => 0x05,
+            CommandType::QueryStatusVersion => 0x06,
             // 0x20 is not used: it was CONFIG, which set the beacon
             // interval. The interval is the configuration's alone.
             CommandType::StartNode => 0x30,
@@ -261,6 +284,8 @@ impl CommandType {
             0x04 => Some(CommandType::Connect),
             0x02 => Some(CommandType::RestartArm),
             0x03 => Some(CommandType::Restart),
+            0x05 => Some(CommandType::QueryVersion),
+            0x06 => Some(CommandType::QueryStatusVersion),
             0x30 => Some(CommandType::StartNode),
             0x31 => Some(CommandType::StopNode),
             0x32 => Some(CommandType::SetNode),
@@ -275,8 +300,9 @@ impl CommandType {
 }
 
 /// The opcodes that belong to the fixed commands for ever: see
-/// [`CommandType::taken_unmatched`]. Three are used -- RESTART_ARM 0x02,
-/// RESTART 0x03 and CONNECT 0x04 -- and the rest are kept so that a fixed
+/// [`CommandType::taken_unmatched`]. Five are used -- RESTART_ARM 0x02,
+/// RESTART 0x03, CONNECT 0x04, QUERY_VERSION 0x05 and QUERY_STATUS_VERSION
+/// 0x06 -- and the rest are kept so that a fixed
 /// command could be added without taking an opcode another command has had.
 /// No other command takes one of them but PING, which had 0x01 before there
 /// were fixed commands, and is an ordinary command all the same.
@@ -497,6 +523,51 @@ impl StatusCommand {
             header: CommandHeader {
                 sequence,
                 cmd_type: CommandType::QueryStatus,
+            },
+        }
+    }
+}
+
+/// QUERY_VERSION or QUERY_STATUS_VERSION: the two fixed queries, which
+/// carry nothing but which they are and their sequence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FixedQueryCommand {
+    pub header: CommandHeader,
+}
+
+impl FixedQueryCommand {
+    /// Asks the vehicle's build version.
+    ///
+    /// # Arguments
+    ///
+    /// * `sequence` - The command's sequence number.
+    ///
+    /// # Returns
+    ///
+    /// The command.
+    pub fn version(sequence: u32) -> Self {
+        Self {
+            header: CommandHeader {
+                sequence,
+                cmd_type: CommandType::QueryVersion,
+            },
+        }
+    }
+
+    /// Asks the layout of the vehicle's QUERY_STATUS answer.
+    ///
+    /// # Arguments
+    ///
+    /// * `sequence` - The command's sequence number.
+    ///
+    /// # Returns
+    ///
+    /// The command.
+    pub fn status_version(sequence: u32) -> Self {
+        Self {
+            header: CommandHeader {
+                sequence,
+                cmd_type: CommandType::QueryStatusVersion,
             },
         }
     }
@@ -855,6 +926,8 @@ pub enum Command {
     Connect(ConnectCommand),
     RestartArm(RestartArmCommand),
     Restart(RestartCommand),
+    QueryVersion(FixedQueryCommand),
+    QueryStatusVersion(FixedQueryCommand),
     StartNode(NodeCommand),
     StopNode(NodeCommand),
     SetNode(SetNodeCommand),
@@ -877,6 +950,9 @@ impl Command {
             Command::Connect(cmd) => cmd.header.sequence,
             Command::RestartArm(cmd) => cmd.header.sequence,
             Command::Restart(cmd) => cmd.header.sequence,
+            Command::QueryVersion(cmd) | Command::QueryStatusVersion(cmd) => {
+                cmd.header.sequence
+            }
             Command::StartNode(cmd)
             | Command::StopNode(cmd)
             | Command::QueryNode(cmd)
@@ -907,6 +983,8 @@ impl Command {
             | Command::Connect(_)
             | Command::RestartArm(_)
             | Command::Restart(_)
+            | Command::QueryVersion(_)
+            | Command::QueryStatusVersion(_)
             | Command::QueryThreads(_)
             | Command::QueryStatus(_) => None,
         }
@@ -928,6 +1006,9 @@ impl Command {
             Command::Connect(cmd) => cmd.header.cmd_type,
             Command::RestartArm(cmd) => cmd.header.cmd_type,
             Command::Restart(cmd) => cmd.header.cmd_type,
+            Command::QueryVersion(cmd) | Command::QueryStatusVersion(cmd) => {
+                cmd.header.cmd_type
+            }
             Command::StartNode(cmd)
             | Command::StopNode(cmd)
             | Command::QueryNode(cmd)
@@ -1050,6 +1131,8 @@ mod tests {
             CommandType::Connect,
             CommandType::RestartArm,
             CommandType::Restart,
+            CommandType::QueryVersion,
+            CommandType::QueryStatusVersion,
         ];
         let device = [
             // A node's commands go on this link because what the ground
@@ -1117,6 +1200,8 @@ mod tests {
                 CommandType::RestartArm,
                 CommandType::Restart,
                 CommandType::Connect,
+                CommandType::QueryVersion,
+                CommandType::QueryStatusVersion,
             ]
         );
     }
@@ -1135,12 +1220,15 @@ mod tests {
 
     /// The fixed commands take opcodes from the fixed range, and no other
     /// command does but PING, which had 0x01 before there were fixed
-    /// commands: RESTART_ARM 0x02, RESTART 0x03 and CONNECT 0x04.
+    /// commands: RESTART_ARM 0x02, RESTART 0x03, CONNECT 0x04,
+    /// QUERY_VERSION 0x05 and QUERY_STATUS_VERSION 0x06.
     #[test]
     fn the_fixed_opcodes_are_the_fixed_commands() {
         assert_eq!(CommandType::RestartArm.to_u8(), 0x02);
         assert_eq!(CommandType::Restart.to_u8(), 0x03);
         assert_eq!(CommandType::Connect.to_u8(), 0x04);
+        assert_eq!(CommandType::QueryVersion.to_u8(), 0x05);
+        assert_eq!(CommandType::QueryStatusVersion.to_u8(), 0x06);
         for kind in (0u8..=255).filter_map(CommandType::from_u8) {
             let fixed = FIXED_OPCODES.contains(&kind.to_u8());
             assert_eq!(

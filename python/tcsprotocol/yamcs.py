@@ -13,12 +13,13 @@ that nothing the configuration counts is stated a second time by hand:
 * :func:`mdb` -- the mission database's wrapper around tcspecial's own XTCE:
   ``yamcs.xtce`` beside this module, which says what does not depend on the
   configuration (the header, the beacon's and the answers' layouts by
-  reference, the CONNECT command and every node command), with every APID
-  added: the beacon's and the answers' restrictions, the APID of CONNECT
-  and of each of the ground station's own node commands -- each example
-  names those it has, and the rest are left out -- a container for each source
-  drawn into a ``gateway_yamcs`` node and for each device nothing touches,
-  and a command for each ``gateway_yamcs`` node;
+  reference, CONNECT, the fixed queries and every node command), with every
+  APID added: the beacon's and the answers' restrictions, the APID of
+  CONNECT and the fixed queries and of each of the ground station's own
+  node commands -- each example names those it has, and the rest are left
+  out -- a container for each source drawn into a ``gateway_yamcs`` node
+  and for each device nothing touches, and a command for each
+  ``gateway_yamcs`` node;
 * :func:`write_mdb` -- the wrapper as Yamcs reads it, no line of it wider
   than :data:`WIDTH`;
 * :func:`data_links` and :func:`command_streams` -- the Yamcs instance's
@@ -101,10 +102,12 @@ XTCE_NAME = re.compile(r"[^./:\[\] ]+")
 RESTRICTED = {"beacon": "BeaconPacket", "commands": "AnswerPacket"}
 
 #: The template's commands the command links' APID is assigned to: CONNECT,
-#: on the spacecraft command link, and QUERY_THREADS, QUERY_CONSOLIDATOR,
-#: QUERY_STATUS and SET_NODE, on the node command link, which tcspecial
-#: frames with the same APID.
+#: QUERY_VERSION and QUERY_STATUS_VERSION, on the spacecraft command link,
+#: and QUERY_THREADS, QUERY_CONSOLIDATOR, QUERY_STATUS and SET_NODE, on the
+#: node command link, which tcspecial frames with the same APID.
 CONNECT = "Connect"
+QUERY_VERSION = "QueryVersion"
+QUERY_STATUS_VERSION = "QueryStatusVersion"
 QUERY_THREADS = "QueryThreads"
 QUERY_CONSOLIDATOR = "QueryConsolidator"
 QUERY_STATUS = "QueryStatus"
@@ -116,6 +119,12 @@ SET_NODE = "SetNode"
 #: others: see :func:`node_commands`.
 NODE_COMMANDS = (QUERY_THREADS, QUERY_CONSOLIDATOR, QUERY_STATUS,
                  SET_NODE)
+
+#: The fixed commands the template has, which every ground station is given
+#: and the spacecraft command link's stream routes there: a station asks
+#: QUERY_STATUS_VERSION before it reads QUERY_STATUS, whichever node
+#: commands it has.
+SPACECRAFT_COMMANDS = (CONNECT, QUERY_VERSION, QUERY_STATUS_VERSION)
 
 #: The binary parameter type a node's data is read as where it is a
 #: structure: what follows the header, whole.
@@ -148,7 +157,7 @@ DATA_BITS_TYPE = "U32Arg"
 BASE_COMMAND = "CcsdsTc"
 
 #: The command stream and link of the spacecraft command link, which CONNECT
-#: goes on.
+#: and the fixed queries go on.
 COMMAND_STREAM = "tc_commands"
 
 #: The command stream and link of the node command link, which QUERY_THREADS
@@ -1150,7 +1159,7 @@ def mdb(config, commands, template=TEMPLATE, world=False):
                               "/x:BaseContainer", f"{container} bases")
             _restrict(base, use.apid)
         if use.carries == "commands":
-            for command in (CONNECT, *commands):
+            for command in (*SPACECRAFT_COMMANDS, *commands):
                 base = _one(root, f".//x:MetaCommand[@name='{command}']"
                                   "/x:BaseMetaCommand", f"{command} bases")
                 _assign(base, use.apid)
@@ -1397,10 +1406,10 @@ def data_links(config, commands):
 
 
 def command_streams(config, commands):
-    """The command streams that route each command to its link: CONNECT to
-    the spacecraft command link, the ground station's own node commands, if
-    it has any, to the node command link, each gateway node's command to
-    its uplink, where it binds aboard.
+    """The command streams that route each command to its link: CONNECT and
+    the fixed queries to the spacecraft command link, the ground station's
+    own node commands, if it has any, to the node command link, each gateway
+    node's command to its uplink, where it binds aboard.
 
     Args:
         config:   The :class:`tcsprotocol.configuration.Configuration`.
@@ -1415,7 +1424,8 @@ def command_streams(config, commands):
     """
     commands = node_commands(commands)
     streams = [{"name": COMMAND_STREAM, "processor": "realtime",
-                "tcPatterns": [qualified(CONNECT)]}]
+                "tcPatterns": [qualified(command)
+                               for command in SPACECRAFT_COMMANDS]}]
     # A stream routing nothing is left out, as its link is.
     if config.node_command_link() is not None and commands:
         streams.append({"name": NODE_COMMAND_STREAM, "processor": "realtime",
