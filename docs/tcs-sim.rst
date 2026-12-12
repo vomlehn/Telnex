@@ -540,6 +540,102 @@ it would the hardware. `Choosing a simulated or a dummy device: reach
 tcspecial manual, gives the difference and how a simulator file will choose
 between them (not built yet).
 
+**Making the kernel's dummy devices**
+
+A dummy device is made by a kernel module, with root, and lasts until the
+next boot. ``sudo bin/mk-kernel-dummies`` makes those tcspecial's examples
+and tests use -- a CAN bus, a GPIO chip, an I2C bus and the uinput device;
+``sudo bin/mk-kernel-dummies iio``, or ``all``, adds an IIO sensor where
+the kernel's ``iio_dummy`` has a buffer -- and ``bin/rm-kernel-dummies``
+takes them away. The table names, for every kind
+of device tcspecial is to be tested against a dummy of, the module that makes
+it and where its use is written down, for making one by hand or of a kind the
+script does not make. tcspecial reads CAN, GPIO, I2C, IIO and network
+devices today; the other kinds are listed for the node types to come.
+
+.. list-table:: The kernel's dummy devices: what makes each, and where its
+   use is described
+   :header-rows: 1
+   :widths: auto
+
+   * - Kind of device
+     - Kernel module
+     - Made here by
+     - How to make and use it
+   * - CAN bus
+     - ``vcan``; ``vxcan`` for a linked pair
+     - ``bin/mkvcan``
+     - `The Virtual CAN Driver (vcan)
+       <https://docs.kernel.org/networking/can.html#the-virtual-can-driver-vcan>`__;
+       ``vxcan`` in `ip-link(8)
+       <https://man7.org/linux/man-pages/man8/ip-link.8.html>`__
+   * - GPIO chip
+     - ``gpio-sim``
+     - ``bin/mkgpio``
+     - `Configfs GPIO Simulator
+       <https://docs.kernel.org/admin-guide/gpio/gpio-sim.html>`__
+   * - I2C bus
+     - ``i2c-stub``
+     - ``bin/mki2c``
+     - `i2c-stub <https://docs.kernel.org/i2c/i2c-stub.html>`__
+   * - IIO sensor
+     - ``iio_dummy``, with ``iio-trig-hrtimer`` for its samples
+     - ``bin/mkiio``, where the kernel was built with
+       ``CONFIG_IIO_SIMPLE_DUMMY_BUFFER``, which stock distribution kernels
+       are not
+     - No page of its own: ``bin/mkiio`` shows how, making the sensor
+       under ``/sys/kernel/config/iio/devices/dummy``; the driver is
+       `iio_simple_dummy.c
+       <https://github.com/torvalds/linux/blob/master/drivers/iio/dummy/iio_simple_dummy.c>`__,
+       and its trigger is in `Industrial IIO configfs support
+       <https://docs.kernel.org/iio/iio_configfs.html>`__
+   * - Input device
+     - ``uinput``
+     - ``bin/mkuinput``
+     - `uinput module
+       <https://docs.kernel.org/input/uinput.html#uinput-module>`__
+   * - Network interface
+     - ``veth`` for a linked pair; ``tun`` for one a program answers;
+       ``dummy`` for one that drops everything
+     - nothing yet
+     - `veth(4) <https://man7.org/linux/man-pages/man4/veth.4.html>`__;
+       `Universal TUN/TAP device driver
+       <https://docs.kernel.org/networking/tuntap.html>`__; ``dummy`` in
+       `ip-link(8) <https://man7.org/linux/man-pages/man8/ip-link.8.html>`__
+   * - Bluetooth controller
+     - ``hci_vhci``
+     - nothing yet
+     - No page of its own: BlueZ's emulated controller, ``btvirt``, is
+       described in its `test-runner
+       <https://github.com/bluez/bluez/blob/master/doc/test-runner.rst>`__;
+       the driver is `hci_vhci.c
+       <https://github.com/torvalds/linux/blob/master/drivers/bluetooth/hci_vhci.c>`__
+   * - USB host controller
+     - ``vhci-hcd``, through USB/IP
+     - nothing yet
+     - The kernel's `usbip README
+       <https://github.com/torvalds/linux/blob/master/tools/usb/usbip/README>`__,
+       which gives the steps to attach a device; the protocol is in `USB/IP
+       protocol <https://docs.kernel.org/usb/usbip_protocol.html>`__
+   * - Video device
+     - ``vivid``
+     - nothing yet
+     - `The Virtual Video Test Driver (vivid)
+       <https://docs.kernel.org/admin-guide/media/vivid.html>`__
+   * - PTP clock
+     - ``ptp_mock``, a clock other drivers make; ``netdevsim``, the
+       kernel's simulated network device, is one (``modinfo netdevsim``
+       lists it)
+     - nothing yet
+     - No page of its own: the driver is `ptp_mock.c
+       <https://github.com/torvalds/linux/blob/master/drivers/ptp/ptp_mock.c>`__,
+       and clocks in general are in `PTP hardware clock infrastructure for
+       Linux <https://docs.kernel.org/driver-api/ptp.html>`__
+
+The kernel has no dummy for a serial line that answers, an SPI bus, an
+HDLC line or an RPMsg channel, so those are tested only against tcs-sim's
+simulated devices.
+
 Each simulated device has the same panel, whatever simulates it: its
 button, which has it take part or not, and what it sent and what reached it.
 Where the kernel makes a dummy device, tcs-sim watches it -- the
