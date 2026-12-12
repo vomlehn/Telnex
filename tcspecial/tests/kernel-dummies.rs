@@ -14,16 +14,17 @@
 //! commands reach the device where the type has an output, which an IIO
 //! sensor has not.
 //!
-//! The devices need root to make, so nothing here makes them: `sudo
-//! bin/mk-kernel-dummies` does, once, and gives them to the user who ran it. A
-//! test whose device is not there, or is not this user's to use, says which and
-//! what makes it, and passes having tested nothing -- so that `cargo test`
-//! passes on a host that has never been set up. Run them with `--nocapture` to
-//! see which did:
-//!
-//! ```text
-//! cargo test -p tcspecial --test kernel-dummies -- --nocapture
-//! ```
+//! The devices need root to make, so every test here is ignored by a plain
+//! `cargo test`, and `make kernel-dummies-test` runs them in a throwaway
+//! virtual machine (tests/kernel-dummies/kernel-dummies-test): as its root it
+//! makes the devices with tcs-helpers' `bin/mk-kernel-dummies all`, runs these
+//! as the user, and takes the devices away again with
+//! `bin/rm-kernel-dummies`. A test whose device is not there fails, saying
+//! which and what makes it, so that a run never passes having tested nothing. A kind of device this kernel cannot make --
+//! IIO, on a stock kernel -- is left out only by naming it in
+//! `TCS_DUMMIES_LEFT_OUT` (see `tcs_testing::dummy_missing`), which `make
+//! kernel-dummies-test LEFT_OUT=iio` sets; its test then passes, saying it
+//! was left out.
 
 use std::path::{Path, PathBuf};
 use tcsos::net::{SocketAddr, UdpSocket};
@@ -36,8 +37,10 @@ use tcsprotocol::simulate::Host;
 
 mod common;
 
-/// What makes every device here, for a skipped test to name.
-const MAKE: &str = "sudo bin/mk-kernel-dummies";
+/// What makes every device here on the machine a test is run on, for a test
+/// whose device is missing to name: from the tcspecial checkout, with the
+/// tcs-helpers checkout beside it.
+const MAKE: &str = "sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host";
 
 /// How long anything here is waited for: tcspecial's start, a datum's
 /// arrival. Generous, because a loaded host running the whole workspace's
@@ -331,12 +334,6 @@ fn heard_while(
     panic!("nothing arrived at {:?} for the ground", at.local_addr());
 }
 
-/// Says a test is skipped, and why, where `cargo test -- --nocapture` shows
-/// it.
-fn skipped(why: &str) {
-    eprintln!("skipped: {why}");
-}
-
 // ---------------------------------------------------------------- CAN
 
 /// The identifiers the CAN example's devices use, an ODrive S1's as node 9:
@@ -443,10 +440,11 @@ impl Bus {
 }
 
 #[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
 fn a_can_device_is_flown_over_a_virtual_bus() {
     let interface = match virtual_can() {
         Ok(interface) => interface,
-        Err(why) => return skipped(&why),
+        Err(why) => return tcs_testing::dummy_missing("can", &why),
     };
 
     // The motor: one socket for each of its identifiers, as tcspecial has.
@@ -576,11 +574,12 @@ fn gpio_sim() -> Result<Chip, String> {
 /// The switch's edges reach the ground as records, and the ground's 1 and 0
 /// drive the lamp, on a chip of the kernel's gpio-sim.
 #[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
 fn a_gpio_device_is_flown_on_a_simulated_chip() {
     let _chip = CHIP.lock().unwrap_or_else(|held| held.into_inner());
     let chip = match gpio_sim() {
         Ok(chip) => chip,
-        Err(why) => return skipped(&why),
+        Err(why) => return tcs_testing::dummy_missing("gpio", &why),
     };
 
     // Low before tcspecial asks for the line, so that a report of it high
@@ -623,11 +622,12 @@ fn a_gpio_device_is_flown_on_a_simulated_chip() {
 /// nothing to wake it: the gpio example's switch, reported every fifth of a
 /// second, is heard high and then low with the line held still between.
 #[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
 fn a_gpio_device_read_for_its_state_reports_it_on_its_interval() {
     let _chip = CHIP.lock().unwrap_or_else(|held| held.into_inner());
     let chip = match gpio_sim() {
         Ok(chip) => chip,
-        Err(why) => return skipped(&why),
+        Err(why) => return tcs_testing::dummy_missing("gpio", &why),
     };
     chip.pull(true);
 
@@ -804,10 +804,11 @@ fn iio_dummy() -> Result<Sensor, String> {
 /// buffer of a sensor of the kernel's iio_dummy, which the kernel fills
 /// from its own trigger.
 #[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
 fn an_iio_device_is_flown_on_a_dummy_sensor() {
     let sensor = match iio_dummy() {
         Ok(sensor) => sensor,
-        Err(why) => return skipped(&why),
+        Err(why) => return tcs_testing::dummy_missing("iio", &why),
     };
 
     let flown = Flown::fly(

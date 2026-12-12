@@ -1,11 +1,11 @@
 # yaml-language-server: $schema=../../tcsprotocol/schema/tcspecial-sim.schema.json
 
-# How tcs-sim simulates the devices of thermostat.ytcs, the manual's
-# fixture: the thermostat example as it would be aboard, its sensors on I2C
-# and SPI and its heaters on GPIO. The example itself puts each on a UDP
-# socket instead, so that it runs on any desk; see
-# examples/thermostat/thermostat-sim.yaml. Run on a desk, these devices
-# want the kernel's dummy devices at their paths: see bin/mk-kernel-dummies.
+# How tcs-sim simulates the devices of thermostat.ytcs, the manual's fixture:
+# the thermostat example as it would be aboard, its sensors on I2C and SPI and
+# its heaters on GPIO. The example itself puts each on a UDP socket instead, so
+# that it runs on any desk; see examples/thermostat/thermostat-sim.yaml. Run on
+# a desk, these devices want the kernel's dummy devices at their paths: see
+# tcs-helpers' bin/mk-kernel-dummies.
 #
 # The two files are joined by name, and nothing here names a device that
 # file does not have. Only the devices named here are simulated.

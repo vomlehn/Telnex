@@ -874,16 +874,22 @@ it would the hardware. <a class="reference external" href="tcspecial.html#choosi
 tcspecial manual, gives the difference and how a simulator file will choose
 between them (not built yet).</p>
 <p><strong>Making the kernel's dummy devices</strong></p>
-<p>A dummy device is made by a kernel module, with root, and lasts until the
-next boot. <tt class="docutils literal">sudo <span class="pre">bin/mk-kernel-dummies</span></tt> makes those tcspecial's examples
-and tests use -- a CAN bus, a GPIO chip, an I2C bus and the uinput device;
-<tt class="docutils literal">sudo <span class="pre">bin/mk-kernel-dummies</span> iio</tt>, or <tt class="docutils literal">all</tt>, adds an IIO sensor where
-the kernel's <tt class="docutils literal">iio_dummy</tt> has a buffer -- and <tt class="docutils literal"><span class="pre">bin/rm-kernel-dummies</span></tt>
-takes them away. The table names, for every kind
-of device tcspecial is to be tested against a dummy of, the module that makes
-it and where its use is written down, for making one by hand or of a kind the
-script does not make. tcspecial reads CAN, GPIO, I2C, IIO and network
-devices today; the other kinds are listed for the node types to come.</p>
+<p>A dummy device is made by a kernel module, with root, and lasts until the next
+boot. The scripts that make them are tcs-helpers', in the checkout beside
+tcspecial's, never installed, and refuse to run on a machine that is not a
+virtual machine unless <tt class="docutils literal"><span class="pre">--on-this-host</span></tt> comes first. From the tcspecial
+checkout, <tt class="docutils literal">sudo <span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span></tt> makes
+those tcspecial's examples use -- a CAN bus, a GPIO chip, an I2C bus and the
+uinput device; <tt class="docutils literal">iio</tt>, or <tt class="docutils literal">all</tt>, given after <tt class="docutils literal"><span class="pre">--on-this-host</span></tt>, adds an
+IIO sensor where the kernel's <tt class="docutils literal">iio_dummy</tt> has a buffer -- and <tt class="docutils literal">sudo
+<span class="pre">../tcs-helpers/bin/rm-kernel-dummies</span> <span class="pre">--on-this-host</span></tt> takes them away. The
+tests make theirs in a virtual machine: &quot;Making the Kernel's Dummy Devices&quot; in
+the tcspecial manual says how. The table names, for every kind of device
+tcspecial is to be tested against a dummy of, the module that makes it, the
+script in tcs-helpers' <tt class="docutils literal">bin/</tt> that makes it, and where its use is written
+down, for making one by hand or of a kind the scripts do not make. tcspecial
+reads CAN, GPIO, I2C, IIO and network devices today; the other kinds are
+listed for the node types to come.</p>
 <table border="1" class="docutils">
 <caption>The kernel's dummy devices: what makes each, and where its
 use is described</caption>
@@ -1644,7 +1650,7 @@ shunt                  an INA226's shunt resistance: &quot;2 mohm&quot; or
 <li><p class="first">Load the stub with a chip at the INA226's address, which needs root,
 and note the bus it prints:</p>
 <pre class="code console literal-block">
-<span class="generic prompt">$ </span>./bin/mki2c<span class="whitespace"> </span>0x40
+<span class="generic prompt">$ </span>../tcs-helpers/bin/mki2c<span class="whitespace"> </span>--on-this-host<span class="whitespace"> </span>0x40
 </pre>
 </li>
 <li><p class="first">In the configuration, put the device under <tt class="docutils literal">manufacturer ti</tt> and

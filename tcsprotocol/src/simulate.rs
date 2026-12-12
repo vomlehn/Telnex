@@ -255,7 +255,7 @@ pub struct Judged {
     /// `address`. What a refusal says to change.
     pub attribute: &'static str,
     /// What would make the device simulated, in the configuration's terms:
-    /// `point path at the i2c-stub bus, which bin/mki2c makes`.
+    /// `point path at the i2c-stub bus, which tcs-helpers' bin/mki2c makes`.
     pub to_simulate: &'static str,
 }
 

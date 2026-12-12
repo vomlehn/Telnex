@@ -279,17 +279,18 @@ mod tests {
     ///
     /// The whole of the endpoint, where a bus exists to carry it: two sockets
     /// on one interface, one filtered to the identifier, a write at one end
-    /// and a read at the other. Skipped where there is no virtual bus to use,
-    /// which is most machines -- creating one needs root -- and said so
-    /// rather than passed silently.
+    /// and a read at the other. A virtual bus needs root to make, so this is
+    /// run by `make kernel-dummies-test`, which makes one, and fails where
+    /// there is none.
     #[test]
+    #[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
     fn a_frame_carries_a_packet_over_a_virtual_bus() {
         let Some(interface) = a_virtual_bus() else {
-            eprintln!(
-                "skipped: no virtual CAN bus up on this host. Make one with \
-                 \"ip link add dev vcan0 type vcan; ip link set dev vcan0 up\""
+            return tcs_testing::dummy_missing(
+                "can",
+                "no virtual CAN bus is up on this host: make one with `sudo \
+                 ../tcs-helpers/bin/mk-kernel-dummies --on-this-host can`",
             );
-            return;
         };
 
         let config = CanConfig {

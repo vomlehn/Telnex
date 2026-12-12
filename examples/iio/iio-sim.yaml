@@ -20,10 +20,10 @@ simulated_devices:
       - manufacturer unknown:
           - part unk-12:
               # Where the path is the kernel's iio_dummy sensor, a dummy device
-              # bin/mk-kernel-dummies makes, the kernel fills its buffer from a
-              # timer and tcs-sim makes nothing; anywhere else, tcs-sim puts a
-              # simulated device, a pseudo-terminal, at the path and writes a
-              # sample set a second to it.
+              # tcs-helpers' bin/mk-kernel-dummies makes, the kernel fills its
+              # buffer from a timer and tcs-sim makes nothing; anywhere else,
+              # tcs-sim puts a simulated device, a pseudo-terminal, at the path
+              # and writes a sample set a second to it.
               - device: sensor
                 packet_interval: 1 s
                 simulate: true

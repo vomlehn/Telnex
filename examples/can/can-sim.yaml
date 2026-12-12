@@ -18,7 +18,7 @@ tcs-sim:
 # tcs-sim joins the bus as one more member, as the motor would: it sends the
 # status frames and counts the command frames, each by its identifier. It
 # makes no bus. vcan0 has to be up before it starts, which
-# bin/mk-kernel-dummies sees to.
+# tcs-helpers' bin/mk-kernel-dummies sees to.
 simulated_devices:
   - type can:
       - manufacturer odrive:

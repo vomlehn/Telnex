@@ -27,10 +27,10 @@
 # /tmp/telemetry, where its log goes, is made afresh first, so that what is
 # in it afterwards is that run's alone.
 #
-# The examples through Yamcs use the Yamcs release YAMCS_HOME names, or,
-# where it names none, the one their ground station fetches the first time
-# and keeps in ~/.cache/tcspecial. can, gpio and iio need the kernel's dummy devices, which
-# tcspecial's bin/mk-kernel-dummies makes as root.
+# The examples through Yamcs use the Yamcs release YAMCS_HOME names, or, where
+# it names none, the one their ground station fetches the first time and keeps
+# in ~/.cache/tcspecial. can, gpio and iio need the kernel's dummy devices,
+# which tcs-helpers' bin/mk-kernel-dummies makes as root.
 
 set -eu
 

@@ -54,11 +54,12 @@ pub fn run_iio_node(
     running: Arc<AtomicBool>,
     stats: Arc<tcsos::sync::Mutex<DeviceStats>>,
 ) {
-    // A sensor of the kernel's iio_dummy, made by bin/mkiio, is a dummy device
-    // already, which the kernel fills from its own trigger: there is nothing to
-    // make, and no pseudo-terminal is put in its place. Its panel is there, as
-    // every simulated device's is, and counts nothing -- the samples go from
-    // the kernel to the vehicle, and nothing of them passes here to be seen.
+    // A sensor of the kernel's iio_dummy, made by tcs-helpers' bin/mkiio, is a
+    // dummy device already, which the kernel fills from its own trigger: there
+    // is nothing to make, and no pseudo-terminal is put in its place. Its panel
+    // is there, as every simulated device's is, and counts nothing -- the
+    // samples go from the kernel to the vehicle, and nothing of them passes
+    // here to be seen.
     if tcsprotocol::node::device::iio::is_dummy(
         &tcsprotocol::simulate::Host::this(),
         &config.address,

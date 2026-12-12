@@ -1,5 +1,0 @@
-# Where bin/mkuinput writes its udev rule and bin/rmuinput removes it from,
-# sourced by both so that the name is stated once. Under /run, so that a
-# reboot removes it as it removes every other dummy device.
-# shellcheck shell=bash disable=SC2034
-rule=/run/udev/rules.d/70-tcs-sim-uinput.rules

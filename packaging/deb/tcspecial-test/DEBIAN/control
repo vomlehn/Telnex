@@ -17,10 +17,7 @@ Description: tcspecial's test ground station and device simulator
  datagrams between a Yamcs ground and a vehicle, as the Yamcs examples'
  simulated link. Also the test segsend, which deletes each
  filled telemetry log segment it is given, and the five test app programs,
- under /opt/tcs/libexec, that the app node types are tested with. And
- mk-kernel-dummies and rm-kernel-dummies, run with sudo, which make and
- remove the kernel's dummy CAN, GPIO, I2C, IIO and input devices that
- tcspecial can be run against.
+ under /opt/tcs/libexec, that the app node types are tested with.
  Verification tools, never flown.
  Everything is under /opt/tcs. /etc/profile.d/tcspecial-test.sh puts
  /opt/tcs/bin on a login shell's search path, and

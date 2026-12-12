@@ -10833,9 +10833,11 @@ whose rules are tested and whose code has never met a device is a type
 whose first meeting with one is in flight, which the ranking of
 reliability first forbids.</dd>
 <dt>Requirement</dt>
-<dd><p class="first">Making a dummy device needs root, so a test never makes one. One script,
-<tt class="docutils literal"><span class="pre">bin/mk-kernel-dummies</span></tt>, run once with sudo, makes them -- the CAN bus,
-the GPIO chip and the I<sup>2</sup>C stub bus, and the user's hold on
+<dd>Making a dummy device needs root, so a test never makes one, and the
+scripts that do are run as root only in a throwaway virtual machine,
+never on the machine the tests are run from, unless asked to. One script,
+tcs-helpers' <tt class="docutils literal"><span class="pre">bin/mk-kernel-dummies</span></tt>, makes them -- the CAN bus, the
+GPIO chip and the I<sup>2</sup>C stub bus, and the user's hold on
 <tt class="docutils literal">uinput</tt>, unless told otherwise, the IIO sensor where it is named (see
 <a class="reference internal" href="#iio-stays-experimental">IIO stays experimental</a>), and with <tt class="docutils literal">all</tt> every one the kernel can --
 and gives them to the user who ran it, and <tt class="docutils literal"><span class="pre">bin/rm-kernel-dummies</span></tt>
@@ -10843,12 +10845,28 @@ removes them, all or those named, going on past one that fails and naming
 it. The script checks, before it changes anything, that the kernel has
 every module the types asked for need -- <tt class="docutils literal">vcan</tt> and <tt class="docutils literal"><span class="pre">can-raw</span></tt>;
 <tt class="docutils literal"><span class="pre">gpio-sim</span></tt>; <tt class="docutils literal"><span class="pre">industrialio-configfs</span></tt>, <tt class="docutils literal"><span class="pre">iio-trig-hrtimer</span></tt> and an
-<tt class="docutils literal">iio_dummy</tt> built with <tt class="docutils literal">CONFIG_IIO_SIMPLE_DUMMY_BUFFER</tt>; <tt class="docutils literal">uinput</tt> --
-and refuses, making nothing, where it lacks one, naming the type and what
-is missing. A test whose device is not there, or not the user's to use,
-skips, saying which device and the command that makes it, so that <tt class="docutils literal">cargo
-test</tt> passes on a host never set up. What it then shows about that type on
-that host is nothing, which is why the skip is said.</p>
+<tt class="docutils literal">iio_dummy</tt> built with <tt class="docutils literal">CONFIG_IIO_SIMPLE_DUMMY_BUFFER</tt>; <tt class="docutils literal">uinput</tt>
+-- and refuses, making nothing, where it lacks one, naming the type and
+what is missing.</dd>
+<dt>Requirement</dt>
+<dd>The scripts are kept in tcs-helpers, used from its checkout, and are
+never installed or put in a package, which tcs-helpers'
+<tt class="docutils literal"><span class="pre">packaging/never-packaged.sh</span></tt> holds every package to. Each refuses to
+run while any of them can be read, written or run by anyone but its
+owner, and, on a machine that is not a virtual machine, unless
+<tt class="docutils literal"><span class="pre">--on-this-host</span></tt> comes first, as it does for an example flown on a
+desk. Why: they load kernel modules as root, and the one protection
+files a user owns have from the machine's other users is their mode.</dd>
+<dt>Requirement</dt>
+<dd><p class="first">The tests flown on dummy devices are ignored by a plain <tt class="docutils literal">cargo test</tt>,
+and <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt> runs them: it builds them, boots the
+machine's own kernel under virtme-ng, makes every dummy device the kernel
+can there as the guest's root, runs the tests as the user, and removes
+the devices. A test whose device is not there fails, saying which device
+and what makes it, so that a run never passes having tested nothing. A
+kind the kernel cannot make is left out only by naming it,
+<tt class="docutils literal">LEFT_OUT=iio</tt>, and its test then passes saying it was left out. Why:
+a skip that passes reads, in a summary, as a device that was flown.</p>
 <p class="last">What a dummy device does not show is a real controller, chip or sensor: a
 bus's bitrate and error handling, a line's electrical behaviour, a
 driver's own channels. Supported means the code is right against the
@@ -10869,11 +10887,11 @@ the kernel makes, and the one shipped configuration that uses one,
 them -- builds that module without <tt class="docutils literal">CONFIG_IIO_SIMPLE_DUMMY_BUFFER</tt>,
 and without the buffer the dummy has no <tt class="docutils literal">/dev/iio:deviceN</tt> for
 tcspecial to read: the IIO test of <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt>
-has not run. It is written, flies <tt class="docutils literal">examples/iio</tt>, and skips saying
-why. The type is promoted once that test has passed against a kernel
-that has the option, by the requirement above; until then it is no
-better attested than the other experimental types, and is not called
-supported.</dd>
+has not run. It is written, flies <tt class="docutils literal">examples/iio</tt>, and fails saying
+why, unless the run leaves IIO out (<tt class="docutils literal">LEFT_OUT=iio</tt>). The type is
+promoted once that test has passed against a kernel that has the option,
+by the requirement above; until then it is no better attested than the
+other experimental types, and is not called supported.</dd>
 <dt>Requirement</dt>
 <dd>A type stays experimental while the kernel has no dummy device for it, and
 is promoted only by a run against hardware. An rpmsg channel needs a remote
@@ -12914,7 +12932,7 @@ mode that forbids it, and says what would satisfy the mode. For example:</p>
 <pre class="last literal-block">
 temp_1: /dev/i2c-1 is a real adapter (i915 gmbus), and simulate: all
 allows only simulated and dummy devices: point path at the i2c-stub
-bus, which bin/mki2c makes.
+bus, which tcs-helpers' bin/mki2c makes.
 </pre>
 </dd>
 <dt>Requirement</dt>
@@ -13016,11 +13034,11 @@ One rule says which, <tt class="docutils literal"><span class="pre">Reach::opene
 judgement and tcs-sim's all ask it.</p>
 </dd>
 <dt>Requirement</dt>
-<dd>Tcs-sim controls every simulated device and shows each the same way: a
-panel with the one button, which has it take part or not, and the counts
-of what it sent and what reached it. So a device whose endpoint is a
-simulated or dummy device and that the simulator file does not name is
-refused, naming it, whatever made the device -- a <tt class="docutils literal"><span class="pre">gpio-sim</span></tt> chip from
+<dd>Tcs-sim controls every simulated device and shows each the same way: a panel
+with the one button, which has it take part or not, and the counts of what
+it sent and what reached it. So a device whose endpoint is a simulated or
+dummy device and that the simulator file does not name is refused, naming
+it, whatever made the device -- a <tt class="docutils literal"><span class="pre">gpio-sim</span></tt> chip from tcs-helpers'
 <tt class="docutils literal">bin/mkgpio</tt> the file leaves out would otherwise be a simulated device
 nothing controls or shows.</dd>
 <dt>Requirement</dt>
@@ -13088,15 +13106,16 @@ loopback <tt class="docutils literal">address:port</tt>.</dd>
 <dd>A simulated device: tcs-sim makes a pseudo-terminal, and a link to it
 at <tt class="docutils literal">path</tt>, which tcspecial opens.</dd>
 <dt><tt class="docutils literal">dummy</tt></dt>
-<dd>A dummy device: the kernel's, at <tt class="docutils literal">path</tt>, which tcspecial opens as it
-would the hardware. A script in <tt class="docutils literal">bin/</tt> makes it, except for an
+<dd>A dummy device: the kernel's, at <tt class="docutils literal">path</tt>, which tcspecial opens as it would
+the hardware. A script in tcs-helpers' <tt class="docutils literal">bin/</tt> makes it, except for an
 <tt class="docutils literal">input</tt> device and a Bluetooth controller, which only live while the
 program that made them holds them open: tcs-sim makes those, through
-<tt class="docutils literal">uinput</tt> and <tt class="docutils literal">hci_vhci</tt>, once <tt class="docutils literal">bin/mkuinput</tt> or <tt class="docutils literal">bin/mkvhci</tt>
-has let it, and links <tt class="docutils literal">path</tt> to an input device, as it links a
+<tt class="docutils literal">uinput</tt> and <tt class="docutils literal">hci_vhci</tt>, once <tt class="docutils literal">bin/mkuinput</tt> or <tt class="docutils literal">bin/mkvhci</tt> has
+let it, and links <tt class="docutils literal">path</tt> to an input device, as it links a
 pseudo-terminal.</dd>
 </dl>
-<p>Which ways a type has:</p>
+<p>Which ways a type has, with the scripts in tcs-helpers' <tt class="docutils literal">bin/</tt> that make
+each dummy device:</p>
 <table border="1" class="docutils">
 <caption>The ways each type may be reached</caption>
 <colgroup>

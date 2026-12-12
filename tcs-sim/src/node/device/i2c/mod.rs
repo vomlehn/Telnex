@@ -737,19 +737,25 @@ mod tests {
 
     /// With no stub loaded, the refusal is the command that loads one. A
     /// module nobody has loaded is the ordinary case, not a fault.
-    /// bin/mki2c, a shell script and so unable to use the constant, finds
-    /// the stub it loaded by the same adapter name tcs-sim and tcsprotocol
-    /// use: a stub the script made and tcs-sim did not recognise would be
-    /// worse than none.
+    /// tcs-helpers' bin/mki2c, a shell script and so unable to use the
+    /// constant, finds the stub it loaded by the same adapter name tcs-sim
+    /// and tcsprotocol use: a stub the script made and tcs-sim did not
+    /// recognise would be worse than none.
     #[test]
     fn mki2c_finds_the_stub_by_the_same_name() {
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../bin/mki2c");
-        let text = tcsos::fs::read_to_string(&script).expect("bin/mki2c");
+        let script = tcs_testing::tcs_helpers().join("bin/mki2c");
+        let text = tcsos::fs::read_to_string(&script).unwrap_or_else(|error| {
+            panic!(
+                "could not read {}: {error}. It is in tcs-helpers 0.21.0 \
+                     and later: bring the checkout up to date",
+                script.display()
+            )
+        });
         let said = format!("stub_name=\"{STUB_ADAPTER}\"");
         assert_eq!(
             text.matches(&said).count(),
             1,
-            "bin/mki2c should set {said}, as \
+            "tcs-helpers' bin/mki2c should set {said}, as \
              tcsprotocol::node::device::i2c::STUB_ADAPTER says"
         );
     }

@@ -202,9 +202,9 @@ run-cfs:
 # Run tcs-moc on the examples whose devices are the kernel's dummy devices:
 # a virtual CAN bus, a gpio-sim chip and an iio_dummy sensor. Each
 # device has to be there first, and making one needs root, so these do not:
-# `sudo bin/mk-kernel-dummies can gpio iio`, in the top-level directory,
-# makes all three, where the kernel allows, and gives them to the user who
-# ran it. See "Devices on the kernel's dummy devices" in README.md.
+# `sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host can gpio iio`,
+# in the top-level directory, makes all three, where the kernel allows, and
+# gives them to the user who ran it. See "Devices on the kernel's dummy devices" in README.md.
 .PHONY: run-can
 run-can:
 	$(call runexample_on,can)

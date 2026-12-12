@@ -59,22 +59,21 @@
             <manufacturer name="odrive">
                 <part name="odrive-s1">
                     <!-- A motor controller, an ODrive S1, on the CAN bus
-                         vcan0. It speaks ODrive's CANSimple protocol as
-                         node 9, and a frame's identifier is its node times
-                         32 plus the message's command: it sends its
-                         Heartbeat, command 0x01, in frames carrying 0x121,
-                         and takes Set_Axis_State, command 0x07, in frames
-                         carrying 0x127. Two identifiers, so two devices,
-                         each of whose sockets hears its own identifier and
-                         nothing else on the bus. vcan0 is the kernel's
-                         virtual bus, which bin/mk-kernel-dummies makes; on
-                         a vehicle it is the controller's interface, such as
-                         can0. ODrive's numbers are little endian, so each
-                         device passes its frame's bytes as they are.  Each
-                         command the ground sends goes to the motor as one
-                         frame: Set_Axis_State's state, four bytes, 8 to run
-                         the motor under closed-loop control and 1 to stop
-                         it. -->
+                         vcan0. It speaks ODrive's CANSimple protocol as node 9,
+                         and a frame's identifier is its node times 32 plus the
+                         message's command: it sends its Heartbeat, command
+                         0x01, in frames carrying 0x121, and takes
+                         Set_Axis_State, command 0x07, in frames carrying 0x127.
+                         Two identifiers, so two devices, each of whose sockets
+                         hears its own identifier and nothing else on the bus.
+                         vcan0 is the kernel's virtual bus, which tcs-helpers'
+                         bin/mk-kernel-dummies makes; on a vehicle it is the
+                         controller's interface, such as can0. ODrive's numbers
+                         are little endian, so each device passes its frame's
+                         bytes as they are.  Each command the ground sends goes
+                         to the motor as one frame: Set_Axis_State's state, four
+                         bytes, 8 to run the motor under closed-loop control and
+                         1 to stop it. -->
                     <device name="motor_command">
                         <can_id>0x127</can_id>
                         <interface>vcan0</interface>

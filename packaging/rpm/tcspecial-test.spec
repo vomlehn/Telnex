@@ -28,9 +28,7 @@ loses datagrams between a Yamcs ground and a vehicle, as the Yamcs examples'
 simulated link. Also the test segsend,
 which deletes each filled telemetry log segment it is given, and the five
 test app programs, under /opt/tcs/libexec, that the app node types are tested
-with. And mk-kernel-dummies and rm-kernel-dummies, run with sudo, which make
-and remove the kernel's dummy CAN, GPIO, I2C, IIO and input devices that
-tcspecial can be run against. Verification tools, never flown.
+with. Verification tools, never flown.
 
 %install
 cp -a %{tcs_stage}/. %{buildroot}/
@@ -57,19 +55,6 @@ fi
 /opt/tcs/bin/tcs-relay
 /opt/tcs/bin/tcs-sim
 /opt/tcs/bin/segsend
-/opt/tcs/bin/mk-kernel-dummies
-/opt/tcs/bin/rm-kernel-dummies
-/opt/tcs/bin/mkgpio
-/opt/tcs/bin/mki2c
-/opt/tcs/bin/mkiio
-/opt/tcs/bin/mkuinput
-/opt/tcs/bin/mkvcan
-/opt/tcs/bin/rmgpio
-/opt/tcs/bin/rmi2c
-/opt/tcs/bin/rmiio
-/opt/tcs/bin/rmuinput
-/opt/tcs/bin/rmvcan
-/opt/tcs/bin/uinput-rule
 /opt/tcs/libexec/app_dev
 /opt/tcs/libexec/app_all_dev
 /opt/tcs/libexec/app_gateway_veh

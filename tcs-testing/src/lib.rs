@@ -40,7 +40,7 @@
 //! is built from it.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -270,6 +270,83 @@ fn unchosen() -> (u16, u16) {
     let high = range.unwrap_or(32768);
     let low = if high > 11024 { 10000 } else { 1024 };
     (low, high.max(low + 1))
+}
+
+/// The setting that names the kinds of kernel dummy device a run of the
+/// dummy-device tests leaves out: a comma-separated list, such as `iio`,
+/// which `make kernel-dummies-test LEFT_OUT=iio` sets.
+pub const DUMMIES_LEFT_OUT: &str = "TCS_DUMMIES_LEFT_OUT";
+
+/// Meets a kernel dummy device a test needs and does not find: a kind the
+/// run leaves out (see [`DUMMIES_LEFT_OUT`]) is said to be, and the test is
+/// to pass having tested nothing; any other fails the test, so that a run
+/// never passes having tested nothing unasked.
+///
+/// # Arguments
+///
+/// * `kind` - The kind of device, as [`DUMMIES_LEFT_OUT`] names it: `can`,
+///            `gpio`, `i2c`, `iio`, `tun`.
+/// * `why`  - Why it is not there, and what makes it.
+///
+/// # Panics
+///
+/// Unless the run leaves `kind` out.
+pub fn dummy_missing(kind: &str, why: &str) {
+    let left_out = std::env::var(DUMMIES_LEFT_OUT).unwrap_or_default();
+    if left_out.split(',').any(|named| named.trim() == kind) {
+        eprintln!("left out, as {DUMMIES_LEFT_OUT} asks: {why}");
+        return;
+    }
+    panic!(
+        "{why}; or, where this kernel cannot make a {kind} dummy device, \
+         leave it out with {DUMMIES_LEFT_OUT}={kind} (make \
+         kernel-dummies-test LEFT_OUT={kind})"
+    );
+}
+
+/// Finds the tcs-helpers checkout, for a test that reads one of its files:
+/// the one `TCS_HELPERS` names, as the Makefile's own `TCS_HELPERS` does, or
+/// else the one beside this tree, by beside.mk's rule -- beside the main
+/// checkout, which git names, so that a worktree finds the same one.
+///
+/// # Returns
+///
+/// The checkout's directory.
+///
+/// # Panics
+///
+/// Where there is no checkout there, saying where it looked and what to do.
+pub fn tcs_helpers() -> PathBuf {
+    let dir = match std::env::var_os("TCS_HELPERS") {
+        Some(dir) => PathBuf::from(dir),
+        None => {
+            let tree = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+            let common = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&tree)
+                .args(["rev-parse", "--path-format=absolute"])
+                .arg("--git-common-dir")
+                .output()
+                .ok()
+                .filter(|out| out.status.success())
+                .map(|out| {
+                    PathBuf::from(String::from_utf8_lossy(&out.stdout).trim())
+                });
+            match common {
+                Some(git) => git.join("../../tcs-helpers"),
+                None => tree.join("../tcs-helpers"),
+            }
+        }
+    };
+    if !tcsos::fs::is_dir(dir.join("bin")) {
+        panic!(
+            "no tcs-helpers checkout at {}: clone \
+             https://github.com/vomlehn/tcs-helpers beside this repository, \
+             or set TCS_HELPERS to where it is",
+            dir.display()
+        );
+    }
+    dir
 }
 
 #[cfg(test)]

@@ -763,17 +763,15 @@ software <manual.html#the-categories-of-tcs-software>`__):
    ``tcsmoc``, since ``tcs_ui`` imports ``tcsmoc``.
 ``tcspecial-test``
    Verification tools, which never fly. ``bin/tcs-moc`` and ``bin/tcs-sim``;
-   ``bin/segsend``, the test one, which deletes each segment it is given;
-   ``bin/mk-kernel-dummies`` and ``bin/rm-kernel-dummies``, with the
-   scripts they run, which make and remove the kernel's dummy devices (from
-   the release after 0.4.0); and the five test app programs, in ``libexec`` because tcspecial runs
-   them rather than a person -- a configuration names one as
-   ``executable: /opt/tcs/libexec/app_dev``. It depends on ``tcspecial``,
-   because an installed tcs-moc starts the tcspecial and the tcs-sim
-   installed beside it. The test ``segsend`` is here rather than in
-   ``tcspecial`` because a vehicle that flew it would throw its telemetry
-   away, and because a package that owned ``/opt/tcs/bin/segsend`` would
-   overwrite a mission's own on every upgrade.
+   ``bin/segsend``, the test one, which deletes each segment it is given; and
+   the five test app programs, in ``libexec`` because tcspecial runs them
+   rather than a person -- a configuration names one as ``executable:
+   /opt/tcs/libexec/app_dev``. It depends on ``tcspecial``,
+   because an installed tcs-moc starts the tcspecial and the tcs-sim installed
+   beside it. The test ``segsend`` is here rather than in ``tcspecial`` because
+   a vehicle that flew it would throw its telemetry away, and because a package
+   that owned ``/opt/tcs/bin/segsend`` would overwrite a mission's own on every
+   upgrade.
 ``tcspecial-doc``
    The manuals and designs, as HTML with their figures and screenshots, in
    ``share/doc/tcspecial-doc/docs``. Documentation alone, for whoever
@@ -2804,7 +2802,7 @@ The types with a choice, and their ways:
      - --
      - yes
    * - ``input``, such as a joystick (its dummy device is one tcs-sim
-       makes as it starts, once ``bin/mkuinput`` has given you
+       makes as it starts, once tcs-helpers' ``bin/mkuinput`` has given you
        ``/dev/uinput``)
      - yes
      - --
@@ -2842,7 +2840,7 @@ To move a device from a simulated device to a dummy device:
 
    .. code-block:: console
 
-      $ bin/mki2c 0x40
+      $ ../tcs-helpers/bin/mki2c --on-this-host 0x40
 
    It asks for your password, since loading the kernel's module needs
    root, and ends by printing the bus it made, such as ``path:
@@ -2873,10 +2871,10 @@ To move a device from a simulated device to a dummy device:
 What goes wrong:
 
 * **"no chip at 0x40"**: the stub was made without that address. Run
-  ``bin/mki2c`` again with every address the configuration uses.
+  tcs-helpers' ``bin/mki2c`` again with every address the configuration uses.
 * **"/dev/i2c-7 is a real adapter"**: the number moved, which bus numbers
-  do after a reboot or a new device. Run ``bin/mki2c`` again and use the
-  bus it prints.
+  do after a reboot or a new device. Run tcs-helpers' ``bin/mki2c`` again and
+  use the bus it prints.
 * **"reach is not stated"**: a device of a type with a choice gives none.
   There is no default: say which way.
 * **"sim_address is no longer said in a configuration"**: an older
@@ -3426,12 +3424,12 @@ tcs-sim, by ``tcspecial/tests/kernel-dummies.rs``. Each test checks that the
 device's data reaches the ground and that the ground's commands reach the
 device. Each type has an example that the test flies, in ``examples/can`` and
 ``examples/gpio``.
-The devices need root to make, so the tests do not make them: see `Making the
-Kernel's Dummy Devices`_. A test whose device is not there skips, saying which
-device and the command that makes it, so ``cargo test`` passes on a host that
-has not been set up and proves nothing about these types there. What a
-dummy device cannot show is a real controller, chip or sensor: a bus's bitrate
-and errors, a line's electrical behaviour, a driver's own channels.
+The devices need root to make, so a plain ``cargo test`` leaves these tests
+out, and ``make kernel-dummies-test`` runs them in a virtual machine: see
+`Making the Kernel's Dummy Devices`_. A test whose device is not there fails,
+saying which device and what makes it. What a dummy device cannot show is a
+real controller, chip or sensor: a bus's bitrate and errors, a line's
+electrical behaviour, a driver's own channels.
 
 Some of what follows is still marked **experimental, not yet supported**:
 RS-485 on a serial line, and the ``iio``, ``rpmsg`` and ``hdlc`` types of
@@ -4164,8 +4162,8 @@ What it cannot do is make the bus: a virtual one needs
    $ sudo ip link set dev vcan0 up
 
 and tcs-sim says exactly that if the interface is not there, as it does for the
-I\ :superscript:`2`\ C stub module. ``bin/mkvcan`` runs both, after removing any
-virtual bus left from a previous run, so
+I\ :superscript:`2`\ C stub module. tcs-helpers' ``bin/mkvcan`` runs both, after
+removing any virtual bus left from a previous run, so
 
 .. code-block:: console
 
@@ -4191,11 +4189,11 @@ prints in the angle brackets:
    $ ip -brief link show type vcan
    vcan0            UNKNOWN        <NOARP,UP,LOWER_UP>
 
-``tcspecial/tests/kernel-dummies.rs`` flies `The can example`_ on such a
-bus, playing the motor itself with a socket of its own rather than with
-tcs-sim: a frame it puts on the bus reaches the ground, and a command the
-ground sends reaches it as a frame. ``sudo bin/mk-kernel-dummies can``
-makes the bus; see `Making the Kernel's Dummy Devices`_.
+``tcspecial/tests/kernel-dummies.rs`` flies `The can example`_ on such a bus,
+playing the motor itself with a socket of its own rather than with tcs-sim: a
+frame it puts on the bus reaches the ground, and a command the ground sends
+reaches it as a frame. ``sudo ../tcs-helpers/bin/mk-kernel-dummies
+--on-this-host can`` makes the bus; see `Making the Kernel's Dummy Devices`_.
 
 A GPIO Device
 --------------
@@ -4307,13 +4305,13 @@ lines are set by what arrives at ``moc-in``.
 
 The simulator moves lines through the kernel's ``gpio-sim``, which it finds
 rather than makes: loading the module and making a chip need root, and tcs-sim
-says so if there is none. ``bin/mkgpio`` makes one and prints the node it
-became, which is numbered as chips appear and so has to be read off the run
-rather than assumed; ``bin/rmgpio`` takes it away again. The packet and segment sizes mean nothing to a
-simulated set of discretes, and neither do the faults -- there are no bytes to
-drop or corrupt; what it does is pull each of its watched lines the other
-way every packet interval, and watch its driven lines for what the vehicle
-drives them to.
+says so if there is none. tcs-helpers' ``bin/mkgpio`` makes one and prints the
+node it became, which is numbered as chips appear and so has to be read off the
+run rather than assumed; tcs-helpers' ``bin/rmgpio`` takes it away again. The
+packet and segment sizes mean nothing to a simulated set of discretes, and
+neither do the faults -- there are no bytes to drop or corrupt; what it does is
+pull each of its watched lines the other way every packet interval, and watch
+its driven lines for what the vehicle drives them to.
 
 A node that gives ``sim_address`` needs no chip in a simulated run: tcspecial
 drives and watches its lines over UDP at that address, and tcs-sim answers
@@ -4327,12 +4325,13 @@ Everything else -- reports, ``state_interval``, what is passed on by
 ``moc-out`` -- is as it is on a chip. Under ``none``, the
 flight setting, the chip is opened.
 
-``tcspecial/tests/kernel-dummies.rs`` flies `The gpio example`_ on such a
-chip, pulling and reading its lines itself rather than through tcs-sim: the
-switch's line reaches the ground in its reports as bit 0 of a ``u8``, and the
-``u8`` 1 or 0 from the ground is what the lamp's line becomes. ``sudo
-bin/mk-kernel-dummies gpio`` makes the chip and gives it, and its lines'
-pulls, to the user who ran it; see `Making the Kernel's Dummy Devices`_.
+``tcspecial/tests/kernel-dummies.rs`` flies `The gpio example`_ on such a chip,
+pulling and reading its lines itself rather than through tcs-sim: the switch's
+line reaches the ground in its reports as bit 0 of a ``u8``, and the ``u8`` 1 or
+0 from the ground is what the lamp's line becomes. ``sudo
+../tcs-helpers/bin/mk-kernel-dummies --on-this-host gpio`` makes the chip and
+gives it, and its lines' pulls, to the user who ran it; see `Making the Kernel's
+Dummy Devices`_.
 
 An HDLC Device
 ---------------
@@ -4485,19 +4484,19 @@ that is: ``iio_dummy``, a sensor with no sensor in it, whose buffer a software
 trigger fills on a timer. There is no simulator side to that one -- a buffer is
 a stream out of the device and an IIO device cannot be triggered, so the dummy
 *is* the device and tcspecial reads it, which makes the dummy device more
-faithful than the simulated one. ``bin/mkiio`` makes one and prints the node to
-name in a configuration, and ``bin/rmiio`` takes it away; a host's own sensors
-sit in the same numbering and are left alone, which is why the scripts go by
-name and not by number.
+faithful than the simulated one. tcs-helpers' ``bin/mkiio`` makes one and prints
+the node to name in a configuration, and tcs-helpers' ``bin/rmiio`` takes it
+away; a host's own sensors sit in the same numbering and are left alone, which
+is why the scripts go by name and not by number.
 
-``tcspecial/tests/kernel-dummies.rs`` is written to fly `The iio example`_
-on the dummy, checking that what reaches the ground is the kernel's samples,
-in whole sample sets. The dummy has a buffer only where the kernel was built
-with ``CONFIG_IIO_SIMPLE_DUMMY_BUFFER``, which a stock distribution kernel's
-is not -- Ubuntu's is not -- and without one there is no
-``/dev/iio:deviceN`` to read; ``sudo bin/mk-kernel-dummies iio`` says so
-before making anything, and the test says so where it skips. That test is
-what promotes the type, once it has passed.
+``tcspecial/tests/kernel-dummies.rs`` is written to fly `The iio example`_ on
+the dummy, checking that what reaches the ground is the kernel's samples, in
+whole sample sets. The dummy has a buffer only where the kernel was built with
+``CONFIG_IIO_SIMPLE_DUMMY_BUFFER``, which a stock distribution kernel's is not
+-- Ubuntu's is not -- and without one there is no ``/dev/iio:deviceN`` to read;
+``sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host iio`` says so before
+making anything, and the test says so where it skips. That test is what promotes
+the type, once it has passed.
 
 A Serial Device
 ----------------
@@ -4934,29 +4933,30 @@ command.
 Such a device cannot be triggered by tcs-sim: the master's own
 read is the request, and a second master on the bus cannot see it.
 
-The dummy device for it is the kernel's ``i2c-stub``, an adapter whose
-chips are a bank of registers in memory: tcs-sim writes the bank and tcspecial
-reads it. The simulator finds that adapter rather than making one -- loading a
-module needs root -- and says how to make one if there is none.
-``bin/mki2c`` makes it. There is a script per type -- ``bin/mki2c``,
-``bin/mkgpio``, ``bin/mkiio`` and ``bin/mkvcan`` -- because a host that needs
-one commonly does not need the others, and each has an ``rm`` beside it that
-undoes exactly what it did. Where all of them are wanted,
+The dummy device for it is the kernel's ``i2c-stub``, an adapter whose chips are
+a bank of registers in memory: tcs-sim writes the bank and tcspecial reads it.
+The simulator finds that adapter rather than making one -- loading a module
+needs root -- and says how to make one if there is none. tcs-helpers'
+``bin/mki2c`` makes it. There is a script per type -- tcs-helpers'
+``bin/mki2c``, ``bin/mkgpio``, tcs-helpers' ``bin/mkiio`` and ``bin/mkvcan`` --
+because a host that needs one commonly does not need the others, and each has an
+``rm`` beside it that undoes exactly what it did. Where all of them are wanted,
 
 .. code-block:: console
 
    $ make mkstubs
 
-runs ``sudo bin/mk-kernel-dummies all``, and ``make rmstubs`` runs ``sudo
-bin/rm-kernel-dummies``, which undoes them all: the stub module unloaded, and
-the simulated chip and dummy sensor this tree made taken down while another
+runs ``sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host all``, and
+``make rmstubs`` runs ``sudo ../tcs-helpers/bin/rm-kernel-dummies
+--on-this-host``, which undoes them all: the stub module unloaded, and the
+simulated chip and dummy sensor this tree made taken down while another
 program's is left alone. It prints the bus to name in a configuration, which is
-numbered as adapters appear and so is not the same from one run to the next.
-The stub's chips are fixed when the module is loaded, which is why their
-addresses are the script's arguments rather than something a configuration can
-choose afterwards: ``./bin/mki2c 0x50 0x51`` reloads it with chips there, up
-to ten of them. Given none, it makes the thermostat's two, at ``0x48`` and
-``0x49``.
+numbered as adapters appear and so is not the same from one run to the next. The
+stub's chips are fixed when the module is loaded, which is why their addresses
+are the script's arguments rather than something a configuration can choose
+afterwards: ``../tcs-helpers/bin/mki2c --on-this-host 0x50 0x51`` reloads it
+with chips there, up to ten of them. Given none, it makes the thermostat's two,
+at ``0x48`` and ``0x49``.
 
 A SPI Device
 -------------
@@ -5030,52 +5030,108 @@ A build has each as a Cargo feature of its own, which brings in its bus's:
 Making the Kernel's Dummy Devices
 ---------------------------------
 The CAN and GPIO types are supported because each is flown against the
-kernel's dummy device for it: a virtual CAN bus, ``vcan0``, and a
-chip of ``gpio-sim`` with eight lines. The experimental IIO type has a test
-written the same way, against a sensor of ``iio_dummy`` whose buffer an
-``hrtimer`` trigger fills a hundred times a second, where the kernel's
-``iio_dummy`` has a buffer. Making any of them needs root, so neither the
-tests nor tcs-sim do; one command does, run once with sudo from the account
-that runs the tests:
+kernel's dummy device for it: a virtual CAN bus, ``vcan0``, and a chip of
+``gpio-sim`` with eight lines. The experimental IIO type has a test written
+the same way, against a sensor of ``iio_dummy`` whose buffer an ``hrtimer``
+trigger fills a hundred times a second, where the kernel's ``iio_dummy`` has a
+buffer. Making any of them needs root, so the scripts that do are kept apart,
+in tcs-helpers' ``bin/``, and run as root only where asked.
+
+The scripts are never installed or packaged, and are run from the tcs-helpers
+checkout beside this one. Each refuses to run while anyone but you can read,
+write or run any of them, which a fresh checkout allows, so make them yours
+alone once, from the tcspecial checkout:
 
 .. code-block:: console
 
-   $ sudo bin/mk-kernel-dummies
-   $ make kernel-dummies-test
+   $ chmod go= ../tcs-helpers/bin/mk-kernel-dummies \
+         ../tcs-helpers/bin/rm-kernel-dummies \
+         ../tcs-helpers/bin/kernel-dummies-guard \
+         ../tcs-helpers/bin/mk{gpio,i2c,iio,uinput,vcan} \
+         ../tcs-helpers/bin/rm{gpio,i2c,iio,uinput,vcan} \
+         ../tcs-helpers/bin/uinput-rule
 
-Installed, it is ``/opt/tcs/bin/mk-kernel-dummies``, from the
-tcspecial-test package, with ``rm-kernel-dummies`` beside it.
+Running the Tests on Dummy Devices
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+The tests make their devices in a throwaway virtual machine, never on this
+one, so nothing asks for a password or changes this machine:
 
-With no arguments the first makes the CAN bus, the GPIO chip and the
-I\ :superscript:`2`\ C stub bus, and gives you ``/dev/uinput``, which tcs-sim
-makes an input device's dummy device through; named types -- ``can``, ``gpio``,
-``i2c``, ``iio`` and ``uinput`` -- are made alone, so ``sudo
-bin/mk-kernel-dummies iio`` makes the IIO sensor; and ``all`` makes every one
-the kernel can. It checks that the kernel has every module the types asked for
-need -- ``vcan`` and ``can-raw``; ``gpio-sim``; ``i2c-dev`` and ``i2c-stub``;
-``industrialio-configfs``, ``iio-trig-hrtimer`` and an ``iio_dummy`` with its
-buffer; ``uinput``. Where types are named it refuses, making nothing, if it
-lacks one, naming the type and what is missing; under ``all`` it says which
-types it cannot make and makes the rest. It runs ``bin/mkvcan``,
-``bin/mkgpio``, ``bin/mki2c``, ``bin/mkiio`` and ``bin/mkuinput``, which give
-what they make -- the chip and its lines' pulls, the sensor's buffer -- to the
-user who ran sudo, since the kernel makes them root's and the tests are run as
-the user; a raw CAN socket is anyone's to open, so the bus needs nothing. The
-GPIO chip and the sensor are numbered as devices appear, and the scripts print
-the numbers they got.
+1. Install virtme-ng, which boots this machine's own kernel in a virtual
+   machine that sees this machine's files read-only, and QEMU, which it runs:
 
-The second runs ``tcspecial/tests/kernel-dummies.rs`` alone, saying which tests
-flew and which skipped. ``cargo test`` runs the same tests; one whose device is
-not there, or not this user's to use, passes having tested nothing, and says so
--- which device, and the command that makes it -- where ``--nocapture`` shows
-it. The tests bind no fixed port, so they run beside anything else; they do use
-the devices, and ``make simulated-devices-test`` uses the same bus and chip, so
-the two are not run at once.
+   .. code-block:: console
 
-``sudo bin/rm-kernel-dummies`` takes away whichever were made, or only the
-types named. One that fails to go does not stop the others: what it said is
-shown, it is named at the end, and the script exits with a failure. Nothing
-either does survives a reboot, so the first is run again after one.
+      $ sudo apt install virtme-ng qemu-system-x86      # Debian, Ubuntu
+      $ sudo dnf install virtme-ng qemu-system-x86      # Fedora
+
+2. Be able to open ``/dev/kvm``, without which the virtual machine is too
+   slow. ``ls -l /dev/kvm`` names its group, usually ``kvm``; join it, and
+   log in again:
+
+   .. code-block:: console
+
+      $ sudo usermod -aG kvm $USER
+
+3. Run the tests:
+
+   .. code-block:: console
+
+      $ make kernel-dummies-test
+
+   It builds the tests, boots the virtual machine, makes there every dummy
+   device the kernel can, as the virtual machine's root, runs the tests as
+   you, and removes the devices. The last lines say which tests passed. A
+   test whose device could not be made fails, naming the device and why.
+
+4. Where the kernel cannot make a kind -- IIO, on a distribution kernel
+   built without the dummy's buffer -- leave it out by name, and its test
+   passes, saying it was left out:
+
+   .. code-block:: console
+
+      $ make kernel-dummies-test LEFT_OUT=iio
+
+   ``LEFT_OUT`` takes a comma-separated list: ``can``, ``gpio``, ``iio``.
+
+A plain ``cargo test`` leaves these tests out, as ignored, since their
+devices need root to make.
+
+Making Them on This Machine
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+To fly the ``can``, ``gpio``, ``iio`` or ``battery`` example on your desk, make
+the devices here, giving ``--on-this-host`` first, which the scripts refuse to
+run on a machine that is not a virtual machine without; sudo asks for your
+password:
+
+.. code-block:: console
+
+   $ sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host
+
+With no other arguments it makes the CAN bus, the GPIO chip and the I\
+:superscript:`2`\ C stub bus, and gives you ``/dev/uinput``, which tcs-sim
+makes an input device's dummy device through; named types -- ``can``,
+``gpio``, ``i2c``, ``iio`` and ``uinput`` -- are made alone, so ``sudo
+../tcs-helpers/bin/mk-kernel-dummies --on-this-host iio`` makes the IIO
+sensor; and ``all`` makes every one the kernel can. It checks that the kernel
+has every module the types asked for need -- ``vcan`` and ``can-raw``;
+``gpio-sim``; ``i2c-dev`` and ``i2c-stub``; ``industrialio-configfs``,
+``iio-trig-hrtimer`` and an ``iio_dummy`` with its buffer; ``uinput``. Where
+types are named it refuses, making nothing, if it lacks one, naming the type
+and what is missing; under ``all`` it says which types it cannot make and
+makes the rest. It runs tcs-helpers' ``bin/mkvcan``, ``bin/mkgpio``,
+``bin/mki2c``, ``bin/mkiio`` and ``bin/mkuinput``, which give what they make
+-- the chip and its lines' pulls, the sensor's buffer -- to the user who ran
+sudo, since the kernel makes them root's and the examples are run as the
+user; a raw CAN socket is anyone's to open, so the bus needs nothing. The GPIO
+chip and the sensor are numbered as devices appear, and the scripts print the
+numbers they got. ``make simulated-devices-test`` uses the same bus and chip,
+so it and an example on them are not run at once.
+
+``sudo ../tcs-helpers/bin/rm-kernel-dummies --on-this-host`` takes away
+whichever were made, or only the types named. One that fails to go does not
+stop the others: what it said is shown, it is named at the end, and the script
+exits with a failure. Nothing either does survives a reboot, so the first is
+run again after one.
 
 What the Configuration Will Not Let Pass
 ----------------------------------------
@@ -5842,12 +5898,12 @@ recovers, and the load comes back above half. Each change -- into shadow and
 out, full, empty -- is an event of the model's, foreseen and met at its
 moment: see **How the world moves** below.
 
-``make -C examples run-battery`` runs it, once ``sudo bin/mk-kernel-dummies
-i2c`` has made the kernel's ``i2c-stub`` bus, whose chip at ``0x40`` tcs-sim
-keeps written as the INA226's registers and points the monitor's path at; it
-makes sockets for the rest. Loading the stub needs root, so this is the one
-example of the desk runs that needs it, the price of flying a chip's
-registers as they are.
+``make -C examples run-battery`` runs it, once ``sudo
+../tcs-helpers/bin/mk-kernel-dummies --on-this-host i2c`` has made the kernel's
+``i2c-stub`` bus, whose chip at ``0x40`` tcs-sim keeps written as the INA226's
+registers and points the monitor's path at; it makes sockets for the rest.
+Loading the stub needs root, so this is the one example of the desk runs that
+needs it, the price of flying a chip's registers as they are.
 
 The orbit example
 -----------------
@@ -7127,13 +7183,13 @@ four-byte little-endian number, 8 to run the motor under closed-loop control
 and 1 to stop it. ODrive's numbers are little endian, so both devices pass
 their frames' bytes as they are, untyped.
 
-``vcan0`` is the kernel's virtual bus, which ``sudo bin/mk-kernel-dummies``
-makes; on a vehicle the interface is the controller's, such as ``can0``, and
-nothing else changes. ``make -C examples run-can`` runs tcs-moc on the example,
-with tcs-sim on the bus as the motor. ``tcspecial/tests/kernel-dummies.rs``
-flies it with the test as the motor. Every port the example uses is in the
-thirty-two to thirty-seven hundreds, ending in 00 or 10, which no other
-example uses.
+``vcan0`` is the kernel's virtual bus, which ``sudo
+../tcs-helpers/bin/mk-kernel-dummies --on-this-host`` makes; on a vehicle the
+interface is the controller's, such as ``can0``, and nothing else changes.
+``make -C examples run-can`` runs tcs-moc on the example, with tcs-sim on the
+bus as the motor. ``tcspecial/tests/kernel-dummies.rs`` flies it with the test
+as the motor. Every port the example uses is in the thirty-two to thirty-seven
+hundreds, ending in 00 or 10, which no other example uses.
 
 The gpio example
 ----------------
@@ -7160,12 +7216,12 @@ load switch that powers the lamp: what the ground sends up to
 lighting the lamp and 0 putting it out.
 
 The chip is one of the kernel's ``gpio-sim``, which ``sudo
-bin/mk-kernel-dummies`` makes. The configuration names ``/dev/gpiochip1``,
-which is what that chip is on a host with one chip of its own; the number is
-given as chips appear, so a host with another number writes the one the
-script printed. ``make -C examples run-gpio`` runs tcs-moc on the example,
-with tcs-sim pulling the switch's line every second and counting the lamp's
-changes. ``tcspecial/tests/kernel-dummies.rs`` flies it, pulling and
+../tcs-helpers/bin/mk-kernel-dummies --on-this-host`` makes. The configuration
+names ``/dev/gpiochip1``, which is what that chip is on a host with one chip of
+its own; the number is given as chips appear, so a host with another number
+writes the one the script printed. ``make -C examples run-gpio`` runs tcs-moc on
+the example, with tcs-sim pulling the switch's line every second and counting
+the lamp's changes. ``tcspecial/tests/kernel-dummies.rs`` flies it, pulling and
 reading the lines itself. Every port is in the thirty-two to thirty-seven
 hundreds, ending in 20 or 30.
 
@@ -7189,16 +7245,16 @@ buffer is read and never written, so ``gateway`` has no ``moc-out``. Which
 channels are in a set and how often one is taken are the sensor's settings,
 made in ``sysfs`` by whoever brings it up, and nothing in the configuration.
 
-The ``iio`` type is experimental, and this example is what its test flies:
-see `An IIO Device`_. The sensor is one of the kernel's ``iio_dummy``, which
-``sudo bin/mk-kernel-dummies iio`` makes where the kernel's has a buffer,
-its buffer filled by a timer, so the dummy device
-is the whole of it and tcs-sim makes nothing. The configuration names
+The ``iio`` type is experimental, and this example is what its test flies: see
+`An IIO Device`_. The sensor is one of the kernel's ``iio_dummy``, which ``sudo
+../tcs-helpers/bin/mk-kernel-dummies --on-this-host iio`` makes where the
+kernel's has a buffer, its buffer filled by a timer, so the dummy device is the
+whole of it and tcs-sim makes nothing. The configuration names
 ``/dev/iio:device1``, which is what the dummy is on a host with one sensor of
-its own; write the number the script printed. ``make -C examples run-iio``
-runs tcs-moc on the example, and ``tcspecial/tests/kernel-dummies.rs`` is
-written to fly it, checking that what arrives is whole sample sets. Every port
-is in the thirty-two to thirty-seven hundreds, ending in 40 or 50.
+its own; write the number the script printed. ``make -C examples run-iio`` runs
+tcs-moc on the example, and ``tcspecial/tests/kernel-dummies.rs`` is written to
+fly it, checking that what arrives is whole sample sets. Every port is in the
+thirty-two to thirty-seven hundreds, ending in 40 or 50.
 
 Troubleshooting
 ===============
@@ -7249,9 +7305,10 @@ tcs-moc's window stays at ``Disconnected``
     The ``can``, ``gpio`` and ``iio`` examples run against devices the
     kernel makes, and refuse to start without them, saying, for ``can``,
     ``there is no network interface called vcan0``. Make them, as root,
-    with ``mk-kernel-dummies``, which the tcspecial-test package installs:
-    ``sudo /opt/tcs/bin/mk-kernel-dummies can``, or ``all``. In a checkout
-    it is ``sudo bin/mk-kernel-dummies``.
+    with ``mk-kernel-dummies`` from a tcs-helpers checkout, which is never
+    installed: ``sudo ../tcs-helpers/bin/mk-kernel-dummies --on-this-host
+    can``, or ``all``, from the tcspecial checkout. See `Making Them on This
+    Machine`_.
 
 ``tcsx: ...: YAMCS_HOME: parameter not set``
     from ``tcsx lander``, ``ping-yamcs``, ``thermostat-yamcs`` or
@@ -7393,18 +7450,17 @@ The tools
 ---------
 
 ``make install-tools`` installs the tools that building, testing, checking,
-documenting and packaging tcspecial need, with the system's own package
-manager under sudo: apt-get on Debian and Ubuntu, dnf on Fedora and Red
-Hat's. It is ``bin/install-tools``, which a container, with nothing else
-installed, can run as root. It says only what tcspecial needs: how that is
-installed is the same for every TCS project, and comes from the
-tcs-helpers checkout beside this one, so clone tcs-helpers first. Rust comes from rustup where rustup is there,
-and otherwise from the system's packages. ``DRY_RUN=1`` shows the commands
-and runs none, and ``PACKAGING=0`` leaves out lintian, rpmlint and the rest
-of what only ``make packages`` and ``make lint-packages`` need. What it
-cannot install it says: a Rust older than 1.92, which Slint needs, a Python
-older than 3.11, which tcs-helpers' checks need, and the two checkouts
-below.
+documenting and packaging tcspecial need, with the system's own package manager
+under sudo: apt-get on Debian and Ubuntu, dnf on Fedora and Red Hat's. It is
+``bin/install-tools``, which a container, with nothing else installed, can run
+as root. It says only what tcspecial needs: how that is installed is the same
+for every TCS project, and comes from the tcs-helpers checkout beside this one,
+so clone tcs-helpers first. Rust comes from rustup where rustup is there, and
+otherwise from the system's packages. ``DRY_RUN=1`` shows the commands and runs
+none, and ``PACKAGING=0`` leaves out lintian, rpmlint and the rest of what only
+``make packages`` and ``make lint-packages`` need. What it cannot install it
+says: a Rust older than 1.92, which Slint needs, a Python older than 3.11, which
+tcs-helpers' checks need, and the two checkouts below.
 
 .. code-block:: console
 

@@ -200,7 +200,7 @@ Verification tools, used only to test:
   beside; see [docs/third-party.html](docs/third-party.html). It is not TCS
   software, and `make ntss` does not count it.
 * `bin/`: scripts for a desk, such as those that make and remove the
-  kernel's dummy devices (`bin/mk-kernel-dummies`).
+  kernel's dummy devices (tcs-helpers' `bin/mk-kernel-dummies`).
 
 Infrastructure, which builds, packages, documents and checks the rest:
 

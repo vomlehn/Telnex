@@ -10581,9 +10581,11 @@ Requirement
     reliability first forbids.
 
 Requirement
-    Making a dummy device needs root, so a test never makes one. One script,
-    ``bin/mk-kernel-dummies``, run once with sudo, makes them -- the CAN bus,
-    the GPIO chip and the I\ :sup:`2`\ C stub bus, and the user's hold on
+    Making a dummy device needs root, so a test never makes one, and the
+    scripts that do are run as root only in a throwaway virtual machine,
+    never on the machine the tests are run from, unless asked to. One script,
+    tcs-helpers' ``bin/mk-kernel-dummies``, makes them -- the CAN bus, the
+    GPIO chip and the I\ :sup:`2`\ C stub bus, and the user's hold on
     ``uinput``, unless told otherwise, the IIO sensor where it is named (see
     `IIO stays experimental`_), and with ``all`` every one the kernel can --
     and gives them to the user who ran it, and ``bin/rm-kernel-dummies``
@@ -10591,12 +10593,30 @@ Requirement
     it. The script checks, before it changes anything, that the kernel has
     every module the types asked for need -- ``vcan`` and ``can-raw``;
     ``gpio-sim``; ``industrialio-configfs``, ``iio-trig-hrtimer`` and an
-    ``iio_dummy`` built with ``CONFIG_IIO_SIMPLE_DUMMY_BUFFER``; ``uinput`` --
-    and refuses, making nothing, where it lacks one, naming the type and what
-    is missing. A test whose device is not there, or not the user's to use,
-    skips, saying which device and the command that makes it, so that ``cargo
-    test`` passes on a host never set up. What it then shows about that type on
-    that host is nothing, which is why the skip is said.
+    ``iio_dummy`` built with ``CONFIG_IIO_SIMPLE_DUMMY_BUFFER``; ``uinput``
+    -- and refuses, making nothing, where it lacks one, naming the type and
+    what is missing.
+
+Requirement
+    The scripts are kept in tcs-helpers, used from its checkout, and are
+    never installed or put in a package, which tcs-helpers'
+    ``packaging/never-packaged.sh`` holds every package to. Each refuses to
+    run while any of them can be read, written or run by anyone but its
+    owner, and, on a machine that is not a virtual machine, unless
+    ``--on-this-host`` comes first, as it does for an example flown on a
+    desk. Why: they load kernel modules as root, and the one protection
+    files a user owns have from the machine's other users is their mode.
+
+Requirement
+    The tests flown on dummy devices are ignored by a plain ``cargo test``,
+    and ``make kernel-dummies-test`` runs them: it builds them, boots the
+    machine's own kernel under virtme-ng, makes every dummy device the kernel
+    can there as the guest's root, runs the tests as the user, and removes
+    the devices. A test whose device is not there fails, saying which device
+    and what makes it, so that a run never passes having tested nothing. A
+    kind the kernel cannot make is left out only by naming it,
+    ``LEFT_OUT=iio``, and its test then passes saying it was left out. Why:
+    a skip that passes reads, in a summary, as a device that was flown.
 
     What a dummy device does not show is a real controller, chip or sensor: a
     bus's bitrate and error handling, a line's electrical behaviour, a
@@ -10619,11 +10639,11 @@ Requirement
     them -- builds that module without ``CONFIG_IIO_SIMPLE_DUMMY_BUFFER``,
     and without the buffer the dummy has no ``/dev/iio:deviceN`` for
     tcspecial to read: the IIO test of ``tcspecial/tests/kernel-dummies.rs``
-    has not run. It is written, flies ``examples/iio``, and skips saying
-    why. The type is promoted once that test has passed against a kernel
-    that has the option, by the requirement above; until then it is no
-    better attested than the other experimental types, and is not called
-    supported.
+    has not run. It is written, flies ``examples/iio``, and fails saying
+    why, unless the run leaves IIO out (``LEFT_OUT=iio``). The type is
+    promoted once that test has passed against a kernel that has the option,
+    by the requirement above; until then it is no better attested than the
+    other experimental types, and is not called supported.
 
 Requirement
     A type stays experimental while the kernel has no dummy device for it, and
@@ -12560,7 +12580,7 @@ Requirement
 
        temp_1: /dev/i2c-1 is a real adapter (i915 gmbus), and simulate: all
        allows only simulated and dummy devices: point path at the i2c-stub
-       bus, which bin/mki2c makes.
+       bus, which tcs-helpers' bin/mki2c makes.
 
 Requirement
     Tcspecial says the mode, and what it judged each device to be, in its
@@ -12668,11 +12688,11 @@ Requirement
     judgement and tcs-sim's all ask it.
 
 Requirement
-    Tcs-sim controls every simulated device and shows each the same way: a
-    panel with the one button, which has it take part or not, and the counts
-    of what it sent and what reached it. So a device whose endpoint is a
-    simulated or dummy device and that the simulator file does not name is
-    refused, naming it, whatever made the device -- a ``gpio-sim`` chip from
+    Tcs-sim controls every simulated device and shows each the same way: a panel
+    with the one button, which has it take part or not, and the counts of what
+    it sent and what reached it. So a device whose endpoint is a simulated or
+    dummy device and that the simulator file does not name is refused, naming
+    it, whatever made the device -- a ``gpio-sim`` chip from tcs-helpers'
     ``bin/mkgpio`` the file leaves out would otherwise be a simulated device
     nothing controls or shows.
 
@@ -12744,15 +12764,16 @@ device:
     A simulated device: tcs-sim makes a pseudo-terminal, and a link to it
     at ``path``, which tcspecial opens.
 ``dummy``
-    A dummy device: the kernel's, at ``path``, which tcspecial opens as it
-    would the hardware. A script in ``bin/`` makes it, except for an
+    A dummy device: the kernel's, at ``path``, which tcspecial opens as it would
+    the hardware. A script in tcs-helpers' ``bin/`` makes it, except for an
     ``input`` device and a Bluetooth controller, which only live while the
     program that made them holds them open: tcs-sim makes those, through
-    ``uinput`` and ``hci_vhci``, once ``bin/mkuinput`` or ``bin/mkvhci``
-    has let it, and links ``path`` to an input device, as it links a
+    ``uinput`` and ``hci_vhci``, once ``bin/mkuinput`` or ``bin/mkvhci`` has
+    let it, and links ``path`` to an input device, as it links a
     pseudo-terminal.
 
-Which ways a type has:
+Which ways a type has, with the scripts in tcs-helpers' ``bin/`` that make
+each dummy device:
 
 .. table:: The ways each type may be reached
 

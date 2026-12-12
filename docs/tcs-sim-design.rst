@@ -1797,15 +1797,15 @@ Requirement
     program's, is judged hardware: it is not tcs-sim's to drive.
 
 Requirement
-    ``/dev/uinput`` and the event devices it makes are root's, so
-    ``bin/mkuinput`` gives them to the user who runs it, until the next
-    boot: it lets that user write ``/dev/uinput``, and adds a udev rule,
-    under ``/run/udev``, giving that user the event devices named
-    ``tcs-sim``. ``bin/mk-kernel-dummies`` runs it with the others, and
-    ``bin/rmuinput`` takes it away. Where it has not been run, tcs-sim
-    refuses the device, naming the script.
+    ``/dev/uinput`` and the event devices it makes are root's, so tcs-helpers'
+    ``bin/mkuinput`` gives them to the user who runs it, until the next boot: it
+    lets that user write ``/dev/uinput``, and adds a udev rule, under
+    ``/run/udev``, giving that user the event devices named ``tcs-sim``.
+    tcs-helpers' ``bin/mk-kernel-dummies`` runs it with the others, and
+    ``bin/rmuinput`` takes it away. Where it has not been run, tcs-sim refuses
+    the device, naming the script.
 
-    **Built** (2026-12-03), the scripts: ``bin/mkuinput`` and
+    **Built** (2026-12-03), the scripts: tcs-helpers' ``bin/mkuinput`` and
     ``bin/rmuinput``, which share the rule's path in ``bin/uinput-rule``.
     tcs-sim's input device, and its refusal, are not built yet.
 
@@ -2239,11 +2239,11 @@ simulator file's ``reach`` chooses, and the dummy device is the better
 test.
 
 Requirement
-    Each dummy device's script follows ``bin/mki2c``: it needs root once,
-    gives what it makes to the user who ran it, leaves nothing after a
-    reboot, and has an ``rm`` script that takes it away.
-    ``bin/mk-kernel-dummies`` makes any of them by name, and checks the
-    kernel has every module first.
+    Each dummy device's script follows tcs-helpers' ``bin/mki2c``: it needs root
+    once, gives what it makes to the user who ran it, leaves nothing after a
+    reboot, and has an ``rm`` script that takes it away. tcs-helpers'
+    ``bin/mk-kernel-dummies`` makes any of them by name, and checks the kernel
+    has every module first.
 
 Requirement
     Each dummy device is judged a dummy device by what the kernel says made
@@ -2506,10 +2506,10 @@ Requirement
     tried.
 
 Requirement
-    The stub is still loaded by ``bin/mki2c``, which needs root, at the
-    addresses the configuration's chips use. A chip whose address is not
-    one the stub was loaded with is refused, giving the command that would
-    load it, as a stream device's is now.
+    The stub is still loaded by tcs-helpers' ``bin/mki2c``, which needs root, at
+    the addresses the configuration's chips use. A chip whose address is not one
+    the stub was loaded with is refused, giving the command that would load it,
+    as a stream device's is now.
 
 **The INA226**
 

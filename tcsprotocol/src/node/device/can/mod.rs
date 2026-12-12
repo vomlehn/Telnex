@@ -164,8 +164,8 @@ pub(crate) fn group_kind_of(
 }
 
 /// What a simulated run asks to change on a CAN node that is a real device.
-const TO_SIMULATE: &str =
-    "point interface at a vcan interface, which bin/mkvcan makes";
+const TO_SIMULATE: &str = "point interface at a vcan interface, which \
+     tcs-helpers' bin/mkvcan makes";
 
 /// The type the kernel gives a CAN interface, `ARPHRD_CAN`.
 const ARPHRD_CAN: &str = "280";
