@@ -241,21 +241,6 @@ mod tests {
         }
     }
 
-    /// Finds a loopback TCP port that is free.
-    ///
-    /// # Returns
-    ///
-    /// A port that was free a moment ago.
-    ///
-    /// # Panics
-    ///
-    /// If no port can be bound.
-    fn a_free_port() -> u16 {
-        let socket =
-            tcsos::net::TcpListener::bind("127.0.0.1:0").expect("a port");
-        socket.local_addr().expect("its address").port()
-    }
-
     /// A triggered device answers a request and says nothing otherwise.
     ///
     /// Which is the whole of what the kind means. A device that answered on
@@ -263,24 +248,15 @@ mod tests {
     /// described it would have no way to say which rate was which.
     #[test]
     fn a_triggered_device_answers_a_request_and_nothing_else() {
-        let port = a_free_port();
+        let port = tcs_testing::free();
         // An interval is passed and must be ignored: for a triggered device
         // the simulator configuration may not state one, and this stands for
         // what a stale one would do.
         let mut device = device_at(port, true, 50);
-        device.start().expect("the device starts");
+        device.start_and_wait();
 
         // Connect, as the handler does.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let mut handler = loop {
-            match TcpStream::connect(("127.0.0.1", port)) {
-                Ok(stream) => break stream,
-                Err(_) if Instant::now() < deadline => {
-                    tcsos::thread::sleep(Duration::from_millis(10))
-                }
-                Err(e) => panic!("the device never listened: {e}"),
-            }
-        };
+        let mut handler = connect_to(port);
         handler
             .set_read_timeout(Some(Duration::from_millis(300)))
             .expect("a read timeout");
@@ -320,14 +296,15 @@ mod tests {
             "a triggered device answered a request it was not sent"
         );
 
-        let stats = device.stats();
+        // Stopped first, which waits for its count: see `stop`.
         device.stop();
+        let stats = device.stats();
         assert_eq!(stats.packets_sent, 1, "one request, one packet");
         assert!(stats.packets_recv >= 1, "the request was not counted");
     }
 
-    /// Connects to the device, as a handler does, waiting up to five
-    /// seconds for it to listen.
+    /// Connects to the device, as a handler does, once it has started and
+    /// so listens.
     ///
     /// # Arguments
     ///
@@ -339,18 +316,9 @@ mod tests {
     ///
     /// # Panics
     ///
-    /// If it never listens.
+    /// If it does not listen.
     fn connect_to(port: u16) -> TcpStream {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            match TcpStream::connect(("127.0.0.1", port)) {
-                Ok(stream) => return stream,
-                Err(_) if Instant::now() < deadline => {
-                    tcsos::thread::sleep(Duration::from_millis(10))
-                }
-                Err(e) => panic!("the device never listened: {e}"),
-            }
-        }
+        TcpStream::connect(("127.0.0.1", port)).expect("the device listens")
     }
 
     /// A device told to hang up after so many packets ends the link, and
@@ -364,7 +332,7 @@ mod tests {
     /// could not be made to take it.
     #[test]
     fn a_device_hanging_up_ends_the_link_and_listens_again() {
-        let port = a_free_port();
+        let port = tcs_testing::free();
         let mut device = faulty_device_at(
             port,
             false,
@@ -374,7 +342,7 @@ mod tests {
                 ..Faults::default()
             },
         );
-        device.start().expect("the device starts");
+        device.start_and_wait();
 
         let mut handler = connect_to(port);
         handler
@@ -418,20 +386,11 @@ mod tests {
     /// is what the mode has to leave alone.
     #[test]
     fn a_periodic_device_still_sends_unasked() {
-        let port = a_free_port();
+        let port = tcs_testing::free();
         let mut device = device_at(port, false, 50);
-        device.start().expect("the device starts");
+        device.start_and_wait();
 
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let mut handler = loop {
-            match TcpStream::connect(("127.0.0.1", port)) {
-                Ok(stream) => break stream,
-                Err(_) if Instant::now() < deadline => {
-                    tcsos::thread::sleep(Duration::from_millis(10))
-                }
-                Err(e) => panic!("the device never listened: {e}"),
-            }
-        };
+        let mut handler = connect_to(port);
         handler
             .set_read_timeout(Some(Duration::from_secs(5)))
             .expect("a read timeout");
@@ -474,7 +433,7 @@ connections:
         );
         let shed = place("heaters.shed");
         world.drive_by_hand(shed, 1.0, Instant::now());
-        let port = a_free_port();
+        let port = tcs_testing::free();
         let mut config = config_at(port, false, 20, Faults::default());
         config.depends = Some(Arc::new(Dependence::new(
             world.clone(),
@@ -482,7 +441,7 @@ connections:
             None,
         )));
         let mut device = SimulatedDevice::new(config);
-        device.start().expect("the device starts");
+        device.start_and_wait();
 
         let mut buf = [0u8; 64];
         let mut handler = connect_to(port);

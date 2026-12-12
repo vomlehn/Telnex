@@ -207,10 +207,14 @@ indicator’s colours and their rule are
 in <code>ui/colors.slint</code> for each theme – light, dark and high
 contrast – and the reader of the person’s own
 <code>~/.tcs/tcs-ui/settings.yaml</code>, which says which theme
-(<code>src/settings.rs</code>); and <code>ui/field.slint</code>’s
-<code>Field</code>, a text field whose hint is drawn in the theme’s
-colour rather than Slint’s own pale grey, which falls short of high
-contrast’s 7 to 1. See <a
+(<code>src/settings.rs</code>). And it wraps what a person types in or
+presses: <code>ui/button.slint</code>’s <code>Button</code>,
+<code>ui/combobox.slint</code>’s <code>ComboBox</code> and
+<code>ui/field.slint</code>’s <code>Field</code>, a text field whose
+hint is drawn in the theme’s colour, Slint’s own pale grey falling short
+of high contrast’s 7 to 1. Each has an edge that is black in high
+contrast (<code>ui/edge.slint</code>), Slint’s own being too faint
+there, so a window uses these and never Slint’s. See <a
 href="https://vomlehn.github.io/tcspecial/docs/accessibility.html">Accessibility</a>,
 “Themes”.</p>
 <h1 id="building">Building</h1>

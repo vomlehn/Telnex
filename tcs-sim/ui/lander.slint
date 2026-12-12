@@ -13,7 +13,7 @@
 // whether the lander has landed or crashed is said in words, with a smiling
 // face drawn over it on a landing.
 
-import { Button } from "std-widgets.slint";
+import { Button } from "../../tcs-ui/ui/button.slint";
 import { SimFonts } from "sim-fonts.slint";
 import { Colors } from "../../tcs-ui/ui/colors.slint";
 
@@ -271,7 +271,7 @@ export component Joystick34 inherits Rectangle {
 }
 
 // One of the X and Y values: a name, a unit, and the two figures.
-export component Values inherits HorizontalLayout {
+component Values inherits HorizontalLayout {
     in property <string> name;
     in property <string> unit;
     in property <string> first;
@@ -431,6 +431,83 @@ export global LanderScene {
     // Whether to say where the panels are: in a page, with none of them on
     // the screen, and nobody flying the lander. See lander_view.
     in-out property <bool> hint: false;
+}
+
+// The lander's X and Y values, under a line naming the axes: what tcs-sim's
+// pane shows of the lander as it is, and lander_station's window of it as
+// its vehicles last reported it.
+export component Readings inherits VerticalLayout {
+    spacing: 2px;
+    alignment: center;
+    Values {
+        name: "";
+        unit: "";
+        first: "X";
+        second: "Y";
+    }
+    Values {
+        name: "Position";
+        unit: "m";
+        first: LanderScene.position-x;
+        second: LanderScene.position-y;
+    }
+    Values {
+        name: "Velocity";
+        unit: "m/s";
+        first: LanderScene.velocity-x;
+        second: LanderScene.velocity-y;
+        first-colour: LanderScene.touchdown-x-colour;
+        second-colour: LanderScene.touchdown-y-colour;
+    }
+    Values {
+        name: "Landing speed";
+        unit: "";
+        first: LanderScene.touchdown-x;
+        second: LanderScene.touchdown-y;
+        first-colour: LanderScene.touchdown-x-colour;
+        second-colour: LanderScene.touchdown-y-colour;
+        bold: true;
+    }
+    Values {
+        name: "Acceleration";
+        unit: "m/s²";
+        first: LanderScene.acceleration-x;
+        second: LanderScene.acceleration-y;
+    }
+    Values {
+        name: "Thrust";
+        unit: "kN";
+        first: LanderScene.thrust-x;
+        second: LanderScene.thrust-y;
+    }
+}
+
+// The fuel left, in words and as a bar.
+export component FuelLeft inherits HorizontalLayout {
+    // Whether it is known: always in tcs-sim, and at a station once the
+    // vehicle has been heard from.
+    in property <bool> known: true;
+    spacing: 4px;
+    Text {
+        text: root.known
+            ? "Fuel " + Math.round(LanderScene.fuel * 100) + "%"
+            : "Fuel --";
+        min-width: 60px;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        height: 14px;
+        border-width: 1px;
+        border-color: Colors.step-8;
+        Rectangle {
+            x: 0;
+            width: parent.width * Math.max(0, Math.min(1, LanderScene.fuel));
+            height: parent.height;
+            // Okabe-Ito's bluish green, a gauge's fill rather than the
+            // window's: the same in every theme.
+            background: #009E73;
+        }
+    }
 }
 
 // The landscape and the lander over it, drawn to scale, and what it is
@@ -746,27 +823,7 @@ export component LanderPane inherits Rectangle {
             }
         }
 
-        // The fuel left, in words and as a bar.
-        HorizontalLayout {
-            spacing: 4px;
-            Text {
-                text: "Fuel " + Math.round(LanderScene.fuel * 100) + "%";
-                min-width: 60px;
-                vertical-alignment: center;
-            }
-            Rectangle {
-                height: 14px;
-                border-width: 1px;
-                border-color: Colors.step-8;
-                Rectangle {
-                    x: 0;
-                    width: parent.width
-                        * Math.max(0, Math.min(1, LanderScene.fuel));
-                    height: parent.height;
-                    background: #009E73;
-                }
-            }
-        }
+        FuelLeft { }
 
         // The values, and the joystick beside them, so that the pane is
         // no taller than it need be.
@@ -779,51 +836,7 @@ export component LanderPane inherits Rectangle {
             // second, rather than laid out afresh every frame.
             Rectangle {
                 cache-rendering-hint: true;
-                VerticalLayout {
-                    spacing: 2px;
-                    alignment: center;
-                    Values {
-                        name: "";
-                        unit: "";
-                        first: "X";
-                        second: "Y";
-                    }
-                    Values {
-                        name: "Position";
-                        unit: "m";
-                        first: LanderScene.position-x;
-                        second: LanderScene.position-y;
-                    }
-                    Values {
-                        name: "Velocity";
-                        unit: "m/s";
-                        first: LanderScene.velocity-x;
-                        second: LanderScene.velocity-y;
-                        first-colour: LanderScene.touchdown-x-colour;
-                        second-colour: LanderScene.touchdown-y-colour;
-                    }
-                    Values {
-                        name: "Landing speed";
-                        unit: "";
-                        first: LanderScene.touchdown-x;
-                        second: LanderScene.touchdown-y;
-                        first-colour: LanderScene.touchdown-x-colour;
-                        second-colour: LanderScene.touchdown-y-colour;
-                        bold: true;
-                    }
-                    Values {
-                        name: "Acceleration";
-                        unit: "m/s²";
-                        first: LanderScene.acceleration-x;
-                        second: LanderScene.acceleration-y;
-                    }
-                    Values {
-                        name: "Thrust";
-                        unit: "kN";
-                        first: LanderScene.thrust-x;
-                        second: LanderScene.thrust-y;
-                    }
-                }
+                Readings { }
             }
 
             // The joystick, beside them.

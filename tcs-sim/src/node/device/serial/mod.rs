@@ -132,13 +132,14 @@ pub fn run_serial_node(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{DeviceProtocol, SimulatedDevice};
+    use crate::device::{
+        arrives_within, DeviceProtocol, SimulatedDevice, MOST,
+    };
     use std::path::{Path, PathBuf};
     use tcsos::fs::File;
     use tcsos::linux::fs::symlink;
     use tcsos::linux::pty::make_raw;
     use tcsos::sync::atomic::AtomicU32;
-    use tcsos::time::Duration;
 
     /// Makes a path in the temporary directory unique to this process and
     /// test thread.
@@ -209,13 +210,7 @@ mod tests {
     fn a_serial_device_is_a_line_the_configured_path_leads_to() {
         let path = a_path("line");
         let mut device = device_at(&path, 12, 5);
-        device.start().expect("the device starts");
-
-        // Wait for the line to be there, as a handler started first would.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !tcsos::fs::is_symlink(&path) && Instant::now() < deadline {
-            tcsos::thread::sleep(Duration::from_millis(10));
-        }
+        device.start_and_wait();
         assert!(
             tcsos::fs::is_symlink(&path),
             "{} is not a link to anything",
@@ -241,12 +236,14 @@ mod tests {
 
         let mut got = Vec::new();
         let mut buf = [0u8; 64];
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while got.len() < 12 && Instant::now() < deadline {
-            match (&port).read(&mut buf) {
-                Ok(n) if n > 0 => got.extend_from_slice(&buf[..n]),
-                _ => tcsos::thread::sleep(Duration::from_millis(10)),
-            }
+        while got.len() < 12 {
+            assert!(
+                arrives_within(&port, MOST),
+                "only {} bytes arrived",
+                got.len()
+            );
+            let n = (&port).read(&mut buf).expect("what arrived");
+            got.extend_from_slice(&buf[..n]);
         }
 
         // Stopped first: the device counts what it wrote after writing it,
@@ -255,11 +252,6 @@ mod tests {
         device.stop();
         let stats = device.stats();
 
-        assert!(
-            got.len() >= 12,
-            "only {} bytes arrived down the line",
-            got.len()
-        );
         assert!(
             stats.bytes_sent >= 12,
             "the device counted {} bytes sent",

@@ -270,6 +270,10 @@ pub struct DeviceStats {
     /// midnight.
     pub last_sent: DHSample,
     pub last_recv: DHSample,
+    /// Told of each packet counted: what a test waits on, in
+    /// [`SimulatedDevice::within`].
+    #[cfg(test)]
+    pub(crate) moved: Arc<tcsos::sync::Condvar>,
 }
 
 impl DeviceStats {
@@ -278,15 +282,27 @@ impl DeviceStats {
     /// Counted, timed and sampled in one call so the three cannot come apart:
     /// a count that moved without the time moving would have a panel showing
     /// traffic at a time it had stopped, which is worse than showing neither.
+    ///
+    /// # Arguments
+    ///
+    /// * `packet` - The whole packet, whose head is kept as the sample.
     pub fn a_packet_has_gone(&mut self, packet: &[u8]) {
         self.packets_sent += 1;
         self.last_sent.record(packet);
+        #[cfg(test)]
+        self.moved.notify_all();
     }
 
-    /// And one has arrived.
+    /// A whole packet has arrived, now, and this is what it was.
+    ///
+    /// # Arguments
+    ///
+    /// * `packet` - The whole packet, whose head is kept as the sample.
     pub fn a_packet_has_come(&mut self, packet: &[u8]) {
         self.packets_recv += 1;
         self.last_recv.record(packet);
+        #[cfg(test)]
+        self.moved.notify_all();
     }
 }
 
@@ -404,7 +420,12 @@ impl SimulatedDevice {
         self.config.attachment.as_ref()
     }
 
-    /// Stop the device simulation
+    /// Stops the device's simulation, and waits for its thread to end.
+    ///
+    /// A packet is counted once the whole of it has been written, which can
+    /// be a moment after the other end has read it. Once this returns
+    /// everything that was written has been counted, so what is to be held
+    /// to [`Self::stats`] asks for them after it.
     pub fn stop(&mut self) {
         self.running.store(false, Ordering::SeqCst);
         if let Some(handle) = self.thread_handle.take() {
@@ -441,6 +462,8 @@ impl SimulatedDevice {
             bytes_recv: guard.bytes_recv,
             last_sent: guard.last_sent,
             last_recv: guard.last_recv,
+            #[cfg(test)]
+            moved: guard.moved.clone(),
         }
     }
 }
@@ -491,6 +514,81 @@ impl SimulatedDevice {
             &lines.to_be_bytes(),
         );
     }
+}
+
+/// The longest a test waits for what ought to happen: reached only where it
+/// is not going to.
+#[cfg(test)]
+pub(crate) const MOST: Duration = Duration::from_secs(10);
+
+/// What the tests of the kinds of device wait on, so that none of them
+/// sleeps and looks again: the device says that it is there, and that it has
+/// counted a packet.
+#[cfg(test)]
+impl SimulatedDevice {
+    /// Starts the device, and waits until its simulation has been made: its
+    /// path is there to be opened, its socket bound.
+    ///
+    /// # Panics
+    ///
+    /// If it could not be started or made, saying why.
+    pub fn start_and_wait(&mut self) {
+        self.start().expect("the device starts");
+        if let Err(why) = self.config.standing.wait(MOST) {
+            panic!("{} was not simulated: {why}", self.config.name);
+        }
+    }
+
+    /// Waits until what the device has counted is as asked, or a time is up.
+    ///
+    /// # Arguments
+    ///
+    /// * `most`     - The longest to wait: [`MOST`] for what ought to
+    ///                happen, and less for what ought not to.
+    /// * `happened` - Whether the counts are as asked.
+    ///
+    /// # Returns
+    ///
+    /// Whether they came to be.
+    pub fn within(
+        &self,
+        most: Duration,
+        happened: impl Fn(&DeviceStats) -> bool,
+    ) -> bool {
+        let guard = self.stats.lock().unwrap();
+        let moved = guard.moved.clone();
+        let (_guard, waited) = moved
+            .wait_timeout_while(guard, most, |stats| !happened(stats))
+            .unwrap();
+        !waited.timed_out()
+    }
+}
+
+/// Waits until there is something to read, or a time is up.
+///
+/// # Arguments
+///
+/// * `from` - What is to be read: a socket, or the handler's end of a pty.
+/// * `most` - The longest to wait: [`MOST`] for what ought to come, and less
+///            for what ought not to.
+///
+/// # Returns
+///
+/// Whether there is.
+///
+/// # Panics
+///
+/// If it cannot be waited on.
+#[cfg(test)]
+pub(crate) fn arrives_within(
+    from: &impl tcsos::wait::Waitable,
+    most: Duration,
+) -> bool {
+    use tcsos::wait::{wait, Ready, Watch};
+
+    let mut set = [Watch::new(from.source(), Ready::READ)];
+    wait(&mut set, Some(most)).expect("it can be waited on");
+    set[0].got.read
 }
 
 impl Drop for SimulatedDevice {

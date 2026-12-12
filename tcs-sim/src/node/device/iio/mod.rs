@@ -138,11 +138,12 @@ pub fn run_iio_node(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{DeviceProtocol, SimulatedDevice};
+    use crate::device::{
+        arrives_within, DeviceProtocol, SimulatedDevice, MOST,
+    };
     use std::io::Read;
     use tcsos::fs::File;
     use tcsos::sync::atomic::AtomicU32;
-    use tcsos::time::Duration;
     use tcsprotocol::Faults;
 
     /// Configures a sensor whose buffer the handler would open at a path,
@@ -196,28 +197,23 @@ mod tests {
         let path = path.display().to_string();
 
         let mut device = SimulatedDevice::new(sensor_at(&path));
-        device.start().expect("the sensor starts");
+        device.start_and_wait();
 
         // The path leads to the buffer while the device runs, and reading it
         // gives what the device produced.
-        let samples = (0..100)
-            .find_map(|_| {
-                tcsos::thread::sleep(Duration::from_millis(20));
-                let mut file = File::open(&path).ok()?;
-                let mut buffer = [0u8; 64];
-                match file.read(&mut buffer) {
-                    Ok(n) if n > 0 => Some(n),
-                    _ => None,
-                }
-            })
-            .expect("the sensor produced samples");
+        let mut file = File::open(&path).expect("the buffer opens");
+        assert!(
+            arrives_within(&file, MOST),
+            "the sensor produced no samples"
+        );
+        let mut buffer = [0u8; 64];
+        let samples = file.read(&mut buffer).expect("its samples");
         assert!(samples > 0);
 
         device.stop();
 
         // And the path is the device's for as long as it runs, so it is gone
         // with it: a sensor that is not running has no buffer to open.
-        tcsos::thread::sleep(Duration::from_millis(100));
         assert!(
             !tcsos::fs::path_exists(std::path::Path::new(&path)),
             "the buffer's path outlived the stopped device"

@@ -1,8 +1,7 @@
-import {
-    Button, GroupBox, LineEdit, ListView, GridBox, StandardListView,
-    ScrollView
-} from "std-widgets.slint";
+import { GroupBox, GridBox, ScrollView } from "std-widgets.slint";
+import { Button } from "../../tcs-ui/ui/button.slint";
 import { Copyable, CopyButton } from "../../tcs-verify/ui/copy.slint";
+import { Dialog } from "../../tcs-verify/ui/dialog.slint";
 // The beacon's panel, shared with the other ground programs: see tcs-ui.
 // What it shows is worked out in Rust, from what tcsmoc::beacon reports.
 import { BeaconPanel } from "../../tcs-ui/ui/beacon.slint";
@@ -285,7 +284,7 @@ component DHPanel inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: 4px;
-                            attribute-field := LineEdit {
+                            attribute-field := Field {
                                 text: setting;
                                 font-size: Fonts.window;
                                 min-width: 80px;
@@ -400,61 +399,26 @@ export enum MenuAction {
 // window of its own cannot be kept in front of the main one on every desktop
 // -- Wayland lets no program hold its windows on top -- so a question behind
 // the window waiting for it would leave nothing anybody could press.
-component DiffersPanel inherits Rectangle {
-    background: Colors.window;
-    border-width: 1px;
-    border-color: Colors.edge;
-    border-radius: 4px;
-    drop-shadow-blur: 16px;
-    drop-shadow-color: #00000040;
-    drop-shadow-offset-y: 4px;
+component DiffersPanel inherits Dialog {
+    // The heading says what differs, in a few words: the configuration, what
+    // was worked out of it, or the interface. The message gives both
+    // digests, and which file this MOC read.
+    heading-colour: Colors.error-text;
+    note: "The panels may show what the vehicle does not send, "
+        + "or not as it sends it. Continue anyway?";
     min-width: 420px;
     preferred-width: 560px;
-
-    // What differs, in a few words: the configuration, what was worked out
-    // of it, or the interface.
-    in property <string> heading: "";
-    // Both digests, and which file this MOC read.
-    in property <string> message: "";
 
     callback continue-anyway();
     callback quit();
 
-    VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
-
-        Copyable {
-            text: root.heading;
-            font-size: Fonts.window;
-            font-weight: 700;
-            color: Colors.error-text;
-        }
-        Copyable {
-            text: root.message;
-            font-size: Fonts.window;
-        }
-        Copyable {
-            text: "The panels may show what the vehicle does not send, "
-                + "or not as it sends it. Continue anyway?";
-            font-size: Fonts.window;
-            color: Colors.step-6;
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            CopyButton {
-                said: root.heading + "\n" + root.message;
-            }
-            Rectangle { }
-            Button {
-                text: "Quit";
-                clicked => { root.quit(); }
-            }
-            Button {
-                text: "Continue anyway";
-                clicked => { root.continue-anyway(); }
-            }
-        }
+    Button {
+        text: "Quit";
+        clicked => { root.quit(); }
+    }
+    Button {
+        text: "Continue anyway";
+        clicked => { root.continue-anyway(); }
     }
 }
 
@@ -468,60 +432,30 @@ component DiffersPanel inherits Rectangle {
 // Asked inside the main window, in front of the veil, as DiffersPanel is and
 // for its reason: a window of its own cannot be kept in front of this one on
 // every desktop. Copyable, as every popup is.
-component NoticePanel inherits Rectangle {
-    background: Colors.window;
-    border-width: 1px;
-    border-color: Colors.edge;
-    border-radius: 4px;
-    drop-shadow-blur: 16px;
-    drop-shadow-color: #00000040;
-    drop-shadow-offset-y: 4px;
-    min-width: 420px;
-    preferred-width: 560px;
-
-    in property <string> heading: "";
-    in property <string> message: "";
+component NoticePanel inherits Dialog {
     // Whether it asks -- Go on or Cancel -- rather than tells, with OK.
     in property <bool> asks: false;
+
+    // Orange for an error and yellow for an advisory, and never the colour
+    // alone: the heading and the buttons say which it is.
+    heading-colour: root.asks ? Colors.concern-text : Colors.error-text;
+    min-width: 420px;
+    preferred-width: 560px;
 
     callback go-on();
     callback cancel();
 
-    VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
-
-        Copyable {
-            text: root.heading;
-            font-size: Fonts.window;
-            font-weight: 700;
-            // Orange for an error and yellow for an advisory, and never the
-            // colour alone: the heading and the buttons say which it is.
-            color: root.asks ? Colors.concern-text : Colors.error-text;
-        }
-        Copyable {
-            text: root.message;
-            font-size: Fonts.window;
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            CopyButton {
-                said: root.heading + "\n" + root.message;
-            }
-            Rectangle { }
-            if root.asks: Button {
-                text: "Cancel";
-                clicked => { root.cancel(); }
-            }
-            if root.asks: Button {
-                text: "Go on";
-                clicked => { root.go-on(); }
-            }
-            if !root.asks: Button {
-                text: "OK";
-                clicked => { root.cancel(); }
-            }
-        }
+    if root.asks: Button {
+        text: "Cancel";
+        clicked => { root.cancel(); }
+    }
+    if root.asks: Button {
+        text: "Go on";
+        clicked => { root.go-on(); }
+    }
+    if !root.asks: Button {
+        text: "OK";
+        clicked => { root.cancel(); }
     }
 }
 
@@ -816,7 +750,7 @@ export component MainWindow inherits Window {
                                     text: "Address:";
                                     vertical-alignment: center;
                                 }
-                                LineEdit {
+                                Field {
                                     text <=> ci-address;
                                     min-width: 150px;
                                 }
@@ -1040,7 +974,7 @@ export component MainWindow inherits Window {
                         vertical-alignment: center;
                     }
                     Field {
-                        accessible-label: "Restart target";
+                        label: "Restart target";
                         text <=> restart-target;
                         hint: "this configuration, a file, or a checksum";
                         min-width: 260px;

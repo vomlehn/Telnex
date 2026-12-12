@@ -1127,8 +1127,13 @@ connections:
             power: power.clone(),
             basic: None,
         };
-        let mut config =
-            attached("heaters_1", a_free_port(), 1, 20, attachment.clone());
+        let mut config = attached(
+            "heaters_1",
+            tcs_testing::free(),
+            1,
+            20,
+            attachment.clone(),
+        );
         config.sending = power.enabled_flag();
         let device = SimulatedDevice::new(config);
         let attachment = Some(attachment);
@@ -1220,28 +1225,6 @@ connections:
         };
         assert_eq!(encode(&part, -50.0), vec![0x00, 0x00]);
         assert_eq!(encode(&part, 1e9), vec![0xFF, 0xFF]);
-    }
-
-    /// A free port, for a device that is the end which waits.
-    ///
-    /// A heater binds the address the configuration gives, because an
-    /// actuator is the end that has to be findable, so the test
-    /// has to name one that is free rather than take whatever a socket of
-    /// its own was given.
-    ///
-    /// # Returns
-    ///
-    /// A loopback UDP port that was free a moment ago.
-    ///
-    /// # Panics
-    ///
-    /// If no socket can be bound.
-    fn a_free_port() -> u16 {
-        let socket =
-            tcsos::net::UdpSocket::bind("127.0.0.1:0").expect("a socket");
-        let port = socket.local_addr().expect("its address").port();
-        drop(socket);
-        port
     }
 
     /// Configures a simulated device of the thermostat example, joined to
@@ -1360,6 +1343,8 @@ connections:
     /// did not look.
     #[test]
     fn the_heaters_hold_the_zone_in_band_through_a_lost_decision() {
+        use tcsos::wait::{wait, Ready, Waitable, Watch};
+
         let (world, place) = zone_world();
         let temperature = place("zone.temperature");
 
@@ -1421,63 +1406,26 @@ connections:
 
         // And the heaters, which wait to be driven.
         //
-        // Their ports are asked for by binding and letting go, so a port
-        // that was free when it was chosen may be taken by the time the
-        // heater binds it -- which would leave the loop open at one end. So
-        // the pair is asked for again: a port that was free a moment ago is
-        // not a port that is free, and a heater that lost one says so in its
-        // own words on the way past.
-        //
-        // Waiting for each to be listening is what tells a lost port from a
-        // slow start. Without it a heater that never bound would show up at
-        // the end of this test as a zone that would not warm, which says
-        // nothing about why.
-        let mut heaters = Vec::new();
-        for attempt in 1..=10 {
-            let ports: Vec<u16> = (0..2).map(|_| a_free_port()).collect();
-            let mut started: Vec<SimulatedDevice> = Vec::new();
-            for (n, at) in ports.iter().enumerate() {
-                let mut heater = SimulatedDevice::new(attached(
-                    &format!("heaters_{}", n + 1),
-                    *at,
-                    1,
-                    LOOK_MS,
-                    Attachment::Drives {
-                        world: world.clone(),
-                        place: place(&format!("heater_{}.on", n + 1)),
-                        unit: None,
-                        power: Arc::new(Power::new(true, true)),
-                        basic: None,
-                    },
-                ));
-                heater.start().expect("a heater starts");
-                started.push(heater);
-            }
-
-            let listening = ports.iter().all(|at| {
-                (0..100).any(|_| {
-                    if tcsos::net::UdpSocket::bind(("127.0.0.1", *at)).is_err()
-                    {
-                        return true;
-                    }
-                    tcsos::thread::sleep(Duration::from_millis(10));
-                    false
-                })
-            });
-            if listening {
-                devices.extend(started);
-                heaters = ports;
-                break;
-            }
-
-            for mut heater in started {
-                heater.stop();
-            }
-            assert!(
-                attempt < 10,
-                "ten pairs of ports were taken between being chosen and \
-                 being bound"
-            );
+        // Each is waited for until it is listening, so that a heater that
+        // could not bind says why, and does not show up at the end of this
+        // test as a zone that would not warm.
+        let heaters = [tcs_testing::free(), tcs_testing::free()];
+        for (n, at) in heaters.iter().enumerate() {
+            let mut heater = SimulatedDevice::new(attached(
+                &format!("heaters_{}", n + 1),
+                *at,
+                1,
+                LOOK_MS,
+                Attachment::Drives {
+                    world: world.clone(),
+                    place: place(&format!("heater_{}.on", n + 1)),
+                    unit: None,
+                    power: Arc::new(Power::new(true, true)),
+                    basic: None,
+                },
+            ));
+            heater.start_and_wait();
+            devices.push(heater);
         }
 
         // The vehicle's end of the heater links: it sends where the file
@@ -1505,7 +1453,13 @@ connections:
         // Long enough to climb eight kelvin at six a second and then to be
         // watched holding the band for a while after it has.
         let watch = Duration::from_secs(4);
-        while start.elapsed() < watch {
+        let mut sensors: Vec<Watch> = waiting
+            .iter()
+            .map(|socket| Watch::new(socket.source(), Ready::READ))
+            .collect();
+        while let Some(left) = watch.checked_sub(start.elapsed()) {
+            // Until a sensor reports, or the watch is over.
+            wait(&mut sensors, Some(left)).expect("the sensors are waited on");
             let mut arrived = false;
             for (n, (socket, reading)) in
                 waiting.iter().zip(&readings).enumerate()
@@ -1524,7 +1478,6 @@ connections:
             // the vote node does -- and what decides how often the heaters
             // are told anything.
             if !arrived {
-                tcsos::thread::sleep(Duration::from_millis(5));
                 continue;
             }
             if let Some(reported) =
@@ -1562,8 +1515,6 @@ connections:
                     highest = highest.max(voted);
                 }
             }
-
-            tcsos::thread::sleep(Duration::from_millis(5));
         }
 
         for device in &mut devices {

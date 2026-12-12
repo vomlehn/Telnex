@@ -1,15 +1,66 @@
-// A button drawn as the Tk windows draw theirs: a light grey face that stands
-// off a white window, darker under the pointer and darker again pressed, in a
-// one-pixel frame darker than the face. The colours are tcs_ui.theme's in
-// Python, so that a button looks the same in either kind of window, and are
-// steps of the window's theme (colors.slint), so that on a dark window the
-// face stands off it as far as on a light one.
+// The buttons of every TCS window.
 //
-// Imported by path, as the panels are:
+// Button is Slint's own, with an edge high contrast draws black: see
+// edge.slint. It has Slint's name, so that a window uses it as it would
+// Slint's, imported by path in place of it:
 //
-//     import { PlainButton } from "../../tcs-ui/ui/button.slint";
+//     import { Button } from "../../tcs-ui/ui/button.slint";
+//
+// PlainButton is drawn as the Tk windows draw theirs: a light grey face that
+// stands off a white window, darker under the pointer and darker again
+// pressed, in a one-pixel frame darker than the face. The colours are
+// tcs_ui.theme's in Python, so that a button looks the same in either kind
+// of window, and are steps of the window's theme (colors.slint), so that on
+// a dark window the face stands off it as far as on a light one.
 
+import { Button as SlintButton } from "std-widgets.slint";
 import { Colors } from "colors.slint";
+import { Edge } from "edge.slint";
+
+export component Button {
+    // What it says, as Slint's button does.
+    in property <string> text <=> press.text;
+    // A picture before what it says, or in place of it.
+    in property <image> icon <=> press.icon;
+    // Whether the picture is drawn in the colour of the words.
+    in property <bool> colorize-icon <=> press.colorize-icon;
+    // Whether it stands out, as the press most often wanted.
+    in property <bool> primary <=> press.primary;
+    // Whether it may be pressed.
+    in property <bool> enabled <=> press.enabled;
+    // What it is called, for a screen reader, where that is not what it
+    // says: given here and not as an accessible-label, which would name
+    // this wrapper as well as the button, and be read out twice.
+    in property <string> label;
+    // Whether it has the keyboard.
+    out property <bool> has-focus <=> press.has-focus;
+
+    // It was pressed.
+    callback clicked <=> press.clicked;
+
+    // The button's own sizes, so that it is laid out as Slint's is.
+    min-width: press.min-width;
+    min-height: press.min-height;
+    preferred-width: press.preferred-width;
+    preferred-height: press.preferred-height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    // focus() gives the button the keyboard.
+    forward-focus: press;
+
+    press := SlintButton {
+        width: 100%;
+        height: 100%;
+        accessible-label: root.label != "" ? root.label : root.text;
+    }
+
+    Edge {
+        width: 100%;
+        height: 100%;
+        focused: root.has-focus;
+        enabled: root.enabled;
+    }
+}
 
 export component PlainButton {
     in property <string> text;

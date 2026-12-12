@@ -462,18 +462,7 @@ fn pull_to_the_world(
 }
 
 /// Watches the lines of a chip the vehicle drives -- a heater, a valve -- and
-/// count each time it moves them, as a datum received.
-///
-/// The vehicle drives them as outputs, and gpio-sim keeps what each line is
-/// in its `value`, so what the vehicle decided can be read back without being
-/// in its way. A move is the lines' values, one byte each, `1` or `0`; where
-/// they all agree it is a decision, and the heater it is joined to in the
-/// world is driven by it, as one reached over a socket is.
-///
-/// Disabled -- its panel's button off -- the part is unpowered: a move is
-/// counted, as every simulated device counts what arrives, and kept as the
-/// latest decision, and the part stays off until it is enabled. See
-/// [`crate::node::physical::Power`].
+/// counts each time it moves them: see [`DrivenLines`].
 ///
 /// # Arguments
 ///
@@ -487,17 +476,74 @@ fn watch_driven_lines(
     stats: &tcsos::sync::Mutex<DeviceStats>,
     lines: &[SimulatedLine],
 ) {
-    use std::io::Read;
-
-    // Made here, before the loop, and reused: each line's file, and one byte
-    // a line for what it was and what it is.
-    let values: Vec<PathBuf> = lines.iter().map(SimulatedLine::value).collect();
-    let mut was: Vec<u8> = vec![0; lines.len()];
-    let mut now: Vec<u8> = vec![0; lines.len()];
-    let mut read = [0u8; 4];
-    let mut first = true;
+    let mut driven = DrivenLines::new(lines);
     while running.load(Ordering::SeqCst) {
-        for (path, value) in values.iter().zip(now.iter_mut()) {
+        driven.look(config, stats);
+        crate::device::wait_while_running(WATCH_EVERY, running);
+    }
+}
+
+/// The lines of a chip the vehicle drives, and what they were at the last
+/// look.
+///
+/// The vehicle drives them as outputs, and gpio-sim keeps what each line is
+/// in its `value`, so what the vehicle decided can be read back without being
+/// in its way. A move is the lines' values, one byte each, `1` or `0`; where
+/// they all agree it is a decision, and the heater it is joined to in the
+/// world is driven by it, as one reached over a socket is.
+///
+/// Disabled -- its panel's button off -- the part is unpowered: a move is
+/// counted, as every simulated device counts what arrives, and kept as the
+/// latest decision, and the part stays off until it is enabled. See
+/// [`crate::node::physical::Power`].
+struct DrivenLines {
+    /// Each line's `value` file, in the node's order.
+    values: Vec<PathBuf>,
+    /// What each line was at the last look, `1` or `0`: meaningless until
+    /// there has been one.
+    was: Vec<u8>,
+    /// What each line is at this look. Made once, and reused by each.
+    now: Vec<u8>,
+    /// Whether there has been no look yet. The first only learns what the
+    /// lines are: nothing has moved.
+    first: bool,
+}
+
+impl DrivenLines {
+    /// Makes the lines ready to be looked at.
+    ///
+    /// # Arguments
+    ///
+    /// * `lines` - The chip's lines, from [`lines_of`].
+    ///
+    /// # Returns
+    ///
+    /// The lines, not looked at yet.
+    fn new(lines: &[SimulatedLine]) -> Self {
+        Self {
+            values: lines.iter().map(SimulatedLine::value).collect(),
+            was: vec![0; lines.len()],
+            now: vec![0; lines.len()],
+            first: true,
+        }
+    }
+
+    /// Looks at the lines once, and where they have moved since the last
+    /// look drives the world by them and counts a datum received.
+    ///
+    /// # Arguments
+    ///
+    /// * `config` - The device's configuration.
+    /// * `stats`  - Where a move is counted.
+    fn look(
+        &mut self,
+        config: &DeviceConfig,
+        stats: &tcsos::sync::Mutex<DeviceStats>,
+    ) {
+        use std::io::Read;
+
+        let mut read = [0u8; 4];
+        for (path, value) in self.values.iter().zip(self.now.iter_mut()) {
             // Opened each time, as a sysfs attribute is read: its value is
             // what it is when it is opened.
             let high = tcsos::fs::File::open(path)
@@ -505,9 +551,10 @@ fn watch_driven_lines(
                 .is_ok_and(|n| n > 0 && read[0] == b'1');
             *value = if high { b'1' } else { b'0' };
         }
-        if now != was && !first {
+        if self.now != self.was && !self.first {
             // The lines as the one number they are, lowest first.
-            let bits = now
+            let bits = self
+                .now
                 .iter()
                 .enumerate()
                 .filter(|(_, &v)| v == b'1')
@@ -518,18 +565,18 @@ fn watch_driven_lines(
                 &bits.to_be_bytes(),
             );
             let mut guard = stats.lock().unwrap();
-            guard.a_packet_has_come(&now);
-            guard.bytes_recv += lines_bytes(lines.len());
+            guard.a_packet_has_come(&self.now);
+            guard.bytes_recv += lines_bytes(self.now.len());
         }
-        first = false;
-        was.copy_from_slice(&now);
-        crate::device::wait_while_running(WATCH_EVERY, running);
+        self.first = false;
+        self.was.copy_from_slice(&self.now);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::device::{SimulatedDevice, MOST};
 
     /// A simulated chip is found by the node it became, not by its number.
     ///
@@ -616,29 +663,20 @@ mod tests {
             standing: Default::default(),
             driven: true,
         };
-        let running = Arc::new(AtomicBool::new(true));
-        let stats = Arc::new(Mutex::new(DeviceStats::default()));
-        let watching = {
-            let (running, stats, lines) =
-                (running.clone(), stats.clone(), lines.clone());
-            tcsos::thread::spawn(move || {
-                watch_driven_lines(&config, &running, &stats, &lines)
-            })
-        };
-        let settle = || tcsos::thread::sleep(WATCH_EVERY * 5);
+        let stats = Mutex::new(DeviceStats::default());
+        let received = || stats.lock().unwrap().packets_recv;
+        let mut driven = DrivenLines::new(&lines);
 
-        settle();
-        assert_eq!(stats.lock().unwrap().packets_recv, 0, "nothing has moved");
+        driven.look(&config, &stats);
+        driven.look(&config, &stats);
+        assert_eq!(received(), 0, "nothing has moved");
         for line in &lines {
             tcsos::fs::write(line.value(), "1\n").unwrap();
         }
-        settle();
-        assert_eq!(stats.lock().unwrap().packets_recv, 1, "the line moved");
-        settle();
-        assert_eq!(stats.lock().unwrap().packets_recv, 1, "and stayed");
-
-        running.store(false, tcsos::sync::atomic::Ordering::SeqCst);
-        watching.join().unwrap();
+        driven.look(&config, &stats);
+        assert_eq!(received(), 1, "the line moved");
+        driven.look(&config, &stats);
+        assert_eq!(received(), 1, "and stayed");
     }
 
     /// A device of discrete lines answered for over UDP, for the tests
@@ -661,10 +699,7 @@ mod tests {
     ) -> (DeviceConfig, SocketAddr) {
         use tcsos::sync::atomic::AtomicU32;
 
-        // A port nothing has, found by asking for one and letting it go.
-        let at = UdpSocket::bind("127.0.0.1:0")
-            .and_then(|s| s.local_addr())
-            .expect("a free port");
+        let at = SocketAddr::from(([127, 0, 0, 1], tcs_testing::free()));
         let config = DeviceConfig {
             depends: None,
             attachment: None,
@@ -693,55 +728,30 @@ mod tests {
         (config, at)
     }
 
-    /// Starts a device of lines answered for over UDP.
-    ///
-    /// # Arguments
-    ///
-    /// * `config` - Its configuration.
-    ///
-    /// # Returns
-    ///
-    /// The flag that stops it, its counts, and its thread.
-    fn started(
-        config: DeviceConfig,
-    ) -> (
-        Arc<AtomicBool>,
-        Arc<tcsos::sync::Mutex<DeviceStats>>,
-        tcsos::thread::JoinHandle<()>,
-    ) {
-        let running = Arc::new(AtomicBool::new(true));
-        let stats = Arc::new(tcsos::sync::Mutex::new(DeviceStats::default()));
-        let thread = {
-            let (running, stats) = (running.clone(), stats.clone());
-            tcsos::thread::spawn(move || {
-                run_gpio_udp_node(config, running, stats)
-            })
-        };
-        tcsos::thread::sleep(WATCH_EVERY * 5);
-        (running, stats, thread)
-    }
-
     /// Lines the vehicle drives over UDP are taken from what it sends, a
     /// change counted as a datum received and a repeat not.
     #[test]
     fn lines_driven_over_udp_count_each_change() {
         let (config, at) = over_udp(true, vec![4, 5], 0);
-        let (running, stats, thread) = started(config);
+        let mut device = SimulatedDevice::new(config);
+        device.start_and_wait();
         let vehicle = UdpSocket::bind("127.0.0.1:0").expect("a socket");
-        let received = || stats.lock().unwrap().packets_recv;
 
-        for (state, count) in [(b"11", 1), (b"11", 1), (b"00", 2)] {
+        // A repeat, and what is not a state of the two lines, which is said
+        // and taken for nothing, each between two changes. The device takes
+        // them in the order they were sent, so once it has counted the last
+        // change it has taken every one of them.
+        for state in [&b"11"[..], b"11", b"00", b"1", b"11"] {
             vehicle.send_to(state, at).expect("sent");
-            tcsos::thread::sleep(WATCH_EVERY * 5);
-            assert_eq!(received(), count, "after {state:?}");
         }
-        // Not a state of the two lines: said, and taken for nothing.
-        vehicle.send_to(b"1", at).expect("sent");
-        tcsos::thread::sleep(WATCH_EVERY * 5);
-        assert_eq!(received(), 2);
-
-        running.store(false, Ordering::SeqCst);
-        thread.join().unwrap();
+        assert!(
+            device.within(MOST, |stats| {
+                stats.packets_recv >= 3 && stats.last_recv.data() == b"11"
+            }),
+            "the last change was never counted"
+        );
+        device.stop();
+        assert_eq!(device.stats().packets_recv, 3, "each change, and no more");
     }
 
     /// Lines the vehicle watches over UDP, joined to nothing, are said to the
@@ -750,7 +760,8 @@ mod tests {
     #[test]
     fn lines_watched_over_udp_are_said_as_they_move() {
         let (config, at) = over_udp(false, vec![3, 7], 50);
-        let (running, _stats, thread) = started(config);
+        let mut device = SimulatedDevice::new(config);
+        device.start_and_wait();
         let vehicle = UdpSocket::bind("127.0.0.1:0").expect("a socket");
         vehicle
             .set_read_timeout(Some(tcsos::time::Duration::from_secs(1)))
@@ -769,8 +780,7 @@ mod tests {
         );
         assert!(states.windows(2).all(|w| w[0] != w[1]), "{states:?}");
 
-        running.store(false, Ordering::SeqCst);
-        thread.join().unwrap();
+        device.stop();
     }
 
     /// With no simulated chip at all, nothing is found.

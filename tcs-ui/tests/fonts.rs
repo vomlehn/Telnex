@@ -138,13 +138,12 @@ fn every_text_box_and_button_is_set_in_the_one_size() {
         let lines: Vec<&str> = text.lines().collect();
         for (at, line) in lines.iter().enumerate() {
             let code = line.split("//").next().unwrap_or("");
-            let opens =
-                ["Button {", "LineEdit {", "TextEdit {"]
-                    .iter()
-                    .any(|widget| {
-                        code.trim_start().starts_with(widget)
-                            || code.contains(&format!(":= {widget}"))
-                    });
+            let opens = ["Button {", "Field {", "LineEdit {", "TextEdit {"]
+                .iter()
+                .any(|widget| {
+                    code.trim_start().starts_with(widget)
+                        || code.contains(&format!(":= {widget}"))
+                });
             if !opens {
                 continue;
             }
@@ -316,4 +315,85 @@ fn no_hint_is_drawn_in_slints_own_grey() {
             );
         }
     }
+}
+
+/// Everything a person types in or presses has an edge that high contrast
+/// draws black.
+///
+/// Slint's own edges stand about 1.1 to 1 from a white window, which no
+/// setting reaches. tcs-ui wraps each of those widgets with an `Edge` over
+/// it (`ui/edge.slint`), so no window imports Slint's own; a TextEdit, of
+/// several lines, is given an Edge where it is, so a file has as many of the
+/// one as of the other. Read from the files, so that a window added later is
+/// held to it without being named.
+#[test]
+fn everything_typed_in_or_pressed_has_the_themes_edge() {
+    // Slint's widget, and the file of tcs-ui's that wraps it.
+    const WRAPPED: [(&str, &str); 3] = [
+        ("Button", "button.slint"),
+        ("ComboBox", "combobox.slint"),
+        ("LineEdit", "field.slint"),
+    ];
+
+    let mut files = Vec::new();
+    slint_files(&root(), &mut Vec::new(), &mut files);
+
+    let mut wrapped = 0;
+    for file in &files {
+        let text = tcsos::fs::read_to_string(file).expect("it reads");
+        let code: String = text
+            .lines()
+            .map(|line| line.split("//").next().unwrap_or(""))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        // What it imports from Slint's widgets, however the import is laid
+        // out and whatever name it is given here.
+        for statement in code.split(';') {
+            let Some((names, _)) = statement
+                .split_once("import")
+                .filter(|(_, rest)| rest.contains("\"std-widgets.slint\""))
+                .and_then(|(_, rest)| rest.split_once('}'))
+            else {
+                continue;
+            };
+            for name in names.trim().trim_start_matches('{').split(',') {
+                let name = name.split_whitespace().next().unwrap_or("");
+                let Some((_, wrapper)) =
+                    WRAPPED.iter().find(|(widget, _)| *widget == name)
+                else {
+                    continue;
+                };
+                if file.ends_with(format!("tcs-ui/ui/{wrapper}")) {
+                    wrapped += 1;
+                    continue;
+                }
+                panic!(
+                    "{}: imports Slint's own {name}, whose edge high \
+                     contrast cannot blacken; use tcs-ui's \
+                     (ui/{wrapper})",
+                    file.display()
+                );
+            }
+        }
+
+        // A widget made, as `Widget {` or `name := Widget {`: the word
+        // before the brace, whole.
+        let made = |widget: &str| {
+            code.lines()
+                .filter_map(|line| line.trim_end().strip_suffix('{'))
+                .filter(|line| line.split_whitespace().last() == Some(widget))
+                .count()
+        };
+        if made("TextEdit") > 0 {
+            assert_eq!(
+                made("TextEdit"),
+                made("Edge"),
+                "{}: give each TextEdit an Edge (tcs-ui's ui/edge.slint) \
+                 over it",
+                file.display()
+            );
+        }
+    }
+    assert_eq!(wrapped, WRAPPED.len(), "each wrapper wraps Slint's own");
 }

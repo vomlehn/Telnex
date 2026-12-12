@@ -11,7 +11,11 @@
 
 use tcsos::net::{SocketAddr, UdpSocket};
 use tcsos::sync::atomic::{AtomicU8, Ordering};
+#[cfg(test)]
+use tcsos::sync::Condvar;
 use tcsos::sync::{Arc, Mutex};
+#[cfg(test)]
+use tcsos::time::Duration;
 
 use tcsprotocol::ready::{
     Answer, Reason, Request, SetUpFor, State, ANSWER_BYTES, REQUEST_BYTES,
@@ -29,6 +33,10 @@ pub struct Standing {
     /// Why it failed, for a device that did. Fixed in size, so that
     /// answering copies it and allocates nothing.
     reason: Mutex<Option<Reason>>,
+    /// Told each time the standing changes, with `reason` held: what a test
+    /// waits on until the device is there to be reached.
+    #[cfg(test)]
+    changed: Condvar,
 }
 
 impl Standing {
@@ -43,6 +51,8 @@ impl Standing {
             Ordering::SeqCst,
             Ordering::SeqCst,
         );
+        #[cfg(test)]
+        self.tell();
     }
 
     /// Records that the simulation could not be made, or has stopped, and
@@ -59,6 +69,46 @@ impl Standing {
             }
         }
         self.state.store(FAILED, Ordering::SeqCst);
+        #[cfg(test)]
+        self.tell();
+    }
+
+    /// Wakes whatever is in [`Standing::wait`].
+    ///
+    /// The lock is taken and let go first, so that a waiter that looked
+    /// before the change is by now waiting, and does not miss this.
+    #[cfg(test)]
+    fn tell(&self) {
+        drop(self.reason.lock());
+        self.changed.notify_all();
+    }
+
+    /// Waits until the simulation has been made or has failed.
+    ///
+    /// # Arguments
+    ///
+    /// * `most` - The longest to wait, which only a device that has hung
+    ///            reaches.
+    ///
+    /// # Returns
+    ///
+    /// Nothing, once it has been made.
+    ///
+    /// # Errors
+    ///
+    /// Why it failed, or that it was neither made nor failed in the time.
+    #[cfg(test)]
+    pub fn wait(&self, most: Duration) -> Result<(), String> {
+        let reason = self.reason.lock().unwrap();
+        let (reason, _) = self
+            .changed
+            .wait_timeout_while(reason, most, |_| self.state() == MAKING)
+            .unwrap();
+        match self.state() {
+            MADE => Ok(()),
+            FAILED => Err(reason.unwrap_or(Reason::EMPTY).as_str().to_string()),
+            _ => Err(format!("not made within {most:?}")),
+        }
     }
 
     fn state(&self) -> u8 {

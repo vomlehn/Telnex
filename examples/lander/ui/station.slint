@@ -8,9 +8,9 @@
 // tcs-sim's window sets its own. Colour says nothing alone here, as in
 // tcs-sim's pane: whether the lander has landed or crashed is said in words.
 
-import { Button } from "std-widgets.slint";
+import { Button } from "../../../tcs-ui/ui/button.slint";
 import {
-    LanderPicture, LanderScene, Joystick34, Values,
+    FuelLeft, LanderPicture, LanderScene, Joystick34, Readings,
 } from "../../../tcs-sim/ui/lander.slint";
 import { Colors, ThemeFollower } from "../../../tcs-ui/ui/colors.slint";
 import { Fonts } from "../../../tcs-ui/ui/fonts.slint";
@@ -112,82 +112,14 @@ export component StationWindow inherits Window {
             }
         }
 
-        // The fuel left, in words and as a bar.
-        HorizontalLayout {
-            spacing: 4px;
-            Text {
-                text: Said.heard
-                    ? "Fuel " + Math.round(LanderScene.fuel * 100) + "%"
-                    : "Fuel --";
-                min-width: 80px;
-                vertical-alignment: center;
-            }
-            Rectangle {
-                height: 14px;
-                border-width: 1px;
-                border-color: Colors.step-8;
-                Rectangle {
-                    x: 0;
-                    width: parent.width
-                        * Math.max(0, Math.min(1, LanderScene.fuel));
-                    height: parent.height;
-                    // Okabe-Ito's bluish green, a gauge's fill rather
-                    // than the window's: the same in every theme.
-                    background: #009E73;
-                }
-            }
-        }
+        FuelLeft { known: Said.heard; }
 
         // The values, and the joystick as it was held beside them. The
         // joystick only shows: the lander is flown from tcs-sim's.
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
-            VerticalLayout {
-                spacing: 2px;
-                alignment: center;
-                Values {
-                    name: "";
-                    unit: "";
-                    first: "X";
-                    second: "Y";
-                }
-                Values {
-                    name: "Position";
-                    unit: "m";
-                    first: LanderScene.position-x;
-                    second: LanderScene.position-y;
-                }
-                Values {
-                    name: "Velocity";
-                    unit: "m/s";
-                    first: LanderScene.velocity-x;
-                    second: LanderScene.velocity-y;
-                    first-colour: LanderScene.touchdown-x-colour;
-                    second-colour: LanderScene.touchdown-y-colour;
-                }
-                Values {
-                    name: "Landing speed";
-                    unit: "";
-                    first: LanderScene.touchdown-x;
-                    second: LanderScene.touchdown-y;
-                    first-colour: LanderScene.touchdown-x-colour;
-                    second-colour: LanderScene.touchdown-y-colour;
-                    bold: true;
-                }
-                Values {
-                    name: "Acceleration";
-                    unit: "m/s²";
-                    first: LanderScene.acceleration-x;
-                    second: LanderScene.acceleration-y;
-                }
-                Values {
-                    name: "Thrust";
-                    unit: "kN";
-                    first: LanderScene.thrust-x;
-                    second: LanderScene.thrust-y;
-                }
-            }
+            Readings { }
             HorizontalLayout {
                 alignment: center;
                 Joystick34 {

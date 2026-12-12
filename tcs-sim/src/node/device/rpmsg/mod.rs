@@ -117,7 +117,9 @@ pub fn run_rpmsg_node(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{DeviceProtocol, SimulatedDevice};
+    use crate::device::{
+        arrives_within, DeviceProtocol, SimulatedDevice, MOST,
+    };
     use tcsos::fs::OpenOptions;
     use tcsos::sync::atomic::AtomicU32;
     use tcsos::time::Duration;
@@ -176,20 +178,15 @@ mod tests {
         let path = dir.path().join("rpmsg0").display().to_string();
 
         let mut device = SimulatedDevice::new(channel_at(&path, false, 20));
-        device.start().expect("the remote starts");
+        device.start_and_wait();
 
-        let got = (0..100)
-            .find_map(|_| {
-                tcsos::thread::sleep(Duration::from_millis(20));
-                let mut file =
-                    OpenOptions::new().read(true).open(&path).ok()?;
-                let mut buffer = [0u8; 64];
-                match file.read(&mut buffer) {
-                    Ok(n) if n > 0 => Some(n),
-                    _ => None,
-                }
-            })
-            .expect("the remote sent a message");
+        let mut file = OpenOptions::new()
+            .read(true)
+            .open(&path)
+            .expect("the channel opens");
+        assert!(arrives_within(&file, MOST), "the remote sent no message");
+        let mut buffer = [0u8; 64];
+        let got = file.read(&mut buffer).expect("its messages");
         // A whole number of messages, rather than exactly one of them. The
         // simulated device is a pty and a pty keeps no message boundaries: the
         // remote writes one message every 20 ms and a read that arrives between
@@ -217,60 +214,27 @@ mod tests {
         // A triggered device sends when it is asked and at no rate of its
         // own, which is what the device configuration holds it to.
         let mut device = SimulatedDevice::new(channel_at(&path, true, 0));
-        device.start().expect("the remote starts");
+        device.start_and_wait();
 
-        // The handler's end of the channel, once the simulator has made it.
-        let mut handler = (0..100)
-            .find_map(|_| {
-                tcsos::thread::sleep(Duration::from_millis(20));
-                OpenOptions::new().read(true).write(true).open(&path).ok()
-            })
-            .expect("the channel appeared");
+        let mut handler = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .expect("the channel opens");
 
         // Nothing until it is asked.
-        let mut buffer = [0u8; 64];
-        tcsos::thread::sleep(Duration::from_millis(200));
-        handler
-            .set_nonblocking_for_test()
-            .expect("the handler's end does not block");
         assert!(
-            matches!(handler.read(&mut buffer), Err(_) | Ok(0)),
+            !arrives_within(&handler, Duration::from_millis(200)),
             "a triggered remote sent without being asked"
         );
 
         // Asked, and the answer comes back.
         handler.write_all(b"READ").expect("the request goes out");
-        let answered = (0..100)
-            .find_map(|_| {
-                tcsos::thread::sleep(Duration::from_millis(20));
-                match handler.read(&mut buffer) {
-                    Ok(n) if n > 0 => Some(n),
-                    _ => None,
-                }
-            })
-            .expect("the request was answered");
+        assert!(arrives_within(&handler, MOST), "it was not answered");
+        let mut buffer = [0u8; 64];
+        let answered = handler.read(&mut buffer).expect("the answer");
         assert_eq!(answered, 8, "one message of the configured size");
 
         device.stop();
-    }
-
-    /// Reading a file without blocking, which the test above needs of the
-    /// handler's end: a pty read blocks until something arrives, and what the
-    /// test is checking is that nothing does.
-    trait NonBlockingForTest {
-        /// Makes reads of the file return at once when there is nothing to
-        /// read.
-        ///
-        /// # Errors
-        ///
-        /// The system's error if the file's flags cannot be read or set.
-        fn set_nonblocking_for_test(&self) -> std::io::Result<()>;
-    }
-
-    impl NonBlockingForTest for tcsos::fs::File {
-        fn set_nonblocking_for_test(&self) -> std::io::Result<()> {
-            tcsos::linux::pty::set_nonblocking(self)
-                .map_err(std::io::Error::other)
-        }
     }
 }

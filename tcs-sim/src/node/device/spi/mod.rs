@@ -126,12 +126,13 @@ pub fn run_spi_node(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{DeviceProtocol, SimulatedDevice};
+    use crate::device::{
+        arrives_within, DeviceProtocol, SimulatedDevice, MOST,
+    };
     use std::path::{Path, PathBuf};
     use tcsos::fs::File;
     use tcsos::linux::pty::make_raw;
     use tcsos::sync::atomic::AtomicU32;
-    use tcsos::time::Duration;
 
     /// Makes a path in the temporary directory unique to this process and
     /// test thread.
@@ -181,12 +182,7 @@ mod tests {
             driven: false,
             triggered: false,
         });
-        simulated.start().expect("the device starts");
-
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !tcsos::fs::is_symlink(&path) && Instant::now() < deadline {
-            tcsos::thread::sleep(Duration::from_millis(10));
-        }
+        simulated.start_and_wait();
         assert!(
             tcsos::fs::is_symlink(&path),
             "{} is not a link to anything",
@@ -208,18 +204,22 @@ mod tests {
 
         let mut got = Vec::new();
         let mut buf = [0u8; 64];
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while got.len() < 12 && Instant::now() < deadline {
-            match (&node).read(&mut buf) {
-                Ok(n) if n > 0 => got.extend_from_slice(&buf[..n]),
-                _ => tcsos::thread::sleep(Duration::from_millis(10)),
-            }
+        while got.len() < 12 {
+            assert!(
+                arrives_within(&node, MOST),
+                "only {} bytes arrived",
+                got.len()
+            );
+            let n = (&node).read(&mut buf).expect("what arrived");
+            got.extend_from_slice(&buf[..n]);
         }
 
-        let stats = simulated.stats();
+        // Stopped first: the device counts what it wrote after writing it,
+        // so the bytes can be read here before they are counted. Stopping
+        // waits for its thread, and the count with it.
         simulated.stop();
+        let stats = simulated.stats();
 
-        assert!(got.len() >= 12, "only {} bytes arrived", got.len());
         assert!(
             stats.bytes_sent >= 12,
             "the device counted {} bytes sent",

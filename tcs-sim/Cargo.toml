@@ -43,7 +43,8 @@ i-slint-backend-testing = "1.18"
 tempfile = "3.27.0"
 # Writes the manual's screenshots of the window, which src/shots.rs draws.
 png = "0.18"
-# Finds the tcs-helpers checkout, whose bin/mki2c a test reads.
+# Ports for the devices the tests start, never the same one twice, and the
+# tcs-helpers checkout, whose bin/mki2c a test reads.
 tcs-testing = { path = "../tcs-testing" }
 
 [build-dependencies]
