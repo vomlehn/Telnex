@@ -636,8 +636,9 @@ fn a_percentage(
 ///
 /// # Errors
 ///
-/// What to say, if it is on a synchronous line with no `sim_address`, on a raw
-/// socket, too large a packet, or triggered on a device file or an I2C bus.
+/// What to say, if it is on a synchronous line or an event device with no
+/// `sim_address`, on a raw socket, too large a packet, or triggered on a
+/// device file or an I2C bus.
 pub fn simulable(dh: &DHConfig) -> Result<(), String> {
     // The one type nothing here can simulate at its own endpoint. Every other
     // has a dummy device in the kernel or a simulated one tcs-sim makes: vcan
@@ -658,6 +659,24 @@ pub fn simulable(dh: &DHConfig) -> Result<(), String> {
                  -- a wanxl, a pci200syn, a pc300too or a FarSync -- with \
                  simulate: false",
                 dh.name.0, hdlc.interface
+            ));
+        }
+    }
+
+    // Nor, yet, an event device's. Its dummy device is one made through
+    // uinput, which lives only while the program that made it holds it, and
+    // tcs-sim does not make one yet: see "Evdev Devices: a Joystick" in
+    // docs/tcspecial-design.rst. So it is reached at its sim_address, where
+    // the simulator sends its readings, or not simulated at all.
+    if let EndpointConfig::Evdev(evdev) = &dh.endpoint {
+        if dh.sim_address.is_none() {
+            return Err(format!(
+                "simulated device \"{}\" is an event device ({}), whose \
+                 dummy device tcs-sim does not make yet: give its node a \
+                 sim_address, such as 127.0.0.1:7950, for tcs-sim to send \
+                 its readings to, four bytes an axis, or take it out of the \
+                 simulator file",
+                dh.name.0, evdev.path
             ));
         }
     }
@@ -5169,6 +5188,41 @@ simulated_devices:
                 && said.contains("no connection to close"),
             "{said}"
         );
+    }
+
+    /// An event device is simulated only at its sim_address: with none it
+    /// is refused, saying to give one, tcs-sim not making its dummy device
+    /// yet.
+    #[test]
+    fn an_event_device_is_simulated_only_at_its_sim_address() {
+        let stick = |sim_address: Option<std::net::SocketAddr>| DHConfig {
+            part: None,
+            role: None,
+            name: DHName::new("stick"),
+            endpoint: EndpointConfig::Evdev(crate::types::EvdevConfig {
+                path: "/dev/input/event0".to_string(),
+                axes: vec![crate::node::device::evdev::Axis {
+                    code: 0,
+                    minimum: -100,
+                    maximum: 100,
+                }],
+            }),
+            packet_size: 4,
+            oc: None,
+            ground: None,
+            mode: DHMode::Periodic,
+            stale_interval: None,
+            sends_from: None,
+            sim_address,
+            driven: false,
+        };
+        let why = simulable(&stick(None)).expect_err("no sim_address");
+        assert!(
+            why.contains("event device") && why.contains("sim_address"),
+            "{why}"
+        );
+        let at = "127.0.0.1:7950".parse().expect("an address");
+        assert_eq!(simulable(&stick(Some(at))), Ok(()));
     }
 
     /// The faults a file states reach the device, and a group carries them

@@ -19,6 +19,7 @@
 //! `device-file` node is a real device, which the mode does not count.
 
 pub mod can;
+pub mod evdev;
 pub mod gpio;
 pub mod hdlc;
 pub mod i2c;

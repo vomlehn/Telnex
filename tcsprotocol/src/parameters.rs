@@ -267,6 +267,20 @@ fn endpoint_parameters(out: &mut String, endpoint: &EndpointConfig) {
         EndpointConfig::Iio(iio) => {
             let _ = writeln!(out, "  path             {}", iio.path);
         }
+        // A path and the axes read from it, each with the range the device
+        // must state.
+        EndpointConfig::Evdev(evdev) => {
+            let _ = writeln!(out, "  path             {}", evdev.path);
+            for axis in &evdev.axes {
+                let _ = writeln!(
+                    out,
+                    "  axis             {} from {} to {}",
+                    axis.name(),
+                    axis.minimum,
+                    axis.maximum
+                );
+            }
+        }
         // A synchronous line, whose terms are the two halves the kernel takes:
         // the port's wiring and clock, and the framing on the wire.
         EndpointConfig::Hdlc(hdlc) => {

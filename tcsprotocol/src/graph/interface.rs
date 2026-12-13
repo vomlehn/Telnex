@@ -18,8 +18,10 @@
 ///
 /// `false` for the types whose data is there only because the vehicle read
 /// it: `i2c` and `spi`, where the vehicle clocks the bus, and the
-/// temperature sensors that are reached as they are, and `device-file`,
-/// where a read is what produces the bytes. `true` for everything else a
+/// temperature sensors that are reached as they are, `device-file`,
+/// where a read is what produces the bytes, and `evdev`, whose axes are
+/// read as they stand, a sample, the events the device queues being left
+/// unread. `true` for everything else a
 /// device can be: a socket, a serial or HDLC line, a CAN bus, an rpmsg
 /// channel, an IIO buffer, GPIO lines, and a program.
 ///
@@ -37,7 +39,7 @@
 pub fn sends(node_type: &str) -> bool {
     !matches!(
         node_type,
-        "i2c" | "spi" | "i2c_tmass" | "spi_tmass" | "device-file"
+        "i2c" | "spi" | "i2c_tmass" | "spi_tmass" | "device-file" | "evdev"
     )
 }
 
@@ -76,8 +78,15 @@ mod tests {
 
     /// The parts that originate nothing are the clocked buses and a file.
     #[test]
-    fn only_a_bus_and_a_file_originate_nothing() {
-        for quiet in ["i2c", "spi", "i2c_tmass", "spi_tmass", "device-file"] {
+    fn only_a_bus_a_file_and_an_event_device_originate_nothing() {
+        for quiet in [
+            "i2c",
+            "spi",
+            "i2c_tmass",
+            "spi_tmass",
+            "device-file",
+            "evdev",
+        ] {
             assert!(!sends(quiet), "{quiet}");
         }
         for talking in [

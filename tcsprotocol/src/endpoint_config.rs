@@ -46,8 +46,8 @@ pub use crate::node::device::serial::rs485::Rs485Params;
 pub use crate::node::device::serial::{ByteLength, StopBits};
 pub use crate::node::device::spi::{BitOrder, BitsPerWord, CsActive, SpiMode};
 use crate::types::{
-    CanConfig, EndpointConfig, GpioConfig, I2cConfig, IioConfig, RpmsgConfig,
-    SerialConfig, SpiConfig,
+    CanConfig, EndpointConfig, EvdevConfig, GpioConfig, I2cConfig, IioConfig,
+    RpmsgConfig, SerialConfig, SpiConfig,
 };
 use crate::TcsError;
 
@@ -247,6 +247,12 @@ pub(crate) fn endpoint_of(
             GroupKind::Iio(_) => {
                 Ok(EndpointConfig::Iio(IioConfig { path: path.clone() }))
             }
+            // Its axes are a record list of the node's, read onto it with
+            // the path: see `crate::graph::reach`.
+            GroupKind::Evdev(_) => Ok(EndpointConfig::Evdev(EvdevConfig {
+                path: path.clone(),
+                axes: Vec::new(),
+            })),
             GroupKind::Gpio(gpio) => Ok(EndpointConfig::Gpio(GpioConfig {
                 kind: gpio.kind,
                 path: path.clone(),
@@ -286,6 +292,8 @@ pub enum GroupKind {
     Can(CanParams),
     /// See [`crate::node::device::iio`].
     Iio(IioParams),
+    /// See [`crate::node::device::evdev`].
+    Evdev(crate::node::device::evdev::EvdevParams),
     /// Experimental; see [`crate::node::device::rpmsg`].
     Rpmsg(RpmsgParams),
     /// See [`crate::node::device::gpio`].
@@ -307,6 +315,7 @@ impl GroupKind {
             GroupKind::Spi(_) => "spi",
             GroupKind::Can(_) => "can",
             GroupKind::Iio(_) => "iio",
+            GroupKind::Evdev(_) => "evdev",
             GroupKind::Rpmsg(_) => "rpmsg",
             GroupKind::Gpio(gpio) => gpio.kind.type_name(),
             GroupKind::Hdlc(_) => "hdlc",
@@ -327,6 +336,7 @@ impl GroupKind {
             | GroupKind::Spi(_)
             | GroupKind::Can(_)
             | GroupKind::Iio(_)
+            | GroupKind::Evdev(_)
             | GroupKind::Rpmsg(_)
             | GroupKind::Gpio(_)
             | GroupKind::Hdlc(_) => None,
@@ -579,8 +589,6 @@ pub(crate) struct LinkTerms {
     /// Bits per second on a CAN bus, and whether its frames are CAN FD; see
     /// [`crate::node::device::can`].
     pub(crate) can_fd: Option<Scalar>,
-    /// What an IIO device is expected to be producing; see
-    /// [`crate::node::device::iio`].
     /// Which rpmsg channel a device is, and how much one message carries;
     /// see [`crate::node::device::rpmsg`].
     pub(crate) service: Option<Scalar>,

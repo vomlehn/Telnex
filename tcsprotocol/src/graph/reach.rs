@@ -129,6 +129,7 @@ pub fn simulated_over_udp(kind: DHType) -> bool {
             | DHType::Spi
             | DHType::Rpmsg
             | DHType::Iio
+            | DHType::Evdev
             | DHType::I2cTmass
             | DHType::SpiTmass
             | DHType::GpioIn
@@ -443,6 +444,10 @@ pub fn reach_of(node: &Node) -> Result<Reach, String> {
     if let EndpointConfig::I2c(bus) = &mut endpoint {
         registers(what, node, bus, &mut read_size)?;
     }
+    // And an event device's is its axes, four bytes each.
+    if let EndpointConfig::Evdev(evdev) = &mut endpoint {
+        axes(what, node, evdev, &mut read_size)?;
+    }
 
     // A read is delivered as one datum, so one that could hold more than a
     // datum carries would arrive cut short -- and a line read in pieces is a
@@ -494,6 +499,45 @@ pub fn reach_of(node: &Node) -> Result<Reach, String> {
         sends_from,
         sim_address,
     })
+}
+
+/// Reads an event device's axes onto its endpoint, and says how many bytes
+/// a reading of them is.
+///
+/// # Arguments
+///
+/// * `what`      - The node's name, for the messages.
+/// * `node`      - The node, whose `axes` are read.
+/// * `evdev`     - Its endpoint, which is given them.
+/// * `read_size` - Its `read_size`, which its axes give it in its place.
+///
+/// # Errors
+///
+/// A message naming the node for no `axes`, axes their rules refuse, or a
+/// `read_size`, which the axes say already.
+fn axes(
+    what: &str,
+    node: &Node,
+    evdev: &mut crate::types::EvdevConfig,
+    read_size: &mut Option<u32>,
+) -> Result<(), String> {
+    use crate::node::device::evdev::{axes_of, AXIS_BYTES};
+    let Some(listed) = node.attributes.get("axes") else {
+        return Err(format!(
+            "\"{what}\" is an evdev node that names no axes: list the axes \
+             each reading reports under axes, each with the minimum and \
+             maximum the device states for it"
+        ));
+    };
+    evdev.axes = axes_of(what, listed.as_str())?;
+    if read_size.is_some() {
+        return Err(format!(
+            "\"{what}\" gives read_size, and an evdev node's reading is four \
+             bytes for each of its axes: take read_size out"
+        ));
+    }
+    *read_size = Some((evdev.axes.len() * AXIS_BYTES) as u32);
+    Ok(())
 }
 
 /// Reads a register-mapped I2C device's registers onto its endpoint.
@@ -914,8 +958,8 @@ fn take(
             return Err(format!(
                 "\"{what}\" is {} {} node, which is simulated at its own \
                  endpoint, so sim_address does not apply to it: only hdlc, \
-                 spi, rpmsg, iio, i2c_tmass, spi_tmass, gpio_in, gpio_out \
-                 and gpio_inout nodes are reached over UDP when simulated",
+                 spi, rpmsg, iio, evdev, i2c_tmass, spi_tmass, gpio_in, \
+                 gpio_out and gpio_inout nodes are reached over UDP when simulated",
                 kind.article(),
                 node.node_type
             ))
@@ -990,6 +1034,10 @@ fn cannot_be_asked(endpoint: &EndpointConfig) -> Option<&'static str> {
              device is configured with is in sysfs, written by whoever brought \
              the sensor up",
         ),
+        EndpointConfig::Evdev(_) => Some(
+            "an event device's axes are read as they stand, each reading a \
+             sample: there is nothing to ask it",
+        ),
         _ => None,
     }
 }
@@ -1020,6 +1068,10 @@ fn cannot_be_written(endpoint: &EndpointConfig) -> Option<&'static str> {
             "a sensor's sample buffer is read and not written: what an IIO \
              device starts with is in sysfs, written by whoever brought the \
              sensor up",
+        ),
+        EndpointConfig::Evdev(_) => Some(
+            "an event device's axes are only read: force feedback and \
+             lights are not supported",
         ),
         _ => None,
     }
@@ -1299,6 +1351,7 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         "serial" => Ok(DHType::Serial),
         "can" => Ok(DHType::Can),
         "iio" => Ok(DHType::Iio),
+        "evdev" => Ok(DHType::Evdev),
         "rpmsg" => Ok(DHType::Rpmsg),
         "gpio_in" => Ok(DHType::GpioIn),
         "gpio_out" => Ok(DHType::GpioOut),
@@ -1329,7 +1382,8 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         )),
         other => Err(format!(
             "\"{}\": there is no node type called \"{other}\". The interfaces \
-             are i2c, spi, serial, hdlc, can, iio, rpmsg, gpio, device-file \
+             are i2c, spi, serial, hdlc, can, iio, evdev, rpmsg, gpio, \
+             device-file \
              and network; a gateway is gateway_radio, gateway_yamcs, \
              gateway_fprime or gateway_cfs; and compute, log, \
              null-gateway, null-device, tee-gateway, tee-device, ping, \

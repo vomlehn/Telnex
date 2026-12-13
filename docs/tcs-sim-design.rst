@@ -1801,11 +1801,14 @@ Requirement
     ``dummy``. It checks the settings of the ways not chosen but makes
     nothing for them, so a run never has two endpoints for one device.
 
-Not implemented: an ``input`` device, `Input Devices: a Joystick
-<tcspecial-design.html#input-devices-a-joystick>`__, and its dummy device.
+Not implemented: an ``evdev`` device's dummy device, `Evdev Devices: a
+Joystick <tcspecial-design.html#evdev-devices-a-joystick>`__. Until it is,
+tcs-sim simulates an ``evdev`` device only at its ``sim_address``, sending
+its readings there, four bytes an axis, and refuses one with none, saying
+to give one.
 
 Requirement
-    The dummy device of an ``input`` device is an event device tcs-sim
+    The dummy device of an ``evdev`` device is an event device tcs-sim
     makes through the kernel's ``uinput``, one for each component of the
     physical model the devices read, named ``tcs-sim`` and the
     component's name, with every axis and range those devices' ``axes``
@@ -1835,7 +1838,7 @@ Requirement
 
     **Built** (2026-12-03), the scripts: tcs-helpers' ``bin/mkuinput`` and
     ``bin/rmuinput``, which share the rule's path in ``bin/uinput-rule``.
-    tcs-sim's input device, and its refusal, are not built yet.
+    tcs-sim's evdev dummy device, and its refusal, are not built yet.
 
 Two lander tcspecials read one joystick: ``lander-a`` its ``ABS_X`` and
 ``lander-b`` its ``ABS_Y``. An event device may be opened by any number of

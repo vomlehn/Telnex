@@ -7,14 +7,15 @@
 //!
 //! Each test flies an example -- `examples/iio` or `examples/i2c` -- with its
 //! sockets moved to ports nothing holds and its device given a
-//! `sim_address`, and checks that what the simulated device sends reaches
-//! the ground.
+//! `sim_address` (the IIO example's sensor made a joystick, an `evdev`
+//! node, for that type, which has no example of its own), and checks that
+//! what the simulated device sends reaches the ground.
 
 use tcsos::net::{SocketAddr, UdpSocket};
 
 mod common;
 
-use common::flown::{heard_while, uncounted, Flown};
+use common::flown::{as_a_joystick, heard_while, uncounted, Flown};
 
 /// A socket that plays tcs-sim, and the address it sends to: the
 /// `sim_address` a device that speaks first is reached at, which tcspecial
@@ -52,6 +53,30 @@ fn an_iio_device_is_flown_at_its_sim_address() {
         |datum| !datum.is_empty(),
     );
     assert_eq!(uncounted(&heard), set.as_slice());
+}
+
+/// A simulated joystick's axes reach the ground as tcs-sim sends them, four
+/// bytes an axis, most significant first: a desk's run reads it over UDP at
+/// its `sim_address`, which tcspecial binds, tcs-sim speaking first.
+#[test]
+fn an_evdev_device_is_flown_at_its_sim_address() {
+    let (tcs_sim, at) = tcs_sim();
+    let (sensor, joystick) = as_a_joystick(&format!(
+        "path: \"/dev/input/event0\"\n                sim_address: \"{at}\""
+    ));
+    let flown = Flown::fly("iio", 40, (&sensor, &joystick, 1));
+    let ground = flown.ground_of("sensor");
+
+    // X at -100, the stick hard over, and Y at 37.
+    let axes: Vec<u8> = [(-100i32).to_be_bytes(), 37i32.to_be_bytes()].concat();
+    let heard = heard_while(
+        &ground,
+        || {
+            tcs_sim.send_to(&axes, at).expect("sent");
+        },
+        |datum| !datum.is_empty(),
+    );
+    assert_eq!(uncounted(&heard), axes.as_slice());
 }
 
 /// A simulated temperature sensor on a thermal mass is read at its

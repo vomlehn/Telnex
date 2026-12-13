@@ -4,6 +4,7 @@
 pub mod can;
 pub mod child;
 pub mod env;
+pub mod evdev;
 pub mod fs;
 pub mod gpio;
 pub mod hdlc;

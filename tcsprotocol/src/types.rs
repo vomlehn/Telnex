@@ -264,6 +264,11 @@ pub enum DHType {
     ///
     /// See [`crate::node::device::iio`].
     Iio,
+    /// A handler whose device is an event device's absolute axes, read as a
+    /// sample: a joystick.
+    ///
+    /// See [`crate::node::device::evdev`].
+    Evdev,
     /// A handler whose device is software on another core, reached over an
     /// rpmsg channel.
     ///
@@ -432,7 +437,7 @@ impl DHType {
     /// Every kind, in the order [`DHType::spellings`] lists them: the
     /// interfaces a device node may be reached over, and the kinds a simulator
     /// file may simulate.
-    pub const ALL: [DHType; 14] = [
+    pub const ALL: [DHType; 15] = [
         DHType::Network,
         DHType::DeviceFile,
         DHType::Serial,
@@ -442,6 +447,7 @@ impl DHType {
         DHType::SpiTmass,
         DHType::Can,
         DHType::Iio,
+        DHType::Evdev,
         DHType::Rpmsg,
         DHType::GpioIn,
         DHType::GpioOut,
@@ -470,6 +476,7 @@ impl DHType {
             DHType::SpiTmass => "spi_tmass",
             DHType::Can => "can",
             DHType::Iio => "iio",
+            DHType::Evdev => "evdev",
             DHType::Rpmsg => "rpmsg",
             DHType::GpioIn => "gpio_in",
             DHType::GpioOut => "gpio_out",
@@ -533,10 +540,13 @@ impl DHType {
     ///
     /// # Returns
     ///
-    /// "an" for `i2c`, `i2c_tmass` and `iio`, "a" for every other kind.
+    /// "an" for `i2c`, `i2c_tmass`, `iio` and `evdev`, "a" for every other
+    /// kind.
     pub fn article(&self) -> &'static str {
         match self {
-            DHType::I2c | DHType::I2cTmass | DHType::Iio => "an",
+            DHType::I2c | DHType::I2cTmass | DHType::Iio | DHType::Evdev => {
+                "an"
+            }
             _ => "a",
         }
     }
@@ -544,7 +554,7 @@ impl DHType {
     /// Every kind, as a file would write them, for an error to list.
     pub fn spellings() -> String {
         "network, device-file, serial, i2c, spi, i2c_tmass, spi_tmass, can, \
-         iio, rpmsg, gpio, or hdlc"
+         iio, evdev, rpmsg, gpio, or hdlc"
             .to_string()
     }
 
@@ -1312,6 +1322,21 @@ pub struct IioConfig {
     pub path: String,
 }
 
+/// Configuration for an endpoint that is an event device's absolute axes
+///
+/// See [`crate::node::device::evdev`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EvdevConfig {
+    /// The event device: `/dev/input/eventN`, or better a stable name under
+    /// `/dev/input/by-id/`, since the numbers of `eventN` follow the order
+    /// devices are found in.
+    pub path: String,
+    /// The axes each reading reports, in order, each with the range the
+    /// device must state for it. Empty until the node's `axes` are read
+    /// onto it, which `crate::graph::reach` does and requires.
+    pub axes: Vec<crate::node::device::evdev::Axis>,
+}
+
 /// Configuration for an endpoint on a CAN bus
 ///
 /// See [`crate::node::device::can`] for what each term means
@@ -1385,6 +1410,8 @@ pub enum EndpointConfig {
     Can(CanConfig),
     /// See [`IioConfig`].
     Iio(IioConfig),
+    /// See [`EvdevConfig`].
+    Evdev(EvdevConfig),
     /// Experimental; see [`RpmsgConfig`].
     Rpmsg(RpmsgConfig),
     /// See [`GpioConfig`].
@@ -1439,6 +1466,7 @@ impl EndpointConfig {
             EndpointConfig::SpiTmass(_) => DHType::SpiTmass,
             EndpointConfig::Can(_) => DHType::Can,
             EndpointConfig::Iio(_) => DHType::Iio,
+            EndpointConfig::Evdev(_) => DHType::Evdev,
             EndpointConfig::Rpmsg(_) => DHType::Rpmsg,
             EndpointConfig::Gpio(gpio) => match gpio.kind {
                 crate::node::device::gpio::Kind::In => DHType::GpioIn,
@@ -1643,6 +1671,7 @@ pub(crate) fn kind_of_terms(
         }
         DHType::Can => crate::node::device::can::group_kind_of(name, wire),
         DHType::Iio => crate::node::device::iio::group_kind_of(name, wire),
+        DHType::Evdev => crate::node::device::evdev::group_kind_of(name, wire),
         DHType::Rpmsg => crate::node::device::rpmsg::group_kind_of(name, wire),
         DHType::GpioIn | DHType::GpioOut | DHType::GpioInout => {
             let kind = crate::node::device::gpio::Kind::of(kind.spelling())

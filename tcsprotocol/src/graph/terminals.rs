@@ -295,6 +295,17 @@ pub fn terminals_of(node_type: &str) -> Option<Terminals> {
         merges: false,
     };
 
+    const EVDEV: Terminals = Terminals {
+        // A hand controller's axes, read and never written or asked: its
+        // readings leave groundward and nothing arrives, which is an
+        // app_dev's shape. A link into it would be a datum written to a
+        // stick, which has nowhere to go: refused here rather than in
+        // flight.
+        sinks: &[],
+        sources: &["world-out"],
+        merges: false,
+    };
+
     const GPIO_IN: Terminals = Terminals {
         // Lines watched: what they say is world data, leaving groundward,
         // and what arrives asks them for it -- world data too, which is why
@@ -323,6 +334,7 @@ pub fn terminals_of(node_type: &str) -> Option<Terminals> {
     match node_type {
         "i2c" | "spi" | "i2c_tmass" | "spi_tmass" | "serial" | "hdlc"
         | "can" | "iio" | "rpmsg" | "network" | "device-file" => Some(DEVICE),
+        "evdev" => Some(EVDEV),
         "gpio_in" => Some(GPIO_IN),
         "gpio_out" => Some(GPIO_OUT),
         "gpio_inout" => Some(GPIO_INOUT),

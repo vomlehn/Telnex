@@ -26,6 +26,8 @@
 pub mod can;
 #[cfg(feature = "device-file")]
 pub mod device_file;
+#[cfg(feature = "evdev")]
+pub mod evdev;
 #[cfg(any(feature = "gpio_in", feature = "gpio_out", feature = "gpio_inout"))]
 pub mod gpio;
 #[cfg(feature = "hdlc")]
@@ -76,6 +78,8 @@ pub const BUILT: &[&str] = &[
     "can",
     #[cfg(feature = "iio")]
     "iio",
+    #[cfg(feature = "evdev")]
+    "evdev",
     #[cfg(feature = "rpmsg")]
     "rpmsg",
     #[cfg(feature = "gpio_in")]
@@ -107,6 +111,11 @@ compile_error!(
     "the iio device type needs Linux's Industrial I/O subsystem, which this \
      platform does not have: build without the iio feature"
 );
+#[cfg(all(feature = "evdev", not(target_os = "linux")))]
+compile_error!(
+    "the evdev device type needs Linux's event devices, which this platform \
+     does not have: build without the evdev feature"
+);
 #[cfg(all(feature = "rpmsg", not(target_os = "linux")))]
 compile_error!(
     "the rpmsg device type needs Linux's rpmsg character devices, which this \
@@ -136,6 +145,7 @@ mod tests {
         feature = "spi_tmass",
         feature = "can",
         feature = "iio",
+        feature = "evdev",
         feature = "rpmsg",
         feature = "gpio_in",
         feature = "gpio_out",

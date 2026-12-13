@@ -2758,6 +2758,12 @@ share.
 So a dummy device is the better test, because the code that runs is the
 code that flies, and a simulated device is the easier one to run.
 
+There is a second reason both are kept. A dummy device needs an operating
+system that makes one -- Linux's ``i2c-stub``, ``gpio-sim`` and the rest
+-- and many operating systems have nothing like them. A simulated device
+needs only a UDP socket or a pseudo-terminal, so it lets tcspecial be
+developed and tested on an operating system with no dummy devices at all.
+
 You choose in the **simulator file**, never in the configuration, so the
 configuration you test is the one that flies, byte for byte. Each device
 of a type with a choice says ``reach``, and may keep the settings of both
@@ -2806,7 +2812,7 @@ The types with a choice, and their ways:
      - yes
      - --
      - yes
-   * - ``input``, such as a joystick (its dummy device is one tcs-sim
+   * - ``evdev``, such as a joystick (its dummy device is one tcs-sim
        makes as it starts, once tcs-helpers' ``bin/mkuinput`` has given you
        ``/dev/uinput``)
      - yes
@@ -3441,7 +3447,8 @@ real controller, chip or sensor: a bus's bitrate and errors, a line's
 electrical behaviour, a driver's own channels.
 
 Some of what follows is still marked **experimental, not yet supported**:
-RS-485 on a serial line, and the ``rpmsg`` and ``hdlc`` types of device.
+RS-485 on a serial line, and the ``rpmsg``, ``hdlc`` and ``evdev`` types of
+device.
 Each is written, parses, reaches a handler and has tests of its rules; none
 has been run against the hardware it describes or a dummy device the kernel
 makes. They stay experimental because the kernel has no dummy device for
@@ -3449,6 +3456,11 @@ them, so there is nothing to fly them against
 short of the hardware: an rpmsg channel needs a remote processor and its
 firmware, a synchronous HDLC line needs a card, and RS-485's direction
 control is the driver of a real UART, which a pseudo-terminal refuses.
+
+``evdev`` is the exception: it is flown against an event device made through
+the kernel's ``uinput`` by ``tcspecial/tests/kernel-dummies.rs``, as the
+supported types are against theirs, but has no example of its own yet, and
+tcs-sim does not yet make its dummy device (see `An Evdev Device`_).
 
 Read them as a statement of what the configuration will be rather than as a
 feature to rely on. They may change in ways the supported types will not.
@@ -3472,7 +3484,7 @@ Attributes Every Device Has
      - not an attribute but the type it is written under, as - type network: or
        <type name="network">, one of network | device-file | serial | i2c | spi
        | can | iio | gpio_in | gpio_out | gpio_inout, or one of the
-       experimental rpmsg | hdlc
+       experimental rpmsg | hdlc | evdev
 
 How a device is driven
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -4220,6 +4232,84 @@ playing the motor itself with a socket of its own rather than with tcs-sim: a
 frame it puts on the bus reaches the ground, and a command the ground sends
 reaches it as a frame. ``sudo ../tcs-helpers/bin/mk-kernel-dummies
 --on-this-host can`` makes the bus; see `Making the Kernel's Dummy Devices`_.
+
+An Evdev Device
+----------------
+Keyword ``type evdev``. **Experimental, not yet supported**: see
+`Supported and experimental interfaces`_. A hand controller's absolute
+axes -- a joystick's, a drive stick's, a throttle's -- read through the
+event device its driver gives, ``/dev/input/eventN``, whether the
+controller is USB, Bluetooth or wired to the board. Called ``evdev``, the
+kernel's name for the interface, because ``input`` already means a vote's
+inputs.
+
+.. list-table:: The attributes of an evdev device
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Attribute
+     - What it says
+   * - ``path``
+     - the event device: best a stable name such as
+       /dev/input/by-id/usb-Example_Stick-event-joystick, since the numbers
+       of eventN follow the order devices are found in
+   * - ``axes``
+     - the axes each reading reports, in order, each its Linux name, from
+       ABS_X to ABS_MISC, and the ``minimum`` and ``maximum`` the device
+       must state for it
+
+For example, a stick whose X runs from -100 to 100 and whose Y, a throttle,
+runs from 0 to 100, read twenty times a second:
+
+.. code-block:: yaml
+
+   devices:
+     - type evdev:
+         - manufacturer unknown:
+             - part unk-1:
+                 - device: stick
+                   path: /dev/input/by-id/usb-Example_Stick-event-joystick
+                   polling_interval: 50 ms
+                   axes:
+                     - { axis: ABS_X, minimum: -100, maximum: 100 }
+                     - { axis: ABS_Y, minimum: 0, maximum: 100 }
+                   world-out:
+                     - gateway.stick
+
+In XML each axis is an ``<axes>`` element:
+``<axes><axis>ABS_X</axis><minimum>-100</minimum><maximum>100</maximum></axes>``.
+
+What to expect:
+
+1. A reading is each axis's value as the stick stands now, four bytes an
+   axis, a signed number, most significant byte first, in the order of
+   ``axes``: eight bytes for the stick above. So it states no
+   ``read_size``. A stick held still still gives a reading, and a reading
+   never falls behind the stick.
+2. Nothing announces a reading, so the node is read at its
+   ``polling_interval``, or its group's, as an I\ :superscript:`2`\ C
+   device is. With neither it is read on every pass.
+3. When tcspecial opens the device it checks each axis is there with the
+   range given. One that is missing, or states another range, is refused,
+   naming the axis and both ranges: what converts the reading is written
+   for the range given, and a stick with another one would turn a full
+   deflection into the wrong number.
+4. It is only read. It has no ``moc-in``, so a link into it, a ``trigger``
+   or an ``init`` is refused when the configuration is checked: force
+   feedback, lights and buttons are not supported.
+5. Two tcspecials may read one stick, each its own axes: an event device is
+   not locked against another, as a serial line is.
+
+To find a controller's axes and ranges, ``evtest`` lists them, as
+``Event code 0 (ABS_X)`` with its ``Min`` and ``Max``, and so does ``cat
+/proc/bus/input/devices``, more tersely.
+
+On a desk, give the node a ``sim_address``, and tcs-sim sends its readings
+there, in the same eight bytes. Its dummy device, an event device made
+through the kernel's ``uinput`` and named ``tcs-sim``, is what
+``tcspecial/tests/kernel-dummies.rs`` flies it against; tcs-sim does not
+make one yet, so a simulator file that simulates an evdev device with no
+``sim_address`` is refused, saying to give one.
 
 A GPIO Device
 --------------

@@ -863,6 +863,7 @@ mod tests {
                 "app_dev",
                 "can",
                 "device-file",
+                "evdev",
                 "gpio_in",
                 "gpio_inout",
                 "gpio_out",
