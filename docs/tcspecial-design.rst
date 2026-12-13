@@ -5550,7 +5550,10 @@ Requirement
 The two signals are blocked in every thread of the child from the first
 moment of ``main``, before any thread is made -- the supervisor starts the
 child with them blocked already -- and one thread of their own takes them
-with ``sigtimedwait`` (``runtime::signals``). A handler could not do it: it
+(``runtime::signals``). It sleeps until a signal comes, on a ``signalfd``,
+or until it is told to end, and looks at nothing by the clock: a vehicle
+with nothing to do is not woken to find that nobody has asked it to stop.
+A handler could not do it: it
 runs in whichever thread the kernel picks and can only set a flag, and a
 stop that arrives just as the child exits for the restart must still be
 seen. Before the child exits for the restart it ends that thread, so that

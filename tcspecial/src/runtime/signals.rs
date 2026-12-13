@@ -12,7 +12,7 @@
 //! before any thread is made -- the supervisor starts the child with them
 //! blocked already -- and every thread inherits the block. A signal that is
 //! blocked everywhere stays pending in the process until something takes
-//! it. One thread, made here, takes them with `sigtimedwait` and turns each
+//! it. One thread, made here, sleeps until one comes, takes it and turns it
 //! into a stop. A child about to exit for a restart first ends that thread
 //! ([`before_exec`]) and looks at what is pending: a stop taken or pending
 //! then makes the exit a good one, and the supervisor stops rather than
@@ -25,15 +25,11 @@
 //! whatever the child exits with.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use tcsos::signals::Stops;
 use tcsos::thread::JoinHandle;
-use tcsos::time::Duration;
 
 use log::info;
-
-/// How long the thread waits for a signal before it looks whether it is to
-/// end: what [`before_exec`] waits at most for it to go.
-const WAIT: Duration = Duration::from_millis(50);
 
 /// Whether a stop signal has been taken, by this image.
 static SIGNALLED: tcsos::local::Local<AtomicBool> =
@@ -50,12 +46,16 @@ static LISTENING: tcsos::local::Local<AtomicBool> =
 static GIVEN_BACK: tcsos::local::Local<AtomicBool> =
     tcsos::local::Local::new(AtomicBool::new(false), || AtomicBool::new(false));
 
-/// Whether the thread is to end.
-static ENDING: tcsos::local::Local<AtomicBool> =
-    tcsos::local::Local::new(AtomicBool::new(false), || AtomicBool::new(false));
+/// The thread that takes the signals.
+struct Taker {
+    /// The thread, to be joined.
+    thread: JoinHandle<()>,
+    /// What it sleeps in, for another thread to end.
+    stops: Arc<Stops>,
+}
 
-/// The thread, until [`before_exec`] joins it.
-static THREAD: tcsos::local::Local<Mutex<Option<JoinHandle<()>>>> =
+/// The thread, until [`before_exec`] ends and joins it.
+static TAKER: tcsos::local::Local<Mutex<Option<Taker>>> =
     tcsos::local::Local::new(Mutex::new(None), || Mutex::new(None));
 
 /// Blocks the two signals in this thread, and so in every thread made after,
@@ -71,15 +71,21 @@ static THREAD: tcsos::local::Local<Mutex<Option<JoinHandle<()>>>> =
 ///            loop's stop flag.
 pub fn start(stop: fn()) {
     tcsos::signals::block();
-    match crate::runtime::thread::spawn(
-        tcsprotocol::ThreadRole::Signals,
-        tcsprotocol::NO_NODE,
-        "signals",
-        move || take(stop),
-    ) {
-        Ok(thread) => {
-            if let Ok(mut held) = THREAD.lock() {
-                *held = Some(thread);
+    let started = Stops::new().and_then(|stops| {
+        let stops = Arc::new(stops);
+        let taking = stops.clone();
+        let thread = crate::runtime::thread::spawn(
+            tcsprotocol::ThreadRole::Signals,
+            tcsprotocol::NO_NODE,
+            "signals",
+            move || take(&taking, stop),
+        )?;
+        Ok(Taker { thread, stops })
+    });
+    match started {
+        Ok(taker) => {
+            if let Ok(mut held) = TAKER.lock() {
+                *held = Some(taker);
             }
         }
         Err(e) => {
@@ -102,7 +108,7 @@ pub fn start(stop: fn()) {
     }
 }
 
-/// Takes the two signals until told to end.
+/// Takes the two signals until the taking is ended, asleep between them.
 ///
 /// One taken before the loop is listening ends the process at once, with
 /// the status a shell gives a process a signal ended, as the signal would
@@ -111,12 +117,10 @@ pub fn start(stop: fn()) {
 ///
 /// # Arguments
 ///
-/// * `stop` - What asks the loop to stop.
-fn take(stop: fn()) {
-    while !ENDING.load(Ordering::SeqCst) {
-        let Some(taken) = tcsos::signals::take(WAIT) else {
-            continue;
-        };
+/// * `stops` - What the signals are taken with.
+/// * `stop`  - What asks the loop to stop.
+fn take(stops: &Stops, stop: fn()) {
+    while let Some(taken) = stops.take() {
         SIGNALLED.store(true, Ordering::SeqCst);
         if !LISTENING.load(Ordering::SeqCst) {
             tcsos::process::exit(128 + taken);
@@ -139,7 +143,7 @@ fn take(stop: fn()) {
 pub fn listening() -> bool {
     LISTENING.store(true, Ordering::SeqCst);
     GIVEN_BACK.load(Ordering::SeqCst)
-        || THREAD.lock().map(|held| held.is_some()).unwrap_or(false)
+        || TAKER.lock().map(|held| held.is_some()).unwrap_or(false)
 }
 
 /// Ends the thread that takes the signals, so that nothing takes one from
@@ -156,11 +160,11 @@ pub fn listening() -> bool {
 ///
 /// Whether a stop signal has been taken by this image or is pending now.
 pub fn before_exec() -> bool {
-    ENDING.store(true, Ordering::SeqCst);
-    let thread = THREAD.lock().ok().and_then(|mut held| held.take());
-    let took = thread.is_some();
-    if let Some(thread) = thread {
-        let _ = thread.join();
+    let taker = TAKER.lock().ok().and_then(|mut held| held.take());
+    let took = taker.is_some();
+    if let Some(taker) = taker {
+        taker.stops.end();
+        let _ = taker.thread.join();
     }
     let asked = SIGNALLED.load(Ordering::SeqCst) || tcsos::signals::pending();
     if asked {

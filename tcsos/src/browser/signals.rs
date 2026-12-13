@@ -5,7 +5,7 @@
 //! program's stop flag -- see [`crate::browser::context`] -- set by the
 //! page's Stop, or by the program that started it, through
 //! [`crate::browser::process::Child::kill`]. The thread that takes stops
-//! sees it as it would a signal: [`take`] returns it once, and [`pending`]
+//! sees it as it would a signal: [`Stops::take`] returns it once, and [`pending`]
 //! says whether one is waiting. There is nothing to block or unblock, so
 //! those do nothing.
 
@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use crate::browser::context;
 
-/// How often [`take`] looks whether a stop has been asked for, while it
+/// How often a wait here looks whether a stop has been asked for, while it
 /// waits.
 const LOOK_EVERY: Duration = Duration::from_millis(10);
 
@@ -40,7 +40,7 @@ pub fn block() {}
 /// # Returns
 ///
 /// [`TERMINATE`] where one was asked for; `None` where none was in time.
-pub fn take(wait: Duration) -> Option<i32> {
+pub(crate) fn take(wait: Duration) -> Option<i32> {
     let program = context::current();
     let mut waited = Duration::ZERO;
     loop {
@@ -53,6 +53,51 @@ pub fn take(wait: Duration) -> Option<i32> {
         let step = LOOK_EVERY.min(wait - waited);
         crate::browser::thread::sleep(step);
         waited += step;
+    }
+}
+
+/// The calling program's stop, for the one thread that takes it, as on
+/// Linux. A page has nothing to sleep on for a stop, so a take looks for
+/// one every [`LOOK_EVERY`], as every wait here does.
+#[derive(Debug, Default)]
+pub struct Stops {
+    /// Set to end the taking.
+    ended: AtomicBool,
+}
+
+impl Stops {
+    /// Makes ready to take the stop.
+    ///
+    /// # Returns
+    ///
+    /// What [`Stops::take`] takes it with.
+    ///
+    /// # Errors
+    ///
+    /// None.
+    pub fn new() -> std::io::Result<Stops> {
+        Ok(Stops::default())
+    }
+
+    /// Takes the calling program's stop, waiting until one is asked for.
+    ///
+    /// # Returns
+    ///
+    /// [`TERMINATE`] where one was asked for; `None` once [`Stops::end`]
+    /// has been called.
+    pub fn take(&self) -> Option<i32> {
+        while !self.ended.load(Ordering::SeqCst) {
+            if let Some(taken) = take(LOOK_EVERY) {
+                return Some(taken);
+            }
+        }
+        None
+    }
+
+    /// Ends the taking: a [`Stops::take`] under way returns soon, and every
+    /// later one at once.
+    pub fn end(&self) {
+        self.ended.store(true, Ordering::SeqCst);
     }
 }
 

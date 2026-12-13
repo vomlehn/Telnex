@@ -9,7 +9,9 @@
 //! action, so that one arriving then ends it rather than being lost. See
 //! tcspecial's `runtime::signals`, which is what they are for.
 
-use std::time::Duration;
+use std::os::fd::{FromRawFd, OwnedFd};
+
+use super::wait::{wait, Ready, Waitable, Wakeup, Watch};
 
 /// The two signals, as a set.
 ///
@@ -41,26 +43,99 @@ pub fn block() {
     };
 }
 
-/// Takes one stop signal that is pending, or waits for one.
+/// The stop signals, for the one thread that takes them: it sleeps until
+/// one comes or another thread ends the taking, and looks at nothing by the
+/// clock.
 ///
-/// # Arguments
-///
-/// * `wait` - How long to wait for one, at most.
+/// Any thread may call any of its functions at any time.
+#[derive(Debug)]
+pub struct Stops {
+    /// Readable while a stop signal is pending. It is only waited on: the
+    /// signal itself is taken with `sigtimedwait`.
+    arrived: OwnedFd,
+    /// Poked to end the taking, and never drained, so that it stays ended.
+    ended: Wakeup,
+}
+
+impl Stops {
+    /// Makes ready to take the stop signals, which [`block`] must have
+    /// blocked already: one that is not blocked is never pending.
+    ///
+    /// # Returns
+    ///
+    /// What [`Stops::take`] takes them with.
+    ///
+    /// # Errors
+    ///
+    /// What the system said where a descriptor cannot be made, such as
+    /// there being no more to have.
+    pub fn new() -> std::io::Result<Stops> {
+        let set = stop_signals();
+        // SAFETY: a new descriptor is asked for, with a set that lives
+        // across the call and the flags documented for it.
+        let fd = unsafe {
+            libc::signalfd(-1, &set, libc::SFD_CLOEXEC | libc::SFD_NONBLOCK)
+        };
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(Stops {
+            // SAFETY: a descriptor signalfd has just made, which nothing
+            // else owns.
+            arrived: unsafe { OwnedFd::from_raw_fd(fd) },
+            ended: Wakeup::new()?,
+        })
+    }
+
+    /// Takes one stop signal, sleeping until one comes.
+    ///
+    /// Once the taking has been ended, a signal is left pending, for
+    /// [`pending`] to see, rather than taken.
+    ///
+    /// # Returns
+    ///
+    /// The signal's number, which a shell adds 128 to for the status of a
+    /// process a signal ended; `None` once [`Stops::end`] has been called.
+    pub fn take(&self) -> Option<i32> {
+        loop {
+            let mut either = [
+                Watch::new(self.ended.source(), Ready::READ),
+                Watch::new(self.arrived.source(), Ready::READ),
+            ];
+            // An interrupted wait is waited again. With two descriptors
+            // this owns, and so are open, it fails in no other way.
+            if wait(&mut either, None).is_err() {
+                continue;
+            }
+            if either[0].got.any() {
+                return None;
+            }
+            if let Some(taken) = take_pending() {
+                return Some(taken);
+            }
+        }
+    }
+
+    /// Ends the taking: a [`Stops::take`] under way returns at once, and so
+    /// does every later one.
+    pub fn end(&self) {
+        self.ended.poke();
+    }
+}
+
+/// Takes one stop signal if one is pending, without waiting.
 ///
 /// # Returns
 ///
-/// The signal's number, which a shell adds 128 to for the status of a
-/// process a signal ended; `None` where none came in time.
-pub fn take(wait: Duration) -> Option<i32> {
+/// The signal's number; `None` where none is pending.
+fn take_pending() -> Option<i32> {
     let set = stop_signals();
-    let wait = libc::timespec {
-        tv_sec: wait.as_secs() as libc::time_t,
-        tv_nsec: wait.subsec_nanos() as libc::c_long,
-    };
-    // SAFETY: waiting on a set and a timeout that live across the call; no
+    // SAFETY: a timeout of nothing, made of two integers.
+    let at_once: libc::timespec = unsafe { std::mem::zeroed() };
+    // SAFETY: asking with a set and a timeout that live across the call; no
     // information about the signal is asked for.
     let taken =
-        unsafe { libc::sigtimedwait(&set, std::ptr::null_mut(), &wait) };
+        unsafe { libc::sigtimedwait(&set, std::ptr::null_mut(), &at_once) };
     (taken > 0).then_some(taken)
 }
 
@@ -208,4 +283,43 @@ pub fn note_quits(
             .map_err(|e| format!("cannot handle signal {signal}: {e}"))?;
     }
     Ok(signalled)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// Ending the taking wakes the thread that sleeps in it, and no later
+    /// take sleeps.
+    #[test]
+    fn ending_wakes_the_thread_that_takes() {
+        let stops = Arc::new(Stops::new().expect("made ready"));
+        let taking = stops.clone();
+        let taker = std::thread::spawn(move || taking.take());
+        stops.end();
+        assert_eq!(taker.join().expect("it ends"), None);
+        assert_eq!(stops.take(), None, "it stays ended");
+    }
+
+    /// A stop signal wakes the take, which gives it once; and one that
+    /// comes after the taking is ended is left pending, to be seen.
+    ///
+    /// Sent to this test's own thread, which has both blocked, so that no
+    /// other test sees them, and taken before the test ends.
+    #[test]
+    fn a_stop_is_taken_once_and_left_pending_after_the_end() {
+        with_stops_blocked(|| {
+            let stops = Stops::new().expect("made ready");
+            terminate_this_thread();
+            assert_eq!(stops.take(), Some(TERMINATE));
+            assert!(!pending(), "it was taken");
+
+            stops.end();
+            terminate_this_thread();
+            assert_eq!(stops.take(), None);
+            assert!(pending(), "it was taken after the end");
+            assert_eq!(take_pending(), Some(TERMINATE));
+        });
+    }
 }
