@@ -703,16 +703,50 @@ mod tests {
     ///
     /// # Returns
     ///
-    /// The stack of each measured thread of that node, of the first 64
-    /// measured.
+    /// The stack of each measured thread of that node, a page of 64 at a
+    /// time through all of them: the tests run side by side, and the
+    /// threads of the others may be more than one page, which once hid
+    /// this test's own.
     fn of_role(node: NodeId) -> Vec<ThreadStack> {
+        let mut found = Vec::new();
         let mut into = [ThreadStack::default(); 64];
-        let (_, filled) = stacks(0, &mut into);
-        into[..filled]
-            .iter()
-            .filter(|thread| thread.node == node)
-            .copied()
-            .collect()
+        let mut first = 0;
+        loop {
+            let (all, filled) = stacks(first, &mut into);
+            found.extend(
+                into[..filled].iter().filter(|thread| thread.node == node),
+            );
+            first += filled;
+            if filled == 0 || first >= all {
+                return found;
+            }
+        }
+    }
+
+    /// A test's threads are found however many threads are measured, more
+    /// than one page of them included.
+    #[test]
+    fn threads_past_the_first_page_are_found() {
+        let node = NodeId(0x9a9e);
+        let mut ends = Vec::new();
+        let mut threads = Vec::new();
+        for _ in 0..70 {
+            let (end, ended) = tcsos::sync::mpsc::channel::<()>();
+            ends.push(end);
+            threads.push(
+                spawn(ThreadRole::Beacons, node, "paged", move || {
+                    ended.recv().expect("told to end");
+                })
+                .expect("the thread starts"),
+            );
+        }
+        assert_eq!(of_role(node).len(), 70);
+        for end in ends {
+            end.send(()).expect("sent");
+        }
+        for thread in threads {
+            thread.join().expect("it ends");
+        }
     }
 
     /// `spawn` hears that a thread has started only once it has

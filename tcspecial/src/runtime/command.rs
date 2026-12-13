@@ -2748,7 +2748,7 @@ vehicle:
         let states = Arc::new(NodeStates::of(&graph).expect("states"));
         let (ground, commands) = started(states.clone());
         ground
-            .set_read_timeout(Some(Duration::from_millis(300)))
+            .set_read_timeout(Some(Duration::from_secs(5)))
             .expect("a timeout");
         let node_at = commands.node_address();
 
@@ -2758,24 +2758,32 @@ vehicle:
         long.push(0);
         let mut unknown = stop.clone();
         unknown[0] = 0x2f;
-        let mut buffer = [0u8; 64];
         for (count, wrong) in
             [long, stop[..stop.len() - 1].to_vec(), unknown, vec![]]
                 .into_iter()
                 .enumerate()
         {
             ground.send_to(&wrong, node_at).expect("it is sent");
+            // The interpreter takes datagrams in the order they arrive, so
+            // the first answer after the wrong one is a question's asked
+            // behind it only if the wrong one went unanswered, and by then
+            // it has been counted: no wait for a silence to end, which a
+            // loaded machine can outlast.
+            let sequence = 100 + count as u32;
+            let behind = Command::QueryVersion(
+                tcsprotocol::FixedQueryCommand::version(sequence),
+            );
+            let answer = ask(&ground, node_at, &behind).expect("answered");
             assert!(
-                ground.recv_from(&mut buffer).is_err(),
-                "{wrong:02x?} is not answered"
+                matches!(&answer, Telemetry::QueryVersion(_))
+                    && answer.sequence() == sequence,
+                "{wrong:02x?} is not answered, and so the question behind \
+                 it is the first answered: {answer:?}"
             );
             assert_eq!(commands.malformed(), count as u64 + 1, "{wrong:02x?}");
         }
         assert!(states.is_enabled("inside"), "and none is acted on");
 
-        ground
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .expect("a timeout");
         let stop = Command::StopNode(NodeCommand::stop(10, NodeId::of(0)));
         assert_eq!(
             ask(&ground, node_at, &stop).expect("answered").status(),
