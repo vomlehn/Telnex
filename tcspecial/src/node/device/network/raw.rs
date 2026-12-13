@@ -329,16 +329,15 @@ mod tests {
         let mut there = here.try_clone().expect("a second endpoint");
         there.write(b"sounding").expect("sent");
         let mut buffer = [0u8; 256];
-        let by =
-            tcsos::time::Instant::now() + tcsos::time::Duration::from_secs(5);
-        loop {
-            let got = here.read(&mut buffer).expect("read");
-            if got > 0 {
-                assert_eq!(&buffer[..got], b"sounding");
-                return;
-            }
-            assert!(tcsos::time::Instant::now() < by, "nothing arrived");
-            tcsos::thread::sleep(tcsos::time::Duration::from_millis(10));
-        }
+        let got = tcs_testing::read_soon(
+            &[here.io_source()],
+            tcsos::time::Duration::from_secs(5),
+            "the datagram",
+            || {
+                let got = here.read(&mut buffer).expect("read");
+                (got > 0).then_some(got)
+            },
+        );
+        assert_eq!(&buffer[..got], b"sounding");
     }
 }

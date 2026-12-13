@@ -2447,7 +2447,8 @@ mod tests {
         for _ in 0..2 {
             let woken = tcsos::thread::scope(|scope| {
                 let pass = scope.spawn(|| beacons.pass().clone());
-                tcsos::thread::sleep(Duration::from_millis(50));
+                // The wakeup is a datagram, which ends the pass whether it
+                // comes before the pass waits or while it does.
                 waker.wake().expect("the wakeup is sent");
                 pass.join().expect("the pass ended")
             });

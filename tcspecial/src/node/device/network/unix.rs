@@ -521,20 +521,13 @@ mod tests {
         let (mut accepted, _) = device.accept().expect("the device accepts");
 
         accepted.write_all(b"from the device").expect("it sends");
-        let mut buffer = [0u8; 64];
-        let mut got = Vec::new();
-        let deadline =
-            tcsos::time::Instant::now() + tcsos::time::Duration::from_secs(5);
-        while got.len() < b"from the device".len()
-            && tcsos::time::Instant::now() < deadline
-        {
-            match endpoint.read(&mut buffer) {
-                Ok(n) if n > 0 => got.extend_from_slice(&buffer[..n]),
-                _ => {
-                    tcsos::thread::sleep(tcsos::time::Duration::from_millis(10))
-                }
-            }
-        }
+        let got = tcs_testing::gather(
+            endpoint.io_source(),
+            tcsos::time::Duration::from_secs(5),
+            "what the device sent",
+            b"from the device".len(),
+            |buffer| endpoint.read(buffer),
+        );
         assert_eq!(got, b"from the device");
 
         endpoint.write(b"to the device").expect("the handler sends");
@@ -575,15 +568,15 @@ mod tests {
             .expect("the device sends");
 
         let mut buffer = [0u8; 64];
-        let deadline =
-            tcsos::time::Instant::now() + tcsos::time::Duration::from_secs(5);
-        let mut got = 0;
-        while got == 0 && tcsos::time::Instant::now() < deadline {
-            got = endpoint.read(&mut buffer).expect("a read");
-            if got == 0 {
-                tcsos::thread::sleep(tcsos::time::Duration::from_millis(10));
-            }
-        }
+        let got = tcs_testing::read_soon(
+            &[endpoint.io_source()],
+            tcsos::time::Duration::from_secs(5),
+            "the device's datagram",
+            || {
+                let got = endpoint.read(&mut buffer).expect("a read");
+                (got > 0).then_some(got)
+            },
+        );
         assert_eq!(&buffer[..got], b"from the device");
 
         // And now it knows where to answer.

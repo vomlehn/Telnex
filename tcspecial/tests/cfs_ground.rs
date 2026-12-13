@@ -7,16 +7,12 @@
 //! that the vehicle is on a bus rather than a radio.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use tcsos::net::SocketAddr;
 use tcsos::process::{Child, Command as Process, Stdio};
 use tcsos::time::{Duration, Instant};
 
-use tcsmoc::beacon::{self, Arrived, Schedule};
 use tcsmoc::bus::SimulatedCfs;
 use tcsmoc::gateway::GatewayReceiver;
-use tcsmoc::matched::Matched;
 use tcsmoc::{command_links_of, CommandStatus, NodeId, TcsClient};
 use tcsprotocol::graph::Graph;
 
@@ -106,32 +102,10 @@ fn a_ground_station_commands_a_vehicle_on_a_cfs_bus() {
             .expect("tcspecial starts"),
     );
 
-    // The beacon watch, on a thread of its own as a station runs it,
-    // keeping the match its commands wait for.
-    let matched = Matched::for_configuration(digest);
-    let mut beacons = beacon::open(&graph, Schedule::standard(), Some(digest))
-        .expect("beacons can be received")
-        .expect("the example sends beacons");
-    let heard = Arc::new(AtomicBool::new(false));
-    {
-        let matched = matched.clone();
-        let heard = heard.clone();
-        tcsos::thread::spawn(move || loop {
-            let pass = beacons.pass();
-            matched.heard(pass);
-            if pass.arrived == Arrived::Beacon {
-                heard.store(true, Ordering::SeqCst);
-            }
-        });
-    }
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while !heard.load(Ordering::SeqCst) && Instant::now() < deadline {
-        tcsos::thread::sleep(Duration::from_millis(50));
-    }
-    assert!(
-        heard.load(Ordering::SeqCst),
-        "a beacon arrives over the bus"
-    );
+    // The beacon watch, keeping the match its commands wait for.
+    let watch = common::beacons::Watch::start(&graph, digest);
+    let matched = watch.matched.clone();
+    watch.until("anything over the bus", |_| true);
 
     // CONNECT, and then a node command, which only a matched station sends.
     let links = command_links_of(&graph)
@@ -149,10 +123,9 @@ fn a_ground_station_commands_a_vehicle_on_a_cfs_bus() {
     }
     let (_, theirs) = answered.expect("the CONNECT is answered over the bus");
     assert_eq!(theirs, digest, "the vehicle flies this configuration");
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while !matched.for_commanding() && Instant::now() < deadline {
-        tcsos::thread::sleep(Duration::from_millis(50));
-    }
+    watch.until("the station matched for commanding", |said| {
+        said.for_commanding
+    });
     let (status, _) = client.query_node(NodeId(1)).expect("the node is asked");
     assert_eq!(status, CommandStatus::Success);
 

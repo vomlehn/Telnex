@@ -8,7 +8,7 @@
 //! one, perhaps, that `segsend` is dealing with.
 
 use tcsos::process::{Child, Command, Stdio};
-use tcsos::time::{Duration, Instant};
+use tcsos::time::Duration;
 
 /// A port nothing holds, for a program to bind, never given twice in this
 /// test's process: see `tcs_testing`, which says why a port let go is not
@@ -84,15 +84,18 @@ fn filled_segments_are_handed_to_segsend_and_leave_the_directory() {
 
     // Long enough for a few hundred beacons, a few dozen segments: a
     // directory that kept them would hold that many.
-    let by = Instant::now() + Duration::from_secs(2);
+    // Counted again each time the directory changes, for the whole time.
     let mut most = 0;
-    while Instant::now() < by {
-        let here = tcsos::fs::read_dir(&logs)
-            .expect("the log directory")
-            .count();
-        most = most.max(here);
-        tcsos::thread::sleep(Duration::from_millis(20));
-    }
+    tcsos::fs::DirWatch::new(&[logs.as_path()], tcsos::fs::Changes::Contents)
+        .expect("the log directory watched")
+        .until(Duration::from_secs(2), || {
+            let here = tcsos::fs::read_dir(&logs)
+                .expect("the log directory")
+                .count();
+            most = most.max(here);
+            None::<()>
+        })
+        .expect("it waits");
     assert!(most > 0, "nothing was ever written to {}", logs.display());
     // Still running: a directory left small by a vehicle that died filling
     // its first segments -- a thread whose stack was too small for rolling

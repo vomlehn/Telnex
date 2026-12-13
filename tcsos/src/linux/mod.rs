@@ -9,6 +9,7 @@ pub mod fs;
 pub mod gpio;
 pub mod hdlc;
 pub mod i2c;
+mod inotify;
 pub mod interfaces;
 pub mod local;
 pub mod memory;

@@ -637,3 +637,113 @@ pub fn kill(pid: u32) -> io::Result<()> {
 ///
 /// * `_run` - What would be run.
 pub fn at_exit(_run: extern "C" fn()) {}
+
+/// Starts a program, as [`Command::spawn`] does. In a page a program is a
+/// thread, which copies no descriptors, so there is nothing to wait for:
+/// see the Linux `spawn` for why it is there.
+///
+/// # Arguments
+///
+/// * `command` - What to start.
+///
+/// # Returns
+///
+/// The program, running.
+///
+/// # Errors
+///
+/// As for [`Command::spawn`].
+pub fn spawn(command: &mut Command) -> io::Result<Child> {
+    command.spawn()
+}
+
+/// Starts a program and waits for it to end, as [`Command::status`] does.
+///
+/// # Arguments
+///
+/// * `command` - What to run.
+///
+/// # Returns
+///
+/// How it ended.
+///
+/// # Errors
+///
+/// As for [`Command::spawn`].
+pub fn status(command: &mut Command) -> io::Result<ExitStatus> {
+    command.status()
+}
+
+/// Starts a program and waits for it to end, as [`Command::output`] does.
+///
+/// # Arguments
+///
+/// * `command` - What to run.
+///
+/// # Returns
+///
+/// How it ended, and what it said: nothing, in a page.
+///
+/// # Errors
+///
+/// As for [`Command::spawn`].
+pub fn output(command: &mut Command) -> io::Result<Output> {
+    command.output()
+}
+
+/// Waits for the starts of programs under way: none hold a copy of
+/// anything in a page, so it returns at once.
+pub fn after_spawns() {}
+
+/// A child's end, as something a thread can sleep on.
+#[derive(Debug)]
+pub struct EndWatch {
+    /// The child, shared with whoever started it.
+    child: Child,
+}
+
+impl EndWatch {
+    /// Watches a child for its end.
+    ///
+    /// # Arguments
+    ///
+    /// * `child` - The child.
+    ///
+    /// # Returns
+    ///
+    /// The watch.
+    ///
+    /// # Errors
+    ///
+    /// None.
+    pub fn of(child: &Child) -> io::Result<EndWatch> {
+        Ok(EndWatch {
+            child: child.clone(),
+        })
+    }
+
+    /// Sleeps until the child has ended. A limit on the wait is refused:
+    /// a page's program says only that it has ended, not when.
+    ///
+    /// # Arguments
+    ///
+    /// * `most` - `None`: for as long as it takes.
+    ///
+    /// # Returns
+    ///
+    /// Whether it has ended: always, once this returns.
+    ///
+    /// # Errors
+    ///
+    /// [`io::ErrorKind::Unsupported`] for a limit.
+    pub fn wait(&self, most: Option<std::time::Duration>) -> io::Result<bool> {
+        if most.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "a limited wait for a program's end, which a page cannot \
+                 give",
+            ));
+        }
+        self.child.clone().wait().map(|_| true)
+    }
+}

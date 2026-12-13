@@ -4290,6 +4290,8 @@ vehicle:
         let bench = vehicle.system.workbench();
         let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let finished = done.clone();
+        let nudge = vehicle.system.nudge();
+        let told = nudge.clone();
         let asking = tcsos::thread::spawn(move || {
             let set = bench.ask(Work::Set {
                 node: "thermostat".into(),
@@ -4313,6 +4315,9 @@ vehicle:
                 value: tcsprotocol::Value::of(b"5.0").expect("a value"),
             });
             finished.store(true, std::sync::atomic::Ordering::SeqCst);
+            // The loop sleeps on its nudge, which each ask pokes, and this
+            // wakes it to see that the asking is over.
+            told.poke();
             (set, unbound)
         });
 
@@ -4320,12 +4325,13 @@ vehicle:
         // a pass is what answers the asking thread, and a pass that read a
         // temperature would have the thermostat decide before the setpoint
         // arrived -- which is the test asking the wrong question.
-        let waited = Instant::now();
-        while !done.load(std::sync::atomic::Ordering::SeqCst)
-            && waited.elapsed() < Duration::from_secs(5)
-        {
+        // Each pass follows a poke, as the loop's own passes do.
+        let until = Instant::now() + Duration::from_secs(5);
+        while !done.load(std::sync::atomic::Ordering::SeqCst) {
             vehicle.system.pass(start);
-            tcsos::thread::sleep(Duration::from_millis(2));
+            let left = until.saturating_duration_since(Instant::now());
+            assert!(!left.is_zero(), "the asking was never answered");
+            nudge.wait(Some(left));
         }
 
         let (set, unbound) = asking.join().expect("the asking thread");

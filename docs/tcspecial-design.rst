@@ -10504,6 +10504,14 @@ Requirement
     closes, so a tcspecial that dies leaves nothing for the next start to
     clear.
 
+    A device this tcspecial has just closed can still be held for a moment
+    by a program it is starting -- segsend, an app node's -- whose copy of
+    tcspecial holds every descriptor until the program runs. So every
+    program tcspecial starts is started through one gate,
+    ``tcsos::process::spawn``, and a lock found held waits for the starts
+    under way through it to finish and is tried once more: still held, it
+    is another process's. It waits for those starts, never for a time.
+
     **Built** (2026-11-14): ``tcspecial::exclusive``, ``device`` and
     ``on_bus``, called by the serial, SPI, I\ :superscript:`2`\ C, IIO,
     rpmsg and device-file nodes as they open.

@@ -258,8 +258,9 @@ mod tests {
     /// # Arguments
     ///
     /// * `mode`  - What its answers say it is set up for.
-    /// * `state` - The state it answers with: 0 starting, 1 ready, anything
-    ///             else failed. Changed by the test while it runs.
+    /// * `state` - The state it answers with: 0 starting, 1 ready, 3
+    ///             starting once and ready from then on, anything else
+    ///             failed. Changed by the test while it runs.
     ///
     /// # Returns
     ///
@@ -277,6 +278,10 @@ mod tests {
                 let state = match state.load(Ordering::SeqCst) {
                     0 => State::Starting,
                     1 => State::Ready,
+                    3 => {
+                        state.store(1, Ordering::SeqCst);
+                        State::Starting
+                    }
                     _ => State::Failed,
                 };
                 Answer {
@@ -294,14 +299,12 @@ mod tests {
 
     #[test]
     fn a_ready_simulator_set_up_for_this_run_is_waited_for() {
-        let state = Arc::new(AtomicU8::new(0));
+        // Starting when first asked, as a simulator still making its
+        // devices is, and ready when asked again.
+        let state = Arc::new(AtomicU8::new(3));
         let at = simulator(Mode::All, state.clone());
-        let later = state.clone();
-        tcsos::thread::spawn(move || {
-            tcsos::thread::sleep(Duration::from_millis(300));
-            later.store(1, Ordering::SeqCst);
-        });
         wait(at, &set_up(Mode::All), Duration::from_secs(5)).expect("ready");
+        assert_eq!(state.load(Ordering::SeqCst), 1, "asked while starting");
     }
 
     #[test]

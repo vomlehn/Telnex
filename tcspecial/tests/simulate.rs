@@ -14,7 +14,7 @@
 use std::io::Read;
 use tcsos::fs::File;
 use tcsos::process::{Command, Stdio};
-use tcsos::time::{Duration, Instant};
+use tcsos::time::Duration;
 
 /// Runs tcspecial as `command` says until it ends, or until its supervisor
 /// says it will start it again, when it is stopped, and collects what it
@@ -43,40 +43,37 @@ fn stderr_of(command: &mut Command) -> String {
     let mut stderr = child.stderr.take().expect("its stderr");
     let said = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
     let filling = said.clone();
+    // Told once tcspecial says it will start again; dropped when its stderr
+    // ends, which it does as tcspecial does.
+    let (again, heard_again) = std::sync::mpsc::channel::<()>();
     let reader = tcsos::thread::spawn(move || {
         let mut chunk = [0u8; 4096];
         while let Ok(size) = stderr.read(&mut chunk) {
             if size == 0 {
                 break;
             }
-            filling
-                .lock()
-                .expect("what it said")
-                .push_str(&String::from_utf8_lossy(&chunk[..size]));
+            let mut said = filling.lock().expect("what it said");
+            said.push_str(&String::from_utf8_lossy(&chunk[..size]));
+            if said.contains("starting it again") {
+                let _ = again.send(());
+            }
         }
     });
-    let by = Instant::now() + Duration::from_secs(30);
-    loop {
-        if let Some(status) = child.try_wait().expect("it can be asked") {
-            assert!(!status.success(), "no run binds a port below 1024");
-            break;
-        }
-        if said
-            .lock()
-            .expect("what it said")
-            .contains("starting it again")
-        {
+    match heard_again.recv_timeout(Duration::from_secs(30)) {
+        Ok(()) => {
             // A child this test started.
             let _ = tcsos::process::terminate(child.id());
             child.wait().expect("it stops");
-            break;
         }
-        if Instant::now() > by {
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            let status = child.wait().expect("it can be asked");
+            assert!(!status.success(), "no run binds a port below 1024");
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
             let _ = child.kill();
             let _ = child.wait();
             panic!("tcspecial neither ended nor said it would start again");
         }
-        tcsos::thread::sleep(Duration::from_millis(20));
     }
     reader.join().expect("its stderr is read");
     let said = said.lock().expect("what it said").clone();

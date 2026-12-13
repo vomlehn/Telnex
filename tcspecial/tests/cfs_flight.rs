@@ -90,19 +90,18 @@ fn given(name: &str) -> PathBuf {
 ///
 /// The line that says it.
 fn logged(log: &Path, said: &str, within: Duration) -> String {
-    let deadline = Instant::now() + within;
-    loop {
-        let text = tcsos::fs::read_to_string(log).unwrap_or_default();
-        if let Some(line) = text.lines().find(|line| line.contains(said)) {
-            return line.to_string();
-        }
-        assert!(
-            Instant::now() < deadline,
-            "{} never said \"{said}\"",
-            log.display()
-        );
-        tcsos::thread::sleep(Duration::from_millis(200));
-    }
+    // Read again each time a file in its directory is written to.
+    let dir = log.parent().expect("the log is in a directory");
+    tcsos::fs::DirWatch::new(&[dir], tcsos::fs::Changes::Contents)
+        .expect("the log's directory watched")
+        .until(within, || {
+            let text = tcsos::fs::read_to_string(log).unwrap_or_default();
+            text.lines()
+                .find(|line| line.contains(said))
+                .map(str::to_string)
+        })
+        .expect("it waits")
+        .unwrap_or_else(|| panic!("{} never said \"{said}\"", log.display()))
 }
 
 /// The ground of the cFS: CI_LAB's uplink, and TO_LAB's downlink.
@@ -192,17 +191,19 @@ impl Ground {
     }
 
     /// Starts TO_LAB sending to this ground, again until something it
-    /// sends arrives: CI_LAB may not yet be reading its uplink.
+    /// sends arrives: CI_LAB may not yet be reading its uplink, and a
+    /// datagram sent before it does is lost. Each command is followed by
+    /// a wait for an answer, the socket's read timeout, and sent again
+    /// only when none came, as a station repeats a command lost.
     fn downlink(&mut self) {
         let mut address = [0u8; TO_LAB_ADDRESS_BYTES];
         address[..9].copy_from_slice(b"127.0.0.1");
-        for _ in 0..30 {
+        for _ in 0..100 {
             self.command(TO_LAB_COMMANDS, TO_LAB_OUTPUT_ENABLE, &address);
             let mut room = [0u8; 65536];
             if self.socket.recv(&mut room).is_ok() {
                 return;
             }
-            tcsos::thread::sleep(Duration::from_millis(500));
         }
         panic!("TO_LAB sent nothing after being told where to");
     }

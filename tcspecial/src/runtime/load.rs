@@ -240,18 +240,17 @@ fn answer(asked: &Asked) -> Result<Loaded, String> {
             command.arg("--kept").arg(store).arg(digest.to_string());
         }
     }
-    let mut child = command
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| {
-            format!(
-                "{PROGRAM}, which reads configurations for tcspecial, could \
+        .stderr(Stdio::piped());
+    let mut child = tcsos::process::spawn(&mut command).map_err(|e| {
+        format!(
+            "{PROGRAM}, which reads configurations for tcspecial, could \
                  not be started: {e}{}",
-                short_of_memory(e.raw_os_error())
-            )
-        })?;
+            short_of_memory(e.raw_os_error())
+        )
+    })?;
     let (out, err) = (child.stdout.take(), child.stderr.take());
     let (text, said) = std::thread::scope(|scope| {
         // Its error output is read beside its answer, so that neither pipe
@@ -411,11 +410,10 @@ mod tests {
         let (end, ended) = tcsos::sync::mpsc::channel::<()>();
         let thread = spawn(ThreadRole::Commands, node, "restart", move || {
             for text in &answers {
-                let out = tcsos::process::Command::new("true")
-                    .stdout(tcsos::process::Stdio::piped())
-                    .stderr(tcsos::process::Stdio::piped())
-                    .output()
-                    .expect("a program runs");
+                let out = tcsos::process::output(
+                    &mut tcsos::process::Command::new("true"),
+                )
+                .expect("a program runs");
                 assert!(out.status.success());
                 let loaded = tcsprotocol::loaded::of_text(text.as_bytes())
                     .expect("read back");

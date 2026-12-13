@@ -969,7 +969,8 @@ impl Station {
         if let Some(plot) = &plot {
             timers.push(plot::show(&ui, &plot_window, plot.clone()));
         }
-        let arrivals: Arrivals = Arc::new(Mutex::new(vec![None; count]));
+        let arrivals: Arrivals =
+            Arc::new(crate::watched::Watched::new(vec![None; count]));
         let mut receiver = receiver;
         receiver.gated_by(matched.clone());
         {

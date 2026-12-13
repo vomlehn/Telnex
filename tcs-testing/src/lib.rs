@@ -46,6 +46,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use tcsos::fs::{File, OpenOptions, Taken};
 use tcsos::net::UdpSocket;
+use tcsos::time::{Duration, Instant};
 
 mod c_library;
 
@@ -347,6 +348,114 @@ pub fn tcs_helpers() -> PathBuf {
         );
     }
     dir
+}
+
+/// Tries `take` until it gives something, sleeping between tries until
+/// one of `sources` is readable: what a test reading non-blocking
+/// descriptors does in place of looking every few milliseconds.
+///
+/// A try that finds the source readable and still gives nothing -- a
+/// datagram the reader drops, part of a frame -- is followed by another
+/// wait, since that read took what was there.
+///
+/// # Arguments
+///
+/// * `sources`  - What `take` reads, as a wait waits on it: no more than
+///                four, and `Source::NONE` for none.
+/// * `patience` - How long to wait in all.
+/// * `what`     - What is waited for, as a failure says it.
+/// * `take`     - One try: what it got, or `None` for nothing yet.
+///
+/// # Returns
+///
+/// What `take` gave.
+///
+/// # Panics
+///
+/// If nothing comes within `patience`, or the wait fails.
+pub fn read_soon<T>(
+    sources: &[tcsos::wait::Source],
+    patience: Duration,
+    what: &str,
+    mut take: impl FnMut() -> Option<T>,
+) -> T {
+    let until = Instant::now() + patience;
+    loop {
+        if let Some(got) = take() {
+            return got;
+        }
+        let left = until.saturating_duration_since(Instant::now());
+        assert!(!left.is_zero(), "{what} did not arrive within {patience:?}");
+        let mut set = [tcsos::wait::Watch::new(
+            tcsos::wait::Source::NONE,
+            tcsos::wait::Ready::READ,
+        ); 4];
+        for (watch, source) in set.iter_mut().zip(sources) {
+            *watch = tcsos::wait::Watch::new(*source, tcsos::wait::Ready::READ);
+        }
+        match tcsos::wait::wait(&mut set[..sources.len()], Some(left)) {
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => panic!("the wait for {what} failed: {e}"),
+        }
+    }
+}
+
+/// Sleeps until `source` is readable.
+///
+/// # Arguments
+///
+/// * `source`   - What to wait on.
+/// * `patience` - How long at most.
+/// * `what`     - What is waited for, as a failure says it.
+///
+/// # Panics
+///
+/// If it is not readable within `patience`, or the wait fails.
+pub fn readable(source: tcsos::wait::Source, patience: Duration, what: &str) {
+    let mut set = [tcsos::wait::Watch::new(source, tcsos::wait::Ready::READ)];
+    let ready = tcsos::wait::wait(&mut set, Some(patience))
+        .unwrap_or_else(|e| panic!("the wait for {what} failed: {e}"));
+    assert_eq!(ready, 1, "{what} did not arrive within {patience:?}");
+}
+
+/// Reads until `want` bytes have come, however many reads they come in,
+/// sleeping on `source` while nothing is there: see [`read_soon`].
+///
+/// # Arguments
+///
+/// * `source`   - What `read` reads, as a wait waits on it.
+/// * `patience` - How long to wait for each part.
+/// * `what`     - What is waited for, as a failure says it.
+/// * `want`     - How many bytes.
+/// * `read`     - One read into the buffer given: how many bytes it put
+///                there, nought or an error being nothing yet.
+///
+/// # Returns
+///
+/// The bytes, `want` of them or more where the last read gave more.
+///
+/// # Panics
+///
+/// If a part does not come within `patience`.
+pub fn gather<E>(
+    source: tcsos::wait::Source,
+    patience: Duration,
+    what: &str,
+    want: usize,
+    mut read: impl FnMut(&mut [u8]) -> Result<usize, E>,
+) -> Vec<u8> {
+    let mut buffer = [0u8; 256];
+    let mut got = Vec::new();
+    while got.len() < want {
+        let n =
+            read_soon(&[source], patience, what, || match read(&mut buffer) {
+                Ok(n) if n > 0 => Some(n),
+                _ => None,
+            });
+        got.extend_from_slice(&buffer[..n]);
+    }
+    got
 }
 
 #[cfg(test)]

@@ -192,6 +192,8 @@ impl Spawner {
         let argv = if other { &self.other } else { &self.argv };
         let mask = signals(false);
         let mut pid: libc::pid_t = 0;
+        // Held until the program runs, as in `run`.
+        let _starting = crate::linux::process::starting();
         // SAFETY: the attributes are made, used and destroyed here; the
         // program, the arguments, the environment and the vectors of them
         // are nul-terminated and outlive the call, which copies them. Every
@@ -376,6 +378,10 @@ pub fn run(program: &CStr, arg: &CStr) -> std::io::Result<i32> {
         unsafe { libc::posix_spawnattr_destroy(&mut attributes) };
         return Err(std::io::Error::from_raw_os_error(set));
     }
+    // glibc's posix_spawn returns once the program runs, so its copy of
+    // this process's descriptors is gone by then: the gate lets a lock found
+    // held wait for that (see `crate::linux::process::after_spawns`).
+    let starting = crate::linux::process::starting();
     // SAFETY: the program, the argument and the vector of them are
     // nul-terminated and outlive the call, which copies them, as it does the
     // attributes; no file actions are given, and every descriptor the TCS
@@ -390,6 +396,7 @@ pub fn run(program: &CStr, arg: &CStr) -> std::io::Result<i32> {
             environ,
         )
     };
+    drop(starting);
     // SAFETY: made by posix_spawnattr_init above, and used no more.
     unsafe { libc::posix_spawnattr_destroy(&mut attributes) };
     if started != 0 {

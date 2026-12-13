@@ -785,15 +785,8 @@ mod tests {
         })
         .expect("the thread starts");
 
-        // Waits for the thread to be measured, which it is as it starts.
-        let mut before = Vec::new();
-        for _ in 0..1000 {
-            before = of_role(node);
-            if !before.is_empty() {
-                break;
-            }
-            tcsos::thread::sleep(tcsos::time::Duration::from_millis(1));
-        }
+        // Measured as it starts, which `spawn` waits for.
+        let before = of_role(node);
         assert_eq!(before.len(), 1, "{before:?}");
         assert_eq!(before[0].role, ThreadRole::Node);
         assert_eq!(before[0].stack as usize, stack());
@@ -821,14 +814,9 @@ mod tests {
             ended.recv().expect("told to end");
         })
         .expect("the thread starts");
-        let mut told = Vec::new();
-        for _ in 0..1000 {
-            told = of_role(node);
-            if !told.is_empty() {
-                break;
-            }
-            tcsos::thread::sleep(tcsos::time::Duration::from_millis(1));
-        }
+        // Measured as it starts, which `spawn` waits for.
+        let told = of_role(node);
+        assert_eq!(told.len(), 1, "{told:?}");
         assert_eq!(told[0].stack as usize, BEACONS_STACK, "{told:?}");
         end.send(()).expect("sent");
         thread.join().expect("it ends");

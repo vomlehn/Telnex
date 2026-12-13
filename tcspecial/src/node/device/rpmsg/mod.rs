@@ -334,16 +334,16 @@ mod tests {
 
         // And the remote's answer reaches the handler.
         master.write_all(b"DATA").expect("the remote answers");
-        let answered = (0..50)
-            .find_map(|_| {
-                tcsos::thread::sleep(tcsos::time::Duration::from_millis(20));
-                match endpoint.read(&mut got) {
-                    Ok(0) => None,
-                    Ok(n) => Some(n),
-                    Err(e) => panic!("the channel could not be read: {e}"),
-                }
-            })
-            .expect("the answer arrived");
+        let answered = tcs_testing::read_soon(
+            &[endpoint.io_source()],
+            tcsos::time::Duration::from_secs(1),
+            "the answer",
+            || match endpoint.read(&mut got) {
+                Ok(0) => None,
+                Ok(n) => Some(n),
+                Err(e) => panic!("the channel could not be read: {e}"),
+            },
+        );
         assert_eq!(&got[..answered], b"DATA");
 
         // A message larger than the transport carries is refused with the

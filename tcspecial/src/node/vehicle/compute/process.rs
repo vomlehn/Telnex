@@ -199,7 +199,7 @@ impl Process {
         // With no signal blocked, as an app's program is: tcspecial blocks
         // the stop signals in every thread, and the block would pass to it.
         tcsapp::parent::unblocking(&mut command);
-        let mut child = command.spawn().map_err(|e| {
+        let mut child = tcsos::process::spawn(&mut command).map_err(|e| {
             format!("\"{}\" cannot be run: {e}", self.executable)
         })?;
 
@@ -734,15 +734,8 @@ mod tests {
         (where_, p)
     }
 
-    /// Starts it, past a race these tests have and a vehicle does not.
-    ///
-    /// A program just written by this process cannot be executed while any
-    /// process holds it open for writing, and in a multi-threaded program
-    /// every spawn briefly hands every open descriptor to a child between the
-    /// fork and the exec. So one test writing its program while another spawns
-    /// can see `ETXTBSY` from the kernel. Nothing in flight writes the program
-    /// it runs, which is why the retry is here and not in `Process::start`:
-    /// there, a text file busy is news.
+    /// Starts the node's program, once no copy of this process holds it
+    /// open for writing: see `crate::when_not_busy`.
     ///
     /// # Arguments
     ///
@@ -750,17 +743,9 @@ mod tests {
     ///
     /// # Panics
     ///
-    /// If it fails for any other reason, or is still busy after 50 tries.
+    /// If it fails.
     fn start_despite_the_race(p: &mut Process) {
-        for attempt in 1..=50 {
-            match p.start() {
-                Ok(()) => return,
-                Err(why) if why.contains("Text file busy") && attempt < 50 => {
-                    tcsos::thread::sleep(Duration::from_millis(20));
-                }
-                Err(why) => panic!("the program starts: {why}"),
-            }
-        }
+        crate::when_not_busy(|| p.start()).expect("the program starts");
     }
 
     /// A line in, a line out: what the program is for.

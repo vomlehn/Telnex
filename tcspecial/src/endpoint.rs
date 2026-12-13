@@ -1039,15 +1039,17 @@ mod tests {
         let packet = sender.frame(&mut room, b"set 21").expect("framed");
         ground.send_to(packet, here).expect("sent");
 
+        // Each datagram passed over is a read that gives nothing.
         let mut buffer = [0u8; 64];
-        let mut got = 0;
-        for _ in 0..200 {
-            got = reader.read(&mut buffer).expect("a read");
-            if got > 0 {
-                break;
-            }
-            tcsos::thread::sleep(tcsos::time::Duration::from_millis(5));
-        }
+        let got = tcs_testing::read_soon(
+            &[reader.io_source()],
+            tcsos::time::Duration::from_secs(1),
+            "the framed telecommand",
+            || {
+                let got = reader.read(&mut buffer).expect("a read");
+                (got > 0).then_some(got)
+            },
+        );
         assert_eq!(&buffer[..got], b"set 21");
         assert_eq!(reader.strangers(), 3, "three passed over");
         assert_eq!(reader.strangers(), 0, "and counted once");
