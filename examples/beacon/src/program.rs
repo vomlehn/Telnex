@@ -42,7 +42,6 @@ use std::rc::Rc;
 use slint::ComponentHandle;
 use tcsos::process::exit;
 use tcsos::thread;
-use tcsos::time::Duration;
 
 use crate::{
     notice_exit, prepare, show_on, wire, Colors, Theme, Vehicle, WatchWindow,
@@ -278,21 +277,16 @@ fn watch(
     let weak = window.as_weak();
     wire(&window, Rc::clone(&vehicle));
 
-    // Twice a second, whether the vehicle has stopped by itself, so that the
+    // Once a vehicle has ended, whether it stopped by itself, so that the
     // button does not go on offering to stop a tcspecial that is gone.
-    let watching = slint::Timer::default();
     {
         let weak = window.as_weak();
         let vehicle = Rc::clone(&vehicle);
-        watching.start(
-            slint::TimerMode::Repeated,
-            Duration::from_millis(500),
-            move || {
-                if let Some(window) = weak.upgrade() {
-                    notice_exit(&window, &mut vehicle.borrow_mut(), verbose);
-                }
-            },
-        );
+        window.on_vehicle_ended(move || {
+            if let Some(window) = weak.upgrade() {
+                notice_exit(&window, &mut vehicle.borrow_mut(), verbose);
+            }
+        });
     }
 
     // One thread, for as long as the window is open. A pass waits for a
@@ -322,7 +316,7 @@ fn watch(
         show_on(&weak, Shown::of(pass));
     });
 
-    tcs_ui::windows::run(window, (watching, vehicle), closed)
+    tcs_ui::windows::run(window, vehicle, closed)
 }
 
 #[cfg(test)]

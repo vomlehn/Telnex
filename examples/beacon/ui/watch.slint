@@ -67,6 +67,9 @@ export component WatchWindow inherits Window {
     in property <string> start-label: "Start tcspecial";
     in property <string> stop-label: "Stop tcspecial";
     callback tcspecial-clicked();
+    // Called once a vehicle the button started has ended, however it ended,
+    // so that the button can be put back if it stopped by itself.
+    callback vehicle-ended();
 
     // The button with each of its labels, never shown: here to be measured.
     start-probe := PlainButton {

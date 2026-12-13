@@ -1,5 +1,6 @@
 //! What more than one of these tests does as the ground.
 
+pub mod beacons;
 pub mod flown;
 
 use std::path::{Path, PathBuf};

@@ -2325,18 +2325,18 @@ mod tests {
             EndpointPort::open(&gps, &Routes::of(&graph), &Abandon::nothing())
                 .expect("the line opens");
 
-        // What the next few passes take, for long enough that a byte written
-        // to the far end has crossed the line.
+        // What a take gives once what was written to the far end has
+        // crossed the line: the take reads all of it, and gives a sentence
+        // where it completes one and nothing where it does not.
         let taken = |port: &mut EndpointPort| -> Vec<u8> {
+            tcs_testing::readable(
+                port.io_source(),
+                Duration::from_secs(5),
+                "what was written to the far end",
+            );
             let mut buffer = [0u8; 64];
-            for _ in 0..50 {
-                let n = port.take(&mut buffer).expect("a read").bytes;
-                if n > 0 {
-                    return buffer[..n].to_vec();
-                }
-                tcsos::thread::sleep(Duration::from_millis(2));
-            }
-            Vec::new()
+            let n = port.take(&mut buffer).expect("a read").bytes;
+            buffer[..n].to_vec()
         };
 
         master.write_all(b"$GPGGA").expect("written");
@@ -3630,18 +3630,36 @@ mod tests {
         ///
         /// If a take fails or nothing comes within five seconds.
         fn taken_soon(port: &mut AppPort, buffer: &mut [u8]) -> Taken {
-            let until = tcsos::time::Instant::now()
-                + tcsos::time::Duration::from_secs(5);
-            loop {
-                let taken = port.take(buffer).expect("a datum");
-                if taken.bytes > 0 {
-                    return taken;
-                }
-                assert!(
-                    tcsos::time::Instant::now() < until,
-                    "the program answered nothing"
-                );
-                tcsos::thread::sleep(tcsos::time::Duration::from_millis(1));
+            let sources = interfaces(port);
+            tcs_testing::read_soon(
+                &sources,
+                tcsos::time::Duration::from_secs(5),
+                "the program's answer",
+                || {
+                    let taken = port.take(buffer).expect("a datum");
+                    (taken.bytes > 0).then_some(taken)
+                },
+            )
+        }
+
+        /// What an app node's port is woken through: its program's
+        /// interfaces.
+        ///
+        /// # Arguments
+        ///
+        /// * `port` - The app node's port, its program running.
+        ///
+        /// # Returns
+        ///
+        /// The interfaces' descriptors.
+        ///
+        /// # Panics
+        ///
+        /// If the program has ended.
+        fn interfaces(port: &AppPort) -> [Source; 2] {
+            match port.waits_for() {
+                Some(Waits::For { sources, .. }) => sources,
+                other => panic!("the program is not running: {other:?}"),
             }
         }
 
@@ -3771,16 +3789,19 @@ mod tests {
                 .expect("it starts");
 
             let mut buffer = [0u8; 64];
-            let until = tcsos::time::Instant::now()
-                + tcsos::time::Duration::from_secs(5);
-            let refused = loop {
-                match port.take(&mut buffer) {
-                    Err(why) => break why,
-                    Ok(taken) => assert_eq!(taken.bytes, 0, "not a u8"),
-                }
-                assert!(tcsos::time::Instant::now() < until, "nothing came");
-                tcsos::thread::sleep(tcsos::time::Duration::from_millis(1));
-            };
+            let sources = interfaces(&port);
+            let refused = tcs_testing::read_soon(
+                &sources,
+                tcsos::time::Duration::from_secs(5),
+                "the refusal of what is not a u8",
+                || match port.take(&mut buffer) {
+                    Err(why) => Some(why),
+                    Ok(taken) => {
+                        assert_eq!(taken.bytes, 0, "not a u8");
+                        None
+                    }
+                },
+            );
             assert!(
                 refused.contains("bay") && refused.contains("u8"),
                 "{refused}"

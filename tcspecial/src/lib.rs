@@ -43,46 +43,37 @@ pub use node::device::serial::*;
 pub use node::device::spi::*;
 pub use telemetry_log::*;
 
-/// Starts something, waiting out a program that is still being written.
+/// Starts something, once no copy of this process holds a program a test
+/// has just written open for writing.
 ///
 /// `Text file busy` -- `os error 26` -- is what `exec` answers while anything
 /// holds the program open for writing, and in a test binary that includes this
 /// process itself: a test in another thread writes a simulated program, and a
 /// third thread forks between its own fork and its exec, so the fork inherits
 /// the open descriptor and the program cannot be run until it is closed. The
-/// descriptor goes as soon as that exec happens, so the condition lasts
-/// microseconds and has nothing to do with what is being tested.
+/// descriptor goes as that exec happens, and every program this crate starts
+/// is started through `tcsos::process::spawn`, whose starts
+/// `tcsos::process::after_spawns` waits for: after it, no copy is left.
 ///
 /// Only for the tests, and only around starting a program from a file a test
-/// has just written. Nothing in flight does that: a mission's app is installed
-/// before the vehicle is powered, and `Text file busy` there would be a real
-/// fault worth reporting rather than waiting out.
+/// has just written and closed. Nothing in flight does that: a mission's app
+/// is installed before the vehicle is powered.
 ///
 /// # Arguments
 ///
-/// * `start` - What starts the program, tried again after 5 ms each time it
-///             fails with `os error 26`, up to 200 times and once more.
+/// * `start` - What starts the program.
 ///
 /// # Returns
 ///
-/// What `start` returned the first time it did not fail as busy, or on the
-/// last try.
+/// What `start` returned.
 ///
 /// # Errors
 ///
-/// Whatever `start` failed with, busy included if it was still busy on the
-/// last try.
+/// Whatever `start` failed with.
 #[cfg(test)]
 pub(crate) fn when_not_busy<T>(
-    mut start: impl FnMut() -> Result<T, String>,
+    start: impl FnOnce() -> Result<T, String>,
 ) -> Result<T, String> {
-    for _ in 0..200 {
-        match start() {
-            Err(why) if why.contains("os error 26") => {
-                tcsos::thread::sleep(tcsos::time::Duration::from_millis(5));
-            }
-            said => return said,
-        }
-    }
+    tcsos::process::after_spawns();
     start()
 }

@@ -378,25 +378,15 @@ fn ran_within(command: &mut Command, most: Duration) -> tcsos::process::Output {
         .stderr(Stdio::piped())
         .spawn()
         .expect("it starts");
-    let pid = child.id();
-    let ended = Arc::new(AtomicBool::new(false));
-    let watch = {
-        let ended = ended.clone();
-        tcsos::thread::spawn(move || {
-            let deadline = Instant::now() + most;
-            while Instant::now() < deadline {
-                if ended.load(Ordering::SeqCst) {
-                    return;
-                }
-                tcsos::thread::sleep(Duration::from_millis(100));
-            }
-            // The child this test started, which has not been waited for,
-            // so its id is still its own.
-            let _ = tcsos::process::kill(pid);
-        })
-    };
+    // Sleeps until the child ends, and kills it if it has not by then.
+    let ending = tcsos::process::EndWatch::of(&child).expect("a pidfd");
+    let watch = tcsos::thread::spawn(move || {
+        if !ending.wait(Some(most)).expect("it waits") {
+            // The child this test started, named by its pidfd.
+            let _ = ending.kill();
+        }
+    });
     let output = child.wait_with_output().expect("it is waited for");
-    ended.store(true, Ordering::SeqCst);
     let _ = watch.join();
     output
 }

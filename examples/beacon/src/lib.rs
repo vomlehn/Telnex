@@ -264,6 +264,18 @@ impl Vehicle {
         Ok(())
     }
 
+    /// Something to sleep on until the running vehicle ends.
+    ///
+    /// # Returns
+    ///
+    /// The watch, or `None` where none is running or the system will not
+    /// watch it.
+    pub fn end_watch(&self) -> Option<tcsos::process::EndWatch> {
+        self.running
+            .as_ref()
+            .and_then(|child| tcsos::process::EndWatch::of(child).ok())
+    }
+
     /// Stop it, with `kill()`, and wait for it to be gone.
     ///
     /// Waited for, so that it is reaped rather than left a zombie, and so
@@ -326,7 +338,9 @@ impl Drop for Vehicle {
 }
 
 /// Join the window's button to a vehicle: a click starts or stops it and the
-/// button says what the next click will do.
+/// button says what the next click will do. A vehicle it starts is watched,
+/// on a thread that sleeps until it ends, and its end calls the window's
+/// `vehicle-ended`.
 ///
 /// Here rather than in the program so that a test can press the button.
 /// Something that cannot be done is said on stderr, and the button says
@@ -349,6 +363,17 @@ pub fn wire(
         let mut vehicle = vehicle.borrow_mut();
         if let Err(why) = vehicle.toggle() {
             eprintln!("{why}");
+        }
+        if let Some(ending) = vehicle.end_watch() {
+            let told = weak.clone();
+            tcsos::thread::spawn(move || {
+                if ending.wait(None).is_ok() {
+                    // Where the window has gone, nobody is to be told.
+                    let _ = told.upgrade_in_event_loop(|window| {
+                        window.invoke_vehicle_ended()
+                    });
+                }
+            });
         }
         if let Some(window) = weak.upgrade() {
             window.set_tcspecial_label(vehicle.label().into());

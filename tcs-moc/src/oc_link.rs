@@ -24,7 +24,7 @@
 //! tcspecial sends to the end this binds, from the first datagram, without
 //! being told where it is. See `tcspecial::endpoint::bind_oc_pair`.
 
-use tcsos::sync::{Arc, Mutex};
+use tcsos::sync::Arc;
 
 use tcsprotocol::unit::Unit;
 use tcsprotocol::{DHSample, Timestamp};
@@ -99,8 +99,9 @@ impl Arrival {
     }
 }
 
-/// What every device last sent to the ground, one slot per panel row.
-pub type Arrivals = Arc<Mutex<Vec<Option<Arrival>>>>;
+/// What every device last sent to the ground, one slot per panel row:
+/// watched, so that a test sleeps until a datum has been put in its slot.
+pub type Arrivals = Arc<crate::watched::Watched<Vec<Option<Arrival>>>>;
 
 #[cfg(test)]
 mod tests {

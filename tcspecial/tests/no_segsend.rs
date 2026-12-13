@@ -9,13 +9,9 @@
 //! over.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use tcsos::process::{Child, Command, Stdio};
-use tcsos::time::{Duration, Instant};
+use tcsos::time::Duration;
 
-use tcsmoc::beacon::{self, Arrived, Schedule};
-use tcsmoc::matched::Matched;
 use tcsmoc::{command_links_of, CommandStatus, TcsClient};
 use tcsprotocol::config_digest::digest_of_graph;
 use tcsprotocol::graph::Graph;
@@ -119,33 +115,10 @@ fn a_vehicle_without_segsend_runs_on_and_says_so() {
             .expect("tcspecial runs"),
     );
 
-    // The beacon watch, on a thread of its own as a station runs it,
-    // keeping the match its commands wait for, and whether a beacon has
-    // said to ask the vehicle's status.
-    let matched = Matched::for_configuration(digest);
-    let mut beacons = beacon::open(&graph, Schedule::standard(), Some(digest))
-        .expect("beacons can be received")
-        .expect("the configuration sends beacons");
-    let asked = Arc::new(AtomicBool::new(false));
-    {
-        let matched = matched.clone();
-        let asked = asked.clone();
-        tcsos::thread::spawn(move || loop {
-            let pass = beacons.pass();
-            matched.heard(pass);
-            if pass.arrived == Arrived::Beacon && pass.ask_status {
-                asked.store(true, Ordering::SeqCst);
-            }
-        });
-    }
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while !asked.load(Ordering::SeqCst) && Instant::now() < deadline {
-        tcsos::thread::sleep(Duration::from_millis(20));
-    }
-    assert!(
-        asked.load(Ordering::SeqCst),
-        "a beacon's status flag says to ask the vehicle's status"
-    );
+    // The beacon watch, keeping the match its commands wait for.
+    let watch = common::beacons::Watch::start(&graph, digest);
+    let matched = watch.matched.clone();
+    watch.until("to ask the vehicle's status", |said| said.ask_status);
 
     // CONNECT, and then QUERY_STATUS, which only a matched station sends.
     let links = command_links_of(&graph)
@@ -162,31 +135,33 @@ fn a_vehicle_without_segsend_runs_on_and_says_so() {
         }
     }
     answered.expect("the CONNECT is answered");
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while !matched.for_commanding() && Instant::now() < deadline {
-        tcsos::thread::sleep(Duration::from_millis(20));
-    }
+    watch.until("the station matched for commanding", |said| {
+        said.for_commanding
+    });
     let (status, said) = client.query_status().expect("the status is asked");
     assert_eq!(status, CommandStatus::Success);
     assert_eq!(said.segsend, ErrorNumber::NotFound);
 
     // Long enough for a few dozen segments, which are left in the
     // directory, renamed out of the log, for the next start with segsend.
-    let by = Instant::now() + Duration::from_secs(2);
+    // Counted again each time the directory changes.
     let mut left = 0;
-    while Instant::now() < by && left <= 3 {
-        left = tcsos::fs::read_dir(&logs)
-            .expect("the log directory")
-            .filter_map(Result::ok)
-            .filter(|entry| {
-                entry
-                    .file_name()
-                    .to_string_lossy()
-                    .ends_with(tcspecial::segsend::PENDING_SUFFIX)
-            })
-            .count();
-        tcsos::thread::sleep(Duration::from_millis(20));
-    }
+    tcsos::fs::DirWatch::new(&[logs.as_path()], tcsos::fs::Changes::Contents)
+        .expect("the log directory watched")
+        .until(Duration::from_secs(2), || {
+            left = tcsos::fs::read_dir(&logs)
+                .expect("the log directory")
+                .filter_map(Result::ok)
+                .filter(|entry| {
+                    entry
+                        .file_name()
+                        .to_string_lossy()
+                        .ends_with(tcspecial::segsend::PENDING_SUFFIX)
+                })
+                .count();
+            (left > 3).then_some(())
+        })
+        .expect("it waits");
     assert!(left > 3, "filled segments are left in {}", logs.display());
     assert!(
         matches!(vehicle.0.try_wait(), Ok(None)),

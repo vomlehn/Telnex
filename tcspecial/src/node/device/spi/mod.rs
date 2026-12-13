@@ -289,20 +289,13 @@ mod tests {
             .write_all(b"from the peripheral")
             .expect("the far end writes");
         master.flush().ok();
-        let mut buffer = [0u8; 64];
-        let deadline =
-            tcsos::time::Instant::now() + tcsos::time::Duration::from_secs(5);
-        let mut got = Vec::new();
-        while got.len() < b"from the peripheral".len()
-            && tcsos::time::Instant::now() < deadline
-        {
-            match endpoint.read(&mut buffer) {
-                Ok(n) if n > 0 => got.extend_from_slice(&buffer[..n]),
-                _ => {
-                    tcsos::thread::sleep(tcsos::time::Duration::from_millis(10))
-                }
-            }
-        }
+        let got = tcs_testing::gather(
+            endpoint.io_source(),
+            tcsos::time::Duration::from_secs(5),
+            "what the peripheral wrote",
+            b"from the peripheral".len(),
+            |buffer| endpoint.read(buffer),
+        );
 
         assert_eq!(got, b"from the peripheral");
     }

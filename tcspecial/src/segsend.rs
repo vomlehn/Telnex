@@ -625,14 +625,13 @@ fn fix() -> String {
 mod tests {
     use super::*;
     use tcslog::WriteCallbacks;
-    use tcsos::time::{Duration, Instant};
+    use tcsos::time::Duration;
 
     /// A simulated `segsend` that records each name it is given, in a file
     /// beside it, and deletes the segment as the shipped one does.
     ///
-    /// Run once with no name before it is returned, which it ignores: see
-    /// `crate::when_not_busy`, which is why a program a test has just written
-    /// cannot be relied on to start the first time.
+    /// Run once with no name before it is returned, which it ignores, so
+    /// that it is known to run: see `crate::when_not_busy`.
     ///
     /// # Arguments
     ///
@@ -659,8 +658,7 @@ mod tests {
         .expect("written");
         tcsos::fs::set_mode(&program, 0o755).expect("made executable");
         crate::when_not_busy(|| {
-            tcsos::process::Command::new(&program)
-                .status()
+            tcsos::process::status(&mut tcsos::process::Command::new(&program))
                 .map_err(|e| e.to_string())
         })
         .expect("the simulated segsend runs");
@@ -684,24 +682,24 @@ mod tests {
             .collect()
     }
 
-    /// Waits, for up to ten seconds, for something to come true.
+    /// Waits, for up to ten seconds, for something about the files in two
+    /// directories to come true, asking again each time one of them
+    /// changes.
     ///
     /// # Arguments
     ///
-    /// * `what` - Whether it has, asked every 10 ms.
+    /// * `dirs` - The directories whose files it is about.
+    /// * `what` - Whether it has come true.
     ///
     /// # Returns
     ///
     /// Whether it came true in time.
-    fn until(what: impl Fn() -> bool) -> bool {
-        let by = Instant::now() + Duration::from_secs(10);
-        while Instant::now() < by {
-            if what() {
-                return true;
-            }
-            tcsos::thread::sleep(Duration::from_millis(10));
-        }
-        false
+    fn until(dirs: [&Path; 2], what: impl Fn() -> bool) -> bool {
+        tcsos::fs::DirWatch::new(&dirs, tcsos::fs::Changes::Contents)
+            .expect("the directories watched")
+            .until(Duration::from_secs(10), || what().then_some(()))
+            .expect("it waits")
+            .is_some()
     }
 
     /// Where the thread that runs `segsend` cannot be started, starting is
@@ -741,12 +739,16 @@ mod tests {
 
         let pending = format!("{}{PENDING_SUFFIX}", segment.display());
         assert!(
-            until(|| handed(tools.path()) == [pending.clone()]),
+            until([tools.path(), logs.path()], || {
+                handed(tools.path()) == [pending.clone()]
+            }),
             "{SEGSEND} was given {:?}",
             handed(tools.path())
         );
         assert!(
-            until(|| !tcsos::fs::path_exists(Path::new(&pending))),
+            until([tools.path(), logs.path()], || {
+                !tcsos::fs::path_exists(Path::new(&pending))
+            }),
             "{pending} was not deleted"
         );
     }
@@ -771,7 +773,7 @@ mod tests {
         let _another = segsend.handoff(logs.path()).expect("not swept twice");
         let want = [older.display().to_string(), newer.display().to_string()];
         assert!(
-            until(|| handed(tools.path()) == want),
+            until([tools.path(), logs.path()], || handed(tools.path()) == want),
             "{SEGSEND} was given {:?}",
             handed(tools.path())
         );

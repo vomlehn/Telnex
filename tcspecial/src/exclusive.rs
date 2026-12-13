@@ -54,14 +54,17 @@ fn whole(file: &File) -> Taken {
     }
 }
 
-/// Tries `take` until it is not held elsewhere, for a moment at most.
+/// Tries `take`, and once more if it is held elsewhere after the starts
+/// of programs under way in this process have finished.
 ///
 /// A process that starts a program holds a copy of every descriptor of the
 /// one that started it until the program runs, so a device this process has
 /// just closed may be held by its own child for that moment: segsend's,
-/// an app node's, or, in a test, another test's. Another tcspecial holds it
-/// for as long as it runs, so a lock still held after [`HELD_FOR`] is held
-/// by one.
+/// an app node's, or, in a test, another test's. Every program tcspecial
+/// starts is started through `tcsos::process::spawn`, which
+/// `tcsos::process::after_spawns` waits for, so once it returns no copy is
+/// left. A lock held still is held by another process -- another
+/// tcspecial, which holds it for as long as it runs.
 ///
 /// # Arguments
 ///
@@ -71,22 +74,14 @@ fn whole(file: &File) -> Taken {
 ///
 /// What the last try said.
 fn retried(take: impl Fn() -> Taken) -> Taken {
-    let tries = HELD_FOR.as_millis() / TRY_EVERY.as_millis();
-    for _ in 1..tries {
-        match take() {
-            Taken::Elsewhere => tcsos::thread::sleep(TRY_EVERY),
-            said => return said,
+    match take() {
+        Taken::Elsewhere => {
+            tcsos::process::after_spawns();
+            take()
         }
+        said => said,
     }
-    take()
 }
-
-/// How long a lock found held is tried again before it is taken to be
-/// another tcspecial's: see [`retried`].
-const HELD_FOR: tcsos::time::Duration = tcsos::time::Duration::from_millis(500);
-
-/// How often it is tried in that time.
-const TRY_EVERY: tcsos::time::Duration = tcsos::time::Duration::from_millis(10);
 
 /// The refusal of a device another process holds.
 ///
@@ -340,14 +335,9 @@ mod tests {
         assert!(refused.contains("second"), "{refused}");
         assert!(refused.contains("another tcspecial"), "{refused}");
         drop(first);
-        // A child another test forks holds a copy of every descriptor until
-        // it runs its program, so the lock can outlast the drop by a moment.
-        let mut tries = 0;
-        while held("second", &shown, &second).is_err() {
-            tries += 1;
-            assert!(tries < 100, "it is never let go");
-            tcsos::thread::sleep(tcsos::time::Duration::from_millis(10));
-        }
+        // A child another test is starting may hold a copy of the first
+        // open, which the lock waits for: see `retried`.
+        held("second", &shown, &second).expect("let go of with the first");
     }
 
     #[test]
@@ -404,13 +394,8 @@ mod tests {
         let refused = state_file(&path).expect_err("it is held");
         assert!(refused.contains("state_file"), "{refused}");
         drop(other);
-        // As above, a forked child may hold the lock a moment longer.
-        let mut tries = 0;
-        while state_file(&path).is_err() {
-            tries += 1;
-            assert!(tries < 100, "it is never let go");
-            tcsos::thread::sleep(tcsos::time::Duration::from_millis(10));
-        }
+        // As above, a child being started is waited for.
+        state_file(&path).expect("taken once let go of");
         state_file(&path).expect("and taken again is still held");
     }
 }

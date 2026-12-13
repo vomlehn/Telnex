@@ -523,20 +523,13 @@ mod tests {
             .expect("the far end writes");
         master.flush().ok();
 
-        let mut buffer = [0u8; 64];
-        let deadline =
-            tcsos::time::Instant::now() + tcsos::time::Duration::from_secs(5);
-        let mut got = Vec::new();
-        while got.len() < b"from the device".len()
-            && tcsos::time::Instant::now() < deadline
-        {
-            match endpoint.read(&mut buffer) {
-                Ok(n) if n > 0 => got.extend_from_slice(&buffer[..n]),
-                _ => {
-                    tcsos::thread::sleep(tcsos::time::Duration::from_millis(10))
-                }
-            }
-        }
+        let got = tcs_testing::gather(
+            endpoint.io_source(),
+            tcsos::time::Duration::from_secs(5),
+            "what came up the line",
+            b"from the device".len(),
+            |buffer| endpoint.read(buffer),
+        );
 
         assert_eq!(
             got,
@@ -556,7 +549,7 @@ mod tests {
     #[test]
     fn a_pty_stands_in_for_an_rs485_line() {
         use std::io::{Read, Write};
-        use tcsos::time::{Duration, Instant};
+        use tcsos::time::Duration;
 
         let (mut master, slave) = a_pty();
         let config = SerialConfig {
@@ -577,15 +570,13 @@ mod tests {
             });
 
         master.write_all(b"up").expect("the far end writes");
-        let mut buffer = [0u8; 16];
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let mut got = Vec::new();
-        while got.len() < 2 && Instant::now() < deadline {
-            match endpoint.read(&mut buffer) {
-                Ok(n) if n > 0 => got.extend_from_slice(&buffer[..n]),
-                _ => tcsos::thread::sleep(Duration::from_millis(10)),
-            }
-        }
+        let got = tcs_testing::gather(
+            endpoint.io_source(),
+            tcsos::time::Duration::from_secs(5),
+            "what came up the bus",
+            2,
+            |buffer| endpoint.read(buffer),
+        );
         assert_eq!(got, b"up", "what came up the bus");
 
         endpoint.write(b"down").expect("the handler writes");

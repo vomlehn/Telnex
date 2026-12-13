@@ -187,32 +187,16 @@ fn a_can_device_is_flown_over_a_virtual_bus() {
     // identifier: Set_Axis_State, closed-loop control, little endian.
     let run = [8, 0, 0, 0];
     flown.command(&run);
-    readable(&commands.0, "the command's frame on the bus");
+    tcs_testing::readable(
+        tcsos::wait::Waitable::source(&commands.0),
+        PATIENCE,
+        "the command's frame on the bus",
+    );
     assert_eq!(
         commands.received().as_deref(),
         Some(&run[..]),
         "the command, as a frame"
     );
-}
-
-/// Waits until there is something to read on `source`.
-///
-/// # Arguments
-///
-/// * `source` - What is waited on.
-/// * `what`   - What is waited for, for the failure.
-///
-/// # Panics
-///
-/// If nothing is there within PATIENCE.
-fn readable(source: &impl tcsos::wait::Waitable, what: &str) {
-    let mut set = [tcsos::wait::Watch::new(
-        source.source(),
-        tcsos::wait::Ready::READ,
-    )];
-    let most = i32::try_from(PATIENCE.as_millis()).expect("a wait in ms");
-    let ready = tcsos::wait::wait_ms(&mut set, most).expect("it waits");
-    assert_eq!(ready, 1, "{what} did not arrive within {PATIENCE:?}");
 }
 
 // ---------------------------------------------------------------- GPIO

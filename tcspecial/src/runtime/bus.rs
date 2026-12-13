@@ -1326,11 +1326,19 @@ mod tests {
     fn take(reader: &mut BusReader, now: Instant) -> Took {
         let until = Instant::now() + Duration::from_secs(2);
         loop {
-            match reader.take(now) {
-                Took::Empty if Instant::now() < until => {
-                    tcsos::thread::sleep(Duration::from_millis(5))
-                }
-                took => return took,
+            let took = reader.take(now);
+            let left = until.saturating_duration_since(Instant::now());
+            if !matches!(took, Took::Empty) || left.is_zero() {
+                return took;
+            }
+            // Sleeps until the socket has something, a datagram the reader
+            // passes over being something too.
+            let mut set = [tcsos::wait::Watch::new(
+                reader.source(),
+                tcsos::wait::Ready::READ,
+            )];
+            if tcsos::wait::wait(&mut set, Some(left)).expect("it waits") == 0 {
+                return Took::Empty;
             }
         }
     }

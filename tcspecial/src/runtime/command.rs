@@ -1659,29 +1659,68 @@ mod tests {
         }
     }
 
-    /// Waits for a test's restart counter to reach a count.
+    /// A test's count of the restarts asked for, which the test can sleep
+    /// on until it reaches a number.
     ///
     /// The interpreter asks for a restart only once its answer has gone, so
     /// the answer can reach the test before the asking is counted: reading
-    /// the counter the moment the answer arrives is a race the test would
-    /// sometimes lose. Two seconds is far longer than the asking takes.
-    ///
-    /// # Arguments
-    ///
-    /// * `counter` - The test's count of the restarts asked for.
-    /// * `want`    - The count to wait for.
-    ///
-    /// # Returns
-    ///
-    /// The count: `want` once reached, or whatever it is when the wait ends.
-    fn asked_by(counter: &std::sync::atomic::AtomicU32, want: u32) -> u32 {
-        let until = tcsos::time::Instant::now() + Duration::from_secs(2);
-        loop {
-            let now = counter.load(Ordering::SeqCst);
-            if now >= want || tcsos::time::Instant::now() >= until {
-                return now;
+    /// the count the moment the answer arrives is a race the test would
+    /// sometimes lose, and [`Asked::reaches`] waits for the asking instead.
+    struct Asked {
+        /// How many have been asked for.
+        count: tcsos::sync::Mutex<u32>,
+        /// Told each time one is.
+        changed: tcsos::sync::Condvar,
+    }
+
+    impl Asked {
+        /// None asked for yet.
+        ///
+        /// # Returns
+        ///
+        /// The count.
+        const fn new() -> Asked {
+            Asked {
+                count: tcsos::sync::Mutex::new(0),
+                changed: tcsos::sync::Condvar::new(),
             }
-            tcsos::thread::sleep(Duration::from_millis(5));
+        }
+
+        /// Counts one more.
+        fn add(&self) {
+            *self.count.lock().unwrap() += 1;
+            self.changed.notify_all();
+        }
+
+        /// The count now.
+        ///
+        /// # Returns
+        ///
+        /// It.
+        fn now(&self) -> u32 {
+            *self.count.lock().unwrap()
+        }
+
+        /// Sleeps until the count reaches `want`, for two seconds at most,
+        /// far longer than the asking takes.
+        ///
+        /// # Arguments
+        ///
+        /// * `want` - The count to wait for.
+        ///
+        /// # Returns
+        ///
+        /// The count: `want` once reached, or whatever it is when the wait
+        /// ends.
+        fn reaches(&self, want: u32) -> u32 {
+            let count = self.count.lock().unwrap();
+            let (count, _) = self
+                .changed
+                .wait_timeout_while(count, Duration::from_secs(2), |count| {
+                    *count < want
+                })
+                .unwrap();
+            *count
         }
     }
 
@@ -2753,10 +2792,9 @@ vehicle:
     /// asks for one, and running a test binary again is not that.
     #[test]
     fn a_restart_is_taken_only_with_the_arms_key() {
-        static ASKED: std::sync::atomic::AtomicU32 =
-            std::sync::atomic::AtomicU32::new(0);
+        static ASKED: Asked = Asked::new();
         fn counted() {
-            ASKED.fetch_add(1, Ordering::SeqCst);
+            ASKED.add();
         }
 
         let graph = two_nodes();
@@ -2822,20 +2860,16 @@ vehicle:
         // stands.
         assert_eq!(restart(5, 41, running), CommandStatus::NotArmed);
         assert_eq!(restart(6, 42, elsewhere), CommandStatus::NotArmed);
-        assert_eq!(
-            ASKED.load(Ordering::SeqCst),
-            0,
-            "a refused RESTART restarts nothing"
-        );
+        assert_eq!(ASKED.now(), 0, "a refused RESTART restarts nothing");
 
         // The right key and the arm's target, the running configuration:
         // taken, once, which is a plain restart.
         assert_eq!(restart(7, 42, running), CommandStatus::Success);
-        assert_eq!(asked_by(&ASKED, 1), 1, "the restart was asked for");
+        assert_eq!(ASKED.reaches(1), 1, "the restart was asked for");
 
         // And the arm is used up.
         assert_eq!(restart(8, 42, running), CommandStatus::NotArmed);
-        assert_eq!(ASKED.load(Ordering::SeqCst), 1);
+        assert_eq!(ASKED.now(), 1);
 
         // A CONNECT carrying the running configuration's checksum, to a
         // start that is ending, is refused Unmatched: a station that took
@@ -2864,10 +2898,9 @@ vehicle:
     /// is, onto two configurations kept in a store of the test's.
     #[test]
     fn a_restart_is_taken_only_onto_the_arms_target() {
-        static ASKED: std::sync::atomic::AtomicU32 =
-            std::sync::atomic::AtomicU32::new(0);
+        static ASKED: Asked = Asked::new();
         fn counted() {
-            ASKED.fetch_add(1, Ordering::SeqCst);
+            ASKED.add();
         }
 
         let desk = crate::runtime::choose::tests::Desk::new(3);
@@ -2935,14 +2968,14 @@ vehicle:
         assert_eq!(restart(2, other), CommandStatus::NotArmed);
         assert_eq!(restart(3, running), CommandStatus::NotArmed);
         assert_eq!(
-            ASKED.load(Ordering::SeqCst),
+            ASKED.now(),
             0,
             "a RESTART onto another target restarts nothing"
         );
 
         // Onto the arm's own: taken.
         assert_eq!(restart(4, armed_onto), CommandStatus::Success);
-        assert_eq!(asked_by(&ASKED, 1), 1);
+        assert_eq!(ASKED.reaches(1), 1);
     }
 
     /// QUERY_VERSION and QUERY_STATUS_VERSION are answered before any

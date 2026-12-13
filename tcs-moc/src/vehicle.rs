@@ -2979,8 +2979,8 @@ struct PingFeed {
     pinger: Arc<Mutex<Pinger>>,
     window: slint::Weak<PingWindow>,
     /// Whether something has arrived from the ping node that the window has
-    /// not yet been shown.
-    fresh: Arc<AtomicBool>,
+    /// not yet been shown: watched, so that a test sleeps until it has.
+    fresh: Arc<crate::watched::Watched<bool>>,
 }
 
 /// Hands what the ping node sent down to the pinger, and says the window has
@@ -2996,7 +2996,9 @@ fn take_answer(feed: &PingFeed, data: &[u8], at: tcsos::time::Duration) {
     // it.
     if let Ok(mut pinger) = feed.pinger.lock() {
         pinger.answered(data, at);
-        feed.fresh.store(true, Ordering::Release);
+        if let Ok(mut fresh) = feed.fresh.lock() {
+            *fresh = true;
+        }
     }
 }
 
@@ -3027,7 +3029,11 @@ fn show_answers(feed: PingFeed) -> slint::Timer {
         slint::TimerMode::Repeated,
         PING_REFRESH_INTERVAL,
         move || {
-            if !feed.fresh.swap(false, Ordering::Acquire) {
+            let was = feed
+                .fresh
+                .lock()
+                .map(|mut fresh| std::mem::replace(&mut *fresh, false));
+            if !matches!(was, Ok(true)) {
                 return;
             }
             let Some(window) = feed.window.upgrade() else {
@@ -3307,7 +3313,7 @@ fn ping_node(
             node: route.node,
             pinger,
             window: ping_window.as_weak(),
-            fresh: Arc::new(AtomicBool::new(false)),
+            fresh: Arc::new(crate::watched::Watched::new(false)),
         },
     )))
 }
@@ -3768,7 +3774,8 @@ fn show_vehicle(vehicle: Vehicle, closed: tcs_ui::windows::Closed) {
         .as_ref()
         .map(|plot| plot::show(&ui, &plot_window, plot.clone()));
 
-    let arrivals: Arrivals = Arc::new(Mutex::new(vec![None; count]));
+    let arrivals: Arrivals =
+        Arc::new(crate::watched::Watched::new(vec![None; count]));
     let gateways: Vec<&str> = graph
         .nodes
         .iter()
@@ -4684,11 +4691,12 @@ vehicle:
             node: "pinger".to_string(),
             pinger: Arc::clone(&pinger),
             window: slint::Weak::default(),
-            fresh: Arc::new(AtomicBool::new(false)),
+            fresh: Arc::new(crate::watched::Watched::new(false)),
         };
         let fresh = Arc::clone(&feed.fresh);
         let rows = Arc::new(BTreeMap::from([("pinger".to_string(), 0)]));
-        let arrivals: Arrivals = Arc::new(Mutex::new(vec![None]));
+        let arrivals: Arrivals =
+            Arc::new(crate::watched::Watched::new(vec![None]));
         thread::spawn(move || {
             serve(
                 gateway,
@@ -4709,15 +4717,10 @@ vehicle:
             .send_to(&as_sent(answer.as_bytes()), ("127.0.0.1", port))
             .expect("sent");
 
-        let deadline =
-            tcsos::time::Instant::now() + tcsos::time::Duration::from_secs(5);
-        while !fresh.load(Ordering::Acquire) {
-            assert!(
-                tcsos::time::Instant::now() < deadline,
-                "the window was never told of the answer"
-            );
-            thread::sleep(tcsos::time::Duration::from_millis(10));
-        }
+        let (told, came) =
+            fresh.until(tcsos::time::Duration::from_secs(5), |fresh| *fresh);
+        assert!(came, "the window was never told of the answer");
+        drop(told);
         let pinger = pinger.lock().expect("the pinger");
         assert!(
             pinger.exchange().received_at.is_some(),
@@ -4770,7 +4773,8 @@ devices:
         // b has the second panel and sends values; a has no panel.
         let rows = Arc::new(BTreeMap::from([("b".to_string(), 1)]));
         let units = Arc::new(BTreeMap::from([("b".to_string(), Unit::Kelvin)]));
-        let arrivals: Arrivals = Arc::new(Mutex::new(vec![None, None]));
+        let arrivals: Arrivals =
+            Arc::new(crate::watched::Watched::new(vec![None, None]));
         {
             let arrivals = arrivals.clone();
             thread::spawn(move || {
@@ -4798,31 +4802,17 @@ devices:
                 .expect("sent");
         }
 
-        let deadline =
-            tcsos::time::Instant::now() + tcsos::time::Duration::from_secs(5);
-        loop {
-            let slots = arrivals.lock().expect("the slots");
-            if let Some(arrival) = &slots[1] {
-                if arrival.packets == 2 {
-                    assert_eq!(
-                        &arrival.data.bytes[..arrival.data.len as usize],
-                        b"293.15"
-                    );
-                    assert_eq!(arrival.unit, Some(Unit::Kelvin));
-                    assert!(
-                        slots[0].is_none(),
-                        "a has no panel, and filled one"
-                    );
-                    break;
-                }
-            }
-            drop(slots);
-            assert!(
-                tcsos::time::Instant::now() < deadline,
-                "b's two data did not reach its panel"
-            );
-            thread::sleep(tcsos::time::Duration::from_millis(10));
-        }
+        let (slots, came) =
+            arrivals.until(tcsos::time::Duration::from_secs(5), |slots| {
+                slots[1]
+                    .as_ref()
+                    .is_some_and(|arrival| arrival.packets == 2)
+            });
+        assert!(came, "b's two data did not reach its panel");
+        let arrival = slots[1].as_ref().expect("b's slot");
+        assert_eq!(&arrival.data.bytes[..arrival.data.len as usize], b"293.15");
+        assert_eq!(arrival.unit, Some(Unit::Kelvin));
+        assert!(slots[0].is_none(), "a has no panel, and filled one");
     }
 
     /// A consolidator's datum is shown in its panel member by member, in
@@ -4886,7 +4876,8 @@ vehicle:
                 .expect("a node id");
 
         let rows = Arc::new(BTreeMap::from([("pack".to_string(), 0)]));
-        let arrivals: Arrivals = Arc::new(Mutex::new(vec![None]));
+        let arrivals: Arrivals =
+            Arc::new(crate::watched::Watched::new(vec![None]));
         {
             let arrivals = arrivals.clone();
             thread::spawn(move || {
@@ -4906,20 +4897,14 @@ vehicle:
         let vehicle = tcsos::net::UdpSocket::bind("127.0.0.1:0")
             .expect("the vehicle's socket");
         let shown = |packets: u64| {
-            let deadline = tcsos::time::Instant::now()
-                + tcsos::time::Duration::from_secs(5);
-            loop {
-                if let Some(arrival) = &arrivals.lock().expect("the slots")[0] {
-                    if arrival.packets == packets {
-                        return arrival.panel_lines().1;
-                    }
-                }
-                assert!(
-                    tcsos::time::Instant::now() < deadline,
-                    "datum {packets} did not reach the panel"
-                );
-                thread::sleep(tcsos::time::Duration::from_millis(10));
-            }
+            let (slots, came) =
+                arrivals.until(tcsos::time::Duration::from_secs(5), |slots| {
+                    slots[0]
+                        .as_ref()
+                        .is_some_and(|arrival| arrival.packets == packets)
+                });
+            assert!(came, "datum {packets} did not reach the panel");
+            slots[0].as_ref().expect("its slot").panel_lines().1
         };
         let mut datum = [0u8; 32];
         for (n, (name, wanted)) in [
@@ -5528,7 +5513,10 @@ vehicle:
             answer.as_bytes(),
             had + tcsos::time::Duration::from_millis(1),
         );
-        assert!(feed.fresh.load(Ordering::Acquire), "the window is told");
+        assert!(
+            feed.fresh.lock().is_ok_and(|fresh| *fresh),
+            "the window is told"
+        );
         show_ping(
             &ping_window,
             &PingShown::of(feed.pinger.lock().expect("the pinger").exchange()),

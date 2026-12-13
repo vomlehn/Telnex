@@ -588,7 +588,7 @@ pub fn start(
     )
     .map_err(|e| named("the interfaces could not be handed over", e))?;
 
-    let child = command.spawn().map_err(|e| {
+    let child = tcsos::process::spawn(&mut command).map_err(|e| {
         format!(
             "{} could not be started: {e}. It is the program an app node is",
             executable.display()
@@ -895,7 +895,7 @@ mod tests {
             if unblocked {
                 super::unblocking(&mut command);
             }
-            let said = command.output().expect("sh runs");
+            let said = tcsos::process::output(&mut command).expect("sh runs");
             String::from_utf8_lossy(&said.stdout).trim().to_string()
         };
         // Blocked in this thread alone, as tcspecial's signal set is; given
@@ -1126,7 +1126,7 @@ mod tests {
                 while !stop.load(std::sync::atomic::Ordering::Relaxed) {
                     let mut command = tcsos::process::Command::new("true");
                     super::unblocking(&mut command);
-                    let _ = command.status();
+                    let _ = tcsos::process::status(&mut command);
                 }
             })
         };

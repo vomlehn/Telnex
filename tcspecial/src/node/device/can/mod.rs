@@ -313,16 +313,16 @@ mod tests {
         );
 
         let mut buffer = [0u8; 64];
-        let got = (0..50)
-            .find_map(|_| {
-                tcsos::thread::sleep(tcsos::time::Duration::from_millis(20));
-                match handler.read(&mut buffer) {
-                    Ok(0) => None,
-                    Ok(n) => Some(n),
-                    Err(e) => panic!("the handler could not read its bus: {e}"),
-                }
-            })
-            .expect("the frame arrived");
+        let got = tcs_testing::read_soon(
+            &[handler.io_source()],
+            tcsos::time::Duration::from_secs(1),
+            "the frame",
+            || match handler.read(&mut buffer) {
+                Ok(0) => None,
+                Ok(n) => Some(n),
+                Err(e) => panic!("the handler could not read its bus: {e}"),
+            },
+        );
         assert_eq!(&buffer[..got], &[1, 2, 3, 4]);
     }
 

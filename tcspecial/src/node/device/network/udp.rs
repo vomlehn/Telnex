@@ -691,14 +691,15 @@ mod tests {
 
         // The socket is non-blocking, so a read may find nothing yet.
         let mut buffer = [0u8; 64];
-        let mut got = 0;
-        for _ in 0..100 {
-            got = reader.read(&mut buffer).unwrap();
-            if got > 0 {
-                break;
-            }
-            tcsos::thread::sleep(tcsos::time::Duration::from_millis(10));
-        }
+        let got = tcs_testing::read_soon(
+            &[reader.io_source()],
+            tcsos::time::Duration::from_secs(1),
+            "the command",
+            || {
+                let got = reader.read(&mut buffer).unwrap();
+                (got > 0).then_some(got)
+            },
+        );
         assert_eq!(&buffer[..got], b"command");
         assert_eq!(reader.peer(), Some(ground_addr));
         // The duplicate learnt it too, which is the point of sharing.

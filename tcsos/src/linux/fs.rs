@@ -342,3 +342,119 @@ pub fn is_symlink(path: impl AsRef<Path>) -> bool {
 pub fn path_exists(path: impl AsRef<Path>) -> bool {
     metadata(path).is_ok()
 }
+
+/// What a [`DirWatch`] wakes for: a change to the files in its
+/// directories, as inotify reports one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Changes {
+    /// A file's owner, mode or other attributes, such as udev's handing a
+    /// device node over.
+    Attributes,
+    /// A file made, written to, moved in or out, or removed.
+    Contents,
+}
+
+impl Changes {
+    /// The inotify events this is.
+    ///
+    /// # Returns
+    ///
+    /// Their mask.
+    fn mask(self) -> u32 {
+        match self {
+            Changes::Attributes => libc::IN_ATTRIB,
+            Changes::Contents => {
+                libc::IN_CLOSE_WRITE
+                    | libc::IN_MODIFY
+                    | libc::IN_CREATE
+                    | libc::IN_DELETE
+                    | libc::IN_MOVED_FROM
+                    | libc::IN_MOVED_TO
+            }
+        }
+    }
+}
+
+/// Directories watched for a change to the files in them, so that a
+/// thread waiting for something to happen to a file sleeps until it might
+/// have, rather than looking now and then.
+#[derive(Debug)]
+pub struct DirWatch {
+    /// The inotify instance.
+    inotify: crate::linux::inotify::Inotify,
+}
+
+impl DirWatch {
+    /// Starts watching.
+    ///
+    /// A directory and not a file in it, because inotify watches only what
+    /// the watcher may read, and a file may be made, removed or given over
+    /// while it is waited for.
+    ///
+    /// # Arguments
+    ///
+    /// * `dirs`    - The directories.
+    /// * `changes` - What to wake for.
+    ///
+    /// # Returns
+    ///
+    /// The watch.
+    ///
+    /// # Errors
+    ///
+    /// What the system said: a directory that cannot be read, or no room
+    /// for another watch.
+    pub fn new(dirs: &[&Path], changes: Changes) -> std::io::Result<DirWatch> {
+        let inotify = crate::linux::inotify::Inotify::new()?;
+        for dir in dirs {
+            inotify.watch(dir, changes.mask())?;
+        }
+        Ok(DirWatch { inotify })
+    }
+
+    /// Tries `attempt` until it gives something, sleeping between tries
+    /// until a change comes, for `patience` at most. Tried first before any
+    /// wait, and the watch was set up before that, so a change made between
+    /// the two is not missed.
+    ///
+    /// # Arguments
+    ///
+    /// * `patience` - How long at most.
+    /// * `attempt`  - One try: what it got, or `None` for not yet.
+    ///
+    /// # Returns
+    ///
+    /// What `attempt` gave, or `None` where the time ran out first.
+    ///
+    /// # Errors
+    ///
+    /// What the system said where a wait failed.
+    pub fn until<T>(
+        &self,
+        patience: std::time::Duration,
+        mut attempt: impl FnMut() -> Option<T>,
+    ) -> std::io::Result<Option<T>> {
+        use crate::linux::wait::{wait, Ready, Waitable, Watch};
+
+        let deadline = std::time::Instant::now() + patience;
+        loop {
+            if let Some(got) = attempt() {
+                return Ok(Some(got));
+            }
+            let left =
+                deadline.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                return Ok(None);
+            }
+            let mut set = [Watch::new(self.inotify.source(), Ready::READ)];
+            match wait(&mut set, Some(left)) {
+                Ok(0) => return Ok(None),
+                Ok(_) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+            // So that the next wait waits for a new change.
+            self.inotify.forget();
+        }
+    }
+}

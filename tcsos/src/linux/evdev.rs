@@ -411,64 +411,30 @@ impl Uinput {
         &self,
         patience: std::time::Duration,
     ) -> std::io::Result<()> {
-        use std::os::fd::{FromRawFd, OwnedFd};
-        // SAFETY: no arguments that point anywhere; a descriptor, or -1.
-        let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
-        if fd < 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        // SAFETY: a descriptor just made, owned by nothing else.
-        let watcher = unsafe { OwnedFd::from_raw_fd(fd) };
         let directory = std::path::Path::new(&self.event)
             .parent()
             .unwrap_or(std::path::Path::new("/dev/input"));
-        let path =
-            std::ffi::CString::new(directory.as_os_str().as_encoded_bytes())
-                .map_err(|e| {
-                    std::io::Error::new(std::io::ErrorKind::InvalidInput, e)
-                })?;
-        // Watched before the first open is tried, so that a change made
-        // between the two is not missed.
-        // SAFETY: the descriptor is open and the path is nul-terminated.
-        if unsafe {
-            libc::inotify_add_watch(
-                watcher.as_raw_fd(),
-                path.as_ptr(),
-                libc::IN_ATTRIB,
-            )
-        } < 0
-        {
-            return Err(std::io::Error::last_os_error());
-        }
-        let deadline = std::time::Instant::now() + patience;
-        loop {
-            let refused = match File::open(&self.event) {
-                Ok(_) => return Ok(()),
-                Err(e) => e,
-            };
-            let left =
-                deadline.saturating_duration_since(std::time::Instant::now());
-            let mut set = [crate::linux::wait::Watch::new(
-                watcher.source(),
-                crate::linux::wait::Ready::READ,
-            )];
-            if left.is_zero()
-                || crate::linux::wait::wait(&mut set, Some(left))? == 0
-            {
-                return Err(refused);
-            }
-            // What changed is not needed, only that something did: read
-            // the events away so that the next wait waits for a new one.
-            let mut events = [0u8; 1024];
-            // SAFETY: the descriptor is open, and at most the bytes given
-            // room for are written.
-            unsafe {
-                libc::read(
-                    watcher.as_raw_fd(),
-                    events.as_mut_ptr().cast(),
-                    events.len(),
-                )
-            };
+        // Watched before the first open is tried: see `DirWatch::until`.
+        let watch = crate::linux::fs::DirWatch::new(
+            &[directory],
+            crate::linux::fs::Changes::Attributes,
+        )?;
+        let mut refused = None;
+        let opened =
+            watch.until(patience, || match File::open(&self.event) {
+                Ok(_) => Some(()),
+                Err(e) => {
+                    refused = Some(e);
+                    None
+                }
+            })?;
+        match (opened, refused) {
+            (Some(()), _) => Ok(()),
+            (None, Some(refused)) => Err(refused),
+            (None, None) => Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                format!("{} was never tried", self.event),
+            )),
         }
     }
 

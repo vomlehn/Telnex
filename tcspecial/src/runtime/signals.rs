@@ -212,12 +212,12 @@ mod tests {
         let name =
             concat!(module_path!(), "::a_stop_after_the_look_is_not_lost");
         let name = name.split_once("::").map(|(_, rest)| rest).unwrap_or(name);
-        let status =
+        let status = tcsos::process::status(
             Command::new(tcsos::env::current_exe().expect("this test"))
                 .args(["--exact", name, "--test-threads=1", "--nocapture"])
-                .env(CHILD, "1")
-                .status()
-                .expect("the copy runs");
+                .env(CHILD, "1"),
+        )
+        .expect("the copy runs");
         assert_eq!(
             tcsos::process::ended_by(&status),
             Some(tcsos::signals::TERMINATE),
@@ -250,12 +250,12 @@ mod tests {
             "::without_the_signals_thread_a_stop_still_ends_it"
         );
         let name = name.split_once("::").map(|(_, rest)| rest).unwrap_or(name);
-        let status =
+        let status = tcsos::process::status(
             Command::new(tcsos::env::current_exe().expect("this test"))
                 .args(["--exact", name, "--test-threads=1", "--nocapture"])
-                .env(CHILD, "1")
-                .status()
-                .expect("the copy runs");
+                .env(CHILD, "1"),
+        )
+        .expect("the copy runs");
         assert_eq!(
             tcsos::process::ended_by(&status),
             Some(tcsos::signals::TERMINATE),

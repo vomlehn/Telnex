@@ -670,16 +670,11 @@ fn a_stop_during_a_restart_stops_the_vehicle() {
     // A child this test started.
     let _ = tcsos::process::terminate(pid);
 
-    let by = Instant::now() + Duration::from_secs(10);
-    let status = loop {
-        if let Some(status) = vehicle.try_wait().expect("it can be asked") {
-            break Some(status);
-        }
-        if Instant::now() > by {
-            break None;
-        }
-        tcsos::thread::sleep(Duration::from_millis(20));
-    };
+    let ending = tcsos::process::EndWatch::of(&vehicle).expect("a pidfd");
+    let status = ending
+        .wait(Some(Duration::from_secs(10)))
+        .expect("it waits")
+        .then(|| vehicle.wait().expect("it can be asked"));
     let Some(status) = status else {
         let _ = vehicle.kill();
         let _ = vehicle.wait();

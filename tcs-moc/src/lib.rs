@@ -29,6 +29,7 @@ mod plot;
 // errors in: the tcs-relay program. See relay.
 pub mod relay;
 mod vehicle;
+mod watched;
 
 /// What the window's status line says about the link to the command
 /// interpreter.
@@ -768,41 +769,37 @@ impl ProcessManager {
             }
         }
 
+        // The thread below sleeps until the child ends, on what the system
+        // says of its end, rather than asking now and then.
+        let ending = tcsos::process::EndWatch::of(&child)
+            .unwrap_or_else(|e| panic!("cannot watch {name} for its end: {e}"));
         *self.child.lock().unwrap() = Some(child);
 
         let child_handle = self.child.clone();
         let name_clone = name.to_string();
 
         thread::spawn(move || {
-            loop {
-                thread::sleep(Duration::from_millis(100));
-                let mut guard = child_handle.lock().unwrap();
-                if let Some(ref mut child) = *guard {
-                    match child.try_wait() {
-                        Ok(Some(status)) => {
-                            // A child that ended well ended because it was
-                            // asked to; only one that failed has anything to
-                            // say about why the MOC is stopping.
-                            if !status.success() {
-                                eprintln!("{name_clone} failed: {status}");
-                            }
-                            ask_to_stop();
-                            break;
-                        }
-                        Ok(None) => {
-                            // Still running
-                        }
-                        Err(e) => {
-                            println!("Error waiting for {}: {}", name_clone, e);
-                            ask_to_stop();
-                            break;
-                        }
+            let ended = ending.wait(None);
+            let mut guard = child_handle.lock().unwrap();
+            // Taken by `kill_child`, which ends it and waits for it: the
+            // MOC is stopping already.
+            let Some(ref mut child) = *guard else {
+                return;
+            };
+            match ended.and_then(|_| child.wait()) {
+                Ok(status) => {
+                    // A child that ended well ended because it was asked
+                    // to; only one that failed has anything to say about
+                    // why the MOC is stopping.
+                    if !status.success() {
+                        eprintln!("{name_clone} failed: {status}");
                     }
-                } else {
-                    // Process handle was taken (killed), exit thread
-                    break;
+                }
+                Err(e) => {
+                    println!("Error waiting for {}: {}", name_clone, e);
                 }
             }
+            ask_to_stop();
         });
     }
 
@@ -1258,8 +1255,6 @@ mod tests {
     /// starts a child and returns stands in for a MOC killed outright.
     #[test]
     fn a_child_is_stopped_when_what_started_it_ends() {
-        use tcsos::time::Instant;
-
         let mut child = thread::spawn(|| {
             let mut command = Command::new("sleep");
             command.arg("30");
@@ -1268,23 +1263,18 @@ mod tests {
         })
         .join()
         .expect("the starting thread ends");
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            if let Some(status) = child.try_wait().expect("waited on") {
-                assert_eq!(
-                    tcsos::process::ended_by(&status),
-                    Some(tcsos::signals::TERMINATE),
-                    "{status}"
-                );
-                return;
-            }
-            if Instant::now() > deadline {
-                let _ = child.kill();
-                let _ = child.wait();
-                panic!("the child outlived what started it");
-            }
-            thread::sleep(Duration::from_millis(50));
+        let ending = tcsos::process::EndWatch::of(&child).expect("a pidfd");
+        if !ending.wait(Some(Duration::from_secs(5))).expect("it waits") {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("the child outlived what started it");
         }
+        let status = child.wait().expect("waited on");
+        assert_eq!(
+            tcsos::process::ended_by(&status),
+            Some(tcsos::signals::TERMINATE),
+            "{status}"
+        );
     }
 
     use std::ffi::OsStr;
@@ -2414,7 +2404,7 @@ mod tests {
             said: String::new(),
         };
         let arrivals: Arrivals =
-            Arc::new(Mutex::new(vec![None, Some(arrival)]));
+            Arc::new(crate::watched::Watched::new(vec![None, Some(arrival)]));
 
         show_arrivals(&model, &arrivals);
 

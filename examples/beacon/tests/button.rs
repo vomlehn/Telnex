@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use i_slint_backend_testing::ElementHandle;
 use slint::ComponentHandle;
@@ -94,11 +94,14 @@ fn a_vehicle_that_stops_by_itself_puts_the_button_back() {
     press(&window);
     assert_eq!(window.get_tcspecial_label(), STOP);
 
-    let until = Instant::now() + Duration::from_secs(5);
-    while window.get_tcspecial_label() == STOP && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
-        notice_exit(&window, &mut vehicle.borrow_mut(), false);
-    }
+    // As the window's `vehicle-ended` does, once it has ended: this test
+    // runs no event loop for the watching thread to call it through.
+    let ending = vehicle.borrow().end_watch().expect("a watch on it");
+    assert!(
+        ending.wait(Some(Duration::from_secs(5))).expect("it waits"),
+        "`true` ended"
+    );
+    notice_exit(&window, &mut vehicle.borrow_mut(), false);
     assert_eq!(window.get_tcspecial_label(), START);
     assert!(!vehicle.borrow().is_running());
 }
