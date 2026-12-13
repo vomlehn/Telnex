@@ -2818,6 +2818,11 @@ The types with a choice, and their ways:
      - yes
      - --
      - yes
+   * - ``phc``, a PTP hardware clock (its dummy device is a ``netdevsim``
+       device's clock, from tcs-helpers' ``bin/mkphc``)
+     - yes
+     - --
+     - yes
    * - ``iio``
      - yes
      - yes
@@ -3447,8 +3452,8 @@ real controller, chip or sensor: a bus's bitrate and errors, a line's
 electrical behaviour, a driver's own channels.
 
 Some of what follows is still marked **experimental, not yet supported**:
-RS-485 on a serial line, and the ``rpmsg``, ``hdlc`` and ``evdev`` types of
-device.
+RS-485 on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev`` and ``phc``
+types of device.
 Each is written, parses, reaches a handler and has tests of its rules; none
 has been run against the hardware it describes or a dummy device the kernel
 makes. They stay experimental because the kernel has no dummy device for
@@ -3460,7 +3465,9 @@ control is the driver of a real UART, which a pseudo-terminal refuses.
 ``evdev`` is the exception: it is flown against an event device made through
 the kernel's ``uinput`` by ``tcspecial/tests/kernel-dummies.rs``, as the
 supported types are against theirs, but has no example of its own yet, and
-tcs-sim does not yet make its dummy device (see `An Evdev Device`_).
+tcs-sim does not yet make its dummy device (see `An Evdev Device`_). So is
+``phc``, flown against a ``netdevsim`` device's clock, with no example of
+its own either (see `A Phc Device`_).
 
 Read them as a statement of what the configuration will be rather than as a
 feature to rely on. They may change in ways the supported types will not.
@@ -3484,7 +3491,7 @@ Attributes Every Device Has
      - not an attribute but the type it is written under, as - type network: or
        <type name="network">, one of network | device-file | serial | i2c | spi
        | can | iio | gpio_in | gpio_out | gpio_inout, or one of the
-       experimental rpmsg | hdlc | evdev
+       experimental rpmsg | hdlc | evdev | phc
 
 How a device is driven
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -4310,6 +4317,83 @@ through the kernel's ``uinput`` and named ``tcs-sim``, is what
 ``tcspecial/tests/kernel-dummies.rs`` flies it against; tcs-sim does not
 make one yet, so a simulator file that simulates an evdev device with no
 ``sim_address`` is refused, saying to give one.
+
+A Phc Device
+------------
+Keyword ``type phc``. **Experimental, not yet supported**: see `Supported
+and experimental interfaces`_. A PTP hardware clock, ``/dev/ptpN``: a clock
+a network interface or a timing card keeps, which the Precision Time
+Protocol steers. A phc node reads it for its time and for how far it is
+from the computer's own clock, so that the ground can tell whether the two
+agree. Called ``phc``, as the kernel and linuxptp call the clock.
+
+.. list-table:: The attributes of a phc device
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Attribute
+     - What it says
+   * - ``path``
+     - the clock: ``/dev/ptpN``, or better a stable name a udev rule gives
+       it, since the numbers of ptpN follow the order clocks are found in
+
+For example, the clock of the network interface ``eth1``, read once a
+second:
+
+.. code-block:: yaml
+
+   devices:
+     - type phc:
+         - manufacturer unknown:
+             - part unk-1:
+                 - device: payload_clock
+                   path: /dev/ptp0
+                   polling_interval: 1 s
+                   world-out:
+                     - gateway.payload_clock
+
+To find the clock of an interface:
+
+1. Run ``ethtool -T eth1``. Its ``PTP Hardware Clock:`` line gives the
+   clock's number, ``0`` for ``/dev/ptp0``; ``none`` means the interface
+   has no clock of its own.
+2. Check the name: ``cat /sys/class/ptp/ptp0/clock_name`` gives the
+   driver's name for it, such as ``igb`` or ``iwlwifi-PTP``.
+3. Give the user tcspecial runs as read access to ``/dev/ptp0``, which is
+   commonly root's or the ``clock`` group's. Reading is all it needs.
+
+What to expect:
+
+1. A reading is sixteen bytes: the clock's time, then its offset from the
+   system's realtime clock (the clock's time less the system's), each in
+   nanoseconds, a signed number, most significant byte first. So it
+   states no ``read_size``. A clock PTP steers keeps TAI, which is ahead of
+   the system's UTC by the leap seconds, 37 s since 2017: an offset of
+   about 37 000 000 000 is a clock in step, not one 37 s out.
+2. When tcspecial opens the clock it finds the most precise way the
+   driver gives of reading it together with the system's clock, and says
+   in its log which: a precise cross-timestamp, the clock read between
+   close readings of the system's, or the clock read between readings of
+   the system's. The first is good to nanoseconds; the last, to a few
+   microseconds.
+3. Nothing announces a reading, so the node is read at its
+   ``polling_interval``, or its group's, as an I\ :superscript:`2`\ C
+   device is.
+4. It is only read. It has no ``moc-in``, so a link into it, a ``trigger``
+   or an ``init`` is refused when the configuration is checked: setting
+   and steering the clock are left to ``ptp4l`` and ``phc2sys``.
+5. Two tcspecials may read one clock: a clock is not locked against
+   another, as a serial line is.
+
+On a desk, give the node a ``sim_address``, and tcs-sim sends its readings
+there, in the same sixteen bytes. Its dummy device is the clock of a
+``netdevsim`` device, which ``sudo ../tcs-helpers/bin/mk-kernel-dummies
+--on-this-host phc`` makes and gives you (see `Making the Kernel's Dummy
+Devices`_), and which ``tcspecial/tests/kernel-dummies.rs`` flies it
+against. Its time starts at nought when it is made, so its offset is about
+minus the time since 1970. tcs-sim cannot make or drive one, so a
+simulator file that simulates a phc device with no ``sim_address`` is
+refused, saying to give one.
 
 A GPIO Device
 --------------
@@ -5166,9 +5250,10 @@ alone once, from the tcspecial checkout:
 
    $ (cd ../tcs-helpers/bin && chmod go= mk-kernel-dummies \
          rm-kernel-dummies kernel-dummies-guard mkgpio mki2c mkiio \
-         mkuinput mkvcan rmgpio rmi2c rmiio rmuinput rmvcan uinput-rule)
+         mkphc mkuinput mkvcan phc-rule rmgpio rmi2c rmiio rmphc \
+         rmuinput rmvcan uinput-rule)
 
-They are in tcs-helpers 0.21.0 and later; with an older checkout, ``chmod``
+They are in tcs-helpers 0.23.0 and later; with an older checkout, ``chmod``
 says it cannot find them, and ``git pull`` there brings them.
 
 Running the Tests on Dummy Devices

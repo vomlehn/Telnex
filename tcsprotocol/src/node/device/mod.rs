@@ -26,6 +26,7 @@ pub mod i2c;
 pub mod i2c_tmass;
 pub mod iio;
 pub mod network;
+pub mod phc;
 pub mod rpmsg;
 pub mod serial;
 pub mod spi;

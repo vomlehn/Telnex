@@ -51,6 +51,8 @@ use crate::node::device::network::udp::UdpEndpoint;
 use crate::node::device::network::unix::{
     UnixDatagramEndpoint, UnixStreamEndpoint,
 };
+#[cfg(feature = "phc")]
+use crate::node::device::phc::PhcEndpoint;
 #[cfg(feature = "rpmsg")]
 use crate::node::device::rpmsg::RpmsgEndpoint;
 #[cfg(feature = "serial")]
@@ -470,6 +472,15 @@ pub fn bind_endpoint_pair(
             let writer = reader.try_clone()?;
             Ok((Box::new(reader), Box::new(writer)))
         }
+        // A PTP hardware clock: opened, its way of being read found and
+        // logged, and read; the writer it is paired with has nothing to
+        // write. See node::device::phc.
+        #[cfg(feature = "phc")]
+        EndpointConfig::Phc(phc_config) => {
+            let reader = PhcEndpoint::new(what, phc_config)?;
+            let writer = reader.try_clone()?;
+            Ok((Box::new(reader), Box::new(writer)))
+        }
         // A channel to another core: a character device carrying whole
         // messages both ways. See endpoint_rpmsg.
         #[cfg(feature = "rpmsg")]
@@ -775,6 +786,15 @@ pub fn hearing_endpoint_pair(
         #[cfg(feature = "evdev")]
         EndpointConfig::Evdev(evdev_config) => {
             let reader = EvdevEndpoint::new(what, evdev_config)?;
+            let writer = reader.try_clone()?;
+            Ok((Box::new(reader), Box::new(writer)))
+        }
+        // A PTP hardware clock: opened, its way of being read found and
+        // logged, and read; the writer it is paired with has nothing to
+        // write. See node::device::phc.
+        #[cfg(feature = "phc")]
+        EndpointConfig::Phc(phc_config) => {
+            let reader = PhcEndpoint::new(what, phc_config)?;
             let writer = reader.try_clone()?;
             Ok((Box::new(reader), Box::new(writer)))
         }

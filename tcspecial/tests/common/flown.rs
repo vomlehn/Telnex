@@ -324,9 +324,36 @@ pub fn uncounted(datum: &[u8]) -> &[u8] {
     &datum[start..]
 }
 
+/// The IIO example's sensor, as the example writes it, and a node written
+/// in its place: how the tests fly a device type that no example shows.
+///
+/// # Arguments
+///
+/// * `node` - The node to put in the sensor's place, as the example would
+///            write it, its type line first.
+///
+/// # Returns
+///
+/// What the example says, and what to say instead: a `device` for
+/// [`Flown::fly`].
+///
+/// # Panics
+///
+/// If the example does not say what it is expected to.
+fn in_place_of_the_iio_sensor(node: String) -> (String, String) {
+    let example = tcsos::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../examples/iio/iio.ytcs"
+    ))
+    .expect("the example reads");
+    let from = example.find("  - type iio:\n").expect("the sensor's type");
+    let end = "                  - gateway.sensor\n";
+    let to = example[from..].find(end).expect("the sensor's link") + from;
+    (example[from..to + end.len()].to_string(), node)
+}
+
 /// The IIO example's sensor, as the example writes it, and a joystick's two
-/// axes written in its place: an `evdev` node, which no example shows, so
-/// the tests fly the IIO example with its sensor replaced.
+/// axes written in its place: an `evdev` node, which no example shows.
 ///
 /// The joystick reads `ABS_X` from -100 to 100 and `ABS_Y` from 0 to 100,
 /// one axis's range unlike the other's, every 50 ms, and is still called
@@ -346,16 +373,7 @@ pub fn uncounted(datum: &[u8]) -> &[u8] {
 ///
 /// If the example does not say what it is expected to.
 pub fn as_a_joystick(at: &str) -> (String, String) {
-    let example = tcsos::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../examples/iio/iio.ytcs"
-    ))
-    .expect("the example reads");
-    let from = example.find("  - type iio:\n").expect("the sensor's type");
-    let end = "                  - gateway.sensor\n";
-    let to = example[from..].find(end).expect("the sensor's link") + from;
-    let sensor = example[from..to + end.len()].to_string();
-    let joystick = format!(
+    in_place_of_the_iio_sensor(format!(
         "  - type evdev:
       - manufacturer unknown:
           - part unk-12:
@@ -368,6 +386,38 @@ pub fn as_a_joystick(at: &str) -> (String, String) {
                 world-out:
                   - gateway.sensor
 "
-    );
-    (sensor, joystick)
+    ))
+}
+
+/// The IIO example's sensor, as the example writes it, and a PTP hardware
+/// clock written in its place: a `phc` node, which no example shows.
+///
+/// The clock is read every 50 ms, and is still called `sensor`, so that
+/// the example's gateway takes it as it took the sensor.
+///
+/// # Arguments
+///
+/// * `at` - What locates it, as it is to be written under the node: a
+///          `path`, and a `sim_address` where it is simulated.
+///
+/// # Returns
+///
+/// What the example says, and what to say instead: a `device` for
+/// [`Flown::fly`].
+///
+/// # Panics
+///
+/// If the example does not say what it is expected to.
+pub fn as_a_clock(at: &str) -> (String, String) {
+    in_place_of_the_iio_sensor(format!(
+        "  - type phc:
+      - manufacturer unknown:
+          - part unk-12:
+              - device: sensor
+                polling_interval: \"50 ms\"
+                {at}
+                world-out:
+                  - gateway.sensor
+"
+    ))
 }

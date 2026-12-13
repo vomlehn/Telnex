@@ -664,7 +664,8 @@ ina226:``, as a type's is ``- type i2c:``.
 Requirement
     The layers are for nodes of the device types: ``i2c``, ``spi``,
     ``serial``, ``can``, ``iio``, ``rpmsg``, ``hdlc``, the GPIO types,
-    ``evdev``, ``audio``, ``camera``, ``rtc``, ``wifi`` and ``bluetooth``.
+    ``evdev``, ``phc``, ``audio``, ``camera``, ``rtc``, ``wifi`` and
+    ``bluetooth``.
     A ``manufacturer`` under any other type -- ``network``,
     ``device-file``, a vehicle node -- is refused, saying that only a
     device has a maker.
@@ -10496,7 +10497,8 @@ Requirement
     HDLC interface hands every socket on it every frame, so two tcspecials
     on one see all of it, not part. Nor is an event device locked: its axes
     are read as they stand, so two tcspecials reading one stick each read
-    all of it. A device that cannot be locked at all
+    all of it. Nor is a PTP clock, for the same reason: a reading takes
+    nothing from the clock. A device that cannot be locked at all
     is opened unlocked, with a warning: a device the vehicle needs is not
     refused for want of a lock only another tcspecial would ask for.
 
@@ -10687,12 +10689,14 @@ Requirement
     presents.
 
 Some of what follows is still **experimental and not yet supported**: RS-485
-on a serial line, and the ``rpmsg``, ``hdlc`` and ``evdev`` types of device.
-Each is written, parses, reaches a handler and has tests of its rules. None
-but ``evdev`` has been run against the hardware it describes or against a
-dummy device the kernel makes; ``evdev`` has, against an event device made
-through ``uinput``, by ``tcspecial/tests/kernel-dummies.rs``, and has no
-example of its own yet (see `Evdev Devices: a Joystick`_).
+on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev`` and ``phc`` types
+of device. Each is written, parses, reaches a handler and has tests of its
+rules. None but ``evdev`` and ``phc`` has been run against the hardware it
+describes or against a dummy device the kernel makes. ``evdev`` has, against
+an event device made through ``uinput``, and ``phc`` has, against a
+``netdevsim`` device's clock, both by ``tcspecial/tests/kernel-dummies.rs``;
+neither has an example of its own yet (see `Evdev Devices: a Joystick`_ and
+`Phc Devices: a PTP Hardware Clock`_).
 
 .. _IIO needs a kernel with the buffer:
 
@@ -11845,6 +11849,91 @@ through the kernel's ``uinput`` whose name begins ``tcs-sim``; a node may
 give a ``sim_address`` to be reached over UDP instead, where tcs-sim sends
 its readings in the same four bytes an axis.
 
+Phc Devices: a PTP Hardware Clock
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+**Built** (2026-12-12), experimental: run against a ``netdevsim`` device's
+clock by ``tcspecial/tests/kernel-dummies.rs``, and against a simulated
+device at a ``sim_address`` by ``tcspecial/tests/simulated-devices.rs``. No
+example has one yet.
+
+A PTP hardware clock is a clock a network interface or a timing card
+keeps, which the Precision Time Protocol (IEEE 1588) steers to a
+grandmaster's; Linux gives each as ``/dev/ptpN``, and ``ethtool -T
+<interface>`` names an interface's. A vehicle whose instruments time-stamp
+by such a clock needs the ground to know that it agrees with the
+computer's own clock: a ``phc`` node reads one, for its time and for its
+offset from the system's realtime clock.
+
+It is called ``phc``, as the kernel and linuxptp (``phc2sys``,
+``phc_ctl``) call the clock, and not ``ptp``, the protocol, which the node
+does not speak. It is a different thing from the ``rtc`` of `Audio,
+Camera, Clock and Radio Devices`_, the vehicle's own battery-backed clock.
+
+.. table:: A phc device's terms
+
+   +-------------+----------+--------------------------------------------------+
+   | Name        | Required | Description                                      |
+   +=============+==========+==================================================+
+   | path        | Yes      | The clock, ``/dev/ptpN``, or better a stable     |
+   |             |          | name a udev rule gives it, since the numbers of  |
+   |             |          | ``ptpN`` follow the order clocks are found in    |
+   +-------------+----------+--------------------------------------------------+
+
+.. code-block:: yaml
+
+   - type phc:
+       - manufacturer unknown:
+           - part unk-1:
+               - device: payload_clock
+                 path: /dev/ptp0
+                 polling_interval: 1 s
+                 world-out:
+                   - gateway.payload_clock
+
+Requirement
+    A reading is the clock's time, then its offset from the system's
+    realtime clock (the clock's time less the system's), each in
+    nanoseconds, a signed 64-bit number, most significant byte first:
+    sixteen bytes, so a phc device states no ``read_size``. The time is the
+    clock's own, TAI for a clock PTP steers, ahead of the system's UTC by
+    the leap seconds, and the offset says so rather than hiding it. A time
+    past what 64 bits of nanoseconds hold, in the year 2262, is refused as
+    a failed read.
+
+Requirement
+    The clock is read together with the system's in the most precise way
+    its driver gives, found when it is opened and logged, as linuxptp's
+    ``phc2sys`` chooses: ``PTP_SYS_OFFSET_PRECISE``, a cross-timestamp the
+    hardware takes of both at one instant; then ``PTP_SYS_OFFSET_EXTENDED``,
+    the clock read between two close readings of the system's; then
+    ``PTP_SYS_OFFSET``, which every driver gives. The last two take five
+    samples and use the narrowest, the clock taken to be read halfway
+    between the system's two readings.
+
+Requirement
+    Nothing announces a reading, so a phc node is read as an I2C device
+    is: at its own ``polling_interval``, or its group's.
+
+Requirement
+    A phc device is only read: the clock is neither set nor steered, which
+    ``ptp4l`` and ``phc2sys`` do, and a node that did so could disturb the
+    vehicle's time. It has one terminal, ``world-out``, so a link into it,
+    a ``trigger`` or an ``init`` is refused when the configuration is
+    checked.
+
+Requirement
+    A PTP clock is not locked against another tcspecial, as every other
+    character device is: a reading takes nothing from the clock.
+
+How its simulated and dummy devices are told apart is in `How a Simulated
+or Dummy Device Is Recognised`_: its dummy device is the clock of a
+``netdevsim`` device, the kernel's simulated network device, which the
+kernel calls a ``Mock-up PTP clock`` and keeps on its raw monotonic clock
+from nought; tcs-helpers' ``bin/mkphc`` makes one. tcs-sim cannot make or
+drive one, the clock's time being the kernel's, so a simulator file that
+simulates a phc device must give it a ``sim_address``, where tcs-sim sends
+its readings in the same sixteen bytes.
+
 Audio, Camera, Clock and Radio Devices
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Not implemented: this is the design, for review. None of these types
@@ -12889,6 +12978,10 @@ each dummy device:
    | ``evdev``                   | ``simulated``,  | a ``uinput`` device       |
    |                             | ``dummy``       | tcs-sim makes, once       |
    |                             |                 | ``bin/mkuinput`` lets it  |
+   +-----------------------------+-----------------+---------------------------+
+   | ``phc``                     | ``simulated``,  | a ``netdevsim`` device's  |
+   |                             | ``dummy``       | clock, from               |
+   |                             |                 | ``bin/mkphc``             |
    +-----------------------------+-----------------+---------------------------+
    | ``audio``                   | ``simulated``,  | a ``snd-aloop`` card,     |
    |                             | ``dummy``       | from ``bin/mkaloop``      |

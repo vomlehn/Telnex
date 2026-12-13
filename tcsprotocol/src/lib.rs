@@ -136,6 +136,7 @@ pub use node::device::hdlc::{
     ClockType, Encoding, FrameCheck, HdlcParams, Standard,
 };
 pub use node::device::iio::IioParams;
+pub use node::device::phc::PhcParams;
 pub use node::device::rpmsg::RpmsgParams;
 pub use node::device::serial::rs485::Rs485Params;
 pub use node::device::serial::{ByteLength, Parity, StopBits};

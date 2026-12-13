@@ -2911,6 +2911,8 @@ pub(crate) fn claims_of(
         // would be one stick read twice, each with its own idea of the
         // ranges.
         EndpointConfig::Evdev(evdev) => Claim::Path(evdev.path.clone()),
+        // One node to a clock: two would be one clock's readings sent twice.
+        EndpointConfig::Phc(phc) => Claim::Path(phc.path.clone()),
         EndpointConfig::Rpmsg(rpmsg) => Claim::Path(rpmsg.path.clone()),
         EndpointConfig::Spi(spi) | EndpointConfig::SpiTmass(spi) => {
             Claim::Path(spi.path.clone())
@@ -3269,6 +3271,7 @@ mod tests {
             ],
             "can" => &[("interface", "can0"), ("can_id", "0x100")],
             "iio" => &[("path", "/dev/iio:device0")],
+            "phc" => &[("path", "/dev/ptp0")],
             "evdev" => &[
                 ("path", "/dev/input/event0"),
                 ("axes", "axis=ABS_X minimum=-100 maximum=100"),
@@ -4704,6 +4707,7 @@ mod tests {
             "can",
             "iio",
             "evdev",
+            "phc",
             "rpmsg",
             "network",
             "device-file",

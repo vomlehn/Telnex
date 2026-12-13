@@ -281,6 +281,9 @@ fn endpoint_parameters(out: &mut String, endpoint: &EndpointConfig) {
                 );
             }
         }
+        EndpointConfig::Phc(phc) => {
+            let _ = writeln!(out, "  path             {}", phc.path);
+        }
         // A synchronous line, whose terms are the two halves the kernel takes:
         // the port's wiring and clock, and the framing on the wire.
         EndpointConfig::Hdlc(hdlc) => {

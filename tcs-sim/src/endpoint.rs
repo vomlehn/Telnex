@@ -217,6 +217,16 @@ pub fn device_config_attached(
                     dh.name.0, evdev.path
                 ))
             }
+            // A PTP clock with no sim_address, which tcs-sim cannot make.
+            // Refused by `simulable` above, as an event device is. See
+            // node::device::phc.
+            (EndpointConfig::Phc(phc), None) => {
+                return Err(format!(
+                    "simulated device \"{}\" is a PTP clock ({}), which \
+                     tcs-sim cannot make",
+                    dh.name.0, phc.path
+                ))
+            }
         };
 
     let packet_size = u32::try_from(dh.packet_size).map_err(|_| {
@@ -340,6 +350,7 @@ pub fn endpoint_description(endpoint: &EndpointConfig) -> String {
         }
         EndpointConfig::Iio(iio) => format!("IIO {}", iio.path),
         EndpointConfig::Evdev(evdev) => format!("evdev {}", evdev.path),
+        EndpointConfig::Phc(phc) => format!("PTP clock {}", phc.path),
         EndpointConfig::Rpmsg(rpmsg) => {
             format!("rpmsg {} ({})", rpmsg.path, rpmsg.service)
         }

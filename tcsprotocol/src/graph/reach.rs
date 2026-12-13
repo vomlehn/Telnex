@@ -130,6 +130,7 @@ pub fn simulated_over_udp(kind: DHType) -> bool {
             | DHType::Rpmsg
             | DHType::Iio
             | DHType::Evdev
+            | DHType::Phc
             | DHType::I2cTmass
             | DHType::SpiTmass
             | DHType::GpioIn
@@ -447,6 +448,18 @@ pub fn reach_of(node: &Node) -> Result<Reach, String> {
     // And an event device's is its axes, four bytes each.
     if let EndpointConfig::Evdev(evdev) = &mut endpoint {
         axes(what, node, evdev, &mut read_size)?;
+    }
+    // And a clock's is its time and its offset, which are always the same
+    // size.
+    if let EndpointConfig::Phc(_) = &endpoint {
+        if read_size.is_some() {
+            return Err(format!(
+                "\"{what}\" gives read_size, and a phc node's reading is \
+                 always {} bytes, its time and its offset: take read_size out",
+                crate::node::device::phc::READING_BYTES
+            ));
+        }
+        read_size = Some(crate::node::device::phc::READING_BYTES as u32);
     }
 
     // A read is delivered as one datum, so one that could hold more than a
@@ -958,7 +971,7 @@ fn take(
             return Err(format!(
                 "\"{what}\" is {} {} node, which is simulated at its own \
                  endpoint, so sim_address does not apply to it: only hdlc, \
-                 spi, rpmsg, iio, evdev, i2c_tmass, spi_tmass, gpio_in, \
+                 spi, rpmsg, iio, evdev, phc, i2c_tmass, spi_tmass, gpio_in, \
                  gpio_out and gpio_inout nodes are reached over UDP when simulated",
                 kind.article(),
                 node.node_type
@@ -1038,6 +1051,10 @@ fn cannot_be_asked(endpoint: &EndpointConfig) -> Option<&'static str> {
             "an event device's axes are read as they stand, each reading a \
              sample: there is nothing to ask it",
         ),
+        EndpointConfig::Phc(_) => Some(
+            "a PTP clock is read for its time as it stands, each reading a \
+             sample: there is nothing to ask it",
+        ),
         _ => None,
     }
 }
@@ -1072,6 +1089,11 @@ fn cannot_be_written(endpoint: &EndpointConfig) -> Option<&'static str> {
         EndpointConfig::Evdev(_) => Some(
             "an event device's axes are only read: force feedback and \
              lights are not supported",
+        ),
+        EndpointConfig::Phc(_) => Some(
+            "a PTP clock is only read: setting or steering it is left to \
+             ptp4l and phc2sys, and a node that did so could disturb the \
+             vehicle's time",
         ),
         _ => None,
     }
@@ -1352,6 +1374,7 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         "can" => Ok(DHType::Can),
         "iio" => Ok(DHType::Iio),
         "evdev" => Ok(DHType::Evdev),
+        "phc" => Ok(DHType::Phc),
         "rpmsg" => Ok(DHType::Rpmsg),
         "gpio_in" => Ok(DHType::GpioIn),
         "gpio_out" => Ok(DHType::GpioOut),
@@ -1382,7 +1405,7 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         )),
         other => Err(format!(
             "\"{}\": there is no node type called \"{other}\". The interfaces \
-             are i2c, spi, serial, hdlc, can, iio, evdev, rpmsg, gpio, \
+             are i2c, spi, serial, hdlc, can, iio, evdev, phc, rpmsg, gpio, \
              device-file \
              and network; a gateway is gateway_radio, gateway_yamcs, \
              gateway_fprime or gateway_cfs; and compute, log, \
@@ -1780,6 +1803,27 @@ mod tests {
                 .map(|(a, v)| (a.to_string(), Scalar::of(*v)))
                 .collect::<BTreeMap<_, _>>(),
         }
+    }
+
+    /// A clock's reading is its time and its offset, sixteen bytes, and a
+    /// read_size is refused, as are a trigger and an init: it is only read.
+    #[test]
+    fn a_clocks_reading_is_sixteen_bytes_and_it_is_only_read() {
+        let clock = |extra: &[(&str, &str)]| {
+            let mut attributes = vec![("path", "/dev/ptp0")];
+            attributes.extend_from_slice(extra);
+            reach_of(&node("clock", "phc", &attributes))
+        };
+        let reach = clock(&[]).expect("a clock");
+        assert_eq!(reach.read_size, Some(16));
+        assert!(matches!(reach.endpoint, EndpointConfig::Phc(_)));
+
+        let said = clock(&[("read_size", "16")]).expect_err("a read_size");
+        assert!(said.contains("always 16 bytes"), "{said}");
+        let said = clock(&[("trigger", "[01]")]).expect_err("a trigger");
+        assert!(said.contains("nothing to ask"), "{said}");
+        let said = clock(&[("init", "[01]")]).expect_err("an init");
+        assert!(said.contains("only read"), "{said}");
     }
 
     /// A ground link says where the ground is, as one address and port.

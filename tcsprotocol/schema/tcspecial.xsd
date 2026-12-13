@@ -145,6 +145,7 @@
       <xs:enumeration value="can"/>
       <xs:enumeration value="iio"/>
       <xs:enumeration value="evdev"/>
+      <xs:enumeration value="phc"/>
       <xs:enumeration value="rpmsg"/>
       <xs:enumeration value="gpio_in"/>
       <xs:enumeration value="gpio_out"/>
@@ -227,9 +228,9 @@
       <!-- Where a udp or unix_dgram device that speaks first sends from:
            host:port, or a path. -->
       <xs:element name="sends_from" type="xs:string"/>
-      <!-- Where an hdlc, spi, rpmsg, iio, evdev, i2c_tmass, spi_tmass,
-           gpio_in, gpio_out or gpio_inout device is reached over UDP when
-           simulated: a loopback host:port. -->
+      <!-- Where an hdlc, spi, rpmsg, iio, evdev, phc, i2c_tmass,
+           spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over
+           UDP when simulated: a loopback host:port. -->
       <xs:element name="sim_address" type="xs:string"/>
       <xs:element name="interface" type="xs:string"/>
       <xs:element name="can_id" type="xs:string"/>

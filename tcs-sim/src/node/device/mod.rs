@@ -17,6 +17,7 @@ pub mod i2c_tmass;
 #[cfg(target_os = "linux")]
 pub mod iio;
 pub mod network;
+pub mod phc;
 #[cfg(target_os = "linux")]
 pub mod rpmsg;
 #[cfg(target_os = "linux")]

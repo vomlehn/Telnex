@@ -170,12 +170,13 @@ simulation -- a delay, bit errors -- is the ground's (`tcsmoc::loss`,
 `tcs-relay`), never tcspecial's, and refused under `none`. tcspecial judges each
 device a simulated device (tcs-sim's: a pseudo-terminal, a socket), a dummy
 device (the kernel's: i2c-stub, gpio-sim, vcan, iio_dummy, an event
-device made through uinput) or a real device
+device made through uinput, a netdevsim device's PTP clock) or a real
+device
 from what is at its endpoint (`tcsprotocol::simulate`), never from a file.
 `network` and `device-file` nodes are always real devices and not judged.
 Which devices are meant to be simulated is the simulator file's `simulate`,
 which tcs-sim holds to the same judgement; tcspecial never reads that file.
-An hdlc, spi, rpmsg, iio, evdev, i2c_tmass or spi_tmass node may give
+An hdlc, spi, rpmsg, iio, evdev, phc, i2c_tmass or spi_tmass node may give
 `sim_address`, a loopback UDP address it is reached at instead of its device
 under `some` and `all`.
 

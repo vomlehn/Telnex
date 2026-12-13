@@ -872,6 +872,7 @@ mod tests {
                 "i2c_tmass",
                 "iio",
                 "network",
+                "phc",
                 "rpmsg",
                 "serial",
                 "spi",
