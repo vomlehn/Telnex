@@ -17,6 +17,7 @@
 //! * [`crate::node::device::network`] -- the address family, socket type and
 //!   protocol tables the two socket kinds draw on
 
+use tcsos::time::Instant;
 use tcsos::wait::{Ready, Source, Watch};
 use tcsprotocol::graph::terminals::Stream;
 use tcsprotocol::{
@@ -184,6 +185,14 @@ pub trait EndpointReadable: EndpointWaitable {
         false
     }
 
+    /// When [`EndpointReadable::due`] next becomes true by the clock, so
+    /// that whatever waits on the endpoint can wake then: a time already
+    /// past where it is true now. `None` for an endpoint whose data arrives,
+    /// which is what the default is.
+    fn due_at(&self) -> Option<Instant> {
+        None
+    }
+
     /// Which stream the last read's data is on, where the endpoint says.
     ///
     /// An endpoint with one source terminal leaves it to the link, which is
@@ -219,6 +228,23 @@ pub trait EndpointWritable: EndpointWaitable {
     ///
     /// What the endpoint failed with.
     fn write(&mut self, data: &[u8]) -> TcsResult<usize>;
+}
+
+/// What a stream whose far end has closed it fails a read with.
+///
+/// A stream's end reads as nought bytes, which is what nothing to say is
+/// everywhere else here: told apart where it is read, or a device that has
+/// gone would look like one that is quiet, and a wait on it would end at once
+/// for ever.
+///
+/// # Returns
+///
+/// The error, of kind `UnexpectedEof`, which `EndpointPort` knows it by.
+pub(crate) fn far_end_closed() -> TcsError {
+    TcsError::Io(std::io::Error::new(
+        std::io::ErrorKind::UnexpectedEof,
+        "the far end closed the connection",
+    ))
 }
 
 /// Waits for either the endpoint or the command pipe to have something.
@@ -858,6 +884,10 @@ impl EndpointReadable for CcsdsReader {
 
     fn due(&self) -> bool {
         self.inner.due()
+    }
+
+    fn due_at(&self) -> Option<Instant> {
+        self.inner.due_at()
     }
 }
 

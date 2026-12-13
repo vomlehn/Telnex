@@ -187,15 +187,27 @@ pub fn wait(
             revents: 0,
         };
     }
-    let timeout = match timeout {
-        None => -1,
-        Some(wait) => i32::try_from(wait.as_millis()).unwrap_or(i32::MAX),
-    };
-    // SAFETY: poll needs as many pollfds as it is told, writable for the
+    // ppoll rather than poll, which counts in whole milliseconds: a wait
+    // for the last part of one would be no wait at all, and a loop waiting
+    // for a moment would spin until it came.
+    let timeout = timeout.map(|wait| libc::timespec {
+        tv_sec: libc::time_t::try_from(wait.as_secs())
+            .unwrap_or(libc::time_t::MAX),
+        // Under a thousand million, which every type of it holds.
+        tv_nsec: wait.subsec_nanos() as _,
+    });
+    let timeout = timeout.as_ref().map_or(std::ptr::null(), |t| t as *const _);
+    // SAFETY: ppoll needs as many pollfds as it is told, writable for the
     // call: the count is the set's length, no more than the array holds.
-    // Each descriptor is the caller's, open for the call.
+    // Each descriptor is the caller's, open for the call. The timeout is
+    // null or a timespec on this stack, and no signal mask is given.
     let ready = unsafe {
-        libc::poll(fds.as_mut_ptr(), set.len() as libc::nfds_t, timeout)
+        libc::ppoll(
+            fds.as_mut_ptr(),
+            set.len() as libc::nfds_t,
+            timeout,
+            std::ptr::null(),
+        )
     };
     if ready < 0 {
         return Err(std::io::Error::last_os_error());
@@ -324,6 +336,18 @@ impl Wakeup {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A wait lasts as long as it is asked to, not the whole milliseconds
+    /// in it: one for less than a millisecond is a wait.
+    #[test]
+    fn a_wait_shorter_than_a_millisecond_is_waited() {
+        let wakeup = Wakeup::new().expect("a wakeup");
+        let asked = Duration::from_micros(900);
+        let began = std::time::Instant::now();
+        let mut set = [Watch::new(wakeup.source(), Ready::READ)];
+        assert_eq!(wait(&mut set, Some(asked)).expect("waited"), 0);
+        assert!(began.elapsed() >= asked, "{:?}", began.elapsed());
+    }
 
     /// A wakeup poked is ready, and drained is not; a wait on nothing ready
     /// times out.

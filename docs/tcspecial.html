@@ -3739,7 +3739,7 @@ device: temp_1 in YAML, &lt;device name=&quot;temp_1&quot;&gt; in XML</td>
 </tr>
 <tr><td><tt class="docutils literal">group</tt></td>
 <td>the group it is read with, if any. Optional: a device in no group states
-its own rate, or is read on every pass -- see <a class="reference internal" href="#how-a-device-s-data-is-read">How a Device's Data Is
+its own rate, or is read as it sends -- see <a class="reference internal" href="#how-a-device-s-data-is-read">How a Device's Data Is
 Read</a></td>
 </tr>
 <tr><td><tt class="docutils literal">type</tt></td>
@@ -3973,18 +3973,19 @@ when the read was due as a group's is, so it does not drift.<ul>
 device file -- it times the read and, where the part is asked, the whole
 exchange: ask, wait any <tt class="docutils literal">read_delay</tt>, read.</li>
 <li>On a part that sends -- a socket, a line, a bus of peers -- and is asked,
-it times the trigger alone, and the part is read on every pass, its
-answers being taken as they arrive.</li>
+it times the trigger alone. Its answers are read as they arrive.</li>
 <li>A part that sends and is not asked is read as its data arrives, and a
 <tt class="docutils literal">polling_interval</tt> on one is refused: nothing aboard decides when its
 data exists.</li>
-<li>One that states none is read on every pass, and a pass is then made at
-least every 20 ms.</li>
 </ul>
 </li>
-<li>Between passes the loop waits until the next group or device is due, so a
-configuration in which every device has a group or a rate wakes only when
-something is.</li>
+<li>Between passes tcspecial sleeps. It wakes when a group or a device is due,
+when a device that sends has sent something, and when the ground commands
+it. Nothing is looked at in between, so a vehicle whose devices are quiet
+uses no processor time, and what a device sends is read as it arrives.</li>
+<li>A pass reads one datum, at most, from each device that has sent something,
+after the groups that are due. A device that sends without stopping
+therefore holds up no other device, and no group.</li>
 <li>A read never waits. tcspecial asks whether there is anything to read first,
 and a device with nothing is a read of no bytes -- no reading, and nothing
 delivered.</li>
@@ -4042,9 +4043,30 @@ with it, so keep the delay as short as the part allows.</li>
 A device that is read and has a link <em>into</em> it
 must state a <tt class="docutils literal">trigger</tt>: what is written to it is the question it answers.
 A device that is only written -- a heater, a valve -- states none.</p>
-<p>A device in no group that states none is read on every pass: an asked
-one is asked on every pass, and an I<sup>2</sup>C or SPI one is a bus
-transaction on every pass. Give such a device a group or a rate.</p>
+<p>A device in no group that has to be polled and states no
+<tt class="docutils literal">polling_interval</tt> is refused: one that is asked, or an I<sup>2</sup>C, SPI or
+device-file one that is read. So is a <tt class="docutils literal">rectangular_wave</tt>. The message names the
+node:</p>
+<pre class="literal-block">
+&quot;imu&quot; does not say how often it is to be polled: a device of type i2c says
+nothing until it is read. Give it a polling_interval, such as
+polling_interval: &quot;1 s&quot;, or put it in a group, whose polling_interval it
+then has
+</pre>
+<p>A configuration written for tcspecial 0.4.0 or earlier may have such a node: it
+was read as often as every 20 ms. To keep that, state <tt class="docutils literal">polling_interval: &quot;20
+ms&quot;</tt>; a longer interval uses the bus and the processor less.</p>
+<p><strong>When a device has gone.</strong> A device that closes its connection, hangs up or
+fails one read after another has nothing more to wait for. tcspecial logs the
+failure, and then:</p>
+<pre class="literal-block">
+camera: nothing more is read from it as it is now: to open it again, stop
+the node and start it
+</pre>
+<p>The rest of the vehicle goes on. Once the device is back, send <tt class="docutils literal">STOP_NODE</tt> and
+then <tt class="docutils literal">START_NODE</tt> for that node, which opens it afresh. A device reached over
+UDP is not connected to anything, so it needs neither: what it sends when it
+comes back is read as before.</p>
 <p><strong>The device types compared.</strong></p>
 <table border="1" class="docutils">
 <caption>How each type of device's data reaches tcspecial</caption>
@@ -4153,7 +4175,7 @@ it was told, every <tt class="docutils literal">state_interval</tt></td>
 </thead>
 <tbody valign="top">
 <tr><td>Sends on its own, as fast as it likes</td>
-<td>No trigger, no group: read on every pass, which takes whatever has arrived</td>
+<td>No trigger, no group: each datum is read as it arrives</td>
 </tr>
 <tr><td>Sends on its own; its readings are compared with others'</td>
 <td>No trigger, in a group with the others: read together when the group is due</td>
@@ -4162,7 +4184,7 @@ it was told, every <tt class="docutils literal">state_interval</tt></td>
 <td><tt class="docutils literal">trigger</tt>, in a group: asked each interval, each reading answering the last interval's ask</td>
 </tr>
 <tr><td>Answers a request, at a rate of its own</td>
-<td><tt class="docutils literal">trigger</tt> and <tt class="docutils literal">polling_interval</tt>, in no group: asked every <tt class="docutils literal">polling_interval</tt>, and, on a part that sends, its answers taken on every pass</td>
+<td><tt class="docutils literal">trigger</tt> and <tt class="docutils literal">polling_interval</tt>, in no group: asked every <tt class="docutils literal">polling_interval</tt>, and, on a part that sends, its answers read as they arrive</td>
 </tr>
 <tr><td>A bus register or a device file, read at a rate of its own</td>
 <td><tt class="docutils literal">polling_interval</tt>, in no group: read every <tt class="docutils literal">polling_interval</tt></td>
@@ -5306,6 +5328,7 @@ chip's.</p>
             </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">device</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">eps_monitor</span><span class="whitespace">
               </span><span class="name tag">path</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">/dev/i2c-1</span><span class="whitespace">
               </span><span class="name tag">address</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;0x40&quot;</span><span class="whitespace">
+              </span><span class="name tag">polling_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;1</span><span class="name variable"> </span><span class="literal string">s&quot;</span><span class="whitespace">
               </span><span class="name tag">setup</span><span class="punctuation">:</span><span class="whitespace">
                 </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="punctuation indicator">{</span><span class="name tag"> register</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;0x00&quot;</span><span class="punctuation indicator">,</span><span class="name tag"> bytes</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">2</span><span class="punctuation indicator">,</span><span class="name tag"> value</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;0x4127&quot;</span><span class="whitespace"> </span><span class="punctuation indicator">}</span><span class="whitespace">
                 </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="punctuation indicator">{</span><span class="name tag"> register</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;0x05&quot;</span><span class="punctuation indicator">,</span><span class="name tag"> bytes</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="name variable">2</span><span class="punctuation indicator">,</span><span class="name tag"> value</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;0x0A00&quot;</span><span class="whitespace"> </span><span class="punctuation indicator">}</span><span class="whitespace">
@@ -5439,6 +5462,7 @@ thermal mass's <tt class="docutils literal">temperature</tt> by <tt class="docut
               </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">device</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">temp_1</span><span class="whitespace">
                 </span><span class="name tag">address</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;0x48&quot;</span><span class="whitespace">
                 </span><span class="name tag">path</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;/dev/i2c-1&quot;</span><span class="whitespace">
+                </span><span class="name tag">polling_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;1</span><span class="name variable"> </span><span class="literal string">s&quot;</span><span class="whitespace">
                 </span><span class="name tag">read_size</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;2&quot;</span><span class="whitespace">
                 </span><span class="name tag">sim_address</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;127.0.0.1:5201&quot;</span>
 </pre>
@@ -7165,8 +7189,8 @@ may not be longer than the time high or the time low.</dd>
 halfway between the states, such as <tt class="docutils literal">90 deg</tt>: at least 0 and less than
 360, and <tt class="docutils literal">0 deg</tt> where it says none.</dd>
 <dt><tt class="docutils literal">polling_interval</tt></dt>
-<dd>How often it is polled, each read sending the value for that moment. Read
-on every pass where it says none.</dd>
+<dd>How often it is polled, each read sending the value for that moment.
+Required, unless the node is in a group, whose interval it then has.</dd>
 </dl>
 <p>On an edge, the value is the nearest whole number to the straight line
 between the two states. Its time is counted on the vehicle's monotonic clock

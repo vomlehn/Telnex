@@ -75,7 +75,7 @@ use crate::endpoint::{
     reaching_endpoint_pair, CcsdsReader, EndpointReadable, EndpointWritable,
     WaitResult,
 };
-use crate::runtime::fabric::{Arriving, Port, Taken};
+use crate::runtime::fabric::{Arriving, Port, Taken, Waits};
 use crate::runtime::route::Routes;
 
 /// Which way the graph uses a node.
@@ -210,6 +210,26 @@ pub struct EndpointPort {
     ///
     /// See [`EndpointPort::laid_out_as`].
     laid_out: Option<Format>,
+    /// What the last read says of whether there is more to wait for: see
+    /// [`EndpointPort::judge`].
+    health: Health,
+}
+
+/// Whether anything more is to be waited for from an endpoint.
+///
+/// A source that has closed, or fails every read, is ready for ever, so a
+/// wait on it would end at once and a thread waiting on it would never sleep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Health {
+    /// The last read worked, or failed in a way that was over with it, as a
+    /// refused datagram is.
+    Well,
+    /// The last read failed and left the source ready to be read again, so
+    /// whatever failed may fail the next one too.
+    Failing,
+    /// The far end has gone, or the read after a failing one failed the same
+    /// way: nothing more is waited for.
+    Over,
 }
 
 impl EndpointPort {
@@ -340,6 +360,7 @@ impl EndpointPort {
             abandon: Abandon::nothing(),
             holds: false,
             laid_out: None,
+            health: Health::Well,
         }
     }
 
@@ -759,23 +780,66 @@ impl EndpointPort {
         // Read where the descriptor has something, or where the endpoint
         // has a report due that no descriptor announces: see
         // `EndpointReadable::due`.
-        match self.ready_to_read() {
-            Ok(ready) if ready || self.reader.due() => {
-                self.reader.read(buffer).map_err(|e| {
-                    format!(
-                        "{}: the read failed: {}",
-                        self.what,
-                        self.plainly(e)
-                    )
-                })
-            }
-            Ok(_) => Ok(0),
-            Err(why) => Err(why),
+        let ready = self.asked_now()?;
+        if !(ready.read || ready.trouble || self.reader.due()) {
+            return Ok(0);
         }
+        let read = self.reader.read(buffer);
+        self.judge(read).map_err(|e| {
+            format!("{}: the read failed: {}", self.what, self.plainly(e))
+        })
     }
 
-    /// Says whether there is something to read, without waiting to find
-    /// out.
+    /// Settles from a read whether anything more is to be waited for, and
+    /// makes nothing read from a source that has hung up the failure it is.
+    ///
+    /// Only a failed read and one of nothing cost the second look at the
+    /// source, and neither is what a read of a source that was ready
+    /// ordinarily comes to.
+    ///
+    /// # Arguments
+    ///
+    /// * `read` - What the read came to.
+    ///
+    /// # Returns
+    ///
+    /// The same, but for nothing read from a source that has hung up.
+    ///
+    /// # Errors
+    ///
+    /// The read's own, or that the far end has gone.
+    fn judge(&mut self, read: TcsResult<usize>) -> TcsResult<usize> {
+        let still = |port: &EndpointPort| port.asked_now().unwrap_or_default();
+        let worse = match self.health {
+            Health::Well => Health::Failing,
+            Health::Failing | Health::Over => Health::Over,
+        };
+        self.health = match &read {
+            // Not at once: an error may have come just after the read, which
+            // the next read meets and clears.
+            Ok(0) if still(self).trouble => {
+                self.health = worse;
+                if worse == Health::Over {
+                    return Err(crate::endpoint::far_end_closed());
+                }
+                worse
+            }
+            Ok(_) => Health::Well,
+            Err(TcsError::Io(e))
+                if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                Health::Over
+            }
+            // An error of the source's own, such as a refused datagram's, is
+            // cleared by the read that meets it, and leaves it not ready or
+            // with a datum the next read takes.
+            Err(TcsError::Io(_)) if still(self).any() => worse,
+            Err(_) => Health::Well,
+        };
+        read
+    }
+
+    /// Says what the source is ready for, without waiting to find out.
     ///
     /// A poll with no timeout. An error is the poll's own and is reported: a
     /// descriptor that cannot be asked is a node that cannot be read, and
@@ -784,21 +848,18 @@ impl EndpointPort {
     ///
     /// # Returns
     ///
-    /// `true` where the descriptor is readable, at its end or in error,
-    /// each of which a read finds out about.
+    /// Whether it is readable, and whether it is at its end or in error,
+    /// which a read is how it is found out about.
     ///
     /// # Errors
     ///
     /// A message naming the node, where the poll failed.
-    fn ready_to_read(&self) -> Result<bool, String> {
+    fn asked_now(&self) -> Result<Ready, String> {
         // A source the reader owns, for the call.
         let mut set = [Watch::new(self.reader.io_source(), Ready::READ)];
 
         match tcsos::wait::wait_ms(&mut set, 0) {
-            Ok(0) => Ok(false),
-            // Readable, and also an end or an error: a source at its end is
-            // read, which is how an end is noticed at all.
-            Ok(_) => Ok(set[0].got.read || set[0].got.trouble),
+            Ok(_) => Ok(set[0].got),
             Err(e) => Err(format!(
                 "{}: cannot ask whether there is anything to read: {e}",
                 self.what
@@ -970,6 +1031,22 @@ impl EndpointPort {
 }
 
 impl Port for EndpointPort {
+    /// Woken when the device sends something, when the read under way runs
+    /// out of time, or when a report of its lines is due.
+    fn waits_for(&self) -> Option<Waits> {
+        if !self.uses.produces() || self.health == Health::Over {
+            return Some(Waits::Over);
+        }
+        let ends = self
+            .framer
+            .as_ref()
+            .and_then(|framer| framer.ends_at(Instant::now()));
+        Some(Waits::For {
+            sources: [self.reader.io_source(), Source::NONE],
+            until: [ends, self.reader.due_at()].into_iter().flatten().min(),
+        })
+    }
+
     fn strangers(&mut self) -> u64 {
         self.reader.strangers()
     }
@@ -1556,11 +1633,10 @@ impl Port for PingPort {
 /// neighbours, which are what this holds, and `tcsapp` for the interfaces
 /// themselves.
 ///
-/// Polled rather than ready: an app is another process, so what it makes of a
-/// datum arrives when it arrives and not inside the delivery that handed it
-/// over. [`Port::ready`] is left false and the pass asks every app every time,
-/// which is what `system::is_polled` does for a node in no group -- a read of
-/// nothing is the ordinary answer and costs one system call.
+/// Waited for rather than ready: an app is another process, so what it makes of
+/// a datum arrives when it arrives and not inside the delivery that handed it
+/// over. [`Port::ready`] is left false, and the node's thread sleeps until the
+/// app writes something: see [`Port::waits_for`].
 #[derive(Debug)]
 pub struct AppPort {
     what: String,
@@ -1723,6 +1799,24 @@ impl AppPort {
 }
 
 impl Port for AppPort {
+    /// Woken when the program writes on either of its interfaces, or ends
+    /// one.
+    fn waits_for(&self) -> Option<Waits> {
+        if self.ended.is_some() {
+            return Some(Waits::Over);
+        }
+        Some(Waits::For {
+            sources: match &self.program {
+                Program::Device(app) => app.sources(),
+                Program::Gateway(app) => app.sources(),
+                Program::All(app) => app.sources(),
+                Program::Dev(app) => app.sources(),
+                Program::AllDev(app) => app.sources(),
+            },
+            until: None,
+        })
+    }
+
     /// One datum from one of its interfaces, saying which.
     ///
     /// The stream travels with the bytes because this is the node that needs
@@ -1779,7 +1873,14 @@ impl Port for AppPort {
                     self.ended = Some(why.clone());
                     return Err(why);
                 }
-                Err(why) => return Err(format!("{}: {why}", self.what)),
+                // The interface itself failed, as where the program ended
+                // part way through a packet: nothing after it can be read,
+                // so it is as ended as one that was closed.
+                Err(why) => {
+                    let why = format!("{}: {why}", self.what);
+                    self.ended = Some(why.clone());
+                    return Err(why);
+                }
             }
         }
         Ok(Taken::NOTHING)
@@ -1870,6 +1971,72 @@ mod tests {
     fn kelvin(number: f64) -> Vec<u8> {
         compute::as_value(number, tcsprotocol::unit::Unit::Kelvin)
             .expect("a temperature a value carries")
+    }
+
+    /// A device whose connection closes is a failure said as one, and then
+    /// nothing is waited for: its socket is ready to be read for ever after,
+    /// so a wait on it would never sleep. While it is open, it is the socket
+    /// that is waited for.
+    #[test]
+    fn a_closed_connection_is_reported_and_not_waited_for() {
+        let listener =
+            tcsos::net::TcpListener::bind("127.0.0.1:0").expect("a device");
+        let at = listener.local_addr().expect("its address");
+        let config = EndpointConfig::Network(tcsprotocol::NetworkConfig {
+            protocol: tcsprotocol::NetworkProtocol::Tcp,
+            address: at.ip().to_string(),
+            port: at.port(),
+        });
+        let mut port = EndpointPort::connect("camera", &config, Use::Read)
+            .expect("it connects");
+        let (mut device, _) = listener.accept().expect("accepted");
+        let source = port.io_source();
+        let open = Some(Waits::For {
+            sources: [source, Source::NONE],
+            until: None,
+        });
+        assert_eq!(port.waits_for(), open);
+
+        let wait = |port: &EndpointPort| {
+            port.wait_for_event(Source::NONE, -1).expect("waited")
+        };
+        let mut buffer = [0u8; 16];
+        std::io::Write::write_all(&mut device, b"frame").expect("sent");
+        wait(&port);
+        assert_eq!(port.take(&mut buffer).expect("read").bytes, 5);
+        assert_eq!(port.waits_for(), open);
+
+        drop(device);
+        wait(&port);
+        let why = port.take(&mut buffer).expect_err("it has gone");
+        assert!(why.contains("camera") && why.contains("closed"), "{why}");
+        assert_eq!(port.waits_for(), Some(Waits::Over));
+    }
+
+    /// A device whose every read fails with its source still ready is waited
+    /// for no longer, at the second; one that reads again is.
+    #[test]
+    fn a_device_that_keeps_failing_is_not_waited_for() {
+        let failed =
+            || Err(TcsError::Io(std::io::Error::other("the device is broken")));
+        let (_script, mut port) = port_of_script(
+            "camera",
+            Use::Read,
+            vec![failed(), Ok(vec![1]), failed(), failed(), Ok(vec![2])],
+        );
+        let mut buffer = [0u8; 16];
+        let over = |port: &EndpointPort| port.waits_for() == Some(Waits::Over);
+
+        assert!(port.take(&mut buffer).is_err());
+        assert!(!over(&port), "once");
+        assert!(port.take(&mut buffer).is_ok());
+        assert!(port.take(&mut buffer).is_err());
+        assert!(!over(&port), "once since it worked");
+        assert!(port.take(&mut buffer).is_err());
+        assert!(over(&port), "twice, one after the other");
+        // Read all the same by a group it is in, and well again if it works.
+        assert!(port.take(&mut buffer).is_ok());
+        assert!(!over(&port));
     }
 
     /// What a simulated endpoint was asked to do, and what it will answer.

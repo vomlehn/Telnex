@@ -45,6 +45,7 @@
                         <max_speed>1000000</max_speed>
                         <moc-in-optional>true</moc-in-optional>
                         <path>/dev/spidev0.0</path>
+                        <polling_interval>1 s</polling_interval>
                         <read_size>16</read_size>
                         <sim_address>127.0.0.38:7951</sim_address>
                         <spi_mode>0</spi_mode>

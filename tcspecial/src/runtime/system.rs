@@ -9,7 +9,10 @@
 //! # A pass
 //!
 //! One pass is: every group that is due, read in full and in order; then the
-//! nodes that are in no group, polled; then the logs flushed. A group is read
+//! nodes that are in no group and have something, or are due; then the logs
+//! flushed. Between passes the loop sleeps until a group or a node is due, a
+//! device has sent something or the ground has asked for something: see
+//! [`System::until_next_pass`]. A group is read
 //! in full before anything else happens because that is what a group is for,
 //! and each reading is delivered the moment it is taken -- so a converted
 //! reading reaches the ground, the mean and the log before the next sensor is
@@ -56,14 +59,6 @@ use crate::runtime::port::{
 use crate::runtime::route::Routes;
 use crate::runtime::schedule::Schedule;
 use crate::segsend::SegSend;
-
-/// How long a pass may wait when a node is polled rather than scheduled.
-///
-/// A node in no group is read as it becomes readable, which means asking. The
-/// pause bounds how stale such a reading can be; it does not apply to a
-/// configuration whose nodes are all in groups, which waits for the next group
-/// instead and wakes exactly when it is due.
-pub const POLL_PAUSE: Duration = Duration::from_millis(20);
 
 /// What the command interpreter asks the pass to do.
 ///
@@ -279,11 +274,12 @@ pub struct System {
     fabric: Fabric,
     /// When each group is next read.
     schedule: Schedule,
-    /// The nodes that are in no group and produce something, which are polled.
+    /// The nodes that are in no group and produce something.
     polled: Vec<String>,
     /// Those of them that state how often, each with how its rate applies and
-    /// when it is next due: see [`Pace`]. A polled node not here is read on
-    /// every pass.
+    /// when it is next due: see [`Pace`]. One not here sends on its own, and
+    /// is read when its thread says it has sent something: see
+    /// [`Fabric::wait_for`].
     paced: BTreeMap<String, (Pace, Instant)>,
     /// The logs, which are flushed at the end of a pass.
     logs: Vec<String>,
@@ -427,6 +423,9 @@ impl System {
         let mut threadless = BTreeSet::new();
         let mut polled = Vec::new();
         let mut paced = BTreeMap::new();
+        // Before the nodes, whose threads wake the loop through it.
+        let (bench, desk) = Workbench::in_two()
+            .map_err(|e| vec![format!("the loop's own wakeup: {e}")])?;
 
         for node in &graph.nodes {
             // What the heap held before the node was opened, so that what it
@@ -514,9 +513,6 @@ impl System {
             return Err(refused);
         }
 
-        let (bench, desk) = Workbench::in_two()
-            .map_err(|e| vec![format!("the loop's own wakeup: {e}")])?;
-
         let consolidators = routes
             .consolidators()
             .map(|name| {
@@ -527,7 +523,7 @@ impl System {
             })
             .collect();
 
-        Ok(System {
+        let mut system = System {
             fabric,
             schedule: Schedule::of(graph, now),
             polled,
@@ -545,7 +541,17 @@ impl System {
             threadless,
             desk,
             bench,
-        })
+        };
+        // Waited for from here on, everything being open.
+        for name in &system.polled {
+            if system.is_waited_for(name) {
+                system
+                    .fabric
+                    .wait_for(name, &system.bench.nudge)
+                    .map_err(|why| vec![why])?;
+            }
+        }
+        Ok(system)
     }
 
     /// One pass: what is due, then what is polled, then the logs.
@@ -584,8 +590,8 @@ impl System {
             self.take_the_work();
         }
 
-        // The nodes in no group, which are read as they become readable: a
-        // read of no bytes is the ordinary answer and costs a system call.
+        // The nodes in no group. One whose thread waits for it is read where
+        // the thread has said it has something, and passed over otherwise.
         // One that states how often is read, or asked, as its `Pace` says.
         // All of them at once, as one stage, and what they read delivered
         // after: see `Fabric::read_stage`. Borrowed, as the groups' members
@@ -606,8 +612,7 @@ impl System {
             match pace {
                 // Read, and asked if it is asked, only when due.
                 Pace::Poll(_) => is_due.then_some((node.as_str(), Read::Take)),
-                // Read on every pass, taking what has arrived; asked only
-                // when due.
+                // Read when something has arrived; asked only when due.
                 Pace::Ask(_) if is_due => {
                     Some((node.as_str(), Read::UnaskedThenAsk))
                 }
@@ -645,13 +650,13 @@ impl System {
         moved
     }
 
-    /// Says how long until the next pass is worth making.
+    /// Says how long until the next pass is worth making, unless something
+    /// wakes the loop before.
     ///
-    /// The next group's due time, the next paced node's, or the polling pause
-    /// where a node is polled on every pass -- whichever is sooner. A
-    /// configuration whose nodes are all in groups, or all state their
-    /// intervals, waits exactly until the next one is due and wakes for
-    /// nothing else.
+    /// Until whichever is soonest of the next group's due time, the next
+    /// paced node's and a consolidator's interval. Nothing else is looked
+    /// for by the clock: a device that sends wakes the loop when it has, and
+    /// so do a command and a stop.
     ///
     /// # Arguments
     ///
@@ -659,9 +664,12 @@ impl System {
     ///
     /// # Returns
     ///
-    /// How long to wait; [`POLL_PAUSE`] at most where any node is read on
-    /// every pass, and [`POLL_PAUSE`] where nothing is scheduled at all.
-    pub fn until_next_pass(&self, now: Instant) -> Duration {
+    /// How long to wait: zero where a node already has something to be
+    /// read, and `None` where nothing is due by the clock at all.
+    pub fn until_next_pass(&self, now: Instant) -> Option<Duration> {
+        if self.fabric.any_ready() {
+            return Some(Duration::ZERO);
+        }
         let groups = self.schedule.until_next(now);
         let paced = self
             .paced
@@ -675,30 +683,15 @@ impl System {
             .filter_map(|(name, _)| self.fabric.due_of(name))
             .map(|due| due.saturating_duration_since(now))
             .min();
-        let due = [groups, paced, consolidated].into_iter().flatten().min();
-        // Only a node read on every pass needs the pause.
-        let every_pass = self.polled.iter().any(|node| {
-            !matches!(self.paced.get(node), Some((Pace::Poll(_), _)))
-        });
-        match (due, every_pass) {
-            (Some(due), true) => due.min(POLL_PAUSE),
-            (Some(due), false) => due,
-            // Nothing scheduled at all: a configuration of ungrouped nodes
-            // that state no interval.
-            (None, true) => POLL_PAUSE,
-            // Nothing scheduled and nothing polled, which a checked
-            // configuration does not have -- every node is on a link, and a
-            // node that produces is read somehow. Waited out rather than spun
-            // on.
-            (None, false) => POLL_PAUSE,
-        }
+        [groups, paced, consolidated].into_iter().flatten().min()
     }
 
     /// Runs until `stop` says otherwise, telling `report` about each pass.
     ///
-    /// The whole of the loop. Passes are made when something is due and the
-    /// time between them is spent waiting, which is also what makes a stop
-    /// take effect within one pause rather than at the next group.
+    /// The whole of the loop. Passes are made when something is due or has
+    /// arrived and the time between them is spent waiting. A stop has to
+    /// wake that wait to take effect before the next pass: see
+    /// [`System::nudge`].
     ///
     /// Nothing is reported for a pass that moved nothing and refused nothing,
     /// which is most of them.
@@ -708,13 +701,13 @@ impl System {
     /// * `stop`   - Asked before each pass; true ends the loop.
     /// * `report` - Told what each pass moved, where it moved or refused
     ///              anything.
-    /// * `pause`  - Waits the time given, until the next pass is worth
-    ///              making.
+    /// * `pause`  - Waits the time given, or `None` for as long as it takes,
+    ///              or until the loop's nudge is poked.
     pub fn run(
         &mut self,
         stop: &dyn Fn() -> bool,
         mut report: impl FnMut(&Moved),
-        pause: impl Fn(Duration),
+        pause: impl Fn(Option<Duration>),
     ) {
         while !stop() {
             let now = Instant::now();
@@ -731,7 +724,8 @@ impl System {
         self.fabric.len()
     }
 
-    /// The nodes that are polled rather than scheduled.
+    /// The nodes read otherwise than with a group: when they have sent
+    /// something, or on a timer of their own.
     pub fn polled(&self) -> &[String] {
         &self.polled
     }
@@ -831,6 +825,11 @@ impl System {
             say_threadless(&self.threadless);
             return Err(why);
         }
+        // Waited for already, unless its thread could not be started until
+        // now.
+        if self.is_waited_for(name) {
+            self.fabric.wait_for(name, &self.bench.nudge)?;
+        }
         // Enabled only once it is open, and in that order: a node marked
         // enabled over a port that is not there would be read by the next
         // pass and refused by it.
@@ -845,6 +844,14 @@ impl System {
             say_threadless(&self.threadless);
         }
         Ok(())
+    }
+
+    /// Whether a node's thread is to wait for it to have something: every
+    /// node read on its own, but one read on a timer, which its thread has
+    /// nothing to wait for.
+    fn is_waited_for(&self, name: &str) -> bool {
+        self.polled.iter().any(|polled| polled == name)
+            && !matches!(self.paced.get(name), Some((Pace::Poll(_), _)))
     }
 
     /// Releases what a node held, the ground having stopped it.
@@ -880,10 +887,16 @@ impl System {
     }
 
     /// Lets the pass touch this node again.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - What the configuration calls the node.
     fn enable(&self, name: &str) {
         if let Some(state) = self.states.named(name) {
             state.enable();
         }
+        // Its thread waits for nothing from a node that is off.
+        self.fabric.look_again(name);
     }
 
     /// What each node's state is, for whatever reads commands.
@@ -940,8 +953,7 @@ enum Pace {
     /// `read_delay`.
     Poll(Duration),
     /// On a part that sends: the trigger alone every interval. Its answers
-    /// arrive when they arrive and are taken on the pass they do, so the node
-    /// is read on every pass without being asked.
+    /// arrive when they arrive, and are waited for and taken then.
     Ask(Duration),
 }
 
@@ -976,8 +988,8 @@ impl Pace {
 ///
 /// The graph is checked before this -- `Graph::check` refuses a
 /// `polling_interval` in a group, and a value that is not a length of time
-/// -- so a value that will not read here is a node read on every pass rather
-/// than a vehicle that stops.
+/// -- so a value that will not read here is taken as none stated rather
+/// than as a vehicle that stops.
 ///
 /// # Arguments
 ///
@@ -986,7 +998,7 @@ impl Pace {
 /// # Returns
 ///
 /// Its pace: [`Pace::Ask`] on a part that sends and [`Pace::Poll`]
-/// otherwise; `None` is a node read on every pass.
+/// otherwise; `None` is a node that states none, which sends on its own.
 fn pace_of(node: &tcsprotocol::graph::Node) -> Option<Pace> {
     let said = node.attributes.get("polling_interval")?;
     let interval =
@@ -998,7 +1010,8 @@ fn pace_of(node: &tcsprotocol::graph::Node) -> Option<Pace> {
     })
 }
 
-/// Says whether this node is read by being asked on every pass.
+/// Says whether this node is read on its own rather than with a group: when
+/// it has sent something, or on a timer of its own.
 ///
 /// Three things have to be true, and each of them rules out a node that would
 /// otherwise be read for nothing.
@@ -1009,9 +1022,9 @@ fn pace_of(node: &tcsprotocol::graph::Node) -> Option<Pace> {
 /// *Its output goes somewhere.* A node read when nothing takes what it
 /// produces is a read whose result is discarded, and the one that matters here
 /// is a gateway link: what arrives on one is a command, which sets an attribute
-/// rather than travelling a link, so polling it would be taking commands off
+/// rather than travelling a link, so reading it would be taking commands off
 /// the socket and throwing them away. A ground link that *does* feed the graph
-/// says so with a link out of it, and is then polled like anything else.
+/// says so with a link out of it, and is then read like anything else.
 ///
 /// *It produces by the clock and not by arrival.* A computation produces
 /// because something was delivered to it, and the fabric passes that on in the
@@ -1637,6 +1650,7 @@ mod tests {
         Arc::new(AtomicUsize::new(0))
     }
 
+    use crate::runtime::fabric::Waits;
     use tcsprotocol::graph::telemetry::Via;
     use tcsprotocol::graph::Node;
     use tcsprotocol::Scalar;
@@ -1706,6 +1720,229 @@ mod tests {
             };
             self.got.lock().expect("the record").push(kept);
             Ok(())
+        }
+    }
+
+    /// A device that sends on its own, over a wakeup in place of a socket.
+    struct Wire {
+        /// What it has sent and nobody has read. Added to with `sent`.
+        waiting: Kept,
+        /// Ready while anything is in `waiting`.
+        wakeup: Arc<tcsos::wait::Wakeup>,
+        /// Whether it sends without stopping, whatever is in `waiting`.
+        endless: bool,
+    }
+
+    /// The far end of a [`Wire`], which the test holds.
+    #[derive(Clone)]
+    struct Far {
+        /// What it has sent and nobody has read: the [`Wire`]'s own.
+        waiting: Kept,
+        /// Ready while anything is in `waiting`: the [`Wire`]'s own.
+        wakeup: Arc<tcsos::wait::Wakeup>,
+    }
+
+    impl Far {
+        /// The far end of a wire nothing has been sent over.
+        ///
+        /// # Returns
+        ///
+        /// It, with nothing waiting to be read.
+        ///
+        /// # Panics
+        ///
+        /// If the machine will not give a wakeup.
+        fn new() -> Far {
+            Far {
+                waiting: kept(),
+                wakeup: Arc::new(tcsos::wait::Wakeup::new().expect("a wakeup")),
+            }
+        }
+
+        /// Sends a datum, as the device would.
+        ///
+        /// # Arguments
+        ///
+        /// * `datum` - What it sends.
+        fn sends(&self, datum: &[u8]) {
+            self.waiting.lock().expect("the wire").push(datum.to_vec());
+            self.wakeup.poke();
+        }
+    }
+
+    impl Port for Wire {
+        fn waits_for(&self) -> Option<Waits> {
+            Some(Waits::For {
+                sources: [self.wakeup.source(), tcsos::wait::Source::NONE],
+                until: None,
+            })
+        }
+
+        fn take(&mut self, buffer: &mut [u8]) -> Result<Taken, String> {
+            if self.endless {
+                buffer[0] = b'!';
+                return Ok(Taken::of(1));
+            }
+            let mut waiting = self.waiting.lock().expect("the wire");
+            if waiting.is_empty() {
+                return Ok(Taken::NOTHING);
+            }
+            let datum = waiting.remove(0);
+            if waiting.is_empty() {
+                self.wakeup.drain();
+            }
+            buffer[..datum.len()].copy_from_slice(&datum);
+            Ok(Taken::of(datum.len()))
+        }
+
+        fn give(
+            &mut self,
+            _arriving: Arriving<'_>,
+            _data: &[u8],
+        ) -> Result<(), String> {
+            Err("it is read and not written".to_string())
+        }
+    }
+
+    /// Two devices in no group that send on their own, `quiet` and `busy`,
+    /// each sending to the ground.
+    ///
+    /// # Arguments
+    ///
+    /// * `endless` - Whether `busy` sends without stopping.
+    ///
+    /// # Returns
+    ///
+    /// The system, the far end of `quiet`, and what the ground got from each
+    /// of the two.
+    fn wired(endless: bool) -> (System, Far, BTreeMap<String, Kept>) {
+        let where_ = tempfile::tempdir().expect("a directory");
+        let path = where_.path().join("wired.ytcs");
+        tcsos::fs::write(
+            &path,
+            "gateways:
+  - type gateway_radio:
+      - gateway: ground
+        ground_base: \"127.0.0.1:5100\"
+        world-in: [busy, quiet]
+devices:
+  - type network:
+      - device: busy
+        address: \"127.0.0.1:7002\"
+        protocol: udp
+        world-out: [ground.busy]
+      - device: quiet
+        address: \"127.0.0.1:7003\"
+        protocol: udp
+        world-out: [ground.quiet]
+",
+        )
+        .expect("written");
+        let graph = Graph::load(&path).expect("it reads");
+        let far = Far::new();
+        let opened = far.clone();
+        let heard: BTreeMap<String, Kept> =
+            ["busy", "quiet"].map(|n| (n.to_string(), kept())).into();
+        let hearing = heard.clone();
+        let system = System::of_opening(
+            &graph,
+            Instant::now(),
+            move |node: &Node, _: &Routes, _: &Abandon| {
+                let far = match node.name.as_str() {
+                    "quiet" => opened.clone(),
+                    "busy" => Far::new(),
+                    _ => return Ok(Box::new(NullPort::of()) as Box<dyn Port>),
+                };
+                let endless = endless && node.name == "busy";
+                if endless {
+                    far.wakeup.poke();
+                }
+                Ok(Box::new(Wire {
+                    waiting: far.waiting,
+                    wakeup: far.wakeup,
+                    endless,
+                }) as Box<dyn Port>)
+            },
+            |link: &Telemetered| {
+                Ok(Box::new(Ground {
+                    got: hearing[&link.source].clone(),
+                    ..Default::default()
+                }) as Box<dyn Port>)
+            },
+        )
+        .expect("it opens");
+        (system, far, heard)
+    }
+
+    /// Nothing is looked at by the clock to see whether it has sent: the loop
+    /// sleeps until a device has, however long that is, and is woken by it.
+    #[test]
+    fn the_loop_sleeps_until_a_device_sends() {
+        let (mut system, far, heard) = wired(false);
+        let nudge = system.nudge();
+        system.pass(Instant::now());
+        for datum in [b"one", b"two"] {
+            assert_eq!(
+                system.until_next_pass(Instant::now()),
+                None,
+                "nothing has been sent and nothing is due"
+            );
+            far.sends(datum);
+            // For ever, if its thread did not wake the loop.
+            nudge.wait(None);
+            assert_eq!(
+                system.until_next_pass(Instant::now()),
+                Some(Duration::ZERO)
+            );
+            let moved = system.pass(Instant::now());
+            assert_eq!(moved.delivered, 1, "{moved:?}");
+        }
+        assert_eq!(
+            *heard["quiet"].lock().expect("the ground"),
+            [b"one".to_vec(), b"two".to_vec()]
+        );
+    }
+
+    /// A device that sends without stopping has one datum a pass, and another
+    /// device's is read beside it.
+    #[test]
+    fn a_device_that_never_stops_sending_starves_no_other() {
+        let (mut system, far, heard) = wired(true);
+        let nudge = system.nudge();
+        let count = |name: &str| heard[name].lock().expect("the ground").len();
+        let mut pass = || {
+            nudge.wait(system.until_next_pass(Instant::now()));
+            let before = count("busy");
+            system.pass(Instant::now());
+            assert!(count("busy") - before <= 1, "one datum a pass");
+        };
+        while count("busy") < 5 {
+            pass();
+        }
+        far.sends(b"heard");
+        // For ever, if the busy one were all that is read.
+        while count("quiet") == 0 {
+            pass();
+        }
+    }
+
+    /// A node the ground stops is not waited for, and one it starts again
+    /// is, with what it sent meanwhile.
+    #[test]
+    fn a_node_started_again_is_waited_for_again() {
+        let (mut system, far, heard) = wired(false);
+        let nudge = system.nudge();
+        system.states().named("quiet").expect("it").disable();
+        system.release("quiet").expect("released");
+        far.sends(b"while stopped");
+        system.pass(Instant::now());
+        assert_eq!(system.until_next_pass(Instant::now()), None);
+        assert!(heard["quiet"].lock().expect("the ground").is_empty());
+
+        system.reopen("quiet").expect("opened again");
+        while heard["quiet"].lock().expect("the ground").is_empty() {
+            nudge.wait(system.until_next_pass(Instant::now()));
+            system.pass(Instant::now());
         }
     }
 
@@ -2207,7 +2444,8 @@ devices:
 
     /// A part that sends and is asked has its trigger alone every
     /// `polling_interval`, and is read on every pass, its answers being
-    /// taken as they arrive.
+    /// taken as they arrive. These nodes announce nothing, so a pass reads
+    /// them whenever one is made.
     #[test]
     fn a_sending_part_is_asked_on_its_timer_and_read_on_every_pass() {
         let start = Instant::now();
@@ -2255,7 +2493,8 @@ devices:
         assert_eq!(counts["polled"].1.load(Ordering::Relaxed), 0);
     }
 
-    /// A node that states no interval is read on every pass.
+    /// A node that states no interval is read on every pass, where it
+    /// announces nothing, as these do not.
     #[test]
     fn a_node_with_no_interval_is_read_on_every_pass() {
         let start = Instant::now();
@@ -2266,9 +2505,8 @@ devices:
         assert_eq!(counts["always"].0.load(Ordering::Relaxed), 5);
     }
 
-    /// The loop waits until the next node is due, and wakes no sooner unless
-    /// something is read on every pass -- which a part that sends and is
-    /// asked on a timer is.
+    /// The loop waits until the next node is due by the clock, whatever else
+    /// is waited for.
     #[test]
     fn the_loop_waits_for_the_next_node_that_is_due() {
         let start = Instant::now();
@@ -2315,20 +2553,20 @@ devices:
             |_: &Telemetered| Ok(Box::new(Ground::default()) as Box<dyn Port>),
         )
         .expect("it opens");
-        assert_eq!(system.until_next_pass(start), Duration::ZERO);
+        assert_eq!(system.until_next_pass(start), Some(Duration::ZERO));
         system.pass(start);
         assert_eq!(
             system.until_next_pass(start + Duration::from_millis(30)),
-            Duration::from_millis(70)
+            Some(Duration::from_millis(70))
         );
 
-        // With a part asked on a timer that is read on every pass, no longer
-        // than the pause.
+        // A part asked on a timer is waited for between times, and shortens
+        // the wait by nothing.
         let (mut system, _) = paced(start, false);
         system.pass(start);
         assert_eq!(
             system.until_next_pass(start + Duration::from_millis(30)),
-            POLL_PAUSE
+            Some(Duration::from_millis(70))
         );
     }
 
@@ -3894,7 +4132,10 @@ vehicle:
         assert!(second.all_delivered(), "{:?}", second.refused);
 
         // And what the loop waits for is the rest of the interval.
-        let waiting = vehicle.system.until_next_pass(soon);
+        let waiting = vehicle
+            .system
+            .until_next_pass(soon)
+            .expect("a group is due");
         assert!(
             waiting > Duration::from_millis(50)
                 && waiting <= Duration::from_millis(70),
@@ -4133,7 +4374,7 @@ vehicle:
             |_moved| passes.set(passes.get() + 1),
             |waiting| {
                 pauses.set(pauses.get() + 1);
-                waits.set(waits.get() + waiting)
+                waits.set(waits.get() + waiting.expect("a group is due"))
             },
         );
 

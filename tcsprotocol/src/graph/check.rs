@@ -143,6 +143,14 @@ pub enum Problem {
     /// something nobody controls: its data is taken as it arrives. Which types
     /// send is `crate::graph::interface::sends`.
     RateOnASender { node: String, node_type: String },
+    /// A node that has to be polled, in no group, that does not say how
+    /// often.
+    ///
+    /// Nothing announces that such a node has something -- an I2C part, a
+    /// device that answers a trigger, a wave -- so it is read on a timer, and
+    /// the timer is the configuration's to set rather than tcspecial's to
+    /// choose without saying.
+    NoPollingInterval { node: String, why: Polled },
     /// Two links arriving at one input of one node.
     InputBoundTwice { node: String, input: String },
     /// A link end naming a terminal its node does not have, or naming one at
@@ -600,7 +608,10 @@ impl Problem {
             Problem::NoSuchGroup { node, .. } => About::Node(node.clone()),
             Problem::IntervalInAGroup { node, .. } => About::Node(node.clone()),
             Problem::ReadDelayWithoutTrigger { node }
-            | Problem::RateOnASender { node, .. } => About::Node(node.clone()),
+            | Problem::RateOnASender { node, .. }
+            | Problem::NoPollingInterval { node, .. } => {
+                About::Node(node.clone())
+            }
             Problem::InputBoundTwice { node, .. } => About::Node(node.clone()),
             // And so is a terminal's problem, and a crossed link's.
             Problem::BadTerminal { from, .. } => About::Node(from.clone()),
@@ -830,6 +841,26 @@ impl Problem {
                  polling_interval out or, if the device has to be asked, \
                  state a trigger as well"
             ),
+            Problem::NoPollingInterval { node, why } => {
+                let why = match why {
+                    Polled::Quiet(node_type) => format!(
+                        "a device of type {node_type} says nothing until it \
+                         is read"
+                    ),
+                    Polled::Asked => "it sends only when its trigger asks it \
+                                      to"
+                    .to_string(),
+                    Polled::Wave => "a rectangular wave is sent only when it \
+                                     is read"
+                        .to_string(),
+                };
+                format!(
+                    "\"{node}\" does not say how often it is to be polled: \
+                     {why}. Give it a polling_interval, such as \
+                     polling_interval: \"1 s\", or put it in a group, whose \
+                     polling_interval it then has"
+                )
+            }
             Problem::InputBoundTwice { node, input } => {
                 format!("two links arrive at \"{node}.{input}\"")
             }
@@ -1549,7 +1580,7 @@ impl Graph {
 
             // The rate is a length of time, read as every interval is: one
             // that does not read would otherwise be taken as no rate at all,
-            // and the node read on every pass.
+            // and the node never polled.
             if let Some(Err(why)) = node
                 .attributes
                 .get("polling_interval")
@@ -1583,6 +1614,25 @@ impl Graph {
                 problems.push(Problem::ReadDelayWithoutTrigger {
                     node: node.name.clone(),
                 });
+            }
+            // What has to be polled says how often, unless nothing is read
+            // from it. Not said of one that gives the rate by an old name,
+            // which is told the new one.
+            if node.group.is_none()
+                && !["polling_interval", "poll_interval", "trigger_interval"]
+                    .into_iter()
+                    .any(said)
+                && self.links.iter().any(|link| {
+                    link.from.split('.').next().unwrap_or(&link.from)
+                        == node.name
+                })
+            {
+                if let Some(why) = polled(node) {
+                    problems.push(Problem::NoPollingInterval {
+                        node: node.name.clone(),
+                        why,
+                    });
+                }
             }
             // And a part that sends, not being asked, has no rate to state.
             if said("polling_interval")
@@ -2937,6 +2987,45 @@ pub(crate) fn claim_text(claim: &Claim) -> String {
     }
 }
 
+/// Why a node has to be polled: nothing tells that it has something to be
+/// read. See [`Problem::NoPollingInterval`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Polled {
+    /// A device that says nothing until it is read, of this type.
+    Quiet(String),
+    /// A device that sends, but only in answer to its trigger.
+    Asked,
+    /// A rectangular wave, whose value is a moment's.
+    Wave,
+}
+
+/// Says whether a node has to be polled, and why.
+///
+/// # Arguments
+///
+/// * `node` - The node.
+///
+/// # Returns
+///
+/// Why, or `None` for a node whose data comes of itself, or because
+/// something arrived at it.
+fn polled(node: &Node) -> Option<Polled> {
+    if node.node_type == "compute" {
+        use crate::node::vehicle::compute::rectangular_wave::FUNCTION;
+        let function = node.attributes.get("function")?;
+        return (function.as_str() == FUNCTION).then_some(Polled::Wave);
+    }
+    if !node.is_device() {
+        return None;
+    }
+    if !crate::graph::interface::sends(&node.node_type) {
+        return Some(Polled::Quiet(node.node_type.clone()));
+    }
+    node.attributes
+        .contains_key("trigger")
+        .then_some(Polled::Asked)
+}
+
 /// Whether a device of this type, read and written, is asked by a trigger,
 /// and so must state one: every device but a program, asked by what
 /// arrives on its interface, and a set of discrete lines, which is driven by
@@ -3159,12 +3248,14 @@ mod tests {
                 ("path", "/dev/i2c-1"),
                 ("address", "0x48"),
                 ("world-out-type", "i16"),
+                ("polling_interval", "1 s"),
             ],
             "spi" | "spi_tmass" => &[
                 ("path", "/dev/spidev0.0"),
                 ("max_speed", "1000000"),
                 ("spi_mode", "0"),
                 ("world-out-type", "i16"),
+                ("polling_interval", "1 s"),
             ],
             "serial" => &[
                 ("path", "/dev/ttyS0"),
@@ -3181,7 +3272,9 @@ mod tests {
                 ("lines", "3,4,5"),
                 ("state_interval", "1 s"),
             ],
-            "device-file" => &[("path", "/dev/urandom")],
+            "device-file" => {
+                &[("path", "/dev/urandom"), ("polling_interval", "1 s")]
+            }
             "network" => &[("protocol", "udp"), ("address", "127.0.0.1:5100")],
             "gateway_radio" => &[
                 ("address", "10.0.0.1:5000"),
@@ -4838,6 +4931,77 @@ mod tests {
         }
     }
 
+    /// A node that has to be polled says how often, or is in a group that
+    /// does, and is refused otherwise, saying why it has to be. One that is
+    /// only written to, and one whose data comes of itself, says nothing.
+    #[test]
+    fn what_has_to_be_polled_says_how_often() {
+        let refusals = |node_type: &str,
+                        read: bool,
+                        pairs: &[(&str, &str)]|
+         -> Vec<String> {
+            let mut g = graph(
+                vec![node("a", node_type), node("b", "gateway_radio")],
+                vec![if read {
+                    link("a", &["b"])
+                } else {
+                    link("b", &["a"])
+                }],
+            );
+            // Which the fixture states, so as to be sound.
+            g.nodes[0].attributes.remove("polling_interval");
+            for (name, value) in pairs {
+                if *name == "group" {
+                    g.nodes[0].group = Some((*value).to_string());
+                    continue;
+                }
+                g.nodes[0]
+                    .attributes
+                    .insert((*name).to_string(), Scalar::of(*value));
+            }
+            g.check()
+                .iter()
+                .filter(|p| matches!(p, Problem::NoPollingInterval { .. }))
+                .map(Problem::describe)
+                .collect()
+        };
+        let wave = [("function", "rectangular_wave")];
+        let asked = [("trigger", "[55]")];
+
+        for (node_type, pairs, why) in [
+            (
+                "i2c",
+                &[][..],
+                "a device of type i2c says nothing until it is read",
+            ),
+            ("spi", &[][..], "until it is read"),
+            ("device-file", &[][..], "until it is read"),
+            ("i2c", &asked[..], "until it is read"),
+            ("serial", &asked[..], "only when its trigger asks"),
+            ("compute", &wave[..], "a rectangular wave"),
+        ] {
+            let said = refusals(node_type, true, pairs);
+            assert_eq!(said.len(), 1, "{node_type} {pairs:?}: {said:?}");
+            assert!(said[0].contains(why), "{}", said[0]);
+            assert!(said[0].contains("polling_interval: \"1 s\""), "{said:?}");
+
+            for rate in [
+                ("polling_interval", "1 s"),
+                ("group", "temps"),
+                // Told its new name instead.
+                ("poll_interval", "1 s"),
+            ] {
+                let mut pairs = pairs.to_vec();
+                pairs.push(rate);
+                let said = refusals(node_type, true, &pairs);
+                assert!(said.is_empty(), "{node_type} {rate:?}: {said:?}");
+            }
+        }
+        assert!(refusals("i2c", false, &[]).is_empty(), "only driven");
+        assert!(refusals("serial", true, &[]).is_empty(), "it sends");
+        assert!(refusals("gpio_out", true, &[]).is_empty(), "passes on");
+    }
+
     /// A group must exist, must read on a readable interval, and owns it.
     #[test]
     fn a_group_owns_the_interval_of_everything_in_it() {
@@ -4846,6 +5010,7 @@ mod tests {
             vec![link("a", &["b"])],
         );
         g.nodes[0].group = Some("temps".to_string());
+        g.nodes[0].attributes.remove("polling_interval");
 
         // Named and not declared.
         assert!(g
@@ -4937,6 +5102,7 @@ mod tests {
         assert_eq!(problems[0].severity(), Severity::Error);
 
         g.nodes[0].group = Some("temps".to_string());
+        g.nodes[0].attributes.remove("polling_interval");
         assert_eq!(besides_terminals(g.check()), Vec::new());
     }
 
@@ -6041,6 +6207,10 @@ mod tests {
                 node: "a".into(),
                 node_type: "network".into(),
             },
+            Problem::NoPollingInterval {
+                node: "a".into(),
+                why: Polled::Asked,
+            },
             Problem::InputBoundTwice {
                 node: "m".into(),
                 input: "in0".into(),
@@ -6397,8 +6567,8 @@ mod tests {
     }
 
     /// A rate that is not a length of time is refused, naming the node and
-    /// the attribute, rather than taken as no rate and the node read on
-    /// every pass.
+    /// the attribute, rather than taken as no rate and the node
+    /// never polled.
     #[test]
     fn a_rate_that_is_not_a_length_of_time_is_refused() {
         for value in ["100ms", "often", "1 m"] {

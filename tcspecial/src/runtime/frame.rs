@@ -24,10 +24,9 @@
 //! read from its own prefix. What is let go is counted, for the port to say;
 //! see [`Framer::let_go`].
 //!
-//! A pass never waits on a line, so nothing here blocks. A timeout is noticed
-//! by the first pass after it has passed, and a read that ends by it is that
-//! much late; a node that wants its reads on time says so with the interval
-//! its group is read at.
+//! A pass never waits on a line, so nothing here blocks. A node in no group
+//! is woken when its read's timeout runs out, [`Framer::ends_at`] saying when
+//! that is; in a group, a timeout is noticed the next time the group is read.
 //!
 //! What is held never exceeds `max_length`, and no more is asked of the line
 //! than would fill it: what has not been asked for stays in the line's own
@@ -155,6 +154,26 @@ impl Framer {
     /// The frames let go, by why.
     pub fn let_go(&mut self) -> LetGo {
         std::mem::take(&mut self.let_go)
+    }
+
+    /// Says when the read under way ends if nothing more arrives, so that
+    /// whatever waits on the line can wake then.
+    ///
+    /// # Arguments
+    ///
+    /// * `now` - The time it is asked at.
+    ///
+    /// # Returns
+    ///
+    /// `now` for a read that has ended already and not been taken, as where
+    /// two came at once; when the timeout runs out for one part way
+    /// through; `None` where only more bytes can end it, or nothing has
+    /// arrived of it.
+    pub fn ends_at(&self, now: Instant) -> Option<Instant> {
+        if self.skipping == 0 && self.ends(now).is_some() {
+            return Some(now);
+        }
+        Some(self.began? + self.rule.timeout?)
     }
 
     /// Copies a read that has ended by `now`, if one has, into `out`.
@@ -400,6 +419,29 @@ mod tests {
             framer.took(&bytes[from..from + ask], now);
             from += ask;
         }
+    }
+
+    /// What a read waits for besides bytes: nothing before it has begun, its
+    /// timeout once it has, and nothing at all where it has ended already and
+    /// another has come with it.
+    #[test]
+    fn a_read_says_when_it_ends_by_itself() {
+        let now = Instant::now();
+        let timeout = Duration::from_millis(50);
+        let mut framer = Framer::new(rule(64, Some(timeout), b"\n"));
+        assert_eq!(framer.ends_at(now), None);
+
+        assert_eq!(after(&mut framer, b"$GP", now), None);
+        let later = now + Duration::from_millis(20);
+        assert_eq!(framer.ends_at(later), Some(now + timeout));
+
+        assert!(after(&mut framer, b"GGA\n$GPRMC\n", later).is_some());
+        assert_eq!(framer.ends_at(later), Some(later), "the second is whole");
+
+        // With no timeout, only more bytes end it.
+        let mut framer = Framer::new(rule(64, None, b"\n"));
+        assert_eq!(after(&mut framer, b"$GP", now), None);
+        assert_eq!(framer.ends_at(later), None);
     }
 
     /// A terminator ends a read and is its last byte; what follows it is the

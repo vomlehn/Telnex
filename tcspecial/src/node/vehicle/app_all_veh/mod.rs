@@ -15,8 +15,9 @@
 //!
 //! # Where it sits
 //!
-//! `runtime::port::AppPort` holds one of these in the fabric, and every pass
-//! asks it -- both of its interfaces, turn and turn about, so that a busy
+//! `runtime::port::AppPort` holds one of these in the fabric, and its
+//! thread sleeps until the app has written something. Both of its interfaces
+//! are waited for, and read turn and turn about, so that a busy
 //! stream does not starve the other. Each datum it produces says which stream
 //! it is on, and the fabric follows only the links that carry that stream:
 //! without it, a reading would go out of this node's `moc-out` as well and
@@ -34,6 +35,16 @@ pub struct AppAllVeh {
 }
 
 impl AppAllVeh {
+    /// What to wait on for it to write something: see
+    /// [`tcsapp::parent::Running::sources`].
+    ///
+    /// # Returns
+    ///
+    /// What to wait on, one for each of its two interfaces.
+    pub fn sources(&self) -> [tcsos::wait::Source; 2] {
+        self.running.sources()
+    }
+
     /// Starts the program this node names.
     ///
     /// Started when the configuration is loaded rather than at the first
@@ -84,7 +95,7 @@ impl AppAllVeh {
 
     /// Whatever device data it has written, without waiting.
     ///
-    /// What the fabric calls, every pass.
+    /// What the fabric calls, once something has arrived.
     pub fn take_device_data_now(&mut self) -> Result<Arrived, String> {
         self.running.read_device_now()
     }

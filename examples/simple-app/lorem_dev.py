@@ -30,8 +30,8 @@ has bound yet is lost without a word. The pause gives ``lorem_gateway`` time to
 start listening, so the two can be started together in either order.
 
 It does not finish when it has nothing left to say. A program that exited
-would end its interface, and the vehicle would report every pass that nothing
-more will come from it. So it waits where it is, the way a sensor with nothing
+would end its interface, and the vehicle would report that nothing more will
+come from it. So it waits where it is, the way a sensor with nothing
 to report sits on its bus, until tcspecial stops.
 
 The text is the example's own copy of the one in ``src/lib.rs``, which the

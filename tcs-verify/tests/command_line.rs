@@ -51,6 +51,7 @@ devices:
         text.push_str(&format!(
             "      - device: DH{id}\n        path: /dev/null{id}\n        \
              read_size: \"16\"\n        \
+             polling_interval: \"1 s\"\n        \
              moc-in-optional: true\n        \
              world-out: [nowhere{id}.DH{id}]\n"
         ));

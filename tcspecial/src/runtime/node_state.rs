@@ -10,8 +10,8 @@
 //!
 //! # The wakeup descriptor
 //!
-//! Nothing in a pass waits for data to arrive -- a descriptor is asked whether
-//! it is ready and a silent device reads as nought bytes -- but some
+//! Nothing in a pass waits for data to arrive -- a node's thread waits for it
+//! between passes, and a pass reads what has come -- but some
 //! operations contain a wait of their own: a `process` computation waits for
 //! its program's answer up to the deadline the configuration gives it, and a
 //! write to a part that is not ready can wait on the part. A disable that had
@@ -155,20 +155,23 @@ impl Nudge {
     ///
     /// A poll rather than a sleep, which is the whole point, and the pipe is
     /// drained afterwards whether it was the poke or the clock that ended the
-    /// wait: anything in it has been dealt with by the pass that follows.
+    /// wait: anything in it has been dealt with by the pass that follows. A
+    /// signal ends the wait too, the one that stops the vehicle being looked
+    /// for next.
     ///
     /// # Arguments
     ///
-    /// * `how_long` - The longest to wait; zero only drains the pipe.
-    pub fn wait(&self, how_long: Duration) {
-        if !how_long.is_zero() {
+    /// * `how_long` - The longest to wait, `None` for as long as it takes;
+    ///                zero only drains the pipe.
+    pub fn wait(&self, how_long: Option<Duration>) {
+        if how_long != Some(Duration::ZERO) {
             // The source is the Wakeup's this holds an Arc of, which
             // therefore outlives the wait.
             let mut set = [Watch::new(self.0.source(), Ready::READ)];
-            // A failed wait is waited out instead. The failure is the wait's
-            // own and a loop that treated it as a nudge would spin.
-            if tcsos::wait::wait(&mut set, Some(how_long)).is_err() {
-                tcsos::thread::sleep(how_long);
+            if let Err(e) = tcsos::wait::wait(&mut set, how_long) {
+                if e.kind() != std::io::ErrorKind::Interrupted {
+                    log::error!("cannot wait for the next pass: {e}");
+                }
             }
         }
         self.0.drain();

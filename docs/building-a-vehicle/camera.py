@@ -22,7 +22,7 @@ each frame rewrites it in place, as a flight program's loop reuses the
 buffers its start made rather than making new ones.
 
 It does not finish. A program that exited would end its interface, and the
-vehicle would report every pass that nothing more will come from it, so it
+vehicle would report that nothing more will come from it, so it
 goes on until tcspecial stops it.
 """
 

@@ -63,4 +63,4 @@ attributes:
     kind: interval
     about: >
       How often it is polled, each read sending the value for that moment, such
-      as 50 ms. Read on every pass where it says none.
+      as 50 ms. Said unless it is in a group, whose interval it then has.

@@ -2397,6 +2397,7 @@ gateways:
              - part unk-1:\n              \
              - { device: zone_sensor, path: \"/dev/i2c-1\", \
              address: \"0x48\", read_size: \"2\", \
+             polling_interval: \"1 s\", \
              world-out: gateway.zone }\n",
         )
         .unwrap();

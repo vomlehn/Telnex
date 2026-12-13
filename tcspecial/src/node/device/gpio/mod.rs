@@ -719,7 +719,13 @@ fn values_for(driven: u64, wanted: u64) -> LineValues {
 }
 
 impl EndpointWaitable for GpioEndpoint {
+    /// The lines' source, where any is watched. Lines that are only driven
+    /// have nothing that arrives, and what tcs-sim answers for simulated
+    /// ones is never read: waited on, it would end every wait at once.
     fn io_source(&self) -> Source {
+        if self.watched == 0 {
+            return Source::NONE;
+        }
         self.lines.source()
     }
 
@@ -742,6 +748,17 @@ impl EndpointReadable for GpioEndpoint {
         self.report_due()
             || self.told_due()
             || self.shared.passes.load(Ordering::Acquire)
+    }
+
+    /// When a report is next due by the clock, or now where one is asked for
+    /// or a value is to be passed on: see [`EndpointReadable::due_at`].
+    fn due_at(&self) -> Option<Instant> {
+        if self.due() {
+            return Some(Instant::now());
+        }
+        let reported = self.watched != 0
+            || (self.reports && self.shared.told.load(Ordering::Acquire));
+        self.next_report.filter(|_| reported)
     }
 
     /// Which stream the last read was on: see
@@ -805,6 +822,9 @@ impl EndpointReadable for GpioEndpoint {
             return Ok(0);
         }
         self.shared.asked.store(false, Ordering::Release);
+        // Before the lines are read, so that a chip that cannot be read is
+        // asked again when the next report is due, and not at once for ever.
+        self.wind();
         let bits = match &self.lines {
             #[cfg(target_os = "linux")]
             Lines::Chip(chip) => chip.levels(self.watched).map_err(|e| {
@@ -815,7 +835,6 @@ impl EndpointReadable for GpioEndpoint {
             })?,
             Lines::Udp(udp) => udp.levels(self.watched),
         };
-        self.wind();
         Ok(lines_said(count, bits, buffer))
     }
 }
@@ -1144,6 +1163,7 @@ mod tests {
         reader.next_report = Some(Instant::now());
         let mut buffer = [0u8; 64];
         assert!(!reader.due(), "nothing told yet");
+        assert_eq!(reader.due_at(), None, "nor will be, untold");
 
         // As a drive that reached the kernel leaves it: see write.
         drove(&reader, 1);
@@ -1153,8 +1173,11 @@ mod tests {
         assert_eq!(&buffer[..1], &[1]);
         assert_eq!(reader.stream(), Some(Stream::Groundward));
 
-        // And not again until the clock comes round.
+        // And not again until the clock comes round, which is when what
+        // waits on it wakes. Nothing arrives at lines that are only driven.
         assert!(!reader.due());
+        assert!(reader.due_at().is_some_and(|at| at > Instant::now()));
+        assert_eq!(reader.io_source(), Source::NONE);
         assert_eq!(reader.read(&mut buffer).expect("nothing"), 0);
         drop(end);
     }

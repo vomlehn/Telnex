@@ -20,7 +20,7 @@
 //!
 //! `runtime::port::AppPort` is what holds one of these in the fabric, and
 //! `runtime::system::is_polled` is why it is read: an app is in no group and
-//! answers when it answers, so every pass asks it. What it answers arrives on
+//! answers when it answers, so its thread sleeps until it has. What it answers arrives on
 //! the vehicleward stream, which is the other one from what it was given --
 //! the fabric carries the stream with the datum for exactly this reason.
 
@@ -36,6 +36,16 @@ pub struct AppDeviceVeh {
 }
 
 impl AppDeviceVeh {
+    /// What to wait on for it to write something: see
+    /// [`tcsapp::parent::Running::sources`].
+    ///
+    /// # Returns
+    ///
+    /// What to wait on, one for each of its two interfaces.
+    pub fn sources(&self) -> [tcsos::wait::Source; 2] {
+        self.running.sources()
+    }
+
     /// Starts the program this node names.
     ///
     /// Started when the configuration is loaded rather than at the first
@@ -87,7 +97,7 @@ impl AppDeviceVeh {
 
     /// Whatever gateway data it has written, without waiting.
     ///
-    /// What the fabric calls, every pass: [`Arrived::Nothing`] is a program
+    /// What the fabric calls, once something has arrived: [`Arrived::Nothing`] is a program
     /// with nothing to say, which is the ordinary answer.
     pub fn take_gateway_data_now(&mut self) -> Result<Arrived, String> {
         self.running.read_gateway_now()

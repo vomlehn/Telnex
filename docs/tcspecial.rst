@@ -3466,7 +3466,7 @@ Attributes Every Device Has
        device: temp_1 in YAML, <device name="temp_1"> in XML
    * - ``group``
      - the group it is read with, if any. Optional: a device in no group states
-       its own rate, or is read on every pass -- see `How a Device's Data Is
+       its own rate, or is read as it sends -- see `How a Device's Data Is
        Read`_
    * - ``type``
      - not an attribute but the type it is written under, as - type network: or
@@ -3709,16 +3709,18 @@ trigger.
     device file -- it times the read and, where the part is asked, the whole
     exchange: ask, wait any ``read_delay``, read.
   * On a part that sends -- a socket, a line, a bus of peers -- and is asked,
-    it times the trigger alone, and the part is read on every pass, its
-    answers being taken as they arrive.
+    it times the trigger alone. Its answers are read as they arrive.
   * A part that sends and is not asked is read as its data arrives, and a
     ``polling_interval`` on one is refused: nothing aboard decides when its
     data exists.
-  * One that states none is read on every pass, and a pass is then made at
-    least every 20 ms.
-* Between passes the loop waits until the next group or device is due, so a
-  configuration in which every device has a group or a rate wakes only when
-  something is.
+
+* Between passes tcspecial sleeps. It wakes when a group or a device is due,
+  when a device that sends has sent something, and when the ground commands
+  it. Nothing is looked at in between, so a vehicle whose devices are quiet
+  uses no processor time, and what a device sends is read as it arrives.
+* A pass reads one datum, at most, from each device that has sent something,
+  after the groups that are due. A device that sends without stopping
+  therefore holds up no other device, and no group.
 * A read never waits. tcspecial asks whether there is anything to read first,
   and a device with nothing is a read of no bytes -- no reading, and nothing
   delivered.
@@ -3765,9 +3767,31 @@ A device that is read and has a link *into* it
 must state a ``trigger``: what is written to it is the question it answers.
 A device that is only written -- a heater, a valve -- states none.
 
-A device in no group that states none is read on every pass: an asked
-one is asked on every pass, and an I\ :superscript:`2`\ C or SPI one is a bus
-transaction on every pass. Give such a device a group or a rate.
+A device in no group that has to be polled and states no
+``polling_interval`` is refused: one that is asked, or an I\ :superscript:`2`\ C, SPI or
+device-file one that is read. So is a ``rectangular_wave``. The message names the
+node::
+
+    "imu" does not say how often it is to be polled: a device of type i2c says
+    nothing until it is read. Give it a polling_interval, such as
+    polling_interval: "1 s", or put it in a group, whose polling_interval it
+    then has
+
+A configuration written for tcspecial 0.4.0 or earlier may have such a node: it
+was read as often as every 20 ms. To keep that, state ``polling_interval: "20
+ms"``; a longer interval uses the bus and the processor less.
+
+**When a device has gone.** A device that closes its connection, hangs up or
+fails one read after another has nothing more to wait for. tcspecial logs the
+failure, and then::
+
+    camera: nothing more is read from it as it is now: to open it again, stop
+    the node and start it
+
+The rest of the vehicle goes on. Once the device is back, send ``STOP_NODE`` and
+then ``START_NODE`` for that node, which opens it afresh. A device reached over
+UDP is not connected to anything, so it needs neither: what it sends when it
+comes back is read as before.
 
 **The device types compared.**
 
@@ -3848,13 +3872,13 @@ transaction on every pass. Give such a device a group or a rate.
    * - The device
      - Configure it
    * - Sends on its own, as fast as it likes
-     - No trigger, no group: read on every pass, which takes whatever has arrived
+     - No trigger, no group: each datum is read as it arrives
    * - Sends on its own; its readings are compared with others'
      - No trigger, in a group with the others: read together when the group is due
    * - Answers a request, quickly
      - ``trigger``, in a group: asked each interval, each reading answering the last interval's ask
    * - Answers a request, at a rate of its own
-     - ``trigger`` and ``polling_interval``, in no group: asked every ``polling_interval``, and, on a part that sends, its answers taken on every pass
+     - ``trigger`` and ``polling_interval``, in no group: asked every ``polling_interval``, and, on a part that sends, its answers read as they arrive
    * - A bus register or a device file, read at a rate of its own
      - ``polling_interval``, in no group: read every ``polling_interval``
    * - Answers a request after a known delay
@@ -4905,6 +4929,7 @@ for a 2 mΩ shunt:
                   - device: eps_monitor
                     path: /dev/i2c-1
                     address: "0x40"
+                    polling_interval: "1 s"
                     setup:
                       - { register: "0x00", bytes: 2, value: "0x4127" }
                       - { register: "0x05", bytes: 2, value: "0x0A00" }
@@ -5025,6 +5050,7 @@ thermal mass's ``temperature`` by ``connects``:
                  - device: temp_1
                    address: "0x48"
                    path: "/dev/i2c-1"
+                   polling_interval: "1 s"
                    read_size: "2"
                    sim_address: "127.0.0.1:5201"
 
@@ -6880,8 +6906,8 @@ simulated nor real. Its settings are a function generator's, as IEEE Std
    halfway between the states, such as ``90 deg``: at least 0 and less than
    360, and ``0 deg`` where it says none.
 ``polling_interval``
-   How often it is polled, each read sending the value for that moment. Read
-   on every pass where it says none.
+   How often it is polled, each read sending the value for that moment.
+   Required, unless the node is in a group, whose interval it then has.
 
 On an edge, the value is the nearest whole number to the straight line
 between the two states. Its time is counted on the vehicle's monotonic clock

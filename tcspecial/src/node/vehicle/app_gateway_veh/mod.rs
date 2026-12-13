@@ -16,8 +16,9 @@
 //!
 //! # Where it sits
 //!
-//! `runtime::port::AppPort` holds one of these in the fabric, and every pass
-//! asks it: an app is in no group and answers when it answers. What it answers
+//! `runtime::port::AppPort` holds one of these in the fabric, and its
+//! thread sleeps until the app has written something: an app is in no group
+//! and answers when it answers. What it answers
 //! arrives on the groundward stream, which is the other one from what it was
 //! given.
 
@@ -33,6 +34,16 @@ pub struct AppGatewayVeh {
 }
 
 impl AppGatewayVeh {
+    /// What to wait on for it to write something: see
+    /// [`tcsapp::parent::Running::sources`].
+    ///
+    /// # Returns
+    ///
+    /// What to wait on, one for each of its two interfaces.
+    pub fn sources(&self) -> [tcsos::wait::Source; 2] {
+        self.running.sources()
+    }
+
     /// Starts the program this node names.
     ///
     /// Started when the configuration is loaded rather than at the first
@@ -84,7 +95,7 @@ impl AppGatewayVeh {
 
     /// Whatever device data it has written, without waiting.
     ///
-    /// What the fabric calls, every pass.
+    /// What the fabric calls, once something has arrived.
     pub fn take_device_data_now(&mut self) -> Result<Arrived, String> {
         self.running.read_device_now()
     }

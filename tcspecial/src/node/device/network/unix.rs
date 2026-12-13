@@ -27,8 +27,8 @@ use tcsprotocol::{NetworkConfig, SendsFrom, TcsError, TcsResult};
 
 use crate::endpoint::bind_failed;
 use crate::endpoint::{
-    wait_for_fds, EndpointReadable, EndpointWaitable, EndpointWritable,
-    WaitResult, STRANGERS_PER_READ,
+    far_end_closed, wait_for_fds, EndpointReadable, EndpointWaitable,
+    EndpointWritable, WaitResult, STRANGERS_PER_READ,
 };
 use crate::node::device::network::tcp::connect_retrying;
 
@@ -106,6 +106,7 @@ impl EndpointWaitable for UnixStreamEndpoint {
 impl EndpointReadable for UnixStreamEndpoint {
     fn read(&mut self, buffer: &mut [u8]) -> TcsResult<usize> {
         match self.stream.read(buffer) {
+            Ok(0) if !buffer.is_empty() => Err(far_end_closed()),
             Ok(n) => Ok(n),
             Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => Ok(0),
             Err(e) => Err(TcsError::Io(e)),

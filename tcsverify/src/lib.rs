@@ -2243,16 +2243,19 @@ devices:
       - device: first
         path: /dev/urandom
         read_size: \"4\"
+        polling_interval: \"1 s\"
         moc-in-optional: true
         world-out: [nowhere.first]
       - device: second
         path: /dev/full
         read_size: \"4\"
+        polling_interval: \"1 s\"
         moc-in-optional: true
         world-out: [elsewhere.second]
       - device: third
         path: /dev/random
         read_size: \"4\"
+        polling_interval: \"1 s\"
         moc-in-optional: true
         world-out: [anywhere.third]
       # and GOOD's own:
@@ -2268,7 +2271,7 @@ devices:
         // names, which is the one order a configuration has.
         let lines: Vec<usize> =
             report.findings.iter().map(|f| f.line).collect();
-        assert_eq!(lines, vec![26, 31, 36], "{:?}", report.findings);
+        assert_eq!(lines, vec![26, 32, 38], "{:?}", report.findings);
         for (finding, missing) in
             report
                 .findings
@@ -2564,6 +2567,7 @@ devices:
             devices.push_str(&format!(
                 "      - device: DH{id}\n        path: /dev/null{id}\n        \
                  read_size: \"4\"\n        \
+                 polling_interval: \"1 s\"\n        \
                  moc-in-optional: true\n        \
                  world-out: [nowhere{id}.DH{id}]\n"
             ));

@@ -3800,8 +3800,8 @@ that an engineer reads a node the way they read the instrument:
        crosses halfway between the states: ``90 deg``, and ``0 deg`` where a
        node states none
    * - ``polling_interval``
-     - how often it is read, as for any node that is read: on every pass
-       where it states none
+     - how often it is read, as for any node that is polled; stated unless
+       the node is in a group
 
 .. code-block:: yaml
 
@@ -3851,8 +3851,7 @@ Requirement
 
 Requirement
     A rectangular wave is read like a device that is not asked: on its
-    ``polling_interval``, or on every pass where it states none, or when its
-    group is due. Each read sends the value at that instant. Nothing arrives
+    ``polling_interval``, or when its group is due. Each read sends the value at that instant. Nothing arrives
     at it, so it never produces because something did, and the scheduler is
     the only thing that reads it.
 
@@ -4416,12 +4415,13 @@ devices, which is why the ``null`` node that did is gone and each of the four
 that replaced it takes one stream. A configuration that needs both carried
 through has ``app_all_veh``, whose two interfaces are two streams.
 
-An app node is read like a device in no group: ``system::is_polled`` includes
-it, so every pass asks it, and both interfaces of an ``app_all_veh`` are asked
-turn and turn about so that a busy stream does not starve the other. Nothing
-waits on it -- ``tcsapp``'s reads answer with what has arrived and keep the
-packet that has half arrived until the rest of it comes -- because a vehicle
-that waited on a program would stop reading its sensors while it waited.
+An app node is read like a device in no group that sends: its thread sleeps
+until the program writes something, and the pass that follows reads it. Both
+interfaces of an ``app_all_veh`` are waited on together and read turn and turn
+about, so that a busy stream does not starve the other. No pass waits on it --
+``tcsapp``'s reads answer with what has arrived and keep the packet that has
+half arrived until the rest of it comes -- because a vehicle that waited on a
+program would stop reading its sensors while it waited.
 
 The architecture
 ----------------
@@ -4622,8 +4622,8 @@ a line, a channel, a set of discrete lines. The vehicle does not decide when:
   becomes readable. There is no rate to state and none to state it with;
 * with a trigger, a periodic timer drives the trigger alone, every
   ``polling_interval``, and the answer arrives when it arrives. There is no
-  ``read_delay``, because nothing waits: the answer is taken on the pass it
-  becomes readable on, like any other arrival.
+  ``read_delay``, because no pass waits: the answer is taken as it arrives,
+  like any other.
 
 Requirement
     A periodic timer drives the action, and the timer's period is what the
@@ -4644,6 +4644,40 @@ Requirement
     counted from the last read and so drifted. An interval that times
     sending, such as a beacon's or a simulated device's ``packet_interval``,
     polls nothing and keeps its own name.
+
+Requirement
+    A node that has to be polled states ``polling_interval`` or is in a group,
+    and a configuration in which one does neither is refused: a part that
+    originates nothing and is read, a part that sends and is asked, and a
+    rectangular wave. How often a bus is used is the configuration's to
+    decide, and an interval tcspecial chose for itself would be a setting
+    nobody could see.
+
+Requirement
+    Nothing looks at a part that sends to see whether it has sent. In no
+    group, its node's thread sleeps until something can be read from it, says
+    so, and wakes the main loop, which reads it in the pass it then makes. A
+    vehicle whose devices are quiet makes no passes but those its intervals
+    call for, and a datum waits for no interval. Looking every 20 ms, which is
+    what it did, woke the thread of every such device fifty times a second:
+    with a hundred devices, five thousand times a second to find nothing.
+
+Requirement
+    A pass reads at most one datum from each node, every node's at once, and
+    reads the groups that are due first. A thread that has said its node has
+    something says nothing more until it has been read. So a device that sends
+    without stopping has one datum a pass beside every other device's, a group
+    is late by no more than the pass under way, and there is no limit to
+    choose or to run into. The threads share the processor as the kernel
+    schedules them.
+
+Requirement
+    A source that has ended is not waited on. One whose far end has closed, or
+    whose reads fail one after another with the source still ready, would end
+    every wait at once. The failure is reported, the log says how the node is
+    opened again, and its thread sleeps until the ground stops the node and
+    starts it. An error that a read clears, such as a refused datagram's, is
+    reported and waited past.
 
 Requirement
     ``read_delay`` is for a part that originates nothing and is asked. It is
@@ -5359,10 +5393,9 @@ Requirement
 Disabling a node that is waiting
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Nothing in a pass waits for data to arrive. A descriptor is asked whether it is
-ready and a node with nothing to say reads as nought bytes, so a device that is
-silent costs a poll and not a pass -- see ``EndpointPort::ready_to_read``. What
-remains are the waits that are part of an operation rather than a wait for one:
+Nothing in a pass waits for data to arrive. A node's thread waits for it between
+passes, with nothing held that a pass needs, and a pass reads what has come; a
+node with nothing to say reads as nought bytes. What remains are the waits that are part of an operation rather than a wait for one:
 a ``process`` computation waits for its program's answer up to the deadline the
 configuration gives it, and a write to a part that is not ready can wait on the
 part.
@@ -5409,11 +5442,11 @@ at once and is joined. There is one per node, so stopping one node wakes that
 node's wait and no other.
 
 .. note::
-   **What runs today.** One thread makes the whole pass, in order, with the
-   beacons beside it on a thread of their own and the command interpreter on a
-   third. It never blocks waiting for data -- that part of the design is
-   already true -- and the only wait inside a pass is a ``process``
-   computation's deadline.
+   **What runs today.** The main loop makes the passes, each node's part of
+   one on that node's own thread, with the beacons and the command interpreter
+   on threads of their own. A pass never blocks waiting for data, and the only
+   waits inside one are a ``read_delay`` and a ``process`` computation's
+   deadline.
 
    The command interpreter is there: two links, each taking commands only from
    the address the configuration states, answering PING, CONNECT, RESTART_ARM,
@@ -5679,7 +5712,8 @@ Requirement
 
 Requirement
     One pass is: every group that is due, read in full and in order; then the
-    nodes in no group, polled; then the logs flushed. A group is read in full
+    nodes in no group that have something or whose ``polling_interval`` has
+    come round; then the logs flushed. A group is read in full
     before anything else happens because that is what a group is for, and each
     reading is delivered as it is taken -- so a converted reading reaches the
     ground, the vote and the log before the next sensor is read, and the
@@ -5695,13 +5729,14 @@ Requirement
     passes.
 
 Requirement
-    A node is polled only if it is in no group, its output goes somewhere, and
-    it produces by the clock rather than by arrival. Each of those rules out a
+    A node is read on its own only if it is in no group, its output goes
+    somewhere, and what it produces is not a consequence of what was delivered
+    to it. Each of those rules out a
     read whose result would be discarded. The one that matters is a gateway
     link: what arrives on one is a command, which sets an attribute rather than
-    travelling a link, so polling it would be taking commands off the socket
+    travelling a link, so reading it would be taking commands off the socket
     and throwing them away. A ground link that does feed the graph says so with
-    a link out of it, and is polled like anything else.
+    a link out of it, and is read like anything else.
 
 Requirement
     A vehicle starts only if every node opens, and the complaint lists every
@@ -5722,9 +5757,11 @@ Requirement
     of a file nobody checked is worse than a vehicle that will not start.
 
 Requirement
-    A stop takes effect between passes. A signal sets a flag and returns; the
-    loop notices within one pause, finishes the pass it is making and flushes
-    its logs. Stopping inside a pass would leave a log part way through a
+    A stop takes effect between passes, and at once where the loop is asleep. A
+    thread of its own takes the signal, sets a flag and wakes the loop, which
+    finishes any pass it is making and flushes its logs. The loop may be asleep
+    for as long as the devices are quiet, so a flag alone would not be
+    noticed. Stopping inside a pass would leave a log part way through a
     record and a heater in a state nothing decided. Both an interrupt and a
     termination are answered, those being the two ways a vehicle is stopped: a
     person at a console and a service manager.

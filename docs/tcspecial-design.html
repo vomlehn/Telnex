@@ -4241,8 +4241,8 @@ crosses halfway between the states: <tt class="docutils literal">90 deg</tt>, an
 node states none</td>
 </tr>
 <tr><td><tt class="docutils literal">polling_interval</tt></td>
-<td>how often it is read, as for any node that is read: on every pass
-where it states none</td>
+<td>how often it is read, as for any node that is polled; stated unless
+the node is in a group</td>
 </tr>
 </tbody>
 </table>
@@ -4289,8 +4289,7 @@ refused: a one-bit value has no level between its two, and a slope it
 cannot draw would be a setting that does nothing.</dd>
 <dt>Requirement</dt>
 <dd>A rectangular wave is read like a device that is not asked: on its
-<tt class="docutils literal">polling_interval</tt>, or on every pass where it states none, or when its
-group is due. Each read sends the value at that instant. Nothing arrives
+<tt class="docutils literal">polling_interval</tt>, or when its group is due. Each read sends the value at that instant. Nothing arrives
 at it, so it never produces because something did, and the scheduler is
 the only thing that reads it.</dd>
 <dt>Requirement</dt>
@@ -4813,12 +4812,13 @@ way would hand the ground's commands to the ground and its readings to the
 devices, which is why the <tt class="docutils literal">null</tt> node that did is gone and each of the four
 that replaced it takes one stream. A configuration that needs both carried
 through has <tt class="docutils literal">app_all_veh</tt>, whose two interfaces are two streams.</p>
-<p>An app node is read like a device in no group: <tt class="docutils literal"><span class="pre">system::is_polled</span></tt> includes
-it, so every pass asks it, and both interfaces of an <tt class="docutils literal">app_all_veh</tt> are asked
-turn and turn about so that a busy stream does not starve the other. Nothing
-waits on it -- <tt class="docutils literal">tcsapp</tt>'s reads answer with what has arrived and keep the
-packet that has half arrived until the rest of it comes -- because a vehicle
-that waited on a program would stop reading its sensors while it waited.</p>
+<p>An app node is read like a device in no group that sends: its thread sleeps
+until the program writes something, and the pass that follows reads it. Both
+interfaces of an <tt class="docutils literal">app_all_veh</tt> are waited on together and read turn and turn
+about, so that a busy stream does not starve the other. No pass waits on it --
+<tt class="docutils literal">tcsapp</tt>'s reads answer with what has arrived and keep the packet that has
+half arrived until the rest of it comes -- because a vehicle that waited on a
+program would stop reading its sensors while it waited.</p>
 </div>
 </div>
 <div class="section" id="the-architecture">
@@ -4998,8 +4998,8 @@ a line, a channel, a set of discrete lines. The vehicle does not decide when:</p
 becomes readable. There is no rate to state and none to state it with;</li>
 <li>with a trigger, a periodic timer drives the trigger alone, every
 <tt class="docutils literal">polling_interval</tt>, and the answer arrives when it arrives. There is no
-<tt class="docutils literal">read_delay</tt>, because nothing waits: the answer is taken on the pass it
-becomes readable on, like any other arrival.</li>
+<tt class="docutils literal">read_delay</tt>, because no pass waits: the answer is taken as it arrives,
+like any other.</li>
 </ul>
 <dl class="docutils">
 <dt>Requirement</dt>
@@ -5020,6 +5020,36 @@ kernel use the term in the same sense. It was three: a group's
 counted from the last read and so drifted. An interval that times
 sending, such as a beacon's or a simulated device's <tt class="docutils literal">packet_interval</tt>,
 polls nothing and keeps its own name.</dd>
+<dt>Requirement</dt>
+<dd>A node that has to be polled states <tt class="docutils literal">polling_interval</tt> or is in a group,
+and a configuration in which one does neither is refused: a part that
+originates nothing and is read, a part that sends and is asked, and a
+rectangular wave. How often a bus is used is the configuration's to
+decide, and an interval tcspecial chose for itself would be a setting
+nobody could see.</dd>
+<dt>Requirement</dt>
+<dd>Nothing looks at a part that sends to see whether it has sent. In no
+group, its node's thread sleeps until something can be read from it, says
+so, and wakes the main loop, which reads it in the pass it then makes. A
+vehicle whose devices are quiet makes no passes but those its intervals
+call for, and a datum waits for no interval. Looking every 20 ms, which is
+what it did, woke the thread of every such device fifty times a second:
+with a hundred devices, five thousand times a second to find nothing.</dd>
+<dt>Requirement</dt>
+<dd>A pass reads at most one datum from each node, every node's at once, and
+reads the groups that are due first. A thread that has said its node has
+something says nothing more until it has been read. So a device that sends
+without stopping has one datum a pass beside every other device's, a group
+is late by no more than the pass under way, and there is no limit to
+choose or to run into. The threads share the processor as the kernel
+schedules them.</dd>
+<dt>Requirement</dt>
+<dd>A source that has ended is not waited on. One whose far end has closed, or
+whose reads fail one after another with the source still ready, would end
+every wait at once. The failure is reported, the log says how the node is
+opened again, and its thread sleeps until the ground stops the node and
+starts it. An error that a read clears, such as a refused datagram's, is
+reported and waited past.</dd>
 <dt>Requirement</dt>
 <dd><tt class="docutils literal">read_delay</tt> is for a part that originates nothing and is asked. It is
 the time that part takes to answer, which its interface document states;
@@ -5659,10 +5689,9 @@ to say; tcspecial does not hand it over again.</dd>
 </div>
 <div class="section" id="disabling-a-node-that-is-waiting">
 <h3><a class="toc-backref" href="#toc-entry-58">Disabling a node that is waiting</a></h3>
-<p>Nothing in a pass waits for data to arrive. A descriptor is asked whether it is
-ready and a node with nothing to say reads as nought bytes, so a device that is
-silent costs a poll and not a pass -- see <tt class="docutils literal"><span class="pre">EndpointPort::ready_to_read</span></tt>. What
-remains are the waits that are part of an operation rather than a wait for one:
+<p>Nothing in a pass waits for data to arrive. A node's thread waits for it between
+passes, with nothing held that a pass needs, and a pass reads what has come; a
+node with nothing to say reads as nought bytes. What remains are the waits that are part of an operation rather than a wait for one:
 a <tt class="docutils literal">process</tt> computation waits for its program's answer up to the deadline the
 configuration gives it, and a write to a part that is not ready can wait on the
 part.</p>
@@ -5704,11 +5733,11 @@ at once and is joined. There is one per node, so stopping one node wakes that
 node's wait and no other.</p>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
-<p><strong>What runs today.</strong> One thread makes the whole pass, in order, with the
-beacons beside it on a thread of their own and the command interpreter on a
-third. It never blocks waiting for data -- that part of the design is
-already true -- and the only wait inside a pass is a <tt class="docutils literal">process</tt>
-computation's deadline.</p>
+<p><strong>What runs today.</strong> The main loop makes the passes, each node's part of
+one on that node's own thread, with the beacons and the command interpreter
+on threads of their own. A pass never blocks waiting for data, and the only
+waits inside one are a <tt class="docutils literal">read_delay</tt> and a <tt class="docutils literal">process</tt> computation's
+deadline.</p>
 <p>The command interpreter is there: two links, each taking commands only from
 the address the configuration states, answering PING, CONNECT, RESTART_ARM,
 RESTART and the five NODE commands, and recording every answer in the log
@@ -5947,7 +5976,8 @@ immediately would switch the heaters on the strength of a number rather
 than of a temperature.</dd>
 <dt>Requirement</dt>
 <dd>One pass is: every group that is due, read in full and in order; then the
-nodes in no group, polled; then the logs flushed. A group is read in full
+nodes in no group that have something or whose <tt class="docutils literal">polling_interval</tt> has
+come round; then the logs flushed. A group is read in full
 before anything else happens because that is what a group is for, and each
 reading is delivered as it is taken -- so a converted reading reaches the
 ground, the vote and the log before the next sensor is read, and the
@@ -5961,13 +5991,14 @@ blocked there would never end: the group that was due unfinished, every
 other group starved, and a stop unnoticed, a stop being noticed between
 passes.</dd>
 <dt>Requirement</dt>
-<dd>A node is polled only if it is in no group, its output goes somewhere, and
-it produces by the clock rather than by arrival. Each of those rules out a
+<dd>A node is read on its own only if it is in no group, its output goes
+somewhere, and what it produces is not a consequence of what was delivered
+to it. Each of those rules out a
 read whose result would be discarded. The one that matters is a gateway
 link: what arrives on one is a command, which sets an attribute rather than
-travelling a link, so polling it would be taking commands off the socket
+travelling a link, so reading it would be taking commands off the socket
 and throwing them away. A ground link that does feed the graph says so with
-a link out of it, and is polled like anything else.</dd>
+a link out of it, and is read like anything else.</dd>
 <dt>Requirement</dt>
 <dd>A vehicle starts only if every node opens, and the complaint lists every
 reason rather than the first. The configuration was checked on the ground,
@@ -5985,9 +6016,11 @@ ground tool runs. A configuration that reached a vehicle unchecked is the
 one case the ground tool cannot help with, and a bus opened on the strength
 of a file nobody checked is worse than a vehicle that will not start.</dd>
 <dt>Requirement</dt>
-<dd>A stop takes effect between passes. A signal sets a flag and returns; the
-loop notices within one pause, finishes the pass it is making and flushes
-its logs. Stopping inside a pass would leave a log part way through a
+<dd>A stop takes effect between passes, and at once where the loop is asleep. A
+thread of its own takes the signal, sets a flag and wakes the loop, which
+finishes any pass it is making and flushes its logs. The loop may be asleep
+for as long as the devices are quiet, so a flag alone would not be
+noticed. Stopping inside a pass would leave a log part way through a
 record and a heater in a state nothing decided. Both an interrupt and a
 termination are answered, those being the two ways a vehicle is stopped: a
 person at a console and a service manager.</dd>

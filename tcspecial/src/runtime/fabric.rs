@@ -23,6 +23,17 @@
 //! lander-a had.
 //! See [`Worker::threaded`].
 //!
+//! # Waiting for a device
+//!
+//! The thread of a device that sends on its own, in no group, does one thing
+//! more: between jobs it sleeps until the device has something to be read,
+//! says so, and wakes the conductor, which reads the node in the pass it then
+//! makes. So nothing looks at a device to see whether it has sent anything:
+//! a vehicle whose devices are quiet sleeps, and what one sends is read as
+//! it comes. A device sending faster than it can be read has one datum read
+//! each pass, beside every other device's, and the kernel shares the
+//! processor between the threads. See [`Fabric::wait_for`].
+//!
 //! What a node *is* is deliberately a trait here rather than an endpoint. The
 //! flight-side nodes are endpoints and plug straight in, but a fabric that
 //! could only hold endpoints could only be tested with real ones -- a bus, a
@@ -60,16 +71,20 @@
 //! every one is counted and named.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{
-    Arc, Condvar, Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard,
+    Arc, Condvar, Mutex, MutexGuard, OnceLock, RwLock, RwLockReadGuard,
+    RwLockWriteGuard,
 };
 use tcsos::thread::JoinHandle;
+use tcsos::time::Instant;
+use tcsos::wait::{Ready, Source, Wakeup, Watch as Waited};
 
 use tcsprotocol::graph::terminals::Stream;
 use tcsprotocol::link_type::LinkType;
 use tcsprotocol::{NodeId, ThreadRole, NO_NODE};
 
-use super::node_state::Outcome;
+use super::node_state::{Nudge, Outcome};
 use super::route::{Delivery, Routes};
 
 /// Where a datum's bytes are while it is passed on.
@@ -300,6 +315,24 @@ impl<'a> Arriving<'a> {
     }
 }
 
+/// What a node's thread sleeps until, between one read of it and the next:
+/// see [`Port::waits_for`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Waits {
+    /// Until the node may have something to be read.
+    For {
+        /// What the node's data arrives on, [`Source::NONE`] for none.
+        sources: [Source; 2],
+        /// When there is something whatever has arrived, such as a read
+        /// that ends by its timeout; `None` for never.
+        until: Option<Instant>,
+    },
+    /// Nothing more will come from it as it is open now: its far end has
+    /// gone, or its program has ended. The thread sleeps until the node is
+    /// stopped and started again.
+    Over,
+}
+
 /// Anything the fabric can hand bytes to, or take them from.
 ///
 /// Both halves are optional in practice: a sensor is read and never written,
@@ -342,6 +375,22 @@ pub trait Port: Send {
     /// every node that is never asked, which is what the default is.
     fn take_unasked(&mut self, buffer: &mut [u8]) -> Result<Taken, String> {
         self.take(buffer)
+    }
+
+    /// What tells that this node has something to be read, for its thread to
+    /// sleep until.
+    ///
+    /// Asked anew after each read and each delivery, since either can change
+    /// it. What it names is waited on without the port's lock, so a node
+    /// woken for has only perhaps something to be read; a read of nothing is
+    /// an ordinary answer.
+    ///
+    /// # Returns
+    ///
+    /// What to wait for; `None`, the default, for a node nothing announces,
+    /// which is read when its polling interval says.
+    fn waits_for(&self) -> Option<Waits> {
+        None
     }
 
     /// How many datagrams this node turned away as a stranger's since this
@@ -722,6 +771,35 @@ struct Worker {
     /// microseconds and waits on no device, so it holds up no stage, and a
     /// thread of its own would be a stack locked into RAM for each.
     threaded: bool,
+    /// What the thread of a node that is waited for has besides: set by
+    /// [`Fabric::wait_for`], and kept for as long as the node's thread.
+    waiting: OnceLock<Waiting>,
+}
+
+/// What the thread of a node that is waited for has, so that it can sleep
+/// until either its device or the conductor wants it.
+struct Waiting {
+    /// What the conductor wakes the thread through, in place of
+    /// [`Worker::wake`], which a wait on a device's source cannot take in.
+    wakeup: Wakeup,
+    /// What the thread wakes the conductor through.
+    nudge: Nudge,
+    /// Whether the node has something to be read: set by the thread, and
+    /// cleared as it reads the node. While it is set the thread waits for
+    /// jobs alone, so that each datum wakes the conductor once and nothing
+    /// is read that the pass has no place for yet.
+    ready: AtomicBool,
+}
+
+impl Worker {
+    /// Wakes the node's thread, to look at its mailbox and at what it waits
+    /// for.
+    fn wake(&self) {
+        match self.waiting.get() {
+            Some(waiting) => waiting.wakeup.poke(),
+            None => self.wake.notify_one(),
+        }
+    }
 }
 
 /// What passes between the conductor and one node's thread.
@@ -1007,6 +1085,95 @@ impl Fabric {
         Ok(())
     }
 
+    /// Has a held node's thread sleep until the node has something to be
+    /// read, and wake the conductor then.
+    ///
+    /// For a node that is in no group and sends on its own. From then on
+    /// [`Fabric::read_stage`] passes over the node until its thread says it
+    /// has something. It stays so for as long as the fabric lives: a node
+    /// released and held again is waited for again.
+    ///
+    /// Allocates nothing but the wakeup's descriptors, and is called as the
+    /// vehicle starts.
+    ///
+    /// # Arguments
+    ///
+    /// * `name`  - What the configuration calls the node.
+    /// * `nudge` - What wakes the conductor.
+    ///
+    /// # Returns
+    ///
+    /// Whether it is waited for: `false` for a node that does not say what
+    /// tells that it has something.
+    ///
+    /// # Errors
+    ///
+    /// What the system said where the wakeup cannot be made.
+    pub fn wait_for(
+        &mut self,
+        name: &str,
+        nudge: &Nudge,
+    ) -> Result<bool, String> {
+        let Some(worker) = self.worker(name) else {
+            return Ok(false);
+        };
+        if worker.waiting.get().is_some() {
+            return Ok(true);
+        }
+        let says = locked(&worker.port)
+            .as_ref()
+            .is_some_and(|port| port.waits_for().is_some());
+        if !says || !worker.threaded {
+            return Ok(false);
+        }
+        let wakeup = Wakeup::new()
+            .map_err(|e| format!("{name}: cannot make what wakes it: {e}"))?;
+        let _ = worker.waiting.set(Waiting {
+            wakeup,
+            nudge: nudge.clone(),
+            ready: AtomicBool::new(false),
+        });
+        // The thread waits on its condition variable, as it was started, and
+        // looks again when told. Locked, so that it is either waiting there
+        // or has yet to look.
+        drop(locked(&worker.mail));
+        worker.wake.notify_one();
+        Ok(true)
+    }
+
+    /// Has the thread of a node that is waited for look again at what to
+    /// wait for: the node has been opened, closed, enabled or disabled.
+    /// Nothing, for any other node.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - What the configuration calls the node.
+    pub fn look_again(&self, name: &str) {
+        if let Some(worker) = self.worker(name) {
+            if worker.waiting.get().is_some() {
+                worker.wake();
+            }
+        }
+    }
+
+    /// Whether any node that is waited for has something to be read, so that
+    /// a pass is to be made now.
+    ///
+    /// # Returns
+    ///
+    /// `true` for one that is enabled; one the ground has stopped is not
+    /// read whatever it has.
+    pub fn any_ready(&self) -> bool {
+        let watch = read(&self.shared.watch);
+        read(&self.shared.workers).iter().flatten().any(|worker| {
+            worker
+                .waiting
+                .get()
+                .is_some_and(|waiting| waiting.ready.load(Ordering::Acquire))
+                && watch.is_enabled(&worker.name)
+        })
+    }
+
     /// [`Fabric::try_hold`], for a test whose nodes' threads start.
     ///
     /// # Arguments
@@ -1101,6 +1268,7 @@ impl Fabric {
             mail: Mutex::new(Mail::default()),
             wake: Condvar::new(),
             threaded,
+            waiting: OnceLock::new(),
         };
         // Room for an arrival on every link into it, which is the most a
         // wave gives a node in a graph where no node produces twice in one.
@@ -1211,7 +1379,11 @@ impl Fabric {
     /// The port that was held, for the caller to drop; `None` for a node
     /// that was not held, which a stop arriving twice gives.
     pub fn release(&mut self, name: &str) -> Option<Box<dyn Port>> {
-        let released = locked(&self.worker(name)?.port).take();
+        let worker = self.worker(name)?;
+        let released = locked(&worker.port).take();
+        // It may be asleep on what the port had open, which is about to be
+        // closed.
+        self.look_again(name);
         if released.is_some() {
             self.held -= 1;
         }
@@ -1517,7 +1689,7 @@ impl Fabric {
         shared.tally.give(threaded);
         for &at in &self.busy {
             match &workers[at] {
-                Some(worker) if worker.threaded => worker.wake.notify_one(),
+                Some(worker) if worker.threaded => worker.wake(),
                 _ => {}
             }
         }
@@ -1671,7 +1843,9 @@ impl Fabric {
     /// A node the ground has stopped is not read, and nothing is counted for
     /// it: a read that was not attempted is not a datum that was dropped, and
     /// the pass has nothing to say about a node that is off. A node named
-    /// twice is read once.
+    /// twice is read once. A node whose thread waits for it
+    /// ([`Fabric::wait_for`]) and has not said it has something is not read,
+    /// unless it is to be asked as well.
     ///
     /// # Arguments
     ///
@@ -1705,6 +1879,14 @@ impl Fabric {
                     ));
                     continue;
                 };
+                let nothing_yet = worker
+                    .1
+                    .waiting
+                    .get()
+                    .is_some_and(|w| !w.ready.load(Ordering::Acquire));
+                if nothing_yet && how != Read::UnaskedThenAsk {
+                    continue;
+                }
                 let mut mail = locked(&worker.1.mail);
                 if mail.job.is_none() {
                     mail.job = Some(Job::Read { how, bank: 0 });
@@ -1753,7 +1935,7 @@ impl Drop for Fabric {
     fn drop(&mut self) {
         for worker in read(&self.shared.workers).iter().flatten() {
             locked(&worker.mail).stop = true;
-            worker.wake.notify_one();
+            worker.wake();
         }
         for thread in self.threads.drain(..) {
             // A thread that panicked has said so; the fabric is going either
@@ -1764,7 +1946,9 @@ impl Drop for Fabric {
 }
 
 /// Runs a node's thread: waits for a job, does it, says so, and waits
-/// again, until the fabric goes.
+/// again, until the fabric goes. Between jobs, the thread of a node that is
+/// waited for sleeps until the node has something to be read as well: see
+/// [`sleep_until_wanted`].
 ///
 /// # Arguments
 ///
@@ -1772,19 +1956,105 @@ impl Drop for Fabric {
 /// * `shared` - What every thread shares, including the count of threads
 ///              the stage under way is waiting for.
 fn serve(worker: &Worker, shared: &Shared) {
+    let mut said_over = false;
     loop {
         let mut mail = locked(&worker.mail);
-        while mail.job.is_none() && !mail.stop {
+        while mail.job.is_none() && !mail.stop && worker.waiting.get().is_none()
+        {
             mail = worker.wake.wait(mail).unwrap_or_else(|e| e.into_inner());
         }
         if mail.stop {
             return;
         }
-        if let Some(job) = mail.job.take() {
-            perform(worker, shared, &mut mail, job);
+        match (mail.job.take(), worker.waiting.get()) {
+            (Some(job), _) => {
+                perform(worker, shared, &mut mail, job);
+                drop(mail);
+                shared.tally.finish();
+            }
+            (None, Some(waiting)) => {
+                // Not held while asleep, or the conductor could put no job
+                // in it.
+                drop(mail);
+                sleep_until_wanted(worker, waiting, shared, &mut said_over);
+            }
+            (None, None) => {}
         }
-        drop(mail);
-        shared.tally.finish();
+    }
+}
+
+/// Sleeps until the conductor wants a node's thread or the node has
+/// something to be read, and in the second case says so and wakes the
+/// conductor.
+///
+/// In one wait on both, without the port's lock, so that nothing waits for
+/// a device but this. The conductor pokes the wakeup after it puts a job in
+/// the mailbox, or closes the port this is asleep on, and the wakeup is
+/// drained before either is looked at again, so neither is missed.
+///
+/// Returns with nothing done for a thread woken in vain, which then looks
+/// again at its mailbox and comes back here.
+///
+/// # Arguments
+///
+/// * `worker`    - The node's worker.
+/// * `waiting`   - What its thread and the conductor wake each other with.
+/// * `shared`    - What every thread shares, for whether it is enabled.
+/// * `said_over` - Whether the log has been told that nothing more comes from
+///                 the node as it is open now, kept between calls.
+fn sleep_until_wanted(
+    worker: &Worker,
+    waiting: &Waiting,
+    shared: &Shared,
+    said_over: &mut bool,
+) {
+    let waits = if waiting.ready.load(Ordering::Acquire) {
+        // Said already, and not yet read.
+        None
+    } else if !read(&shared.watch).is_enabled(&worker.name) {
+        *said_over = false;
+        None
+    } else {
+        let waits = locked(&worker.port).as_ref().and_then(|p| p.waits_for());
+        let over = waits == Some(Waits::Over);
+        if over && !*said_over {
+            log::warn!(
+                "{}: nothing more is read from it as it is now: to open it \
+                 again, stop the node and start it",
+                worker.name
+            );
+        }
+        *said_over = over;
+        waits
+    };
+    let (sources, until) = match waits {
+        Some(Waits::For { sources, until }) => (sources, until),
+        Some(Waits::Over) | None => ([Source::NONE; 2], None),
+    };
+    let left = until.map(|at| at.saturating_duration_since(Instant::now()));
+    let mut set = [
+        Waited::new(waiting.wakeup.source(), Ready::READ),
+        Waited::new(sources[0], Ready::READ),
+        Waited::new(sources[1], Ready::READ),
+    ];
+    let woken = match tcsos::wait::wait(&mut set, left) {
+        Ok(woken) => woken,
+        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => return,
+        Err(e) => {
+            // Nothing can be waited for, as where the system has no memory
+            // for it. Read as though it had something, so that the node is
+            // not silent; the wait is tried again after.
+            log::error!("{}: cannot wait for it: {e}", worker.name);
+            0
+        }
+    };
+    if set[0].got.any() {
+        waiting.wakeup.drain();
+        return;
+    }
+    if woken > 0 || waits.is_some() {
+        waiting.ready.store(true, Ordering::Release);
+        waiting.nudge.poke();
     }
 }
 
@@ -1846,6 +2116,11 @@ fn read_node(
 ) {
     let watch = read(&shared.watch).clone();
     let name = worker.name.as_str();
+    // Before it is read, so that what arrives as it is being read is waited
+    // for after.
+    if let Some(waiting) = worker.waiting.get() {
+        waiting.ready.store(false, Ordering::Release);
+    }
     let mut port = locked(&worker.port);
     let Some(node) = port.as_mut() else {
         mail.moved.refused.push((

@@ -38,6 +38,7 @@ devices:
                 read_size: "16"
                 max_speed: "1000000"
                 path: "/dev/spidev0.0"
+                polling_interval: "1 s"
                 spi_mode: "0"
                 sim_address: "127.0.0.38:7951"
                 moc-in-optional: true

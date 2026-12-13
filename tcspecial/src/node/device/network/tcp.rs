@@ -22,8 +22,8 @@ use crate::config::constants::{
 };
 use crate::endpoint::bind_failed;
 use crate::endpoint::{
-    wait_for_fds, EndpointReadable, EndpointWaitable, EndpointWritable,
-    WaitResult,
+    far_end_closed, wait_for_fds, EndpointReadable, EndpointWaitable,
+    EndpointWritable, WaitResult,
 };
 
 /// TCP endpoint for stream communication
@@ -218,6 +218,7 @@ impl EndpointReadable for TcpEndpoint {
     fn read(&mut self, buffer: &mut [u8]) -> TcsResult<usize> {
         if let Some(ref mut stream) = self.stream {
             match stream.read(buffer) {
+                Ok(0) if !buffer.is_empty() => Err(far_end_closed()),
                 Ok(n) => Ok(n),
                 Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => Ok(0),
                 Err(e) => Err(TcsError::Io(e)),

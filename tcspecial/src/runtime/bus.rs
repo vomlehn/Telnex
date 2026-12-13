@@ -40,7 +40,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tcsos::net::{SocketAddr, ToSocketAddrs, UdpSocket};
 use tcsos::time::{Duration, Instant, SystemTime};
-use tcsos::wait::{Source, Waitable};
+use tcsos::wait::{Source, Waitable, Wakeup};
 
 use log::{error, info, warn};
 use tcsprotocol::graph::telemetry::{Carries, MsgIdUse};
@@ -49,13 +49,13 @@ use tcsprotocol::sbn::{
 };
 use tcsprotocol::{came_from, cfs, CommandLink, HostPort};
 
-use crate::runtime::fabric::{Arriving, Port, Taken};
+use crate::runtime::fabric::{Arriving, Port, Taken, Waits};
 
 /// How many words the subscription bit set takes: one bit per message ID.
 const WORDS: usize = (u16::MAX as usize + 1) / 64;
 
 /// How many datagrams a `gateway_cfs` node's inbox holds before what
-/// arrives is dropped: enough for every pass to have taken what came since
+/// arrives is dropped: enough for a pass to have taken what came since
 /// the last at any rate a flight computer commands at, and few enough that
 /// a node nothing reads does not hold on to commands for long.
 const INBOX_SLOTS: usize = 16;
@@ -256,7 +256,10 @@ impl Bus {
                 }
                 Carries::Gateway(name) => {
                     routes.push((one.msgid, Route::Gateway(inboxes.len())));
-                    inboxes.push((name.clone(), Arc::new(Inbox::new(sbn))));
+                    let inbox = Inbox::new(sbn).map_err(|e| {
+                        format!("{name}: cannot make what wakes it: {e}")
+                    })?;
+                    inboxes.push((name.clone(), Arc::new(inbox)));
                 }
                 Carries::SpacecraftAnswers => spacecraft_answers = one.msgid,
                 Carries::NodeAnswers(id) => {
@@ -936,7 +939,11 @@ impl BusReader {
 /// A fixed ring of datagrams, made when the bus is opened, so that putting
 /// and taking allocate nothing.
 pub struct Inbox {
+    /// The datagrams waiting.
     ring: Mutex<Ring>,
+    /// Ready while any datagram waits, for the node's thread to wait on.
+    /// Poked and drained only with the ring locked, so that the two agree.
+    waiting: Wakeup,
 }
 
 struct Ring {
@@ -959,15 +966,20 @@ impl Inbox {
     /// # Returns
     ///
     /// The inbox, with nothing waiting in it.
-    fn new(sbn: &tcsprotocol::Sbn) -> Inbox {
+    ///
+    /// # Errors
+    ///
+    /// What the system said where its wakeup cannot be made.
+    fn new(sbn: &tcsprotocol::Sbn) -> std::io::Result<Inbox> {
         let room = sbn.max_message as usize;
-        Inbox {
+        Ok(Inbox {
+            waiting: Wakeup::new()?,
             ring: Mutex::new(Ring {
                 slots: (0..INBOX_SLOTS).map(|_| (0, vec![0; room])).collect(),
                 first: 0,
                 count: 0,
             }),
-        }
+        })
     }
 
     /// Puts a datagram in, unless the inbox is full or it is too long.
@@ -994,6 +1006,7 @@ impl Inbox {
         slot.1[..data.len()].copy_from_slice(data);
         slot.0 = data.len();
         ring.count += 1;
+        self.waiting.poke();
         true
     }
 
@@ -1029,6 +1042,9 @@ impl Inbox {
         }
         ring.first = (first + 1) % ring.slots.len();
         ring.count -= 1;
+        if ring.count == 0 {
+            self.waiting.drain();
+        }
         if fits {
             Ok(Some(length))
         } else {
@@ -1038,7 +1054,7 @@ impl Inbox {
 }
 
 /// A `gateway_cfs` node, as a node of the graph: what the bus sends it,
-/// taken on each pass and sent along its lines.
+/// taken as it arrives and sent along its lines.
 pub struct BusGatewayPort {
     inbox: Arc<Inbox>,
 }
@@ -1062,6 +1078,14 @@ impl Port for BusGatewayPort {
                 buffer.len()
             )),
         }
+    }
+
+    /// Woken when the bus's reader puts something in its inbox.
+    fn waits_for(&self) -> Option<Waits> {
+        Some(Waits::For {
+            sources: [self.inbox.waiting.source(), Source::NONE],
+            until: None,
+        })
     }
 
     /// Nothing is given a gateway node: what is drawn into one goes to the
@@ -1472,8 +1496,18 @@ mod tests {
         peer.command(0x4281, 0, b"on");
         assert_eq!(take(&mut reader, now), Took::Done);
         let inbox = bus.inbox("fsw").expect("fsw's inbox");
+        // Ready to whatever waits on it for as long as something is in it.
+        let ready = || {
+            let mut set = [tcsos::wait::Watch::new(
+                inbox.waiting.source(),
+                tcsos::wait::Ready::READ,
+            )];
+            tcsos::wait::wait(&mut set, Some(Duration::ZERO)).expect("asked")
+        };
+        assert_eq!(ready(), 1);
         let mut buffer = [0u8; 16];
         assert_eq!(inbox.take(&mut buffer), Ok(Some(2)));
+        assert_eq!(ready(), 0);
         assert_eq!(&buffer[..2], b"on");
         assert_eq!(inbox.take(&mut buffer), Ok(None));
 

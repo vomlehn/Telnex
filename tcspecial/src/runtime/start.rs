@@ -32,6 +32,7 @@ use crate::runtime::command::{Commands, Flying};
 use crate::runtime::fabric::Moved;
 use crate::runtime::held::Held;
 use crate::runtime::matched::Matched;
+use crate::runtime::node_state::Nudge;
 use crate::runtime::restart;
 use crate::runtime::system::{described, System};
 use crate::runtime::vehicle_status;
@@ -41,6 +42,23 @@ use crate::telemetry_log::TelemetryLog;
 /// Whether something has asked this process to stop.
 static STOPPING: tcsos::local::Local<AtomicBool> =
     tcsos::local::Local::new(AtomicBool::new(false), || AtomicBool::new(false));
+
+/// What wakes the loop to notice that it is to stop, once there is a loop:
+/// it may be asleep until a device sends something, which may be never.
+static LOOP: tcsos::local::Local<std::sync::Mutex<Option<Nudge>>> =
+    tcsos::local::Local::new(std::sync::Mutex::new(None), || {
+        std::sync::Mutex::new(None)
+    });
+
+/// Asks the loop to stop, and wakes it to notice.
+fn stop() {
+    // Before the poke, so that a loop it wakes finds it set.
+    STOPPING.store(true, Ordering::SeqCst);
+    if let Some(nudge) = LOOP.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+    {
+        nudge.poke();
+    }
+}
 
 /// The run's simulation mode, from its simulator file, once `run_graph` has been given
 /// it: none until then, the flight setting.
@@ -287,8 +305,6 @@ pub fn run_graph(
         beacon.start();
     }
 
-    listen_for_stop();
-
     let mut running = Running {
         system,
         commands,
@@ -300,6 +316,9 @@ pub fn run_graph(
     // interpreter has queued, so a command is acted on between stages rather
     // than when the group is read.
     let nudge = running.system.nudge();
+    // And what a stop wakes it through, before a stop is listened for.
+    *LOOP.lock().unwrap_or_else(|e| e.into_inner()) = Some(nudge.clone());
+    listen_for_stop();
     running
         .system
         .run(&asked_to_stop, report, move |waiting| nudge.wait(waiting));
@@ -872,7 +891,7 @@ pub fn asked_to_stop() -> bool {
 /// same flag an interrupt sets, so a window closed is a vehicle stopped the
 /// way a person at the console would have stopped it.
 pub fn stop_as_signalled() {
-    STOPPING.store(true, Ordering::Relaxed);
+    stop();
 }
 
 /// Stops, as a signal stops the vehicle, and then runs again.
@@ -883,7 +902,7 @@ pub fn stop_as_signalled() {
 /// the restart was meant to keep going; [`run_or_report`] then runs it again.
 fn restart_when_stopped() {
     restart::ask();
-    STOPPING.store(true, Ordering::Relaxed);
+    stop();
 }
 
 /// Logs what a pass did, where anything went wrong with it.
@@ -920,12 +939,14 @@ fn listen_for_stop() {
     if crate::runtime::signals::listening() {
         return;
     }
-    // Where none was started, as in a test, by a handler, which sets the
-    // flag and nothing else, the rule for a signal handler: the loop notices
-    // within one pause, finishes the pass it is making and flushes its logs.
-    // Stopping inside a pass would leave a log part way through a record and
-    // a heater in a state nothing decided.
-    tcsos::signals::set_flag_on_stop(&STOPPING);
+    // Where none was started, as in a program that runs a configuration by
+    // another road than `main`, it is started now: a handler could set the
+    // flag and not wake the loop, which may be asleep for as long as its
+    // devices are quiet. The loop finishes the pass it is making and flushes
+    // its logs. Stopping inside a pass would leave a log part way through a
+    // record and a heater in a state nothing decided.
+    crate::runtime::signals::start(stop);
+    crate::runtime::signals::listening();
 }
 
 /// Runs the configuration in `path` under `mode` and says what to exit
@@ -1040,12 +1061,22 @@ vehicle:
         assert!(graph.check().is_empty(), "{:?}", graph.check());
     }
 
-    /// A stop is noticed, and is not noticed before it happens.
+    /// A stop is noticed, and is not noticed before it happens, and wakes a
+    /// loop that is asleep until a device sends something.
     #[test]
     fn a_stop_is_noticed() {
         assert!(!asked_to_stop(), "nothing has asked yet");
         STOPPING.store(true, Ordering::Relaxed);
         assert!(asked_to_stop());
+        STOPPING.store(false, Ordering::Relaxed);
+
+        let nudge = Nudge::new().expect("a wakeup");
+        *LOOP.lock().expect("the loop's") = Some(nudge.clone());
+        stop_as_signalled();
+        // For ever, if the stop did not wake it.
+        nudge.wait(None);
+        assert!(asked_to_stop());
+        *LOOP.lock().expect("the loop's") = None;
         // Left as it was found, this being a flag the whole process shares.
         STOPPING.store(false, Ordering::Relaxed);
     }

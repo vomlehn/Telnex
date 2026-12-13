@@ -24,8 +24,8 @@
 //!
 //! # Where it sits
 //!
-//! `runtime::port::AppPort` holds one of these in the fabric, and every pass
-//! asks it: a device in no group is polled, and an app answers when it
+//! `runtime::port::AppPort` holds one of these in the fabric, and its
+//! thread sleeps until the app has written something: an app answers when it
 //! answers. What it answers is on the groundward stream, which is the only
 //! stream it has.
 
@@ -41,6 +41,16 @@ pub struct AppDev {
 }
 
 impl AppDev {
+    /// What to wait on for it to write something: see
+    /// [`tcsapp::parent::Running::sources`].
+    ///
+    /// # Returns
+    ///
+    /// What to wait on, one for each of its two interfaces.
+    pub fn sources(&self) -> [tcsos::wait::Source; 2] {
+        self.running.sources()
+    }
+
     /// Starts the program this node names.
     ///
     /// Started when the configuration is loaded rather than at the first datum,
@@ -90,7 +100,7 @@ impl AppDev {
 
     /// Whatever device data it has written, without waiting.
     ///
-    /// What the fabric calls, every pass. There is no `give` beside it: a
+    /// What the fabric calls, once something has arrived. There is no `give` beside it: a
     /// device nothing asks has no sink for a datum to arrive at, and the
     /// checking refuses a link that would make one.
     pub fn take_device_data_now(&mut self) -> Result<Arrived, String> {

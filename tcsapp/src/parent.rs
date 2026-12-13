@@ -59,7 +59,7 @@ use tcsos::interfaces::Stream as UnixStream;
 use tcsos::net::Shutdown;
 use tcsos::process::{Child, Command, ExitStatus};
 use tcsos::time::{Duration, Instant};
-use tcsos::wait::{Ready, Waitable, Watch};
+use tcsos::wait::{Ready, Source, Waitable, Watch};
 
 use crate::{packet, Interface};
 
@@ -624,6 +624,24 @@ pub fn unblocking(command: &mut Command) {
 }
 
 impl Running {
+    /// What a wait waits on for something to read from the app: its device
+    /// interface and its gateway interface, in that order.
+    ///
+    /// For a parent that sleeps until the app has written, rather than
+    /// asking it over and over with the reads that do not wait. One that is
+    /// ready may still hold only part of a packet, which a read keeps until
+    /// the rest of it arrives.
+    ///
+    /// # Returns
+    ///
+    /// Both, valid while this lives; [`Source::NONE`] for an interface the
+    /// app was not started with.
+    pub fn sources(&self) -> [Source; 2] {
+        [&self.device, &self.gateway].map(|end| {
+            end.as_ref().map_or(Source::NONE, |end| end.socket.source())
+        })
+    }
+
     /// How long a waiting read waits.
     ///
     /// `None` waits as long as it takes, which is what a caller with a timer
@@ -1005,7 +1023,7 @@ mod tests {
     /// Nothing on an interface is nothing, and not a failure.
     ///
     /// The ordinary answer from a program with nothing to say, which the
-    /// fabric asks of every app on every pass.
+    /// fabric is given when it reads an app before it has written.
     #[test]
     fn an_interface_with_nothing_on_it_says_nothing() {
         let (mut end, _theirs) = pair();
