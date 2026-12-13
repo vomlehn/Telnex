@@ -142,7 +142,8 @@ fn bus_message(graph: &Graph) -> Option<usize> {
 /// # Returns
 ///
 /// Its `read_size`; the most a line of it is, where it is a stream; what one
-/// CAN frame or rpmsg message carries; or `None` where nothing says.
+/// CAN frame or rpmsg message carries; the most a camera's frame may be; or
+/// `None` where nothing says.
 fn one_read(node: &Node) -> Option<usize> {
     let reach = super::reach::reach_of(node).ok()?;
     if let Some(size) = reach.read_size {
@@ -159,6 +160,9 @@ fn one_read(node: &Node) -> Option<usize> {
             crate::node::device::rpmsg::message_bytes(rpmsg.max_message_bytes)
                 as usize,
         ),
+        EndpointConfig::V4l2(_) => {
+            Some(crate::node::device::v4l2::FRAME_BYTES_MOST)
+        }
         _ => None,
     }
 }

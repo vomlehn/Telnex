@@ -47,7 +47,7 @@ pub use crate::node::device::serial::{ByteLength, StopBits};
 pub use crate::node::device::spi::{BitOrder, BitsPerWord, CsActive, SpiMode};
 use crate::types::{
     CanConfig, EndpointConfig, EvdevConfig, GpioConfig, I2cConfig, IioConfig,
-    PhcConfig, RpmsgConfig, SerialConfig, SpiConfig,
+    PhcConfig, RpmsgConfig, SerialConfig, SpiConfig, V4l2Config,
 };
 use crate::TcsError;
 
@@ -256,6 +256,15 @@ pub(crate) fn endpoint_of(
             GroupKind::Phc(_) => {
                 Ok(EndpointConfig::Phc(PhcConfig { path: path.clone() }))
             }
+            // Its frame's terms are attributes of the node's own, read onto
+            // it with the path: see `crate::graph::reach`.
+            GroupKind::V4l2(_) => Ok(EndpointConfig::V4l2(V4l2Config {
+                path: path.clone(),
+                width: 0,
+                height: 0,
+                pixel_format: String::new(),
+                buffers: crate::node::device::v4l2::BUFFERS_DEFAULT,
+            })),
             GroupKind::Gpio(gpio) => Ok(EndpointConfig::Gpio(GpioConfig {
                 kind: gpio.kind,
                 path: path.clone(),
@@ -299,6 +308,8 @@ pub enum GroupKind {
     Evdev(crate::node::device::evdev::EvdevParams),
     /// See [`crate::node::device::phc`].
     Phc(crate::node::device::phc::PhcParams),
+    /// See [`crate::node::device::v4l2`].
+    V4l2(crate::node::device::v4l2::V4l2Params),
     /// Experimental; see [`crate::node::device::rpmsg`].
     Rpmsg(RpmsgParams),
     /// See [`crate::node::device::gpio`].
@@ -322,6 +333,7 @@ impl GroupKind {
             GroupKind::Iio(_) => "iio",
             GroupKind::Evdev(_) => "evdev",
             GroupKind::Phc(_) => "phc",
+            GroupKind::V4l2(_) => "v4l2",
             GroupKind::Rpmsg(_) => "rpmsg",
             GroupKind::Gpio(gpio) => gpio.kind.type_name(),
             GroupKind::Hdlc(_) => "hdlc",
@@ -344,6 +356,7 @@ impl GroupKind {
             | GroupKind::Iio(_)
             | GroupKind::Evdev(_)
             | GroupKind::Phc(_)
+            | GroupKind::V4l2(_)
             | GroupKind::Rpmsg(_)
             | GroupKind::Gpio(_)
             | GroupKind::Hdlc(_) => None,

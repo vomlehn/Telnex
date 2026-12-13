@@ -274,6 +274,11 @@ pub enum DHType {
     ///
     /// See [`crate::node::device::phc`].
     Phc,
+    /// A handler whose device is a video capture device, read through
+    /// V4L2 for its newest frame.
+    ///
+    /// See [`crate::node::device::v4l2`].
+    V4l2,
     /// A handler whose device is software on another core, reached over an
     /// rpmsg channel.
     ///
@@ -442,7 +447,7 @@ impl DHType {
     /// Every kind, in the order [`DHType::spellings`] lists them: the
     /// interfaces a device node may be reached over, and the kinds a simulator
     /// file may simulate.
-    pub const ALL: [DHType; 16] = [
+    pub const ALL: [DHType; 17] = [
         DHType::Network,
         DHType::DeviceFile,
         DHType::Serial,
@@ -454,6 +459,7 @@ impl DHType {
         DHType::Iio,
         DHType::Evdev,
         DHType::Phc,
+        DHType::V4l2,
         DHType::Rpmsg,
         DHType::GpioIn,
         DHType::GpioOut,
@@ -484,6 +490,7 @@ impl DHType {
             DHType::Iio => "iio",
             DHType::Evdev => "evdev",
             DHType::Phc => "phc",
+            DHType::V4l2 => "v4l2",
             DHType::Rpmsg => "rpmsg",
             DHType::GpioIn => "gpio_in",
             DHType::GpioOut => "gpio_out",
@@ -561,7 +568,7 @@ impl DHType {
     /// Every kind, as a file would write them, for an error to list.
     pub fn spellings() -> String {
         "network, device-file, serial, i2c, spi, i2c_tmass, spi_tmass, can, \
-         iio, evdev, phc, rpmsg, gpio, or hdlc"
+         iio, evdev, phc, v4l2, rpmsg, gpio, or hdlc"
             .to_string()
     }
 
@@ -1355,6 +1362,26 @@ pub struct PhcConfig {
     pub path: String,
 }
 
+/// Configuration for an endpoint that is a video capture device, read
+/// through V4L2
+///
+/// See [`crate::node::device::v4l2`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct V4l2Config {
+    /// The device: `/dev/videoN`, or better a stable name under
+    /// `/dev/v4l/by-id` or `/dev/v4l/by-path`, since the numbers of
+    /// `videoN` follow the order devices are found in.
+    pub path: String,
+    /// The frame's width, in pixels.
+    pub width: u32,
+    /// The frame's height, in pixels.
+    pub height: u32,
+    /// The pixel format: V4L2's four-character code, such as `GREY`.
+    pub pixel_format: String,
+    /// How many buffers the device streams into.
+    pub buffers: u32,
+}
+
 /// Configuration for an endpoint on a CAN bus
 ///
 /// See [`crate::node::device::can`] for what each term means
@@ -1432,6 +1459,8 @@ pub enum EndpointConfig {
     Evdev(EvdevConfig),
     /// See [`PhcConfig`].
     Phc(PhcConfig),
+    /// See [`V4l2Config`].
+    V4l2(V4l2Config),
     /// Experimental; see [`RpmsgConfig`].
     Rpmsg(RpmsgConfig),
     /// See [`GpioConfig`].
@@ -1488,6 +1517,7 @@ impl EndpointConfig {
             EndpointConfig::Iio(_) => DHType::Iio,
             EndpointConfig::Evdev(_) => DHType::Evdev,
             EndpointConfig::Phc(_) => DHType::Phc,
+            EndpointConfig::V4l2(_) => DHType::V4l2,
             EndpointConfig::Rpmsg(_) => DHType::Rpmsg,
             EndpointConfig::Gpio(gpio) => match gpio.kind {
                 crate::node::device::gpio::Kind::In => DHType::GpioIn,
@@ -1694,6 +1724,7 @@ pub(crate) fn kind_of_terms(
         DHType::Iio => crate::node::device::iio::group_kind_of(name, wire),
         DHType::Evdev => crate::node::device::evdev::group_kind_of(name, wire),
         DHType::Phc => crate::node::device::phc::group_kind_of(name, wire),
+        DHType::V4l2 => crate::node::device::v4l2::group_kind_of(name, wire),
         DHType::Rpmsg => crate::node::device::rpmsg::group_kind_of(name, wire),
         DHType::GpioIn | DHType::GpioOut | DHType::GpioInout => {
             let kind = crate::node::device::gpio::Kind::of(kind.spelling())

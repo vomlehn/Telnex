@@ -284,6 +284,14 @@ fn endpoint_parameters(out: &mut String, endpoint: &EndpointConfig) {
         EndpointConfig::Phc(phc) => {
             let _ = writeln!(out, "  path             {}", phc.path);
         }
+        EndpointConfig::V4l2(v4l2) => {
+            let _ = writeln!(out, "  path             {}", v4l2.path);
+            let _ = writeln!(
+                out,
+                "  frame            {} by {} {}, {} buffers",
+                v4l2.width, v4l2.height, v4l2.pixel_format, v4l2.buffers
+            );
+        }
         // A synchronous line, whose terms are the two halves the kernel takes:
         // the port's wiring and clock, and the framing on the wire.
         EndpointConfig::Hdlc(hdlc) => {

@@ -51,6 +51,8 @@ pub mod serial;
 pub mod spi;
 #[cfg(feature = "spi_tmass")]
 pub mod spi_tmass;
+#[cfg(feature = "v4l2")]
+pub mod v4l2;
 // A device that is a program rather than hardware: one that is asked for a
 // reading, and one that is never asked.
 pub mod app_all_dev;
@@ -84,6 +86,8 @@ pub const BUILT: &[&str] = &[
     "evdev",
     #[cfg(feature = "phc")]
     "phc",
+    #[cfg(feature = "v4l2")]
+    "v4l2",
     #[cfg(feature = "rpmsg")]
     "rpmsg",
     #[cfg(feature = "gpio_in")]
@@ -125,6 +129,11 @@ compile_error!(
     "the phc device type needs Linux's PTP hardware clocks, which this \
      platform does not have: build without the phc feature"
 );
+#[cfg(all(feature = "v4l2", not(target_os = "linux")))]
+compile_error!(
+    "the v4l2 device type needs Linux's Video4Linux2, which this platform \
+     does not have: build without the v4l2 feature"
+);
 #[cfg(all(feature = "rpmsg", not(target_os = "linux")))]
 compile_error!(
     "the rpmsg device type needs Linux's rpmsg character devices, which this \
@@ -156,6 +165,7 @@ mod tests {
         feature = "iio",
         feature = "evdev",
         feature = "phc",
+        feature = "v4l2",
         feature = "rpmsg",
         feature = "gpio_in",
         feature = "gpio_out",

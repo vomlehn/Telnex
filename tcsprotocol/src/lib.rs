@@ -141,6 +141,7 @@ pub use node::device::rpmsg::RpmsgParams;
 pub use node::device::serial::rs485::Rs485Params;
 pub use node::device::serial::{ByteLength, Parity, StopBits};
 pub use node::device::spi::{BitOrder, BitsPerWord, CsActive, SpiMode};
+pub use node::device::v4l2::V4l2Params;
 pub use parameters::*;
 pub use protocol::*;
 pub use sim_config::*;

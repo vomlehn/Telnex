@@ -59,6 +59,8 @@ use crate::node::device::rpmsg::RpmsgEndpoint;
 use crate::node::device::serial::SerialEndpoint;
 #[cfg(feature = "spi")]
 use crate::node::device::spi::SpiEndpoint;
+#[cfg(feature = "v4l2")]
+use crate::node::device::v4l2::V4l2Endpoint;
 
 /// An open refused because this build does not contain the type.
 ///
@@ -481,6 +483,15 @@ pub fn bind_endpoint_pair(
             let writer = reader.try_clone()?;
             Ok((Box::new(reader), Box::new(writer)))
         }
+        // A camera: opened, its frame set and its buffers mapped, and the
+        // newest frame taken at each read; the writer it is paired with has
+        // nothing to write. See node::device::v4l2.
+        #[cfg(feature = "v4l2")]
+        EndpointConfig::V4l2(v4l2_config) => {
+            let reader = V4l2Endpoint::new(what, v4l2_config)?;
+            let writer = reader.writer()?;
+            Ok((Box::new(reader), Box::new(writer)))
+        }
         // A channel to another core: a character device carrying whole
         // messages both ways. See endpoint_rpmsg.
         #[cfg(feature = "rpmsg")]
@@ -796,6 +807,15 @@ pub fn hearing_endpoint_pair(
         EndpointConfig::Phc(phc_config) => {
             let reader = PhcEndpoint::new(what, phc_config)?;
             let writer = reader.try_clone()?;
+            Ok((Box::new(reader), Box::new(writer)))
+        }
+        // A camera: opened, its frame set and its buffers mapped, and the
+        // newest frame taken at each read; the writer it is paired with has
+        // nothing to write. See node::device::v4l2.
+        #[cfg(feature = "v4l2")]
+        EndpointConfig::V4l2(v4l2_config) => {
+            let reader = V4l2Endpoint::new(what, v4l2_config)?;
+            let writer = reader.writer()?;
             Ok((Box::new(reader), Box::new(writer)))
         }
         // A channel to another core: a character device carrying whole

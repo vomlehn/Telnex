@@ -25,6 +25,7 @@ pub mod serial;
 #[cfg(target_os = "linux")]
 pub mod spi;
 pub mod spi_tmass;
+pub mod v4l2;
 
 // Where there is no Linux, each Linux-only module above is one of these,
 // giving the stand-ins in `absent` under its own functions' names, so that

@@ -286,7 +286,8 @@ pub const DUMMIES_LEFT_OUT: &str = "TCS_DUMMIES_LEFT_OUT";
 /// # Arguments
 ///
 /// * `kind` - The kind of device, as [`DUMMIES_LEFT_OUT`] names it: `can`,
-///            `gpio`, `i2c`, `iio`, `phc`, `tun`, `uinput`.
+///            `gpio`, `i2c`, `iio`, `phc`, `tun`, `uinput`,
+///            `v4l2`.
 /// * `why`  - Why it is not there, and what makes it.
 ///
 /// # Panics

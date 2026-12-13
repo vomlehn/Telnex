@@ -598,6 +598,13 @@
               "$ref": "#/$defs/makerEntry"
             }
           },
+          "type v4l2": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/makerEntry"
+            }
+          },
           "type rpmsg": {
             "type": "array",
             "minItems": 1,
@@ -696,6 +703,7 @@
         "type iio",
         "type evdev",
         "type phc",
+        "type v4l2",
         "type rpmsg",
         "type gpio_in",
         "type gpio_out",

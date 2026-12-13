@@ -2913,6 +2913,8 @@ pub(crate) fn claims_of(
         EndpointConfig::Evdev(evdev) => Claim::Path(evdev.path.clone()),
         // One node to a clock: two would be one clock's readings sent twice.
         EndpointConfig::Phc(phc) => Claim::Path(phc.path.clone()),
+        // One node to a camera: a device streams to one reader.
+        EndpointConfig::V4l2(v4l2) => Claim::Path(v4l2.path.clone()),
         EndpointConfig::Rpmsg(rpmsg) => Claim::Path(rpmsg.path.clone()),
         EndpointConfig::Spi(spi) | EndpointConfig::SpiTmass(spi) => {
             Claim::Path(spi.path.clone())
@@ -3272,6 +3274,12 @@ mod tests {
             "can" => &[("interface", "can0"), ("can_id", "0x100")],
             "iio" => &[("path", "/dev/iio:device0")],
             "phc" => &[("path", "/dev/ptp0")],
+            "v4l2" => &[
+                ("path", "/dev/video0"),
+                ("width", "160"),
+                ("height", "120"),
+                ("pixel_format", "GREY"),
+            ],
             "evdev" => &[
                 ("path", "/dev/input/event0"),
                 ("axes", "axis=ABS_X minimum=-100 maximum=100"),
@@ -4708,6 +4716,7 @@ mod tests {
             "iio",
             "evdev",
             "phc",
+            "v4l2",
             "rpmsg",
             "network",
             "device-file",

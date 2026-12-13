@@ -58,7 +58,7 @@ include $(CURDIR)/beside.mk
 # unless TCS_HELPERS names another, used where it is rather than installed.
 # Installing and packaging check it first: see the tcs-helpers target.
 TCS_HELPERS ?= $(BESIDE)/tcs-helpers
-TCS_HELPERS_REQUIRED := 0.23.0
+TCS_HELPERS_REQUIRED := 0.24.0
 # The scripts that make and remove the kernel's dummy devices, kept in
 # tcs-helpers, never installed, and run on this machine only when asked to,
 # by the targets below that say --on-this-host: see "Kernel dummy devices"

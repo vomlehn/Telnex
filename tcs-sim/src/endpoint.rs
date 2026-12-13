@@ -227,6 +227,16 @@ pub fn device_config_attached(
                     dh.name.0, phc.path
                 ))
             }
+            // A camera with no sim_address, which tcs-sim cannot make.
+            // Refused by `simulable` above, as a PTP clock is. See
+            // node::device::v4l2.
+            (EndpointConfig::V4l2(v4l2), None) => {
+                return Err(format!(
+                    "simulated device \"{}\" is a camera ({}), which \
+                     tcs-sim cannot make",
+                    dh.name.0, v4l2.path
+                ))
+            }
         };
 
     let packet_size = u32::try_from(dh.packet_size).map_err(|_| {
@@ -351,6 +361,7 @@ pub fn endpoint_description(endpoint: &EndpointConfig) -> String {
         EndpointConfig::Iio(iio) => format!("IIO {}", iio.path),
         EndpointConfig::Evdev(evdev) => format!("evdev {}", evdev.path),
         EndpointConfig::Phc(phc) => format!("PTP clock {}", phc.path),
+        EndpointConfig::V4l2(v4l2) => format!("camera {}", v4l2.path),
         EndpointConfig::Rpmsg(rpmsg) => {
             format!("rpmsg {} ({})", rpmsg.path, rpmsg.service)
         }
