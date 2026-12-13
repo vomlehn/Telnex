@@ -1685,6 +1685,12 @@ kernel-dummies-setting-test:
 kernel-dummies-guest-test:
 	tests/kernel-dummies/kernel-dummies-guest-test
 
+# The test of how the kernel's build is named in the cache, so that two
+# configurations never share one; make check runs it.
+.PHONY: kernel-tree-test
+kernel-tree-test:
+	tests/kernel-dummies/kernel-tree-test
+
 .PHONY: check
 check:
 	@$(MAKE) --no-print-directory rust-current
@@ -1711,6 +1717,7 @@ check:
 	$(MAKE) --no-print-directory tools-test
 	$(MAKE) --no-print-directory kernel-dummies-setting-test
 	$(MAKE) --no-print-directory kernel-dummies-guest-test
+	$(MAKE) --no-print-directory kernel-tree-test
 	$(MAKE) --no-print-directory xtce-check
 	$(MAKE) --no-print-directory wasm-check
 	$(MAKE) --no-print-directory operational-names
@@ -1918,8 +1925,18 @@ KERNEL_DUMMIES_VERSION := 6.18.67
 KERNEL_DUMMIES_SHA256 := \
 	5101aecb9198c8153f6915b5f5186333b8e5f01b7f19ae465f39c14dc3a0a54c
 KERNEL_DUMMIES_CACHE ?= $(HOME)/.cache/tcspecial/kernel-dummies
-KERNEL_DUMMIES_TREE := \
-	$(KERNEL_DUMMIES_CACHE)/linux-$(KERNEL_DUMMIES_VERSION)
+# Named for what it is built from, by tests/kernel-dummies/kernel-tree, so
+# that worktrees with different configurations do not replace each other's
+# build. Asked quietly here, since every make reads this; where it cannot
+# say, the kernel's targets alone fail, by kernel-dummies-unnamed below,
+# which asks again aloud.
+KERNEL_DUMMIES_TREE := $(shell tests/kernel-dummies/kernel-tree \
+	$(KERNEL_DUMMIES_VERSION) $(KERNEL_DUMMIES_CACHE) 2> /dev/null)
+ifeq ($(KERNEL_DUMMIES_TREE),)
+KERNEL_DUMMIES_BUILD := kernel-dummies-unnamed
+else
+KERNEL_DUMMIES_BUILD := $(KERNEL_DUMMIES_TREE)/vmlinux
+endif
 LEFT_OUT ?=
 KERNEL ?= built
 ifeq ($(KERNEL),host)
@@ -1927,7 +1944,7 @@ KERNEL_DUMMIES_BOOT := host
 KERNEL_DUMMIES_NEEDS :=
 else ifeq ($(KERNEL),built)
 KERNEL_DUMMIES_BOOT := $(KERNEL_DUMMIES_TREE)
-KERNEL_DUMMIES_NEEDS := $(KERNEL_DUMMIES_TREE)/vmlinux
+KERNEL_DUMMIES_NEEDS := $(KERNEL_DUMMIES_BUILD)
 else
 $(error KERNEL is "$(KERNEL)", and is either built, the default, or host)
 endif
@@ -1940,15 +1957,24 @@ kernel-dummies-test: tcs-helpers $(KERNEL_DUMMIES_NEEDS)
 # tests/kernel-dummies/kernel.config adds -- the IIO dummy's buffer above
 # all, which stock distribution kernels leave out -- built by
 # tests/kernel-dummies/build-kernel in ~/.cache/tcspecial, as the user, with
-# no root. Built once, and again when the version or the configuration
-# changes; it takes some minutes and some gigabytes.
+# no root. Built once, and again when the version, the configuration or the
+# script changes, each in a directory of its own; it takes some minutes and
+# some gigabytes each.
 $(KERNEL_DUMMIES_TREE)/vmlinux: tests/kernel-dummies/kernel.config \
-		tests/kernel-dummies/build-kernel
+		tests/kernel-dummies/build-kernel tests/kernel-dummies/kernel-tree
 	tests/kernel-dummies/build-kernel $(KERNEL_DUMMIES_VERSION) \
 		$(KERNEL_DUMMIES_SHA256) $(KERNEL_DUMMIES_CACHE)
 
 .PHONY: kernel-dummies-kernel
-kernel-dummies-kernel: $(KERNEL_DUMMIES_TREE)/vmlinux
+kernel-dummies-kernel: $(KERNEL_DUMMIES_BUILD)
+
+# Where kernel-tree could not name the kernel's build, what needs the
+# kernel needs this instead, which asks it again aloud, so that it says
+# why, and fails.
+.PHONY: kernel-dummies-unnamed
+kernel-dummies-unnamed:
+	tests/kernel-dummies/kernel-tree $(KERNEL_DUMMIES_VERSION) \
+		$(KERNEL_DUMMIES_CACHE)
 
 # Format code
 .PHONY: format

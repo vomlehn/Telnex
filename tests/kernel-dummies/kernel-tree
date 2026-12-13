@@ -1,0 +1,50 @@
+#!/bin/bash
+#
+# Say where the kernel make kernel-dummies-test boots is built:
+#
+#   tests/kernel-dummies/kernel-tree VERSION DIRECTORY
+#
+# prints DIRECTORY/linux-VERSION-PHRASE-DIGEST. DIGEST is the first twelve
+# hex digits of the SHA-256 of kernel.config and build-kernel together, so
+# that a build is found by what it was built from, and two worktrees with
+# different configurations each have their own build rather than taking
+# turns replacing one, which make, going by the files' times alone, could
+# not tell from a current build. PHRASE is kernel.config's "# Cache phrase:"
+# line, a few words saying what this configuration is for, so that a person
+# looking in DIRECTORY can tell the builds apart.
+
+set -euo pipefail
+
+me="kernel-tree"
+
+if [ "$#" -ne 2 ]; then
+	echo "$me: give the kernel's version and the directory it is built" \
+		"in: $0 VERSION DIRECTORY" >&2
+	exit 2
+fi
+version="$1"
+dir="$2"
+here="$(cd -- "$(dirname -- "$0")" && pwd)"
+fragment="$here/kernel.config"
+
+# The phrase, exactly one line of it: lower-case words of letters and
+# digits joined by single hyphens, at most 24 characters, since it goes into
+# a directory's name.
+lines="$(grep -c '^# Cache phrase:' "$fragment" || true)"
+if [ "$lines" -ne 1 ]; then
+	echo "$me: $fragment has $lines \"# Cache phrase:\" lines, and" \
+		"needs exactly one, such as \"# Cache phrase: dummy-devices\"," \
+		"a few words saying what the configuration is for" >&2
+	exit 1
+fi
+phrase="$(sed -n 's/^# Cache phrase: //p' "$fragment")"
+if ! [[ "$phrase" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
+	[ "${#phrase}" -gt 24 ]; then
+	echo "$me: the cache phrase in $fragment is \"$phrase\", and must be" \
+		"at most 24 characters of lower-case letters and digits, words" \
+		"joined by single hyphens, such as dummy-devices" >&2
+	exit 1
+fi
+
+digest="$(cat "$fragment" "$here/build-kernel" | sha256sum | cut -c1-12)"
+echo "$dir/linux-$version-$phrase-$digest"

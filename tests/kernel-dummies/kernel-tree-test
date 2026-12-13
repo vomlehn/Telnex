@@ -1,0 +1,90 @@
+#!/bin/bash
+#
+# Tests tests/kernel-dummies/kernel-tree: that a kernel's build is named for
+# what it is built from, so that two configurations never share one, and
+# that its phrase is held to its form. Each case works on copies of the
+# scripts and the configuration; `make kernel-tree-test` runs it, as `make
+# check` does.
+
+set -uo pipefail
+
+here="$(cd -- "$(dirname -- "$0")" && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+failed=0
+
+# Makes a fresh copy of the three files kernel-tree reads.
+#
+# Arguments: the copy's directory.
+copy() {
+	mkdir -p "$1"
+	cp "$here/kernel-tree" "$here/build-kernel" "$here/kernel.config" "$1"
+}
+
+# Says a case failed, and remembers it.
+#
+# Arguments: what the case is, and what went wrong.
+fail() {
+	echo "kernel-tree-test: $1: $2" >&2
+	failed=1
+}
+
+# The name: the cache, the version, the phrase, and twelve hex digits.
+copy "$work/a"
+named="$("$work/a/kernel-tree" 6.18.67 /cache)" ||
+	fail "the shipped configuration" "it was refused"
+[[ "$named" =~ ^/cache/linux-6\.18\.67-[a-z0-9-]+-[0-9a-f]{12}$ ]] ||
+	fail "the shipped configuration" "it is named \"$named\""
+
+# Another configuration, with the same phrase, is another build: the fault
+# this was made for, where worktrees took turns replacing one build.
+copy "$work/b"
+echo "CONFIG_NETDEVSIM=m" >> "$work/b/kernel.config"
+other="$("$work/b/kernel-tree" 6.18.67 /cache)"
+[ "$named" != "$other" ] ||
+	fail "another configuration" "it shares the name $named"
+
+# And so is another build-kernel.
+copy "$work/c"
+echo "# changed" >> "$work/c/build-kernel"
+other="$("$work/c/kernel-tree" 6.18.67 /cache)"
+[ "$named" != "$other" ] ||
+	fail "another build-kernel" "it shares the name $named"
+
+# The same files are the same build, wherever they are.
+copy "$work/d"
+again="$("$work/d/kernel-tree" 6.18.67 /cache)"
+[ "$named" = "$again" ] ||
+	fail "the same files" "named $again, and $named before"
+
+# Each phrase that is refused, with what it says.
+#
+# Arguments: what the case is; the configuration's phrase lines, as
+# printf's format; a text wanted in what it said.
+refused() {
+	local dir="$work/refused$RANDOM"
+	copy "$dir"
+	grep -v '^# Cache phrase:' "$here/kernel.config" > "$dir/kernel.config"
+	# shellcheck disable=SC2059
+	printf "$2" >> "$dir/kernel.config"
+	local said
+	if said="$("$dir/kernel-tree" 6.18.67 /cache 2>&1)"; then
+		fail "$1" "it was taken, as $said"
+	elif [[ "$said" != *"$3"* ]]; then
+		fail "$1" "it said \"$said\", not \"$3\""
+	fi
+}
+refused "no phrase" "" "has 0"
+refused "two phrases" "# Cache phrase: a\n# Cache phrase: b\n" "has 2"
+refused "a capital" "# Cache phrase: Dummy\n" "lower-case"
+refused "a space" "# Cache phrase: dummy devices\n" "lower-case"
+refused "a trailing hyphen" "# Cache phrase: dummy-\n" "lower-case"
+refused "two hyphens" "# Cache phrase: dummy--devices\n" "lower-case"
+refused "a trailing space" "# Cache phrase: dummy \n" "lower-case"
+refused "too long" "# Cache phrase: $(printf 'a%.0s' {1..25})\n" \
+	"at most 24"
+
+if [ "$failed" -ne 0 ]; then
+	exit 1
+fi
+echo "kernel-tree-test: every build is named for what it is built from"
