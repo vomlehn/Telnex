@@ -19,9 +19,9 @@
 /// `false` for the types whose data is there only because the vehicle read
 /// it: `i2c` and `spi`, where the vehicle clocks the bus, and the
 /// temperature sensors that are reached as they are, `device-file`,
-/// where a read is what produces the bytes, and `evdev`, whose axes are
+/// where a read is what produces the bytes, `evdev`, whose axes are
 /// read as they stand, a sample, the events the device queues being left
-/// unread. `true` for everything else a
+/// unread, and `phc`, a clock read when it is asked. `true` for everything else a
 /// device can be: a socket, a serial or HDLC line, a CAN bus, an rpmsg
 /// channel, an IIO buffer, GPIO lines, and a program.
 ///
@@ -39,7 +39,13 @@
 pub fn sends(node_type: &str) -> bool {
     !matches!(
         node_type,
-        "i2c" | "spi" | "i2c_tmass" | "spi_tmass" | "device-file" | "evdev"
+        "i2c"
+            | "spi"
+            | "i2c_tmass"
+            | "spi_tmass"
+            | "device-file"
+            | "evdev"
+            | "phc"
     )
 }
 
@@ -86,6 +92,7 @@ mod tests {
             "spi_tmass",
             "device-file",
             "evdev",
+            "phc",
         ] {
             assert!(!sends(quiet), "{quiet}");
         }

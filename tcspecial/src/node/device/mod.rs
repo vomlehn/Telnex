@@ -40,6 +40,8 @@ pub mod i2c_tmass;
 #[cfg(feature = "iio")]
 pub mod iio;
 pub mod network;
+#[cfg(feature = "phc")]
+pub mod phc;
 #[cfg(feature = "rpmsg")]
 pub mod rpmsg;
 #[cfg(feature = "serial")]
@@ -80,6 +82,8 @@ pub const BUILT: &[&str] = &[
     "iio",
     #[cfg(feature = "evdev")]
     "evdev",
+    #[cfg(feature = "phc")]
+    "phc",
     #[cfg(feature = "rpmsg")]
     "rpmsg",
     #[cfg(feature = "gpio_in")]
@@ -116,6 +120,11 @@ compile_error!(
     "the evdev device type needs Linux's event devices, which this platform \
      does not have: build without the evdev feature"
 );
+#[cfg(all(feature = "phc", not(target_os = "linux")))]
+compile_error!(
+    "the phc device type needs Linux's PTP hardware clocks, which this \
+     platform does not have: build without the phc feature"
+);
 #[cfg(all(feature = "rpmsg", not(target_os = "linux")))]
 compile_error!(
     "the rpmsg device type needs Linux's rpmsg character devices, which this \
@@ -146,6 +155,7 @@ mod tests {
         feature = "can",
         feature = "iio",
         feature = "evdev",
+        feature = "phc",
         feature = "rpmsg",
         feature = "gpio_in",
         feature = "gpio_out",

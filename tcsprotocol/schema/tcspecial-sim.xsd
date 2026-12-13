@@ -31,6 +31,7 @@
       <xs:enumeration value="can"/>
       <xs:enumeration value="iio"/>
       <xs:enumeration value="evdev"/>
+      <xs:enumeration value="phc"/>
       <xs:enumeration value="rpmsg"/>
       <xs:enumeration value="gpio_in"/>
       <xs:enumeration value="gpio_out"/>

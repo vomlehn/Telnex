@@ -38,7 +38,9 @@ use tcsprotocol::simulate::Host;
 
 mod common;
 
-use common::flown::{as_a_joystick, heard_while, uncounted, Flown, PATIENCE};
+use common::flown::{
+    as_a_clock, as_a_joystick, heard_while, uncounted, Flown, PATIENCE,
+};
 use tcsos::linux::evdev::{MadeAxis, Uinput};
 use tcsos::time::{Duration, Instant};
 use tcspecial::node::device::evdev::EvdevEndpoint;
@@ -956,4 +958,114 @@ fn an_evdev_device_with_another_range_or_no_such_axis_is_refused() {
     );
     let said = refused(vec![axis(0x06, 0, 100)]);
     assert!(said.contains("has no axis ABS_THROTTLE"), "{said}");
+}
+
+// ---------------------------------------------------------------- phc
+
+/// Finds the dummy PTP clock tcs-helpers' `bin/mkphc` makes: a netdevsim
+/// device's, which the kernel calls a Mock-up PTP clock, and which
+/// tcspecial must judge a dummy device.
+///
+/// # Returns
+///
+/// The clock's device, `/dev/ptpN`.
+///
+/// # Errors
+///
+/// Why there is none, or why it is not this user's to read, with what
+/// makes one.
+fn mock_clock() -> Result<String, String> {
+    use tcsprotocol::node::device::phc::{judged, DUMMY_CLOCK_NAME};
+    let mut found = None;
+    for entry in tcsos::fs::read_dir("/sys/class/ptp")
+        .map_err(|e| format!("this kernel has no PTP clocks: {e}"))?
+    {
+        let entry = entry.map_err(|e| format!("cannot list them: {e}"))?;
+        let name = tcsos::fs::read_to_string(entry.path().join("clock_name"))
+            .unwrap_or_default();
+        if name.trim_end() == DUMMY_CLOCK_NAME {
+            found =
+                Some(format!("/dev/{}", entry.file_name().to_string_lossy()));
+        }
+    }
+    let path = found.ok_or_else(|| {
+        format!("there is no {DUMMY_CLOCK_NAME}: make one with `{MAKE} phc`")
+    })?;
+    tcsos::fs::File::open(&path).map_err(|e| {
+        format!(
+            "{path} is not this user's to read: {e}. Give it to this user \
+             with `{MAKE} phc`"
+        )
+    })?;
+    if !judged(&Host::this(), &path).is_dummy() {
+        return Err(format!(
+            "{path} is a {DUMMY_CLOCK_NAME} and is not judged a dummy device"
+        ));
+    }
+    Ok(path)
+}
+
+/// A netdevsim device's clock is read, its basic way found as it is
+/// opened, and its readings reach the ground: a time that moves on as the
+/// clock runs, and an offset that is that time less the system's realtime
+/// clock's. The mock starts at nought as it is made, so its time is no more
+/// than the machine has been up, and its offset is about minus the
+/// system's time since 1970.
+#[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
+fn a_phc_device_is_flown_on_a_netdevsim_clock() {
+    let path = match mock_clock() {
+        Ok(path) => path,
+        Err(why) => return tcs_testing::dummy_missing("phc", &why),
+    };
+
+    // The way the mock is read: its driver gives neither cross-timestamps
+    // nor close readings, so the basic one.
+    let clock = tcsos::linux::phc::Clock::open(&path).expect("the clock opens");
+    assert_eq!(clock.measure(), tcsos::linux::phc::Measure::Basic);
+
+    let (sensor, replaced) = as_a_clock(&format!("path: \"{path}\""));
+    let flown = Flown::fly("iio", 40, (&sensor, &replaced, 1));
+    let ground = flown.ground_of("sensor");
+
+    let reading = |datum: &[u8]| -> Option<(i64, i64)> {
+        let bytes: [u8; 16] = uncounted(datum).try_into().ok()?;
+        let (time, offset) = bytes.split_at(8);
+        Some((
+            i64::from_be_bytes(time.try_into().ok()?),
+            i64::from_be_bytes(offset.try_into().ok()?),
+        ))
+    };
+    let first = heard_while(&ground, || {}, |datum| reading(datum).is_some());
+    let (time, offset) = reading(&first).expect("a reading");
+    let second = heard_while(
+        &ground,
+        || {},
+        |datum| reading(datum).is_some_and(|(later, _)| later > time),
+    );
+    let (later, _) = reading(&second).expect("a reading");
+    assert!(later > time, "the clock went from {time} to {later}");
+
+    // Started at nought when bin/mkphc made it, after the machine started.
+    let uptime = tcsos::fs::read_to_string("/proc/uptime").expect("uptime");
+    let up: f64 = uptime
+        .split_whitespace()
+        .next()
+        .and_then(|s| s.parse().ok())
+        .expect("uptime in seconds");
+    assert!(
+        time >= 0 && (time as f64) < up * 1e9,
+        "the clock says {time} ns, and the machine has been up {up} s"
+    );
+    // Its time less the system's, the system's read here a little later.
+    let system = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("after 1970")
+        .as_nanos() as i64;
+    let apart = (time - offset) - system;
+    assert!(
+        apart.abs() < 60_000_000_000,
+        "the offset {offset} ns does not make the clock's {time} ns the \
+         system's {system} ns: they are {apart} ns apart"
+    );
 }

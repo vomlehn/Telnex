@@ -268,6 +268,8 @@ pub fn came_later(node_type: NodeType) -> u8 {
         NodeType::Cobs | NodeType::LengthFramed => 4,
         // And the event device, which came after those.
         NodeType::Evdev => 5,
+        // And the PTP clock, which came after that.
+        NodeType::Phc => 6,
         _ => 0,
     }
 }

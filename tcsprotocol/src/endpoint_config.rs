@@ -47,7 +47,7 @@ pub use crate::node::device::serial::{ByteLength, StopBits};
 pub use crate::node::device::spi::{BitOrder, BitsPerWord, CsActive, SpiMode};
 use crate::types::{
     CanConfig, EndpointConfig, EvdevConfig, GpioConfig, I2cConfig, IioConfig,
-    RpmsgConfig, SerialConfig, SpiConfig,
+    PhcConfig, RpmsgConfig, SerialConfig, SpiConfig,
 };
 use crate::TcsError;
 
@@ -253,6 +253,9 @@ pub(crate) fn endpoint_of(
                 path: path.clone(),
                 axes: Vec::new(),
             })),
+            GroupKind::Phc(_) => {
+                Ok(EndpointConfig::Phc(PhcConfig { path: path.clone() }))
+            }
             GroupKind::Gpio(gpio) => Ok(EndpointConfig::Gpio(GpioConfig {
                 kind: gpio.kind,
                 path: path.clone(),
@@ -294,6 +297,8 @@ pub enum GroupKind {
     Iio(IioParams),
     /// See [`crate::node::device::evdev`].
     Evdev(crate::node::device::evdev::EvdevParams),
+    /// See [`crate::node::device::phc`].
+    Phc(crate::node::device::phc::PhcParams),
     /// Experimental; see [`crate::node::device::rpmsg`].
     Rpmsg(RpmsgParams),
     /// See [`crate::node::device::gpio`].
@@ -316,6 +321,7 @@ impl GroupKind {
             GroupKind::Can(_) => "can",
             GroupKind::Iio(_) => "iio",
             GroupKind::Evdev(_) => "evdev",
+            GroupKind::Phc(_) => "phc",
             GroupKind::Rpmsg(_) => "rpmsg",
             GroupKind::Gpio(gpio) => gpio.kind.type_name(),
             GroupKind::Hdlc(_) => "hdlc",
@@ -337,6 +343,7 @@ impl GroupKind {
             | GroupKind::Can(_)
             | GroupKind::Iio(_)
             | GroupKind::Evdev(_)
+            | GroupKind::Phc(_)
             | GroupKind::Rpmsg(_)
             | GroupKind::Gpio(_)
             | GroupKind::Hdlc(_) => None,

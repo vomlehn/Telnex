@@ -159,7 +159,9 @@ pub enum Edge {
     DashDotted,
     /// Two lines of dashes and dots: the dash-dotted line doubled, as the
     /// dashed and dotted ones are. An eighth edge for the fifteenth device
-    /// type, an event device, the seven by two weights being all taken.
+    /// type, an event device, the seven by two weights being all taken,
+    /// and the sixteenth, a PTP clock, at the other weight: the last of the
+    /// eight by two.
     DashDottedDouble,
 }
 
@@ -1316,6 +1318,9 @@ pub enum NodeType {
     /// A hand controller's absolute axes, read through an event device: see
     /// `tcsprotocol::node::device::evdev`.
     Evdev,
+    /// A PTP hardware clock, read for its time and its offset from the
+    /// system's: see `tcsprotocol::node::device::phc`.
+    Phc,
     Rpmsg,
     Network,
     DeviceFile,
@@ -1375,7 +1380,7 @@ pub enum NodeType {
 
 impl NodeType {
     /// Every type, for the palette and for the tests.
-    pub const ALL: [NodeType; 34] = [
+    pub const ALL: [NodeType; 35] = [
         NodeType::I2c,
         NodeType::Spi,
         NodeType::I2cTmass,
@@ -1385,6 +1390,7 @@ impl NodeType {
         NodeType::Can,
         NodeType::Iio,
         NodeType::Evdev,
+        NodeType::Phc,
         NodeType::Rpmsg,
         NodeType::Network,
         NodeType::DeviceFile,
@@ -1430,6 +1436,7 @@ impl NodeType {
             NodeType::Can => "can",
             NodeType::Iio => "iio",
             NodeType::Evdev => "evdev",
+            NodeType::Phc => "phc",
             NodeType::Rpmsg => "rpmsg",
             NodeType::Network => "network",
             NodeType::DeviceFile => "device-file",
@@ -1627,6 +1634,17 @@ impl NodeType {
             NodeType::Evdev => &[
                 ("path", true),
                 ("axes", true),
+                ("group", false),
+                ("polling_interval", false),
+                ("sim_address", false),
+                ("world-out-type", false),
+                ("format", false),
+            ],
+            // Its reading is its time and its offset, which say its size: no
+            // read_size, trigger or init, there being nothing to ask or
+            // write.
+            NodeType::Phc => &[
+                ("path", true),
                 ("group", false),
                 ("polling_interval", false),
                 ("sim_address", false),
@@ -1925,6 +1943,7 @@ impl NodeType {
             | NodeType::Can
             | NodeType::Iio
             | NodeType::Evdev
+            | NodeType::Phc
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile => "Sensors/actuators",
@@ -2001,6 +2020,7 @@ impl NodeType {
             | NodeType::Can
             | NodeType::Iio
             | NodeType::Evdev
+            | NodeType::Phc
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile
@@ -2149,6 +2169,16 @@ impl NodeType {
                 outline: Parallelogram,
                 edge: DashDottedDouble,
                 weight: Narrow,
+                size: (WIDTH, HEIGHT),
+            },
+            NodeType::Phc => Appearance {
+                face: Face::Mono,
+                label_size: 12,
+                label_weight: 700,
+                label_italic: false,
+                outline: Parallelogram,
+                edge: DashDottedDouble,
+                weight: Wide,
                 size: (WIDTH, HEIGHT),
             },
             NodeType::Rpmsg => Appearance {

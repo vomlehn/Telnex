@@ -269,6 +269,11 @@ pub enum DHType {
     ///
     /// See [`crate::node::device::evdev`].
     Evdev,
+    /// A handler whose device is a PTP hardware clock, read for its time
+    /// and its offset from the system's.
+    ///
+    /// See [`crate::node::device::phc`].
+    Phc,
     /// A handler whose device is software on another core, reached over an
     /// rpmsg channel.
     ///
@@ -437,7 +442,7 @@ impl DHType {
     /// Every kind, in the order [`DHType::spellings`] lists them: the
     /// interfaces a device node may be reached over, and the kinds a simulator
     /// file may simulate.
-    pub const ALL: [DHType; 15] = [
+    pub const ALL: [DHType; 16] = [
         DHType::Network,
         DHType::DeviceFile,
         DHType::Serial,
@@ -448,6 +453,7 @@ impl DHType {
         DHType::Can,
         DHType::Iio,
         DHType::Evdev,
+        DHType::Phc,
         DHType::Rpmsg,
         DHType::GpioIn,
         DHType::GpioOut,
@@ -477,6 +483,7 @@ impl DHType {
             DHType::Can => "can",
             DHType::Iio => "iio",
             DHType::Evdev => "evdev",
+            DHType::Phc => "phc",
             DHType::Rpmsg => "rpmsg",
             DHType::GpioIn => "gpio_in",
             DHType::GpioOut => "gpio_out",
@@ -554,7 +561,7 @@ impl DHType {
     /// Every kind, as a file would write them, for an error to list.
     pub fn spellings() -> String {
         "network, device-file, serial, i2c, spi, i2c_tmass, spi_tmass, can, \
-         iio, evdev, rpmsg, gpio, or hdlc"
+         iio, evdev, phc, rpmsg, gpio, or hdlc"
             .to_string()
     }
 
@@ -1337,6 +1344,17 @@ pub struct EvdevConfig {
     pub axes: Vec<crate::node::device::evdev::Axis>,
 }
 
+/// Configuration for an endpoint that is a PTP hardware clock
+///
+/// See [`crate::node::device::phc`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PhcConfig {
+    /// The clock: `/dev/ptpN`, or better a stable name a udev rule gives
+    /// it, such as linuxptp's `/dev/ptp_<interface>`, since the numbers of
+    /// `ptpN` follow the order clocks are found in.
+    pub path: String,
+}
+
 /// Configuration for an endpoint on a CAN bus
 ///
 /// See [`crate::node::device::can`] for what each term means
@@ -1412,6 +1430,8 @@ pub enum EndpointConfig {
     Iio(IioConfig),
     /// See [`EvdevConfig`].
     Evdev(EvdevConfig),
+    /// See [`PhcConfig`].
+    Phc(PhcConfig),
     /// Experimental; see [`RpmsgConfig`].
     Rpmsg(RpmsgConfig),
     /// See [`GpioConfig`].
@@ -1467,6 +1487,7 @@ impl EndpointConfig {
             EndpointConfig::Can(_) => DHType::Can,
             EndpointConfig::Iio(_) => DHType::Iio,
             EndpointConfig::Evdev(_) => DHType::Evdev,
+            EndpointConfig::Phc(_) => DHType::Phc,
             EndpointConfig::Rpmsg(_) => DHType::Rpmsg,
             EndpointConfig::Gpio(gpio) => match gpio.kind {
                 crate::node::device::gpio::Kind::In => DHType::GpioIn,
@@ -1672,6 +1693,7 @@ pub(crate) fn kind_of_terms(
         DHType::Can => crate::node::device::can::group_kind_of(name, wire),
         DHType::Iio => crate::node::device::iio::group_kind_of(name, wire),
         DHType::Evdev => crate::node::device::evdev::group_kind_of(name, wire),
+        DHType::Phc => crate::node::device::phc::group_kind_of(name, wire),
         DHType::Rpmsg => crate::node::device::rpmsg::group_kind_of(name, wire),
         DHType::GpioIn | DHType::GpioOut | DHType::GpioInout => {
             let kind = crate::node::device::gpio::Kind::of(kind.spelling())

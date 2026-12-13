@@ -690,6 +690,24 @@ pub fn simulable(dh: &DHConfig) -> Result<(), String> {
         }
     }
 
+    // Nor a PTP clock's. Its dummy device is a netdevsim device's clock,
+    // which root makes, and whose time is the kernel's to keep: tcs-sim
+    // could not give it a reading to report. So it is reached at its
+    // sim_address, where the simulator sends its readings, or not simulated
+    // at all, and a netdevsim clock is flown against as it stands.
+    if let EndpointConfig::Phc(phc) = &dh.endpoint {
+        if dh.sim_address.is_none() {
+            return Err(format!(
+                "simulated device \"{}\" is a PTP clock ({}), which tcs-sim \
+                 cannot make: give its node a sim_address, such as \
+                 127.0.0.1:7950, for tcs-sim to send its readings to, a time \
+                 and an offset of eight bytes each, or take it out of the \
+                 simulator file",
+                dh.name.0, phc.path
+            ));
+        }
+    }
+
     // Nor a raw socket's. One cannot be opened without CAP_NET_RAW, and on one
     // host every raw socket of a protocol hears every datagram of it -- the
     // vehicle's own included -- so a simulated one beside tcspecial would be
@@ -5456,6 +5474,35 @@ simulated_devices:
         );
         let at = "127.0.0.1:7950".parse().expect("an address");
         assert_eq!(simulable(&stick(Some(at))), Ok(()));
+    }
+
+    /// A PTP clock is simulated only at its sim_address: with none it is
+    /// refused, saying to give one, tcs-sim having no way to make one.
+    #[test]
+    fn a_clock_is_simulated_only_at_its_sim_address() {
+        let clock = |sim_address: Option<std::net::SocketAddr>| DHConfig {
+            part: None,
+            role: None,
+            name: DHName::new("clock"),
+            endpoint: EndpointConfig::Phc(crate::types::PhcConfig {
+                path: "/dev/ptp0".to_string(),
+            }),
+            packet_size: 16,
+            oc: None,
+            ground: None,
+            mode: DHMode::Periodic,
+            stale_interval: None,
+            sends_from: None,
+            sim_address,
+            driven: false,
+        };
+        let why = simulable(&clock(None)).expect_err("no sim_address");
+        assert!(
+            why.contains("PTP clock") && why.contains("sim_address"),
+            "{why}"
+        );
+        let at = "127.0.0.1:7950".parse().expect("an address");
+        assert_eq!(simulable(&clock(Some(at))), Ok(()));
     }
 
     /// The faults a file states reach the device, and a group carries them

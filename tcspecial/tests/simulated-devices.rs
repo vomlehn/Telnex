@@ -8,14 +8,15 @@
 //! Each test flies an example -- `examples/iio` or `examples/i2c` -- with its
 //! sockets moved to ports nothing holds and its device given a
 //! `sim_address` (the IIO example's sensor made a joystick, an `evdev`
-//! node, for that type, which has no example of its own), and checks that
+//! node, or a clock, a `phc` node, for those types, which have no example
+//! of their own), and checks that
 //! what the simulated device sends reaches the ground.
 
 use tcsos::net::{SocketAddr, UdpSocket};
 
 mod common;
 
-use common::flown::{as_a_joystick, heard_while, uncounted, Flown};
+use common::flown::{as_a_clock, as_a_joystick, heard_while, uncounted, Flown};
 
 /// A socket that plays tcs-sim, and the address it sends to: the
 /// `sim_address` a device that speaks first is reached at, which tcspecial
@@ -77,6 +78,35 @@ fn an_evdev_device_is_flown_at_its_sim_address() {
         |datum| !datum.is_empty(),
     );
     assert_eq!(uncounted(&heard), axes.as_slice());
+}
+
+/// A simulated PTP clock's readings reach the ground as tcs-sim sends them,
+/// its time and its offset, eight bytes each, most significant first: a
+/// desk's run reads it over UDP at its `sim_address`, which tcspecial
+/// binds, tcs-sim speaking first.
+#[test]
+fn a_phc_device_is_flown_at_its_sim_address() {
+    let (tcs_sim, at) = tcs_sim();
+    let (sensor, clock) = as_a_clock(&format!(
+        "path: \"/dev/ptp0\"\n                sim_address: \"{at}\""
+    ));
+    let flown = Flown::fly("iio", 40, (&sensor, &clock, 1));
+    let ground = flown.ground_of("sensor");
+
+    // A clock 37 seconds ahead of the system's, as TAI is of UTC.
+    let reading: Vec<u8> = [
+        1_800_000_037_000_000_000i64.to_be_bytes(),
+        37_000_000_000i64.to_be_bytes(),
+    ]
+    .concat();
+    let heard = heard_while(
+        &ground,
+        || {
+            tcs_sim.send_to(&reading, at).expect("sent");
+        },
+        |datum| !datum.is_empty(),
+    );
+    assert_eq!(uncounted(&heard), reading.as_slice());
 }
 
 /// A simulated temperature sensor on a thermal mass is read at its
