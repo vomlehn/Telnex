@@ -2823,6 +2823,11 @@ The types with a choice, and their ways:
      - yes
      - --
      - yes
+   * - ``v4l2``, a camera (its dummy device is a ``vivid`` camera, the
+       kernel's video test driver's, from tcs-helpers' ``bin/mkv4l2``)
+     - yes
+     - --
+     - yes
    * - ``iio``
      - yes
      - yes
@@ -2831,10 +2836,9 @@ The types with a choice, and their ways:
      - yes
      - yes
      - --
-   * - ``audio``, ``camera``, ``rtc``, ``wifi``, ``bluetooth`` (their
-       dummy devices are the kernel's loopback sound card, its video test
-       driver, its test clock, its simulated Wi-Fi radios and a virtual
-       Bluetooth controller)
+   * - ``audio``, ``rtc``, ``wifi``, ``bluetooth`` (their dummy devices
+       are the kernel's loopback sound card, its test clock, its simulated
+       Wi-Fi radios and a virtual Bluetooth controller)
      - yes
      - --
      - yes
@@ -3452,8 +3456,8 @@ real controller, chip or sensor: a bus's bitrate and errors, a line's
 electrical behaviour, a driver's own channels.
 
 Some of what follows is still marked **experimental, not yet supported**:
-RS-485 on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev`` and ``phc``
-types of device.
+RS-485 on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev``, ``phc`` and
+``v4l2`` types of device.
 Each is written, parses, reaches a handler and has tests of its rules; none
 has been run against the hardware it describes or a dummy device the kernel
 makes. They stay experimental because the kernel has no dummy device for
@@ -3466,8 +3470,9 @@ control is the driver of a real UART, which a pseudo-terminal refuses.
 the kernel's ``uinput`` by ``tcspecial/tests/kernel-dummies.rs``, as the
 supported types are against theirs, but has no example of its own yet, and
 tcs-sim does not yet make its dummy device (see `An Evdev Device`_). So is
-``phc``, flown against a ``netdevsim`` device's clock, with no example of
-its own either (see `A Phc Device`_).
+``phc``, flown against a ``netdevsim`` device's clock, and ``v4l2``, flown
+against a ``vivid`` camera, with no example of their own either (see `A Phc
+Device`_ and `A V4l2 Device`_).
 
 Read them as a statement of what the configuration will be rather than as a
 feature to rely on. They may change in ways the supported types will not.
@@ -3491,7 +3496,7 @@ Attributes Every Device Has
      - not an attribute but the type it is written under, as - type network: or
        <type name="network">, one of network | device-file | serial | i2c | spi
        | can | iio | gpio_in | gpio_out | gpio_inout, or one of the
-       experimental rpmsg | hdlc | evdev | phc
+       experimental rpmsg | hdlc | evdev | phc | v4l2
 
 How a device is driven
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -4395,6 +4400,102 @@ minus the time since 1970. tcs-sim cannot make or drive one, so a
 simulator file that simulates a phc device with no ``sim_address`` is
 refused, saying to give one.
 
+A V4l2 Device
+-------------
+Keyword ``type v4l2``. **Experimental, not yet supported**: see `Supported
+and experimental interfaces`_. A camera, or any other video capture device,
+``/dev/videoN``, read through Video4Linux2 (V4L2), the kernel's video
+interface. A v4l2 node takes the camera's newest frame each time it is
+read, and sends it on whole. Called ``v4l2``, as the kernel calls the
+interface.
+
+.. list-table:: The attributes of a v4l2 device
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Attribute
+     - What it says
+   * - ``path``
+     - the camera: ``/dev/videoN``, or better a stable name under
+       ``/dev/v4l/by-id``, since the numbers of videoN follow the order
+       devices are found in
+   * - ``width``, ``height``
+     - the frame's size, in pixels: one of the sizes the camera lists for
+       the pixel format
+   * - ``pixel_format``
+     - V4L2's four-character code for the pixel format, such as ``GREY``,
+       ``YUYV`` or ``MJPG``: exactly four characters, a shorter one padded
+       with spaces as V4L2 pads it (``"Y16 "``)
+   * - ``buffers``
+     - optional: how many buffers the camera streams into, from 2 to 32;
+       2 where it is not given
+
+For example, a small grey image from a USB camera, taken every ten seconds:
+
+.. code-block:: yaml
+
+   devices:
+     - type v4l2:
+         - manufacturer unknown:
+             - part unk-1:
+                 - device: star_camera
+                   path: /dev/v4l/by-id/usb-unknown-video-index0
+                   width: 160
+                   height: 120
+                   pixel_format: GREY
+                   polling_interval: 10 s
+                   world-out:
+                     - gateway.star_camera
+
+To choose the terms for a camera:
+
+1. Run ``v4l2-ctl --list-devices`` (from the ``v4l-utils`` package). It
+   lists each camera and its devices; a camera often has two, the first
+   for its frames and the second for metadata. Use the first, and its
+   name under ``/dev/v4l/by-id`` (``ls -l /dev/v4l/by-id``).
+2. Run ``v4l2-ctl --list-formats-ext -d /dev/video0``. It lists each pixel
+   format the camera gives and the sizes it gives it in. Choose one, and
+   give its four characters as ``pixel_format`` and a size as ``width``
+   and ``height``.
+3. Check the frame is small enough: a frame may be no more than 32768
+   bytes. A ``GREY`` frame is one byte a pixel, so 160 by 120 is 19200
+   bytes; ``YUYV`` is two, so 128 by 128 is 32768, the most. A larger
+   frame of one of those formats is refused when the configuration is
+   loaded, saying how large it is. A compressed format, such as ``MJPG``,
+   is held to it when the camera is opened, by the most the camera says a
+   frame may be.
+4. Give the user tcspecial runs as read and write access to the device,
+   which is commonly the ``video`` group's: ``sudo usermod -aG video
+   <user>``, then log in again.
+
+What to expect:
+
+1. When tcspecial opens the camera it asks it for exactly the frame the
+   node states, and says in its log what the camera is and what it
+   streams. A camera that gives a different size or format, perhaps the
+   nearest it has, is refused, naming what it gave: change ``width``,
+   ``height`` or ``pixel_format`` to one of the frames step 2 listed.
+2. A reading is one whole frame, as the camera gives it, with no header:
+   so it states no ``read_size``. Each time the node is read -- at its
+   ``polling_interval``, or its group's -- it takes the newest frame the
+   camera has finished, and gives the older ones back unread. Where the
+   camera has finished none since the last reading, there is no reading.
+3. It is only read. It has no ``moc-in``, so a link into it, a ``trigger``
+   or an ``init`` is refused when the configuration is checked; the
+   camera's controls, such as exposure, are not supported.
+4. Only one tcspecial can read a camera: V4L2 refuses a second that tries
+   to start a stream, and that one's node fails to open.
+
+On a desk, give the node a ``sim_address``, and tcs-sim sends its frames
+there, each as one datagram. Its dummy device is a camera of ``vivid``,
+the kernel's video test driver, which ``sudo
+../tcs-helpers/bin/mk-kernel-dummies --on-this-host v4l2`` makes and gives
+you (see `Making the Kernel's Dummy Devices`_), and which
+``tcspecial/tests/kernel-dummies.rs`` flies it against. It shows
+``vivid``'s colour bars. tcs-sim cannot make or drive one, so a simulator
+file that simulates a v4l2 device with no ``sim_address`` is refused,
+saying to give one.
+
 A GPIO Device
 --------------
 Keywords ``type gpio_in``, ``type gpio_out`` and ``type gpio_inout``.
@@ -5250,10 +5351,10 @@ alone once, from the tcspecial checkout:
 
    $ (cd ../tcs-helpers/bin && chmod go= mk-kernel-dummies \
          rm-kernel-dummies kernel-dummies-guard mkgpio mki2c mkiio \
-         mkphc mkuinput mkvcan phc-rule rmgpio rmi2c rmiio rmphc \
-         rmuinput rmvcan uinput-rule)
+         mkphc mkuinput mkv4l2 mkvcan phc-rule rmgpio rmi2c rmiio \
+         rmphc rmuinput rmv4l2 rmvcan uinput-rule v4l2-rule)
 
-They are in tcs-helpers 0.23.0 and later; with an older checkout, ``chmod``
+They are in tcs-helpers 0.24.0 and later; with an older checkout, ``chmod``
 says it cannot find them, and ``git pull`` there brings them.
 
 Running the Tests on Dummy Devices

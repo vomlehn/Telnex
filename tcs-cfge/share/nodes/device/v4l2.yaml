@@ -1,0 +1,74 @@
+# A camera, read through Video4Linux2 for its newest frame.
+#
+# A device: what the vehicle carries this flight. Its frames leave by
+# world-out on their way to the ground; nothing arrives at it, a camera
+# being only captured from. Its Rust is tcspecial/src/node/device/v4l2/.
+node: v4l2
+type: v4l2
+about: A camera, read through Video4Linux2 for its newest frame.
+world-in: false
+world-out: true
+moc-in: false
+moc-out: false
+attributes:
+  - name: path
+    required: true
+    kind: path
+    about: >
+      The video capture device it is reached through, /dev/videoN, which
+      `v4l2-ctl --list-devices` lists: best a stable name under
+      /dev/v4l/by-id, since the numbers of /dev/videoN follow the order
+      devices are found in.
+  - name: width
+    required: true
+    kind: whole
+    about: >
+      The frame's width, in pixels: one of the sizes
+      `v4l2-ctl --list-formats-ext` lists for the pixel format.
+  - name: height
+    required: true
+    kind: whole
+    about: >
+      The frame's height, in pixels.
+  - name: pixel_format
+    required: true
+    about: >
+      The pixel format, as V4L2's four-character code: GREY, YUYV, MJPG. A
+      frame may be no more than 32768 bytes: 160 by 120 GREY is 19200.
+  - name: buffers
+    required: false
+    kind: whole
+    about: >
+      How many buffers the device streams into, from 2 to 32: 2 where
+      unstated, one filling while the other holds the newest frame.
+  - name: group
+    required: false
+    about: >
+      The device group that reads it, where it is in one: the interval of
+      its group is how often a frame is taken.
+  - name: polling_interval
+    required: false
+    kind: interval
+    about: >
+      How often its newest frame is taken, from the start of one read to
+      the start of the next: 1 s, 10 s. Frames finished in between are
+      given back to the camera unread. Said by a device in no group; one in
+      a group is read when its group is.
+  - name: sim_address
+    required: false
+    about: >
+      Where the camera is reached over UDP when it is simulated, as a
+      loopback address and port: 127.0.0.1:7960. Under simulate: some or
+      all tcspecial reads from that address instead of the camera, and
+      tcs-sim sends its frames there; under simulate: none, the flight
+      setting, it is not used and the camera is opened.
+  - name: world-out-type
+    required: false
+    about: >
+      The type it sends: bytes, a frame as the camera gives it, which is
+      what it sends where unstated.
+  - name: format
+    required: false
+    about: >
+      How the numbers it sends are laid out, where that is not the type's
+      own layout.

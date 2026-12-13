@@ -270,6 +270,8 @@ pub fn came_later(node_type: NodeType) -> u8 {
         NodeType::Evdev => 5,
         // And the PTP clock, which came after that.
         NodeType::Phc => 6,
+        // And the camera, which came after that.
+        NodeType::V4l2 => 7,
         _ => 0,
     }
 }

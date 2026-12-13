@@ -708,6 +708,23 @@ pub fn simulable(dh: &DHConfig) -> Result<(), String> {
         }
     }
 
+    // Nor a camera's. Its dummy device is one of vivid's, which root
+    // makes, and whose frames are the kernel's test patterns: tcs-sim could
+    // not give it a frame to show. So it is reached at its sim_address,
+    // where the simulator sends its frames, or not simulated at all, and a
+    // vivid device is flown against as it stands.
+    if let EndpointConfig::V4l2(v4l2) = &dh.endpoint {
+        if dh.sim_address.is_none() {
+            return Err(format!(
+                "simulated device \"{}\" is a camera ({}), which tcs-sim \
+                 cannot make: give its node a sim_address, such as \
+                 127.0.0.1:7960, for tcs-sim to send its frames to, or take \
+                 it out of the simulator file",
+                dh.name.0, v4l2.path
+            ));
+        }
+    }
+
     // Nor a raw socket's. One cannot be opened without CAP_NET_RAW, and on one
     // host every raw socket of a protocol hears every datagram of it -- the
     // vehicle's own included -- so a simulated one beside tcspecial would be
@@ -5474,6 +5491,39 @@ simulated_devices:
         );
         let at = "127.0.0.1:7950".parse().expect("an address");
         assert_eq!(simulable(&stick(Some(at))), Ok(()));
+    }
+
+    /// A camera is simulated only at its sim_address: with none it is
+    /// refused, saying to give one, tcs-sim having no way to make one.
+    #[test]
+    fn a_camera_is_simulated_only_at_its_sim_address() {
+        let camera = |sim_address: Option<std::net::SocketAddr>| DHConfig {
+            part: None,
+            role: None,
+            name: DHName::new("camera"),
+            endpoint: EndpointConfig::V4l2(crate::types::V4l2Config {
+                path: "/dev/video0".to_string(),
+                width: 160,
+                height: 120,
+                pixel_format: "GREY".to_string(),
+                buffers: 2,
+            }),
+            packet_size: 16,
+            oc: None,
+            ground: None,
+            mode: DHMode::Periodic,
+            stale_interval: None,
+            sends_from: None,
+            sim_address,
+            driven: false,
+        };
+        let why = simulable(&camera(None)).expect_err("no sim_address");
+        assert!(
+            why.contains("camera") && why.contains("sim_address"),
+            "{why}"
+        );
+        let at = "127.0.0.1:7960".parse().expect("an address");
+        assert_eq!(simulable(&camera(Some(at))), Ok(()));
     }
 
     /// A PTP clock is simulated only at its sim_address: with none it is

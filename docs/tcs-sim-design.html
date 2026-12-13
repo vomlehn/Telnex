@@ -2582,7 +2582,8 @@ program opens at.</p>
 <div class="section" id="more-simulated-and-dummy-devices">
 <h1><a class="toc-backref" href="#toc-entry-12">More Simulated and Dummy Devices</a></h1>
 <p>Not implemented: this is the design, for review. tcspecial's side of each
-type is in <a class="reference external" href="tcspecial-design.html#audio-camera-clock-and-radio-devices">Audio, Camera, Clock and Radio Devices</a>.</p>
+type is in <a class="reference external" href="tcspecial-design.html#audio-clock-and-radio-devices">Audio, Clock and Radio Devices</a>, but for the
+camera's, which is built, as <a class="reference external" href="tcspecial-design.html#v4l2-devices-a-camera">V4l2 Devices: a Camera</a>.</p>
 <p>Five types have both a simulated device, where tcs-sim answers over UDP,
 and a dummy device, where tcspecial opens the kernel's device as it opens
 the hardware and tcs-sim works its other side. As for every type, the
@@ -2613,17 +2614,17 @@ captures what a playing one sends. The card is judged a dummy device
 where its driver is <tt class="docutils literal">snd_aloop</tt>.</dd>
 </dl>
 <p><strong>A camera</strong></p>
+<p>Its tcspecial side is built: the <tt class="docutils literal">v4l2</tt> node type. Its frames are at
+most 32 KiB, so over UDP a frame is one datagram, as the frame it is, and
+needs no numbering. Its dummy device is a <tt class="docutils literal">vivid</tt> camera, which
+tcs-helpers' <tt class="docutils literal">bin/mkv4l2</tt> loads and which shows <tt class="docutils literal">vivid</tt>'s own test
+pattern; tcs-sim does not drive it yet, and a simulator file that
+simulates a camera must give it a <tt class="docutils literal">sim_address</tt>. What follows is the
+design of tcs-sim's driving it, not built.</p>
 <dl class="docutils">
 <dt>Requirement</dt>
-<dd>Over UDP, a frame is larger than a datagram, so each datagram carries
-the frame's number and the offset of its bytes in the frame, each an
-unsigned 32-bit number, most significant byte first, and then the
-bytes. tcspecial passes a frame on once every byte of it has come, and
-counts and drops one that a later frame's number overtakes.</dd>
-<dt>Requirement</dt>
-<dd>The dummy device is a <tt class="docutils literal">vivid</tt> device, which <tt class="docutils literal">bin/mkvivid</tt> loads
-with one video output and one video capture, and with its Loop Video
-control on, so that what is written to the output is what the capture
+<dd>The dummy device is a <tt class="docutils literal">vivid</tt> device, loaded with one video output
+and one video capture, and with its Loop Video control on, so that what is written to the output is what the capture
 gives, on the conditions <tt class="docutils literal">vivid</tt>'s documentation states. tcs-sim
 writes each frame to the output and tcspecial captures it. The device
 is judged a dummy device where <tt class="docutils literal">VIDIOC_QUERYCAP</tt> names its driver

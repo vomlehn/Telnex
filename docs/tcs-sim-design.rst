@@ -2280,8 +2280,10 @@ program opens at.
 More Simulated and Dummy Devices
 ================================
 Not implemented: this is the design, for review. tcspecial's side of each
-type is in `Audio, Camera, Clock and Radio Devices
-<tcspecial-design.html#audio-camera-clock-and-radio-devices>`__.
+type is in `Audio, Clock and Radio Devices
+<tcspecial-design.html#audio-clock-and-radio-devices>`__, but for the
+camera's, which is built, as `V4l2 Devices: a Camera
+<tcspecial-design.html#v4l2-devices-a-camera>`__.
 
 Five types have both a simulated device, where tcs-sim answers over UDP,
 and a dummy device, where tcspecial opens the kernel's device as it opens
@@ -2316,17 +2318,17 @@ Requirement
 
 **A camera**
 
-Requirement
-    Over UDP, a frame is larger than a datagram, so each datagram carries
-    the frame's number and the offset of its bytes in the frame, each an
-    unsigned 32-bit number, most significant byte first, and then the
-    bytes. tcspecial passes a frame on once every byte of it has come, and
-    counts and drops one that a later frame's number overtakes.
+Its tcspecial side is built: the ``v4l2`` node type. Its frames are at
+most 32 KiB, so over UDP a frame is one datagram, as the frame it is, and
+needs no numbering. Its dummy device is a ``vivid`` camera, which
+tcs-helpers' ``bin/mkv4l2`` loads and which shows ``vivid``'s own test
+pattern; tcs-sim does not drive it yet, and a simulator file that
+simulates a camera must give it a ``sim_address``. What follows is the
+design of tcs-sim's driving it, not built.
 
 Requirement
-    The dummy device is a ``vivid`` device, which ``bin/mkvivid`` loads
-    with one video output and one video capture, and with its Loop Video
-    control on, so that what is written to the output is what the capture
+    The dummy device is a ``vivid`` device, loaded with one video output
+    and one video capture, and with its Loop Video control on, so that what is written to the output is what the capture
     gives, on the conditions ``vivid``'s documentation states. tcs-sim
     writes each frame to the output and tcspecial captures it. The device
     is judged a dummy device where ``VIDIOC_QUERYCAP`` names its driver

@@ -664,7 +664,7 @@ ina226:``, as a type's is ``- type i2c:``.
 Requirement
     The layers are for nodes of the device types: ``i2c``, ``spi``,
     ``serial``, ``can``, ``iio``, ``rpmsg``, ``hdlc``, the GPIO types,
-    ``evdev``, ``phc``, ``audio``, ``camera``, ``rtc``, ``wifi`` and
+    ``evdev``, ``phc``, ``v4l2``, ``audio``, ``rtc``, ``wifi`` and
     ``bluetooth``.
     A ``manufacturer`` under any other type -- ``network``,
     ``device-file``, a vehicle node -- is refused, saying that only a
@@ -10498,7 +10498,9 @@ Requirement
     on one see all of it, not part. Nor is an event device locked: its axes
     are read as they stand, so two tcspecials reading one stick each read
     all of it. Nor is a PTP clock, for the same reason: a reading takes
-    nothing from the clock. A device that cannot be locked at all
+    nothing from the clock. Nor is a camera: V4L2 gives its stream to the
+    first that starts one, and refuses another. A device that cannot be
+    locked at all
     is opened unlocked, with a warning: a device the vehicle needs is not
     refused for want of a lock only another tcspecial would ask for.
 
@@ -10696,14 +10698,15 @@ Requirement
     presents.
 
 Some of what follows is still **experimental and not yet supported**: RS-485
-on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev`` and ``phc`` types
-of device. Each is written, parses, reaches a handler and has tests of its
-rules. None but ``evdev`` and ``phc`` has been run against the hardware it
-describes or against a dummy device the kernel makes. ``evdev`` has, against
-an event device made through ``uinput``, and ``phc`` has, against a
-``netdevsim`` device's clock, both by ``tcspecial/tests/kernel-dummies.rs``;
-neither has an example of its own yet (see `Evdev Devices: a Joystick`_ and
-`Phc Devices: a PTP Hardware Clock`_).
+on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev``, ``phc`` and
+``v4l2`` types of device. Each is written, parses, reaches a handler and has
+tests of its rules. None but ``evdev``, ``phc`` and ``v4l2`` has been run
+against the hardware it describes or against a dummy device the kernel
+makes. ``evdev`` has, against an event device made through ``uinput``;
+``phc``, against a ``netdevsim`` device's clock; and ``v4l2``, against a
+``vivid`` camera; all by ``tcspecial/tests/kernel-dummies.rs``. None has an
+example of its own yet (see `Evdev Devices: a Joystick`_, `Phc Devices: a
+PTP Hardware Clock`_ and `V4l2 Devices: a Camera`_).
 
 .. _IIO needs a kernel with the buffer:
 
@@ -11873,8 +11876,8 @@ offset from the system's realtime clock.
 
 It is called ``phc``, as the kernel and linuxptp (``phc2sys``,
 ``phc_ctl``) call the clock, and not ``ptp``, the protocol, which the node
-does not speak. It is a different thing from the ``rtc`` of `Audio,
-Camera, Clock and Radio Devices`_, the vehicle's own battery-backed clock.
+does not speak. It is a different thing from the ``rtc`` of `Audio, Clock
+and Radio Devices`_, the vehicle's own battery-backed clock.
 
 .. table:: A phc device's terms
 
@@ -11941,20 +11944,127 @@ drive one, the clock's time being the kernel's, so a simulator file that
 simulates a phc device must give it a ``sim_address``, where tcs-sim sends
 its readings in the same sixteen bytes.
 
-Audio, Camera, Clock and Radio Devices
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Not implemented: this is the design, for review. None of these types
-exists yet.
+V4l2 Devices: a Camera
+~~~~~~~~~~~~~~~~~~~~~~
+**Built** (2026-12-12), experimental: run against a ``vivid`` camera by
+``tcspecial/tests/kernel-dummies.rs``, and against a simulated device at a
+``sim_address`` by ``tcspecial/tests/simulated-devices.rs``. No example has
+one yet.
 
-Five more kinds of device, each read through its own kernel interface,
+A camera, or any other video capture device -- a frame grabber, a thermal
+imager -- is ``/dev/videoN``, read through Video4Linux2 (V4L2), the
+kernel's video interface, with system calls and no library between: a
+library such as libv4l2 is one more thing the flight software depends on,
+and one more place a dummy device and the hardware could be read
+differently. A ``v4l2`` node reads one. It is called ``v4l2``, as the
+kernel calls the interface, and not ``camera``: it reads any capture
+device, and through that interface alone.
+
+.. table:: A v4l2 device's terms
+
+   +--------------+----------+-------------------------------------------------+
+   | Name         | Required | Description                                     |
+   +==============+==========+=================================================+
+   | path         | Yes      | The capture device, ``/dev/videoN``, or better  |
+   |              |          | a stable name under ``/dev/v4l/by-id``, since   |
+   |              |          | the numbers of ``videoN`` follow the order      |
+   |              |          | devices are found in                            |
+   +--------------+----------+-------------------------------------------------+
+   | width,       | Yes      | The frame's size, in pixels, each a whole       |
+   | height       |          | number more than nought                         |
+   +--------------+----------+-------------------------------------------------+
+   | pixel_format | Yes      | V4L2's four-character code, such as ``GREY`` or |
+   |              |          | ``MJPG``, exactly four characters, a shorter    |
+   |              |          | one padded with spaces as V4L2 pads it          |
+   +--------------+----------+-------------------------------------------------+
+   | buffers      | No       | Frame buffers to stream into, from 2 to 32,     |
+   |              |          | V4L2's most. Default ``2``                      |
+   +--------------+----------+-------------------------------------------------+
+
+.. code-block:: yaml
+
+   - type v4l2:
+       - manufacturer unknown:
+           - part unk-1:
+               - device: star_camera
+                 path: /dev/v4l/by-id/usb-unknown-video-index0
+                 width: 160
+                 height: 120
+                 pixel_format: GREY
+                 polling_interval: 10 s
+                 world-out:
+                   - gateway.star_camera
+
+Requirement
+    A reading is one whole frame, as the device gave it, of at most 32768
+    bytes (32 KiB): a frame is sent on as one datum, which a link to the
+    ground carries little of, so a v4l2 node's frame is a thumbnail, a
+    small grey image, or a compressed one. A v4l2 device states no
+    ``read_size``: a frame says its own size.
+
+Requirement
+    A frame of a format whose frames are one size -- ``GREY``, ``Y16``,
+    ``YUYV``, ``UYVY``, ``RGBP``, ``RGB3``, ``BGR3`` -- that would be more
+    than 32768 bytes is refused when the configuration is loaded, giving its
+    size. One of any other format, such as ``MJPG``, whose frames vary, is
+    refused when the device is opened if the device says a frame may be
+    more.
+
+Requirement
+    When it opens the device, a v4l2 node asks it for the frame its terms
+    state, and refuses a device that will not give exactly that, naming
+    what it gave instead: a device that quietly gave a different size or
+    format would hand the conversion after it numbers it was not written
+    for. It refuses as well a device that does not capture video into
+    streamed buffers, such as the second device many cameras give for
+    their metadata.
+
+Requirement
+    The device's buffers are mapped when it is opened, and reused for every
+    frame, so that a reading allocates nothing in tcspecial's main loop.
+
+Requirement
+    A reading is a sample: on the node's ``polling_interval``, or its
+    group's, the newest frame the device has finished is taken, and every
+    older one is given back to it unread, so that a reading is the scene as
+    last seen and never a queue that falls behind. Where no frame has been
+    finished since the last reading, there is none.
+
+Requirement
+    A v4l2 device is only captured from. It has one terminal,
+    ``world-out``, so a link into it, a ``trigger`` or an ``init`` is
+    refused when the configuration is checked. Its controls, such as
+    exposure, are not supported.
+
+Requirement
+    A camera is not locked against another tcspecial, as every other
+    character device is: V4L2 gives a device's stream to the first that
+    starts one, and refuses another, which is the lock.
+
+How its simulated and dummy devices are told apart is in `How a Simulated
+or Dummy Device Is Recognised`_: its dummy device is a capture device of
+``vivid``, the kernel's virtual video driver, under its platform device and
+named for it, such as ``vivid-000-vid-cap``; tcs-helpers' ``bin/mkv4l2``
+loads it with one HDMI input, which scales to any frame of 16 by 16 or
+more. It shows ``vivid``'s own test pattern. tcs-sim cannot make or drive
+one yet, so a simulator file that simulates a v4l2 device must give it a
+``sim_address``, where tcs-sim sends its frames, each as one datagram.
+
+Audio, Clock and Radio Devices
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Not implemented: this is the design, for review. None of these types
+exists yet. The camera that was designed here is built, as `V4l2 Devices: a
+Camera`_.
+
+Four more kinds of device, each read through its own kernel interface,
 and each with a simulated device and, where the kernel offers one, a dummy
 device (see `How a Simulated Device Is Reached`_). Which real part each
-stands in for, a hydrophone or a camera, is chosen by the rule of `Parts
+stands in for, a hydrophone or a radio, is chosen by the rule of `Parts
 to Simulate <simulated-parts.html>`__ when it is built.
 
 Requirement
     Each type reads its device through the kernel's own interface, with
-    system calls and no library between: ALSA's PCM device, V4L2, the RTC
+    system calls and no library between: ALSA's PCM device, the RTC
     device, nl80211 and the Bluetooth sockets. A library such as alsa-lib
     is one more thing the flight software depends on and one more place a
     dummy device and the hardware could be read differently.
@@ -11968,7 +12078,7 @@ Requirement
 
 Requirement
     Each allocates what it reads into when it opens the device -- a
-    period's samples, a camera's frame buffers -- and reuses it, so no
+    period's samples -- and reuses it, so no
     reading allocates in tcspecial's main loop.
 
 **Audio: an** ``audio`` **device**
@@ -12000,34 +12110,6 @@ Requirement
     packet a whole number of frames. An overrun or underrun is counted and
     logged, and the device prepared again, as a dropped packet is
     elsewhere.
-
-**A camera: a** ``camera`` **device**
-
-A V4L2 capture device, ``/dev/videoN``.
-
-.. table:: A camera device's terms
-
-   +--------------+----------+-------------------------------------------------+
-   | Name         | Required | Description                                     |
-   +==============+==========+=================================================+
-   | path         | Yes      | The capture device, best a stable name under    |
-   |              |          | ``/dev/v4l/by-id``                              |
-   +--------------+----------+-------------------------------------------------+
-   | width,       | Yes      | The frame's size, in pixels                     |
-   | height       |          |                                                 |
-   +--------------+----------+-------------------------------------------------+
-   | pixel_format | Yes      | V4L2's four-character code, such as ``YUYV`` or |
-   |              |          | ``GREY``                                        |
-   +--------------+----------+-------------------------------------------------+
-   | buffers      | No       | Frame buffers to stream into. Default ``2``     |
-   +--------------+----------+-------------------------------------------------+
-
-Requirement
-    A reading is one whole frame. Frames stream into buffers mapped from
-    the device when it opens, and a frame is passed on from its buffer.
-    A frame is far larger than a downlink carries, so a camera device is
-    meant to feed a compute node -- a thumbnail, a crop, a compression --
-    before anything reaches the ground.
 
 **A clock: an** ``rtc`` **device**
 
@@ -12990,11 +13072,11 @@ each dummy device:
    |                             | ``dummy``       | clock, from               |
    |                             |                 | ``bin/mkphc``             |
    +-----------------------------+-----------------+---------------------------+
+   | ``v4l2``                    | ``simulated``,  | a ``vivid`` camera, from  |
+   |                             | ``dummy``       | ``bin/mkv4l2``            |
+   +-----------------------------+-----------------+---------------------------+
    | ``audio``                   | ``simulated``,  | a ``snd-aloop`` card,     |
    |                             | ``dummy``       | from ``bin/mkaloop``      |
-   +-----------------------------+-----------------+---------------------------+
-   | ``camera``                  | ``simulated``,  | a ``vivid`` device, from  |
-   |                             | ``dummy``       | ``bin/mkvivid``           |
    +-----------------------------+-----------------+---------------------------+
    | ``rtc``                     | ``simulated``,  | an ``rtc-test`` clock,    |
    |                             | ``dummy``       | from ``bin/mkrtc``        |

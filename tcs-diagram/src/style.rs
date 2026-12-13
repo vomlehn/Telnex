@@ -356,6 +356,15 @@ pub const TYPE_SIZE: u32 = 9;
 /// see [`SUBDIAGRAM_HEIGHT`].
 pub const HEIGHT: u32 = 64;
 
+/// The device types that came after the eight edges at two weights were all
+/// taken, each with the older type whose edge and weight it shares, and is
+/// told from by its label and by its type written along its top: no new
+/// line style is made for a type, the user's choice. Held to it by the
+/// test that every other pair of types differs in two things that are not
+/// colour.
+pub const SHARES_A_LINE: [(NodeType, NodeType); 1] =
+    [(NodeType::V4l2, NodeType::I2c)];
+
 /// How tall a subdiagram's box is drawn: taller than the others by the
 /// summary under its name and the mark that opens it, which has the middle of
 /// the bottom edge. A line to its lower terminals steps where one to another
@@ -1321,6 +1330,9 @@ pub enum NodeType {
     /// A PTP hardware clock, read for its time and its offset from the
     /// system's: see `tcsprotocol::node::device::phc`.
     Phc,
+    /// A camera, read through V4L2 for its newest frame: see
+    /// `tcsprotocol::node::device::v4l2`.
+    V4l2,
     Rpmsg,
     Network,
     DeviceFile,
@@ -1380,7 +1392,7 @@ pub enum NodeType {
 
 impl NodeType {
     /// Every type, for the palette and for the tests.
-    pub const ALL: [NodeType; 35] = [
+    pub const ALL: [NodeType; 36] = [
         NodeType::I2c,
         NodeType::Spi,
         NodeType::I2cTmass,
@@ -1391,6 +1403,7 @@ impl NodeType {
         NodeType::Iio,
         NodeType::Evdev,
         NodeType::Phc,
+        NodeType::V4l2,
         NodeType::Rpmsg,
         NodeType::Network,
         NodeType::DeviceFile,
@@ -1437,6 +1450,7 @@ impl NodeType {
             NodeType::Iio => "iio",
             NodeType::Evdev => "evdev",
             NodeType::Phc => "phc",
+            NodeType::V4l2 => "v4l2",
             NodeType::Rpmsg => "rpmsg",
             NodeType::Network => "network",
             NodeType::DeviceFile => "device-file",
@@ -1645,6 +1659,21 @@ impl NodeType {
             // write.
             NodeType::Phc => &[
                 ("path", true),
+                ("group", false),
+                ("polling_interval", false),
+                ("sim_address", false),
+                ("world-out-type", false),
+                ("format", false),
+            ],
+            // Its reading is a whole frame of the terms it states, which say
+            // its size: no read_size, trigger or init, there being nothing
+            // to ask or write.
+            NodeType::V4l2 => &[
+                ("path", true),
+                ("width", true),
+                ("height", true),
+                ("pixel_format", true),
+                ("buffers", false),
                 ("group", false),
                 ("polling_interval", false),
                 ("sim_address", false),
@@ -1944,6 +1973,7 @@ impl NodeType {
             | NodeType::Iio
             | NodeType::Evdev
             | NodeType::Phc
+            | NodeType::V4l2
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile => "Sensors/actuators",
@@ -2021,6 +2051,7 @@ impl NodeType {
             | NodeType::Iio
             | NodeType::Evdev
             | NodeType::Phc
+            | NodeType::V4l2
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile
@@ -2179,6 +2210,21 @@ impl NodeType {
                 outline: Parallelogram,
                 edge: DashDottedDouble,
                 weight: Wide,
+                size: (WIDTH, HEIGHT),
+            },
+            // The first device type to come after the eight edges at two
+            // weights were all taken, so it shares an older type's, the
+            // I2C device's, told from it by its label and by its type
+            // written along its top, as the discrete lines are told apart:
+            // see `SHARES_A_LINE`.
+            NodeType::V4l2 => Appearance {
+                face: Face::Mono,
+                label_size: 12,
+                label_weight: 400,
+                label_italic: true,
+                outline: Parallelogram,
+                edge: Single,
+                weight: Narrow,
                 size: (WIDTH, HEIGHT),
             },
             NodeType::Rpmsg => Appearance {
@@ -2778,6 +2824,9 @@ mod tests {
     /// ways round, and drawn as one family.
     #[test]
     fn every_pair_of_types_differs_in_two_things_that_are_not_colour() {
+        let shares = |a: NodeType, b: NodeType| {
+            SHARES_A_LINE.contains(&(a, b)) || SHARES_A_LINE.contains(&(b, a))
+        };
         let lines = |t: NodeType| {
             matches!(
                 t,
@@ -2788,6 +2837,30 @@ mod tests {
             NodeType::ALL[i + 1..].iter().map(move |b| (*a, *b))
         }) {
             if lines(a) && lines(b) {
+                continue;
+            }
+            // A type that came after the lines ran out differs from the one
+            // it shares a line with by its label alone, and its type name.
+            if shares(a, b) {
+                let (one, two) = (a.appearance(), b.appearance());
+                assert_eq!((one.edge, one.weight), (two.edge, two.weight));
+                assert_ne!(
+                    (
+                        one.face,
+                        one.label_size,
+                        one.label_weight,
+                        one.label_italic
+                    ),
+                    (
+                        two.face,
+                        two.label_size,
+                        two.label_weight,
+                        two.label_italic
+                    ),
+                    "{} and {} share a line and must differ by their labels",
+                    a.spelling(),
+                    b.spelling()
+                );
                 continue;
             }
             let one = a.appearance();

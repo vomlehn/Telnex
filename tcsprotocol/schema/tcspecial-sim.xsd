@@ -32,6 +32,7 @@
       <xs:enumeration value="iio"/>
       <xs:enumeration value="evdev"/>
       <xs:enumeration value="phc"/>
+      <xs:enumeration value="v4l2"/>
       <xs:enumeration value="rpmsg"/>
       <xs:enumeration value="gpio_in"/>
       <xs:enumeration value="gpio_out"/>

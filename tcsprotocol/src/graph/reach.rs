@@ -131,6 +131,7 @@ pub fn simulated_over_udp(kind: DHType) -> bool {
             | DHType::Iio
             | DHType::Evdev
             | DHType::Phc
+            | DHType::V4l2
             | DHType::I2cTmass
             | DHType::SpiTmass
             | DHType::GpioIn
@@ -461,6 +462,11 @@ pub fn reach_of(node: &Node) -> Result<Reach, String> {
         }
         read_size = Some(crate::node::device::phc::READING_BYTES as u32);
     }
+    // And a camera's is a whole frame, whose terms are its own attributes,
+    // and which says its own size.
+    if let EndpointConfig::V4l2(v4l2) = &mut endpoint {
+        frame(what, node, v4l2, read_size)?;
+    }
 
     // A read is delivered as one datum, so one that could hold more than a
     // datum carries would arrive cut short -- and a line read in pieces is a
@@ -550,6 +556,44 @@ fn axes(
         ));
     }
     *read_size = Some((evdev.axes.len() * AXIS_BYTES) as u32);
+    Ok(())
+}
+
+/// Reads a camera's frame terms onto its endpoint.
+///
+/// # Arguments
+///
+/// * `what`      - The node's name, for the messages.
+/// * `node`      - The node, whose frame terms are read.
+/// * `v4l2`      - Its endpoint, which is given them.
+/// * `read_size` - Its `read_size`, which it may not give: a frame says its
+///                 own size.
+///
+/// # Errors
+///
+/// A message naming the node for a term missing or of the wrong form, a
+/// frame too large, or a `read_size`.
+fn frame(
+    what: &str,
+    node: &Node,
+    v4l2: &mut crate::types::V4l2Config,
+    read_size: Option<u32>,
+) -> Result<(), String> {
+    if read_size.is_some() {
+        return Err(format!(
+            "\"{what}\" gives read_size, and a v4l2 node's reading is one \
+             whole frame, of the size the device gives it, at most {} \
+             bytes: take read_size out",
+            crate::node::device::v4l2::FRAME_BYTES_MOST
+        ));
+    }
+    let frame = crate::node::device::v4l2::frame_of(what, |name| {
+        node.attributes.get(name).map(|value| value.as_str())
+    })?;
+    v4l2.width = frame.width;
+    v4l2.height = frame.height;
+    v4l2.pixel_format = frame.pixel_format;
+    v4l2.buffers = frame.buffers;
     Ok(())
 }
 
@@ -939,6 +983,18 @@ fn take(
         // The types a device sends and is driven with, and how its part lays
         // its bytes out, which `crate::graph::link_types` reads and checks.
         "world-out-type" | "moc-in-type" | "format" => {}
+        // A camera's frame, which only a v4l2 node has: read below, once its
+        // endpoint is made. See `node::device::v4l2::frame_of`.
+        other if crate::node::device::v4l2::ATTRIBUTES.contains(&other) => {
+            if kind != DHType::V4l2 {
+                return Err(format!(
+                    "\"{what}\" is {} {} node, and {other} is a term of a \
+                     camera's frame: only a v4l2 node has one",
+                    kind.article(),
+                    node.node_type
+                ));
+            }
+        }
         // Where a datagram device that speaks first sends from, which is
         // checked once the protocol is known: see `sends_from_of`.
         "sends_from" => said.sends_from = Some(value.clone()),
@@ -971,8 +1027,9 @@ fn take(
             return Err(format!(
                 "\"{what}\" is {} {} node, which is simulated at its own \
                  endpoint, so sim_address does not apply to it: only hdlc, \
-                 spi, rpmsg, iio, evdev, phc, i2c_tmass, spi_tmass, gpio_in, \
-                 gpio_out and gpio_inout nodes are reached over UDP when simulated",
+                 spi, rpmsg, iio, evdev, phc, v4l2, i2c_tmass, spi_tmass, \
+                 gpio_in, gpio_out and gpio_inout nodes are reached over UDP \
+                 when simulated",
                 kind.article(),
                 node.node_type
             ))
@@ -1055,6 +1112,10 @@ fn cannot_be_asked(endpoint: &EndpointConfig) -> Option<&'static str> {
             "a PTP clock is read for its time as it stands, each reading a \
              sample: there is nothing to ask it",
         ),
+        EndpointConfig::V4l2(_) => Some(
+            "a camera's newest frame is taken as it stands, each reading a \
+             sample: there is nothing to ask it",
+        ),
         _ => None,
     }
 }
@@ -1094,6 +1155,10 @@ fn cannot_be_written(endpoint: &EndpointConfig) -> Option<&'static str> {
             "a PTP clock is only read: setting or steering it is left to \
              ptp4l and phc2sys, and a node that did so could disturb the \
              vehicle's time",
+        ),
+        EndpointConfig::V4l2(_) => Some(
+            "a v4l2 device is only captured from: its controls, such as \
+             exposure, are not supported",
         ),
         _ => None,
     }
@@ -1375,6 +1440,7 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         "iio" => Ok(DHType::Iio),
         "evdev" => Ok(DHType::Evdev),
         "phc" => Ok(DHType::Phc),
+        "v4l2" => Ok(DHType::V4l2),
         "rpmsg" => Ok(DHType::Rpmsg),
         "gpio_in" => Ok(DHType::GpioIn),
         "gpio_out" => Ok(DHType::GpioOut),
@@ -1405,7 +1471,8 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         )),
         other => Err(format!(
             "\"{}\": there is no node type called \"{other}\". The interfaces \
-             are i2c, spi, serial, hdlc, can, iio, evdev, phc, rpmsg, gpio, \
+             are i2c, spi, serial, hdlc, can, iio, evdev, phc, v4l2, rpmsg, \
+             gpio, \
              device-file \
              and network; a gateway is gateway_radio, gateway_yamcs, \
              gateway_fprime or gateway_cfs; and compute, log, \
@@ -1824,6 +1891,48 @@ mod tests {
         assert!(said.contains("nothing to ask"), "{said}");
         let said = clock(&[("init", "[01]")]).expect_err("an init");
         assert!(said.contains("only read"), "{said}");
+    }
+
+    /// A camera's reading is a frame of the terms it states, which say its
+    /// size, so a read_size is refused, as are a trigger and an init: it is
+    /// only captured from. Its terms are refused on another type.
+    #[test]
+    fn a_cameras_frame_is_its_own_and_it_is_only_read() {
+        let camera = |extra: &[(&str, &str)]| {
+            let mut attributes = vec![
+                ("path", "/dev/video0"),
+                ("width", "160"),
+                ("height", "120"),
+                ("pixel_format", "GREY"),
+            ];
+            attributes.extend_from_slice(extra);
+            reach_of(&node("camera", "v4l2", &attributes))
+        };
+        let reach = camera(&[("buffers", "3")]).expect("a camera");
+        assert_eq!(reach.read_size, None);
+        let EndpointConfig::V4l2(v4l2) = &reach.endpoint else {
+            panic!("not a camera: {:?}", reach.endpoint);
+        };
+        assert_eq!(
+            (v4l2.width, v4l2.height, v4l2.pixel_format.as_str()),
+            (160, 120, "GREY")
+        );
+        assert_eq!(v4l2.buffers, 3);
+
+        let said = camera(&[("read_size", "16")]).expect_err("a read_size");
+        assert!(said.contains("whole frame"), "{said}");
+        let said = camera(&[("trigger", "[01]")]).expect_err("a trigger");
+        assert!(said.contains("nothing to ask"), "{said}");
+        let said = camera(&[("init", "[01]")]).expect_err("an init");
+        assert!(said.contains("only captured"), "{said}");
+
+        let said = reach_of(&node(
+            "clock",
+            "phc",
+            &[("path", "/dev/ptp0"), ("width", "160")],
+        ))
+        .expect_err("a width on a clock");
+        assert!(said.contains("only a v4l2 node"), "{said}");
     }
 
     /// A ground link says where the ground is, as one address and port.

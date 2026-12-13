@@ -8,15 +8,17 @@
 //! Each test flies an example -- `examples/iio` or `examples/i2c` -- with its
 //! sockets moved to ports nothing holds and its device given a
 //! `sim_address` (the IIO example's sensor made a joystick, an `evdev`
-//! node, or a clock, a `phc` node, for those types, which have no example
-//! of their own), and checks that
+//! node, a clock, a `phc` node, or a camera, a `v4l2` node, for those
+//! types, which have no example of their own), and checks that
 //! what the simulated device sends reaches the ground.
 
 use tcsos::net::{SocketAddr, UdpSocket};
 
 mod common;
 
-use common::flown::{as_a_clock, as_a_joystick, heard_while, uncounted, Flown};
+use common::flown::{
+    as_a_camera, as_a_clock, as_a_joystick, heard_while, uncounted, Flown,
+};
 
 /// A socket that plays tcs-sim, and the address it sends to: the
 /// `sim_address` a device that speaks first is reached at, which tcspecial
@@ -107,6 +109,35 @@ fn a_phc_device_is_flown_at_its_sim_address() {
         |datum| !datum.is_empty(),
     );
     assert_eq!(uncounted(&heard), reading.as_slice());
+}
+
+/// A simulated camera's frames reach the ground as tcs-sim sends them,
+/// whole: a desk's run reads it over UDP at its `sim_address`, which
+/// tcspecial binds, tcs-sim speaking first. A 160 by 120 grey frame is
+/// 19200 bytes, far more than any other device's reading, which is what
+/// is checked: that a frame is carried as one datum, all of it.
+#[test]
+fn a_v4l2_device_is_flown_at_its_sim_address() {
+    let (tcs_sim, at) = tcs_sim();
+    let (sensor, camera) = as_a_camera(&format!(
+        "path: \"/dev/video0\"\n                sim_address: \"{at}\""
+    ));
+    let flown = Flown::fly("iio", 40, (&sensor, &camera, 1));
+    let ground = flown.ground_of("sensor");
+
+    // A ramp, each line a shade lighter than the one above it.
+    let frame: Vec<u8> = (0..120u8)
+        .flat_map(|line| std::iter::repeat_n(line * 2, 160))
+        .collect();
+    assert_eq!(frame.len(), 19_200);
+    let heard = heard_while(
+        &ground,
+        || {
+            tcs_sim.send_to(&frame, at).expect("sent");
+        },
+        |datum| !datum.is_empty(),
+    );
+    assert_eq!(uncounted(&heard), frame.as_slice());
 }
 
 /// A simulated temperature sensor on a thermal mass is read at its

@@ -1,7 +1,7 @@
 //! tcspecial flown against the kernel's dummy devices for a CAN bus, a GPIO
-//! chip, an I2C bus, an IIO sensor and a joystick: what holds CAN, GPIO, I2C
-//! and IIO, which are supported, and evdev, which is experimental, to the
-//! kernel's interface. The IIO test needs a
+//! chip, an I2C bus, an IIO sensor, a joystick, a PTP clock and a camera:
+//! what holds CAN, GPIO, I2C and IIO, which are supported, and evdev, phc
+//! and v4l2, which are experimental, to the kernel's interface. The IIO test needs a
 //! kernel whose `iio_dummy` has a buffer, which a stock distribution kernel's
 //! has not.
 //!
@@ -39,7 +39,8 @@ use tcsprotocol::simulate::Host;
 mod common;
 
 use common::flown::{
-    as_a_clock, as_a_joystick, heard_while, uncounted, Flown, PATIENCE,
+    as_a_camera, as_a_clock, as_a_joystick, heard_while, uncounted, Flown,
+    PATIENCE,
 };
 use tcsos::linux::evdev::{MadeAxis, Uinput};
 use tcsos::time::{Duration, Instant};
@@ -1067,5 +1068,114 @@ fn a_phc_device_is_flown_on_a_netdevsim_clock() {
         apart.abs() < 60_000_000_000,
         "the offset {offset} ns does not make the clock's {time} ns the \
          system's {system} ns: they are {apart} ns apart"
+    );
+}
+
+// ---------------------------------------------------------------- v4l2
+
+/// Finds the dummy camera tcs-helpers' `bin/mkvivid` makes: the video
+/// capture device of vivid, the kernel's virtual video driver, given one
+/// HDMI input, which scales to any frame, and which tcspecial must judge a
+/// dummy device.
+///
+/// # Returns
+///
+/// The camera's device, `/dev/videoN`.
+///
+/// # Errors
+///
+/// Why there is none, or why it is not this user's to open, with what
+/// makes one.
+fn vivid_camera() -> Result<String, String> {
+    use tcsprotocol::node::device::v4l2::{judged, DUMMY_DRIVER};
+    let mut found = None;
+    for entry in tcsos::fs::read_dir("/sys/class/video4linux")
+        .map_err(|e| format!("this kernel has no video devices: {e}"))?
+    {
+        let entry = entry.map_err(|e| format!("cannot list them: {e}"))?;
+        let name = tcsos::fs::read_to_string(entry.path().join("name"))
+            .unwrap_or_default();
+        let name = name.trim_end();
+        if name.starts_with(&format!("{DUMMY_DRIVER}-"))
+            && name.ends_with("-vid-cap")
+        {
+            found =
+                Some(format!("/dev/{}", entry.file_name().to_string_lossy()));
+        }
+    }
+    let path = found.ok_or_else(|| {
+        format!(
+            "there is no capture device of {DUMMY_DRIVER}: make one with \
+             `{MAKE} v4l2`"
+        )
+    })?;
+    tcsos::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .map_err(|e| {
+            format!(
+                "{path} is not this user's to open: {e}. Give it to this \
+                 user with `{MAKE} v4l2`"
+            )
+        })?;
+    if !judged(&Host::this(), &path).is_dummy() {
+        return Err(format!(
+            "{path} is a capture device of {DUMMY_DRIVER} and is not judged \
+             a dummy device"
+        ));
+    }
+    Ok(path)
+}
+
+/// A vivid camera streams 160 by 120 grey frames, and its newest reaches
+/// the ground whole: 19200 bytes of vivid's test pattern, colour bars,
+/// which in grey are not all one shade.
+#[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
+fn a_v4l2_device_is_flown_on_a_vivid_camera() {
+    let path = match vivid_camera() {
+        Ok(path) => path,
+        Err(why) => return tcs_testing::dummy_missing("v4l2", &why),
+    };
+    let (sensor, replaced) = as_a_camera(&format!("path: \"{path}\""));
+    let flown = Flown::fly("iio", 40, (&sensor, &replaced, 1));
+    let ground = flown.ground_of("sensor");
+
+    let heard = heard_while(&ground, || {}, |datum| !datum.is_empty());
+    let frame = uncounted(&heard);
+    assert_eq!(frame.len(), 160 * 120, "a frame of {} bytes", frame.len());
+    assert!(
+        frame.iter().any(|&shade| shade != frame[0]),
+        "every pixel of the frame is {}: no test pattern",
+        frame[0]
+    );
+}
+
+/// A camera asked for a frame it will not give is refused as it is opened,
+/// naming what it gave instead: vivid gives no MJPG.
+#[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
+fn a_v4l2_device_that_will_not_give_the_frame_is_refused() {
+    let path = match vivid_camera() {
+        Ok(path) => path,
+        Err(why) => return tcs_testing::dummy_missing("v4l2", &why),
+    };
+    let config = tcsprotocol::V4l2Config {
+        path,
+        width: 160,
+        height: 120,
+        pixel_format: "MJPG".to_string(),
+        buffers: 2,
+    };
+    let said = match tcspecial::node::device::v4l2::V4l2Endpoint::new(
+        "camera", &config,
+    ) {
+        Err(e) => format!("{e}"),
+        Ok(_) => panic!("vivid gave an MJPG frame"),
+    };
+    assert!(
+        said.contains("was asked for a 160 by 120 MJPG frame and gave"),
+        "{said}"
     );
 }

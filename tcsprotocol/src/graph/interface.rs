@@ -21,7 +21,9 @@
 /// temperature sensors that are reached as they are, `device-file`,
 /// where a read is what produces the bytes, `evdev`, whose axes are
 /// read as they stand, a sample, the events the device queues being left
-/// unread, and `phc`, a clock read when it is asked. `true` for everything else a
+/// unread, `phc`, a clock read when it is asked, and `v4l2`, whose newest
+/// frame is taken when it is asked, older ones given back unread. `true`
+/// for everything else a
 /// device can be: a socket, a serial or HDLC line, a CAN bus, an rpmsg
 /// channel, an IIO buffer, GPIO lines, and a program.
 ///
@@ -46,6 +48,7 @@ pub fn sends(node_type: &str) -> bool {
             | "device-file"
             | "evdev"
             | "phc"
+            | "v4l2"
     )
 }
 
@@ -93,6 +96,7 @@ mod tests {
             "device-file",
             "evdev",
             "phc",
+            "v4l2",
         ] {
             assert!(!sends(quiet), "{quiet}");
         }

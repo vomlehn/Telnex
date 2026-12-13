@@ -24,4 +24,5 @@ pub mod spi;
 pub mod sync;
 pub mod thread;
 pub mod time;
+pub mod v4l2;
 pub mod wait;

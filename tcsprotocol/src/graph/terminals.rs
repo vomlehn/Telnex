@@ -334,8 +334,9 @@ pub fn terminals_of(node_type: &str) -> Option<Terminals> {
     match node_type {
         "i2c" | "spi" | "i2c_tmass" | "spi_tmass" | "serial" | "hdlc"
         | "can" | "iio" | "rpmsg" | "network" | "device-file" => Some(DEVICE),
-        // A clock read and never set has the same shape.
-        "evdev" | "phc" => Some(EVDEV),
+        // A clock read and never set has the same shape, and so does a
+        // camera, only captured from.
+        "evdev" | "phc" | "v4l2" => Some(EVDEV),
         "gpio_in" => Some(GPIO_IN),
         "gpio_out" => Some(GPIO_OUT),
         "gpio_inout" => Some(GPIO_INOUT),

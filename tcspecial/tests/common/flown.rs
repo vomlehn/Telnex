@@ -421,3 +421,40 @@ pub fn as_a_clock(at: &str) -> (String, String) {
 "
     ))
 }
+
+/// The IIO example's sensor, as the example writes it, and a camera written
+/// in its place: a `v4l2` node, which no example shows.
+///
+/// The camera's frame is 160 by 120 grey, 19200 bytes, its newest taken
+/// every 50 ms, and it is still called `sensor`, so that the example's
+/// gateway takes it as it took the sensor.
+///
+/// # Arguments
+///
+/// * `at` - What locates it, as it is to be written under the node: a
+///          `path`, and a `sim_address` where it is simulated.
+///
+/// # Returns
+///
+/// What the example says, and what to say instead: a `device` for
+/// [`Flown::fly`].
+///
+/// # Panics
+///
+/// If the example does not say what it is expected to.
+pub fn as_a_camera(at: &str) -> (String, String) {
+    in_place_of_the_iio_sensor(format!(
+        "  - type v4l2:
+      - manufacturer unknown:
+          - part unk-12:
+              - device: sensor
+                polling_interval: \"50 ms\"
+                width: 160
+                height: 120
+                pixel_format: GREY
+                {at}
+                world-out:
+                  - gateway.sensor
+"
+    ))
+}

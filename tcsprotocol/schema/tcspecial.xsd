@@ -146,6 +146,7 @@
       <xs:enumeration value="iio"/>
       <xs:enumeration value="evdev"/>
       <xs:enumeration value="phc"/>
+      <xs:enumeration value="v4l2"/>
       <xs:enumeration value="rpmsg"/>
       <xs:enumeration value="gpio_in"/>
       <xs:enumeration value="gpio_out"/>
@@ -228,7 +229,7 @@
       <!-- Where a udp or unix_dgram device that speaks first sends from:
            host:port, or a path. -->
       <xs:element name="sends_from" type="xs:string"/>
-      <!-- Where an hdlc, spi, rpmsg, iio, evdev, phc, i2c_tmass,
+      <!-- Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, i2c_tmass,
            spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over
            UDP when simulated: a loopback host:port. -->
       <xs:element name="sim_address" type="xs:string"/>
@@ -246,6 +247,13 @@
            order, for each reading, four bytes an axis, with the range the
            device must state for it. -->
       <xs:element name="axes" type="axisRange"/>
+      <!-- A v4l2 device's frame: its width and height in pixels, its
+           pixel format as V4L2's four-character code, at most 32768 bytes
+           a frame, and how many buffers it streams into, 2 to 32. -->
+      <xs:element name="width" type="xs:string"/>
+      <xs:element name="height" type="xs:string"/>
+      <xs:element name="pixel_format" type="xs:string"/>
+      <xs:element name="buffers" type="xs:string"/>
       <xs:element name="trigger" type="xs:string"/>
       <!-- What a device is set to as the vehicle opens it, written as a
            trigger is. -->
