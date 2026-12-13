@@ -1750,6 +1750,10 @@ TCSWEBASM ?= $(BESIDE)/tcswebasm
 # The lists above, compared with tcswebasm's Cargo.toml, so that a crate or a
 # node type the page gains is checked here too. Where there is no tcswebasm
 # checkout it says so and passes.
+#
+# tcswebasm names the main checkout's crates, so it is the main checkout's
+# path they are looked for under, in a worktree as well: with the
+# worktree's, none was found, and every one was said to be missing.
 .PHONY: wasm-crates
 wasm-crates:
 	@if [ ! -f $(TCSWEBASM)/Cargo.toml ]; then \
@@ -1758,7 +1762,7 @@ wasm-crates:
 			"WASM_TCSPECIAL_FEATURES with"; \
 		exit 0; \
 	fi; \
-	bin/compare-wasm-crates $(TCSWEBASM)/Cargo.toml $(CURDIR) \
+	bin/compare-wasm-crates $(TCSWEBASM)/Cargo.toml $(BESIDE_MAIN) \
 		$(WASM_TCSPECIAL_FEATURES) $(WASM_CRATES) && \
 	echo "wasm-crates: the lists agree with $(TCSWEBASM)/Cargo.toml"
 

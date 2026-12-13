@@ -13,7 +13,10 @@
 BESIDE_TREE := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BESIDE_GIT := $(shell git -C $(BESIDE_TREE) rev-parse \
 	--path-format=absolute --git-common-dir 2>/dev/null)
-BESIDE := $(abspath $(if $(BESIDE_GIT),$(BESIDE_GIT)/../..,$(BESIDE_TREE)/..))
+# The main checkout: this tree, unless this is a worktree of it. What lies
+# beside it names it, by a path such as ../tcspecial.
+BESIDE_MAIN := $(abspath $(if $(BESIDE_GIT),$(BESIDE_GIT)/..,$(BESIDE_TREE)))
+BESIDE := $(abspath $(BESIDE_MAIN)/..)
 
 # The lock every run that binds the fixed ports holds -- the simulated-devices
 # test, the F´ bridge's, the cFS run -- so that two never run at once, from
