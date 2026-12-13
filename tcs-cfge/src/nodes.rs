@@ -877,6 +877,7 @@ mod tests {
                 "serial",
                 "spi",
                 "spi_tmass",
+                "usb",
                 "v4l2",
                 // The gateway nodes, which are at the root because they have
                 // no Rust of their own.

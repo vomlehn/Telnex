@@ -2828,6 +2828,12 @@ The types with a choice, and their ways:
      - yes
      - --
      - yes
+   * - ``usb``, a vendor-specific USB device (its dummy device is one a
+       test plays on ``dummy_hcd``, the kernel's dummy USB host
+       controller, once tcs-helpers' ``bin/mkusb`` lets it)
+     - yes
+     - --
+     - yes
    * - ``iio``
      - yes
      - yes
@@ -3456,8 +3462,8 @@ real controller, chip or sensor: a bus's bitrate and errors, a line's
 electrical behaviour, a driver's own channels.
 
 Some of what follows is still marked **experimental, not yet supported**:
-RS-485 on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev``, ``phc`` and
-``v4l2`` types of device.
+RS-485 on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev``, ``phc``,
+``v4l2`` and ``usb`` types of device.
 Each is written, parses, reaches a handler and has tests of its rules; none
 has been run against the hardware it describes or a dummy device the kernel
 makes. They stay experimental because the kernel has no dummy device for
@@ -3470,9 +3476,10 @@ control is the driver of a real UART, which a pseudo-terminal refuses.
 the kernel's ``uinput`` by ``tcspecial/tests/kernel-dummies.rs``, as the
 supported types are against theirs, but has no example of its own yet, and
 tcs-sim does not yet make its dummy device (see `An Evdev Device`_). So is
-``phc``, flown against a ``netdevsim`` device's clock, and ``v4l2``, flown
-against a ``vivid`` camera, with no example of their own either (see `A Phc
-Device`_ and `A V4l2 Device`_).
+``phc``, flown against a ``netdevsim`` device's clock, ``v4l2``, flown
+against a ``vivid`` camera, and ``usb``, flown against a device played on
+``dummy_hcd``, with no example of their own either (see `A Phc Device`_,
+`A V4l2 Device`_ and `A Usb Device`_).
 
 Read them as a statement of what the configuration will be rather than as a
 feature to rely on. They may change in ways the supported types will not.
@@ -3496,7 +3503,7 @@ Attributes Every Device Has
      - not an attribute but the type it is written under, as - type network: or
        <type name="network">, one of network | device-file | serial | i2c | spi
        | can | iio | gpio_in | gpio_out | gpio_inout, or one of the
-       experimental rpmsg | hdlc | evdev | phc | v4l2
+       experimental rpmsg | hdlc | evdev | phc | v4l2 | usb
 
 How a device is driven
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -4496,6 +4503,120 @@ you (see `Making the Kernel's Dummy Devices`_), and which
 file that simulates a v4l2 device with no ``sim_address`` is refused,
 saying to give one.
 
+A Usb Device
+------------
+Keyword ``type usb``. **Experimental, not yet supported**: see `Supported
+and experimental interfaces`_. A USB device with a protocol of its own,
+which no kernel driver knows -- a spectrometer, a data logger, a motor
+controller -- read and written through its own USB endpoints, the
+numbered channels USB moves data on. tcspecial reaches it through usbfs,
+the kernel's raw access to USB devices, as libusb does. A device the
+kernel has a driver for is reached through that driver's type instead: a
+USB serial adapter as ``serial``, a USB joystick as ``evdev``, a USB
+camera as ``v4l2``.
+
+.. list-table:: The attributes of a usb device
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Attribute
+     - What it says
+   * - ``vendor``, ``product``
+     - its vendor and product IDs, as ``lsusb`` shows them either side of
+       the colon: ``0x1209`` and ``0x0001``
+   * - ``serial``
+     - optional: its serial number, as ``lsusb -v`` shows it under
+       ``iSerial``; needed where two devices with the same IDs are plugged
+       in
+   * - ``in_endpoint``
+     - optional: the USB endpoint its readings are read from, an IN
+       endpoint, ``0x81`` to ``0x8f``
+   * - ``out_endpoint``
+     - optional: the USB endpoint what reaches its ``moc-in``, a
+       ``trigger`` and an ``init`` are sent to, an OUT endpoint, ``0x01``
+       to ``0x0f``
+   * - ``read_size``
+     - with ``in_endpoint``, and only with it: how many bytes one transfer
+       from it asks for
+
+At least one of ``in_endpoint`` and ``out_endpoint`` is needed.
+
+For example, a spectrometer asked for a spectrum every ten seconds:
+
+.. code-block:: yaml
+
+   devices:
+     - type usb:
+         - manufacturer unknown:
+             - part unk-1:
+                 - device: spectrometer
+                   vendor: 0x1209
+                   product: 0x0001
+                   in_endpoint: 0x81
+                   out_endpoint: 0x02
+                   read_size: 512
+                   trigger: "READ\r"
+                   polling_interval: 10 s
+                   world-out:
+                     - gateway.spectrometer
+
+To choose the terms for a device:
+
+1. Plug it in and run ``lsusb``. Find its line, and give the two numbers
+   before its name, ``ID 1209:0001``, as ``vendor: 0x1209`` and
+   ``product: 0x0001``.
+2. Run ``lsusb -v -d 1209:0001`` (with your device's IDs). Under its
+   interface, each ``Endpoint Descriptor`` gives a ``bEndpointAddress``,
+   such as ``0x81  EP 1 IN``, and a ``Transfer Type``. Choose the IN one
+   it sends readings on as ``in_endpoint`` and the OUT one it is
+   commanded on as ``out_endpoint``; each must be ``Bulk`` or
+   ``Interrupt``.
+3. Give ``read_size`` as the most one reading may be. Where the device's
+   readings are always one size and a whole number of its packets
+   (``wMaxPacketSize``, from the same listing), give exactly that size:
+   the device then ends a transfer only by filling it.
+4. Check the interface's driver: ``lsusb -t`` lists it after
+   ``Driver=``. ``[none]`` is what is wanted; an interface a driver holds
+   is refused, naming the driver.
+5. Give the user tcspecial runs as read and write access to the device
+   with a udev rule, such as this line in
+   ``/etc/udev/rules.d/70-spectrometer.rules``, with your IDs and user:
+   ``SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="0001",
+   OWNER="tcspecial", MODE="0600"``. Then run ``sudo udevadm control
+   --reload``, and unplug the device and plug it in again.
+
+What to expect:
+
+1. When tcspecial opens the device it finds it by its IDs, claims the
+   interfaces its USB endpoints are on, and says in its log which device
+   it is and where. With no device plugged in, or two and no ``serial``,
+   the node fails to open, saying so and listing the serial numbers it
+   found.
+2. A reading is what one transfer from ``in_endpoint`` brings: up to
+   ``read_size`` bytes, ended sooner where the device sends a short
+   packet. The device sends on its own, and is read as its data arrives;
+   give a ``trigger`` and a ``polling_interval`` to ask it instead.
+3. What reaches ``moc-in`` is sent to ``out_endpoint`` as one transfer.
+   One that arrives while the last is still being sent is dropped, and
+   the log says so.
+4. A line out of a node with no ``in_endpoint``, or into one with no
+   ``out_endpoint``, is refused when the configuration is checked; so is
+   a ``trigger`` or an ``init`` with no ``out_endpoint``. Mark the
+   terminal it does not use optional, as ``moc-in-optional: "true"``.
+5. Only one tcspecial can use a device: usbfs gives an interface to the
+   first that claims it, and the second's node fails to open.
+
+On a desk, give the node a ``sim_address``, and tcs-sim sends its
+readings there, each as one datagram, and takes what tcspecial sends.
+Its dummy device is one played on ``dummy_hcd``, the kernel's dummy USB
+host controller, through ``raw_gadget``, which ``sudo
+../tcs-helpers/bin/mk-kernel-dummies --on-this-host usb`` loads and gives
+you (see `Making the Kernel's Dummy Devices`_), and which
+``tcspecial/tests/kernel-dummies.rs`` plays a device on and flies it
+against. tcs-sim does not play one yet, so a simulator file that
+simulates a usb device with no ``sim_address`` is refused, saying to give
+one.
+
 A GPIO Device
 --------------
 Keywords ``type gpio_in``, ``type gpio_out`` and ``type gpio_inout``.
@@ -5351,10 +5472,11 @@ alone once, from the tcspecial checkout:
 
    $ (cd ../tcs-helpers/bin && chmod go= mk-kernel-dummies \
          rm-kernel-dummies kernel-dummies-guard mkgpio mki2c mkiio \
-         mkphc mkuinput mkv4l2 mkvcan phc-rule rmgpio rmi2c rmiio \
-         rmphc rmuinput rmv4l2 rmvcan uinput-rule v4l2-rule)
+         mkphc mkuinput mkusb mkv4l2 mkvcan phc-rule rmgpio rmi2c \
+         rmiio rmphc rmuinput rmusb rmv4l2 rmvcan uinput-rule usb-rule \
+         v4l2-rule)
 
-They are in tcs-helpers 0.24.0 and later; with an older checkout, ``chmod``
+They are in tcs-helpers 0.25.0 and later; with an older checkout, ``chmod``
 says it cannot find them, and ``git pull`` there brings them.
 
 Running the Tests on Dummy Devices

@@ -59,6 +59,8 @@ use crate::node::device::rpmsg::RpmsgEndpoint;
 use crate::node::device::serial::SerialEndpoint;
 #[cfg(feature = "spi")]
 use crate::node::device::spi::SpiEndpoint;
+#[cfg(feature = "usb")]
+use crate::node::device::usb::UsbEndpoint;
 #[cfg(feature = "v4l2")]
 use crate::node::device::v4l2::V4l2Endpoint;
 
@@ -492,6 +494,15 @@ pub fn bind_endpoint_pair(
             let writer = reader.writer()?;
             Ok((Box::new(reader), Box::new(writer)))
         }
+        // A vendor-specific USB device: found by its IDs, its interfaces
+        // claimed, and its IN endpoint read; the writer shares the device,
+        // and sends through its OUT endpoint. See node::device::usb.
+        #[cfg(feature = "usb")]
+        EndpointConfig::Usb(usb_config) => {
+            let reader = UsbEndpoint::new(what, usb_config)?;
+            let writer = reader.writer();
+            Ok((Box::new(reader), Box::new(writer)))
+        }
         // A channel to another core: a character device carrying whole
         // messages both ways. See endpoint_rpmsg.
         #[cfg(feature = "rpmsg")]
@@ -816,6 +827,15 @@ pub fn hearing_endpoint_pair(
         EndpointConfig::V4l2(v4l2_config) => {
             let reader = V4l2Endpoint::new(what, v4l2_config)?;
             let writer = reader.writer()?;
+            Ok((Box::new(reader), Box::new(writer)))
+        }
+        // A vendor-specific USB device: found by its IDs, its interfaces
+        // claimed, and its IN endpoint read; the writer shares the device,
+        // and sends through its OUT endpoint. See node::device::usb.
+        #[cfg(feature = "usb")]
+        EndpointConfig::Usb(usb_config) => {
+            let reader = UsbEndpoint::new(what, usb_config)?;
+            let writer = reader.writer();
             Ok((Box::new(reader), Box::new(writer)))
         }
         // A channel to another core: a character device carrying whole

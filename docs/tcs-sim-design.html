@@ -2698,7 +2698,9 @@ can be filled, worn or made to fail, <tt class="docutils literal">nandsim</tt> w
 <li><tt class="docutils literal">dummy_hcd</tt> with <tt class="docutils literal">raw_gadget</tt>, a USB host and a device behind it:
 a USB serial sensor then appears as <tt class="docutils literal">/dev/ttyACM0</tt> through the
 kernel's real driver, which a <tt class="docutils literal">serial</tt> device opens as it would the
-hardware.</li>
+hardware. A vendor-specific device played on it is a <tt class="docutils literal">usb</tt> node's
+dummy device, which <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> plays; tcs-sim
+does not play one yet (see <a class="reference external" href="tcspecial-design.html#usb-devices-a-vendor-specific-device">Usb Devices: a Vendor-Specific Device</a>).</li>
 </ul>
 </div>
 <div class="section" id="simulated-chips">

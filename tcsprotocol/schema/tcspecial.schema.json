@@ -267,7 +267,7 @@
           "type": "string"
         },
         "sim_address": {
-          "description": "Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
+          "description": "Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, usb, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
           "type": "string"
         },
         "interface": {
@@ -1036,7 +1036,7 @@
           "type": "string"
         },
         "sim_address": {
-          "description": "Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
+          "description": "Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, usb, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
           "type": "string"
         },
         "interface": {
@@ -1880,7 +1880,7 @@
           "type": "string"
         },
         "sim_address": {
-          "description": "Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
+          "description": "Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, usb, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
           "type": "string"
         },
         "interface": {
@@ -1951,6 +1951,41 @@
         },
         "buffers": {
           "description": "How many buffers a v4l2 device streams into, from 2 to 32. Default 2.",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "vendor": {
+          "description": "A usb device's vendor ID, idVendor, as lsusb shows it: 0x1209.",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "product": {
+          "description": "A usb device's product ID, idProduct, as lsusb shows it: 0x0001.",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "serial": {
+          "description": "A usb device's serial number, iSerial, as lsusb -v shows it: needed where two devices of one vendor and product ID are plugged in.",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "in_endpoint": {
+          "description": "The address of the USB endpoint a usb device's readings are read from, an IN endpoint: 0x81 to 0x8f, bulk or interrupt.",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "out_endpoint": {
+          "description": "The address of the USB endpoint what reaches a usb device's moc-in is sent to, an OUT endpoint: 0x01 to 0x0f, bulk or interrupt.",
           "type": [
             "string",
             "number"
@@ -2611,6 +2646,7 @@
         "type evdev",
         "type phc",
         "type v4l2",
+        "type usb",
         "type rpmsg",
         "type gpio_in",
         "type gpio_out",
@@ -3212,6 +3248,13 @@
             }
           },
           "type v4l2": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/makerEntry"
+            }
+          },
+          "type usb": {
             "type": "array",
             "minItems": 1,
             "items": {

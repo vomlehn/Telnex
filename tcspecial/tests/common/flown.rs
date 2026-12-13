@@ -458,3 +458,42 @@ pub fn as_a_camera(at: &str) -> (String, String) {
 "
     ))
 }
+
+/// The IIO example's sensor, as the example writes it, and a USB device
+/// written in its place: a `usb` node, which no example shows.
+///
+/// It is read from its IN endpoint, 0x81, 64 bytes a transfer, and sends
+/// on its own, and it is still called `sensor`, so that the example's
+/// gateway takes it as it took the sensor.
+///
+/// # Arguments
+///
+/// * `at` - What else is to be written under the node: a `sim_address`
+///          where it is simulated.
+///
+/// # Returns
+///
+/// What the example says, and what to say instead: a `device` for
+/// [`Flown::fly`].
+///
+/// # Panics
+///
+/// If the example does not say what it is expected to.
+#[allow(dead_code)]
+pub fn as_a_usb_device(at: &str) -> (String, String) {
+    in_place_of_the_iio_sensor(format!(
+        "  - type usb:
+      - manufacturer unknown:
+          - part unk-13:
+              - device: sensor
+                vendor: 0x1209
+                product: 0x0001
+                in_endpoint: 0x81
+                read_size: 64
+                moc-in-optional: \"true\"
+                {at}
+                world-out:
+                  - gateway.sensor
+"
+    ))
+}

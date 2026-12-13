@@ -272,6 +272,8 @@ pub fn came_later(node_type: NodeType) -> u8 {
         NodeType::Phc => 6,
         // And the camera, which came after that.
         NodeType::V4l2 => 7,
+        // And the USB device, which came after that.
+        NodeType::Usb => 8,
         _ => 0,
     }
 }

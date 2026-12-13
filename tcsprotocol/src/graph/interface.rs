@@ -107,6 +107,7 @@ mod tests {
             "can",
             "rpmsg",
             "iio",
+            "usb",
             "gpio_in",
             "gpio_out",
             "gpio_inout",

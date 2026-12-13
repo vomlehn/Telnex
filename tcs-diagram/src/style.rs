@@ -362,8 +362,10 @@ pub const HEIGHT: u32 = 64;
 /// line style is made for a type, the user's choice. Held to it by the
 /// test that every other pair of types differs in two things that are not
 /// colour.
-pub const SHARES_A_LINE: [(NodeType, NodeType); 1] =
-    [(NodeType::V4l2, NodeType::I2c)];
+pub const SHARES_A_LINE: [(NodeType, NodeType); 2] = [
+    (NodeType::V4l2, NodeType::I2c),
+    (NodeType::Usb, NodeType::Serial),
+];
 
 /// How tall a subdiagram's box is drawn: taller than the others by the
 /// summary under its name and the mark that opens it, which has the middle of
@@ -1333,6 +1335,9 @@ pub enum NodeType {
     /// A camera, read through V4L2 for its newest frame: see
     /// `tcsprotocol::node::device::v4l2`.
     V4l2,
+    /// A vendor-specific USB device, read and written through its own USB
+    /// endpoints: see `tcsprotocol::node::device::usb`.
+    Usb,
     Rpmsg,
     Network,
     DeviceFile,
@@ -1392,7 +1397,7 @@ pub enum NodeType {
 
 impl NodeType {
     /// Every type, for the palette and for the tests.
-    pub const ALL: [NodeType; 36] = [
+    pub const ALL: [NodeType; 37] = [
         NodeType::I2c,
         NodeType::Spi,
         NodeType::I2cTmass,
@@ -1404,6 +1409,7 @@ impl NodeType {
         NodeType::Evdev,
         NodeType::Phc,
         NodeType::V4l2,
+        NodeType::Usb,
         NodeType::Rpmsg,
         NodeType::Network,
         NodeType::DeviceFile,
@@ -1451,6 +1457,7 @@ impl NodeType {
             NodeType::Evdev => "evdev",
             NodeType::Phc => "phc",
             NodeType::V4l2 => "v4l2",
+            NodeType::Usb => "usb",
             NodeType::Rpmsg => "rpmsg",
             NodeType::Network => "network",
             NodeType::DeviceFile => "device-file",
@@ -1678,6 +1685,25 @@ impl NodeType {
                 ("polling_interval", false),
                 ("sim_address", false),
                 ("world-out-type", false),
+                ("format", false),
+            ],
+            // Found by its IDs, and read, written or both through the USB
+            // endpoints it gives: one of the two at least, which the
+            // configuration's check holds it to.
+            NodeType::Usb => &[
+                ("vendor", true),
+                ("product", true),
+                ("serial", false),
+                ("in_endpoint", false),
+                ("out_endpoint", false),
+                ("read_size", false),
+                ("group", false),
+                ("trigger", false),
+                ("polling_interval", false),
+                ("init", false),
+                ("sim_address", false),
+                ("world-out-type", false),
+                ("moc-in-type", false),
                 ("format", false),
             ],
             NodeType::Rpmsg => &[
@@ -1974,6 +2000,7 @@ impl NodeType {
             | NodeType::Evdev
             | NodeType::Phc
             | NodeType::V4l2
+            | NodeType::Usb
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile => "Sensors/actuators",
@@ -2052,6 +2079,7 @@ impl NodeType {
             | NodeType::Evdev
             | NodeType::Phc
             | NodeType::V4l2
+            | NodeType::Usb
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile
@@ -2224,6 +2252,19 @@ impl NodeType {
                 label_italic: true,
                 outline: Parallelogram,
                 edge: Single,
+                weight: Narrow,
+                size: (WIDTH, HEIGHT),
+            },
+            // Shares the serial line's, as a USB device is commonly what a
+            // serial instrument became, told from it by its label and by its
+            // type written along its top: see `SHARES_A_LINE`.
+            NodeType::Usb => Appearance {
+                face: Face::Mono,
+                label_size: 14,
+                label_weight: 400,
+                label_italic: true,
+                outline: Parallelogram,
+                edge: Dashed,
                 weight: Narrow,
                 size: (WIDTH, HEIGHT),
             },

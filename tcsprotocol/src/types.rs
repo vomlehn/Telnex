@@ -279,6 +279,11 @@ pub enum DHType {
     ///
     /// See [`crate::node::device::v4l2`].
     V4l2,
+    /// A handler whose device is a vendor-specific USB device, read and
+    /// written through its own USB endpoints.
+    ///
+    /// See [`crate::node::device::usb`].
+    Usb,
     /// A handler whose device is software on another core, reached over an
     /// rpmsg channel.
     ///
@@ -447,7 +452,7 @@ impl DHType {
     /// Every kind, in the order [`DHType::spellings`] lists them: the
     /// interfaces a device node may be reached over, and the kinds a simulator
     /// file may simulate.
-    pub const ALL: [DHType; 17] = [
+    pub const ALL: [DHType; 18] = [
         DHType::Network,
         DHType::DeviceFile,
         DHType::Serial,
@@ -460,6 +465,7 @@ impl DHType {
         DHType::Evdev,
         DHType::Phc,
         DHType::V4l2,
+        DHType::Usb,
         DHType::Rpmsg,
         DHType::GpioIn,
         DHType::GpioOut,
@@ -491,6 +497,7 @@ impl DHType {
             DHType::Evdev => "evdev",
             DHType::Phc => "phc",
             DHType::V4l2 => "v4l2",
+            DHType::Usb => "usb",
             DHType::Rpmsg => "rpmsg",
             DHType::GpioIn => "gpio_in",
             DHType::GpioOut => "gpio_out",
@@ -568,7 +575,7 @@ impl DHType {
     /// Every kind, as a file would write them, for an error to list.
     pub fn spellings() -> String {
         "network, device-file, serial, i2c, spi, i2c_tmass, spi_tmass, can, \
-         iio, evdev, phc, v4l2, rpmsg, gpio, or hdlc"
+         iio, evdev, phc, v4l2, usb, rpmsg, gpio, or hdlc"
             .to_string()
     }
 
@@ -1382,6 +1389,33 @@ pub struct V4l2Config {
     pub buffers: u32,
 }
 
+/// Configuration for an endpoint that is a vendor-specific USB device,
+/// reached through usbfs
+///
+/// Found by its IDs rather than by a path, since the bus and device numbers
+/// usbfs names it by change each time it is plugged in. See
+/// [`crate::node::device::usb`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UsbConfig {
+    /// The vendor ID, `idVendor`.
+    pub vendor: u16,
+    /// The product ID, `idProduct`.
+    pub product: u16,
+    /// The serial number, which tells apart two devices of one kind.
+    pub serial: Option<String>,
+    /// The USB endpoint its readings are read from: an IN endpoint's
+    /// address, `0x81` to `0x8f`.
+    pub in_endpoint: Option<u8>,
+    /// The USB endpoint what reaches its moc-in is sent to: an OUT
+    /// endpoint's address, `0x01` to `0x0f`.
+    pub out_endpoint: Option<u8>,
+    /// How many bytes one IN transfer asks for: the node's `read_size`,
+    /// nought where there is no IN endpoint. Asked for exactly, because a
+    /// transfer ends when it is full or the device sends a short packet,
+    /// and a device whose readings fill whole packets sends none.
+    pub in_transfer: u32,
+}
+
 /// Configuration for an endpoint on a CAN bus
 ///
 /// See [`crate::node::device::can`] for what each term means
@@ -1461,6 +1495,8 @@ pub enum EndpointConfig {
     Phc(PhcConfig),
     /// See [`V4l2Config`].
     V4l2(V4l2Config),
+    /// See [`UsbConfig`].
+    Usb(UsbConfig),
     /// Experimental; see [`RpmsgConfig`].
     Rpmsg(RpmsgConfig),
     /// See [`GpioConfig`].
@@ -1518,6 +1554,7 @@ impl EndpointConfig {
             EndpointConfig::Evdev(_) => DHType::Evdev,
             EndpointConfig::Phc(_) => DHType::Phc,
             EndpointConfig::V4l2(_) => DHType::V4l2,
+            EndpointConfig::Usb(_) => DHType::Usb,
             EndpointConfig::Rpmsg(_) => DHType::Rpmsg,
             EndpointConfig::Gpio(gpio) => match gpio.kind {
                 crate::node::device::gpio::Kind::In => DHType::GpioIn,
@@ -1725,6 +1762,7 @@ pub(crate) fn kind_of_terms(
         DHType::Evdev => crate::node::device::evdev::group_kind_of(name, wire),
         DHType::Phc => crate::node::device::phc::group_kind_of(name, wire),
         DHType::V4l2 => crate::node::device::v4l2::group_kind_of(name, wire),
+        DHType::Usb => crate::node::device::usb::group_kind_of(name, wire),
         DHType::Rpmsg => crate::node::device::rpmsg::group_kind_of(name, wire),
         DHType::GpioIn | DHType::GpioOut | DHType::GpioInout => {
             let kind = crate::node::device::gpio::Kind::of(kind.spelling())

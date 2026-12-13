@@ -739,6 +739,7 @@ fn judged_at(host: &Host, endpoint: &EndpointConfig) -> Judged {
         EndpointConfig::Evdev(at) => device::evdev::judged(host, &at.path),
         EndpointConfig::Phc(at) => device::phc::judged(host, &at.path),
         EndpointConfig::V4l2(at) => device::v4l2::judged(host, &at.path),
+        EndpointConfig::Usb(at) => device::usb::judged(host, at),
         EndpointConfig::Rpmsg(at) => device::rpmsg::judged(&at.path),
         EndpointConfig::Gpio(at) => device::gpio::judged(host, &at.path),
         EndpointConfig::Hdlc(at) => device::hdlc::judged(&at.interface),

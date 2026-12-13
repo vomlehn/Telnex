@@ -254,7 +254,15 @@ impl EndpointWritable for V4l2Writer {
 mod tests {
     use super::*;
 
-    /// The frame every test asks for.
+    /// The frame every test asks for, of a device at a path.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The device.
+    ///
+    /// # Returns
+    ///
+    /// A 160 by 120 grey frame of it, in two buffers.
     fn config(path: &str) -> V4l2Config {
         V4l2Config {
             path: path.to_string(),

@@ -2408,7 +2408,10 @@ changes:
 * ``dummy_hcd`` with ``raw_gadget``, a USB host and a device behind it:
   a USB serial sensor then appears as ``/dev/ttyACM0`` through the
   kernel's real driver, which a ``serial`` device opens as it would the
-  hardware.
+  hardware. A vendor-specific device played on it is a ``usb`` node's
+  dummy device, which ``tcspecial/tests/kernel-dummies.rs`` plays; tcs-sim
+  does not play one yet (see `Usb Devices: a Vendor-Specific Device
+  <tcspecial-design.html#usb-devices-a-vendor-specific-device>`__).
 
 Simulated Chips
 ===============
