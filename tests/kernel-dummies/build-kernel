@@ -8,7 +8,9 @@
 # its tarball, linux-VERSION.tar.xz, as kernel.org's signed sha256sums.asc
 # gives it, which the Makefile pins beside the version; DIRECTORY where the
 # tarball and the build are kept, ~/.cache/tcspecial/kernel-dummies by
-# default. The build is DIRECTORY/linux-VERSION, which the runner boots.
+# default. The build is where tests/kernel-dummies/kernel-tree says,
+# DIRECTORY/linux-VERSION-PHRASE-DIGEST, named for what it is built from,
+# which the runner boots.
 #
 # Why a kernel of our own rather than this machine's: a stock distribution
 # kernel builds iio_dummy without the buffer tcspecial reads, so the IIO
@@ -16,8 +18,9 @@
 # alone. This one has everything tests/kernel-dummies/kernel.config names,
 # on top of virtme-ng's own minimal configuration, and nothing here needs
 # root. Building it takes some minutes and some gigabytes, once; the
-# Makefile builds it again only when the version or the configuration
-# changes.
+# Makefile builds it again only when the version, the configuration or
+# this script changes, each of which gives the build a directory of its
+# own.
 
 set -euo pipefail
 
@@ -59,7 +62,7 @@ fi
 major="${version%%.*}"
 tarball="linux-$version.tar.xz"
 url="https://cdn.kernel.org/pub/linux/kernel/v$major.x/$tarball"
-tree="$dir/linux-$version"
+tree="$("$here/kernel-tree" "$version" "$dir")"
 mkdir -p "$dir"
 
 # The tarball, fetched once and checked every time against the SHA-256
@@ -82,9 +85,14 @@ fi
 
 # The source, unpacked afresh, so that nothing of an earlier build or
 # configuration is left in it.
-rm -rf "$tree"
+# Unpacked beside it and renamed, the tarball's own directory being
+# linux-VERSION, which another build's unpacking may be using.
+rm -rf "$tree" "$tree.unpacking"
 echo "$me: unpacking $tarball"
-tar -C "$dir" -xJf "$dir/$tarball"
+mkdir "$tree.unpacking"
+tar -C "$tree.unpacking" -xJf "$dir/$tarball"
+mv "$tree.unpacking/linux-$version" "$tree"
+rmdir "$tree.unpacking"
 
 # virtme-ng's minimal configuration, with the fragment on top. vng also
 # reads ~/.config/virtme-ng/kernel.config where there is one, which may add

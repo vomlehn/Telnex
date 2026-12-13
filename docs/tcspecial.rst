@@ -5269,7 +5269,14 @@ one, so nothing asks for a password or changes this machine. The virtual
 machine boots a kernel of our own: a recent long-term kernel from
 kernel.org, 6.18, built with what the tests need, among it the IIO dummy's
 buffer, which stock distribution kernels leave out. It is built once, as
-you, in ``~/.cache/tcspecial/kernel-dummies``.
+you, in ``~/.cache/tcspecial/kernel-dummies``, in a directory named for
+what it was built from, such as
+``linux-6.18.67-dummy-devices-3f9a0c1b7e24``: the kernel's version, the
+phrase on the ``# Cache phrase:`` line of
+``tests/kernel-dummies/kernel.config``, and a digest of that file and the
+script that builds it. A change to either builds a new kernel in a
+directory of its own, and the old one stays until you remove it; each
+takes a few gigabytes.
 
 1. Install what this needs: virtme-ng, which boots a kernel in a virtual
    machine that sees this machine's files read-only; QEMU, which it runs;

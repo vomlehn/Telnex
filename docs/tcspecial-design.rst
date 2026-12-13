@@ -10674,7 +10674,14 @@ Requirement
     The kernel is a recent long-term kernel from kernel.org, pinned by
     version and SHA-256 and built once, as the user, with what
     ``tests/kernel-dummies/kernel.config`` adds, which the build checks is
-    all there; ``KERNEL=host`` boots the machine's own instead. Why: a
+    all there; ``KERNEL=host`` boots the machine's own instead. Each build
+    is kept in a directory named for what it was built from: the version,
+    the configuration's ``# Cache phrase:``, a few words saying what it is
+    for, and a digest of the configuration and the script that builds it.
+    Why: worktrees with different configurations each keep a build of
+    their own, where one directory named by version alone was replaced by
+    whichever built last, and make, going by the files' times, could boot a
+    kernel built from another configuration and call it current. Why: a
     stock distribution kernel lacks the IIO dummy's buffer, so on one the
     IIO test cannot pass, and a long-term kernel is what a vehicle flies. A test whose device is not there fails, saying which device
     and what makes it, so that a run never passes having tested nothing. A
