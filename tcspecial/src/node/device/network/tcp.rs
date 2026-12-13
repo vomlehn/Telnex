@@ -327,48 +327,41 @@ mod tests {
     ///
     /// This is the ordinary case: a handler may be started before the device
     /// it reaches, because the simulated device is a program someone has to
-    /// press Start on. The listener here appears after the first attempt must
-    /// already have failed.
+    /// press Start on. The far end here is a socket bound to the port and
+    /// not yet listening, which refuses a connection as a closed port does
+    /// and keeps the port its own, so that nothing else run beside the test
+    /// can take it; it starts listening during the second attempt, so the
+    /// first is refused and the second accepted, in that order, with no
+    /// thread or pause to arrange it. The port was once let go and bound
+    /// again after a pause, and another test took it in between, which
+    /// connected at once and failed this one.
     #[test]
     fn a_refused_connection_is_retried_until_it_is_accepted() {
-        use tcsos::net::{TcpListener, TcpStream};
-        use tcsos::time::{Duration, Instant};
-        use tcsprotocol::NetworkProtocol;
+        use socket2::{Domain, Socket, Type};
+        use tcsos::net::TcpStream;
 
-        // A port with nothing on it yet, which is what refuses.
-        let probe = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = probe.local_addr().unwrap();
-        drop(probe);
+        let far = Socket::new(Domain::IPV4, Type::STREAM, None).unwrap();
+        let any: std::net::SocketAddr = "127.0.0.1:0".parse().unwrap();
+        far.bind(&any.into()).unwrap();
+        let addr = far.local_addr().unwrap().as_socket().expect("an address");
 
-        let listening = tcsos::thread::spawn(move || {
-            tcsos::thread::sleep(Duration::from_millis(300));
-            let listener =
-                TcpListener::bind(addr).expect("the far end starts late");
-            listener.accept().expect("and accepts");
-        });
+        let mut attempts = 0u32;
+        let stream = connect_retrying("imager", &addr.to_string(), || {
+            attempts += 1;
+            if attempts == 2 {
+                far.listen(1)?;
+            }
+            TcpStream::connect(addr)
+        })
+        .expect("a refusal should be waited out, not reported");
 
-        let config = NetworkConfig {
-            protocol: NetworkProtocol::Tcp,
-            address: addr.ip().to_string(),
-            port: addr.port(),
-        };
-
-        let started = Instant::now();
-        let endpoint = TcpEndpoint::connect_retrying("imager", &config)
-            .expect("a refusal should be waited out, not reported");
-        let waited = started.elapsed();
-
-        assert!(endpoint.is_connected());
-        assert!(
-            waited >= Duration::from_millis(300),
-            "it cannot have connected before the far end was listening: \
-             {waited:?}"
+        assert_eq!(attempts, 2, "the first attempt should have been refused");
+        let (accepted, _) = far.accept().expect("the far end accepts");
+        assert_eq!(
+            accepted.peer_addr().unwrap().as_socket(),
+            Some(stream.local_addr().unwrap()),
+            "the connection made should be the one the far end accepted"
         );
-
-        drop(endpoint);
-        listening.join().unwrap();
-        // Quiet the unused-import warning when the type is only named above.
-        let _ = TcpStream::connect(addr);
     }
 
     /// A far end that never listens is reported, and promptly.
