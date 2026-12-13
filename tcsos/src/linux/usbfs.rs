@@ -931,6 +931,10 @@ mod tests {
     /// A device's descriptors as usbfs gives them: one configuration, an
     /// interface 0 with a bulk IN and an interrupt OUT, and its alternate
     /// setting 1 with an endpoint of its own.
+    ///
+    /// # Returns
+    ///
+    /// Their bytes, the device's descriptor first.
     fn descriptors() -> Vec<u8> {
         let device = [18u8, 1, 0, 2, 0xff, 0, 0, 64, 0x34, 0x12, 0x78, 0x56]
             .into_iter()

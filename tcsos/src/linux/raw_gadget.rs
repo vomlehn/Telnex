@@ -154,7 +154,11 @@ pub struct MadeDevice {
 }
 
 impl MadeDevice {
-    /// The device's descriptor.
+    /// Makes the device's descriptor.
+    ///
+    /// # Returns
+    ///
+    /// Its 18 bytes, as the host asks for them.
     fn device_descriptor(&self) -> Vec<u8> {
         let mut d = vec![18, 1, 0x00, 0x02, 0xff, 0, 0, 64];
         d.extend_from_slice(&self.vendor.to_le_bytes());
@@ -165,7 +169,12 @@ impl MadeDevice {
         d
     }
 
-    /// The configuration's descriptors, whole.
+    /// Makes the configuration's descriptors, whole.
+    ///
+    /// # Returns
+    ///
+    /// The configuration's own, its one interface's and each endpoint's, one
+    /// after another, as the host asks for them.
     fn configuration(&self) -> Vec<u8> {
         let mut body =
             vec![9, 4, 0, 0, self.endpoints.len() as u8, 0xff, 0, 0, 0];
@@ -309,7 +318,20 @@ impl Gadget {
         }
     }
 
-    /// An endpoint's handle.
+    /// Finds the handle the kernel gave an endpoint as it was enabled.
+    ///
+    /// # Arguments
+    ///
+    /// * `address` - The endpoint.
+    ///
+    /// # Returns
+    ///
+    /// Its handle, which reading and writing it name it by.
+    ///
+    /// # Errors
+    ///
+    /// `ENOENT` where no endpoint has that address, or the host has not
+    /// configured the device yet.
     fn handle(&self, address: u8) -> std::io::Result<u16> {
         let (lock, _) = &*self.configured;
         let state = lock.lock().unwrap_or_else(|e| e.into_inner());
