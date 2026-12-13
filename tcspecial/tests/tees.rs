@@ -9,7 +9,6 @@
 
 use std::path::Path;
 use tcsos::net::{SocketAddr, UdpSocket};
-use tcsos::process::{Command, Stdio};
 use tcsos::time::{Duration, Instant};
 
 use tcsprotocol::graph::telemetry;
@@ -153,22 +152,11 @@ fn a_tee_sends_each_datum_both_ways() {
     let echoed = ground_of("echo");
     let read = ground_of("readings");
 
-    let _flying = common::Flying::quiet(
-        Command::new(env!("CARGO_BIN_EXE_tcspecial"))
-            .arg(&configuration)
-            .arg("--quiet")
-            .env(
-                "DEVICE_SIM_YAML",
-                concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/tests/simulate/all-sim.yaml"
-                ),
-            )
-            .env_remove("RUST_LOG")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("tcspecial starts"),
+    // Its output kept, and shown should the test fail: a tcspecial that
+    // never answers is otherwise a failure with no reason given.
+    let _flying = common::Flying::logged(
+        &configuration,
+        &dir.path().join("tcspecial.log"),
     );
 
     // Nothing comes down until the ground has matched the start, with a

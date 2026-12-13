@@ -38,6 +38,19 @@ pub struct Figures {
 /// Why the system refused: commonly, the limit on what the process may
 /// lock, which [`lock_limit`] gives.
 pub fn lock_all() -> std::io::Result<()> {
+    // glibc grows its heap by what is asked and 128 KiB more, its top pad,
+    // so that a run of small allocations need not each ask the kernel. A
+    // process whose memory is locked has that pad locked too, free, under
+    // its limit: about an eighth of a megabyte that a program allocating
+    // nothing once it has started never uses. So the heap grows by what is
+    // asked alone. Asked before the lock, so that every growth after it is
+    // held to it.
+    #[cfg(target_env = "gnu")]
+    // SAFETY: mallopt sets one of the allocator's parameters, and takes
+    // effect at its next growth; nothing else is touched.
+    unsafe {
+        libc::mallopt(libc::M_TOP_PAD, 0);
+    }
     // SAFETY: mlockall takes flags and changes only how the kernel keeps
     // this process's pages.
     if unsafe { libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE) } == 0 {
