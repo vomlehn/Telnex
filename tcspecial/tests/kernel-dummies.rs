@@ -342,12 +342,14 @@ fn a_gpio_device_is_flown_on_a_simulated_chip() {
     lamp_until(&flown, &chip, 0);
 }
 
-/// Sends the lamp a level and waits until its line is at it.
+/// Sends the lamp a level and waits until its line reads back at it.
 ///
-/// PENDING the user's choice, and not to be merged as it is: gpio-sim gives
-/// no notice of a line's value changing, and a gpio_out tells the ground
-/// nothing of a drive, so this reads the value again until it is the level,
-/// which is polling.
+/// Reading a driven line back is how a GPIO output is confirmed, since the
+/// input circuitry is apart from the output driver. gpio-sim gives no notice
+/// of a line's value changing, and a gpio_out tells the ground nothing of a
+/// drive, so there is nothing to block on: the value is read back again
+/// until it is the level. The one wait here that looks rather than blocks,
+/// for want of anything in the kernel to wait on.
 ///
 /// # Arguments
 ///
