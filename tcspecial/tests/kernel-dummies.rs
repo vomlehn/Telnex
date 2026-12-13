@@ -35,7 +35,8 @@ use tcsprotocol::simulate::Host;
 
 mod common;
 
-use common::flown::{heard_while, uncounted, Flown};
+use common::flown::{heard_while, uncounted, Flown, PATIENCE};
+use tcsos::time::{Duration, Instant};
 
 /// What makes every device here on the machine a test is run on, for a test
 /// whose device is missing to name: from the tcspecial checkout, with the
@@ -176,16 +177,36 @@ fn a_can_device_is_flown_over_a_virtual_bus() {
         |datum| datum[..1] == [8] && datum[1..] == reading,
     );
 
-    // A command, sent up until it is on the bus as a frame carrying the
-    // command identifier: Set_Axis_State, closed-loop control, little
-    // endian.
+    // A command, sent up once, on the bus as a frame carrying the command
+    // identifier: Set_Axis_State, closed-loop control, little endian.
     let run = [8, 0, 0, 0];
-    let mut got = None;
-    flown.command_until(&run, || {
-        got = commands.received();
-        got.is_some()
-    });
-    assert_eq!(got.as_deref(), Some(&run[..]), "the command, as a frame");
+    flown.command(&run);
+    readable(&commands.0, "the command's frame on the bus");
+    assert_eq!(
+        commands.received().as_deref(),
+        Some(&run[..]),
+        "the command, as a frame"
+    );
+}
+
+/// Waits until there is something to read on `source`.
+///
+/// # Arguments
+///
+/// * `source` - What is waited on.
+/// * `what`   - What is waited for, for the failure.
+///
+/// # Panics
+///
+/// If nothing is there within PATIENCE.
+fn readable(source: &impl tcsos::wait::Waitable, what: &str) {
+    let mut set = [tcsos::wait::Watch::new(
+        source.source(),
+        tcsos::wait::Ready::READ,
+    )];
+    let most = i32::try_from(PATIENCE.as_millis()).expect("a wait in ms");
+    let ready = tcsos::wait::wait_ms(&mut set, most).expect("it waits");
+    assert_eq!(ready, 1, "{what} did not arrive within {PATIENCE:?}");
 }
 
 // ---------------------------------------------------------------- GPIO
@@ -301,17 +322,12 @@ fn a_gpio_device_is_flown_on_a_simulated_chip() {
     );
     let ground = flown.ground_of("switch");
 
-    // The line is pulled up and down until a report of it high arrives:
-    // reports made before the ground had connected reach nobody. Every
-    // report on the way is held to the form the type promises: the u8 the
+    // The line is pulled up, and a report of it high arrives. Every report
+    // on the way is held to the form the type promises: the u8 the
     // switch's one line is bit 0 of.
-    let mut high = false;
     heard_while(
         &ground,
-        || {
-            high = !high;
-            chip.pull(high);
-        },
+        || chip.pull(true),
         |datum| {
             assert_eq!(datum.len(), 1, "a line's report is a u8: {datum:?}");
             assert!(datum[0] <= 1, "one line is bit 0 alone, not {datum:?}");
@@ -322,8 +338,37 @@ fn a_gpio_device_is_flown_on_a_simulated_chip() {
 
     // The lamp lit, and put out, by what the ground sends.
     // The lamp's one line is driven with a u8, its bit 0 the line.
-    flown.command_until(&[1], || chip.lamp() == "1");
-    flown.command_until(&[0], || chip.lamp() == "0");
+    lamp_until(&flown, &chip, 1);
+    lamp_until(&flown, &chip, 0);
+}
+
+/// Sends the lamp a level and waits until its line is at it.
+///
+/// PENDING the user's choice, and not to be merged as it is: gpio-sim gives
+/// no notice of a line's value changing, and a gpio_out tells the ground
+/// nothing of a drive, so this reads the value again until it is the level,
+/// which is polling.
+///
+/// # Arguments
+///
+/// * `flown` - The example, flying.
+/// * `chip`  - The chip the lamp is on.
+/// * `level` - The level sent.
+///
+/// # Panics
+///
+/// If the line is not at the level within PATIENCE.
+fn lamp_until(flown: &Flown, chip: &Chip, level: u8) {
+    flown.command(&[level]);
+    let wanted = level.to_string();
+    let deadline = Instant::now() + PATIENCE;
+    while Instant::now() < deadline {
+        if chip.lamp() == wanted {
+            return;
+        }
+        tcsos::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the lamp's line did not go to {level}");
 }
 
 /// A GPIO device reports what its lines are every `state_interval`, with
@@ -395,12 +440,16 @@ fn a_gpio_device_driven_and_reported_drives_its_line_and_reports_it() {
     );
     let ground = flown.ground_of("lamp");
 
-    // Each level sent up until the line is driven to it, and then heard
-    // reported: the report is of what the line was last told.
+    // Each level sent up once, and then heard reported: the report is of
+    // what the line was last told, made only once the drive has reached
+    // the kernel, so the line is at the level when it comes.
     for level in [1u8, 0] {
-        let wanted = level.to_string();
-        flown.command_until(&[level], || chip.lamp() == wanted);
-        heard_while(&ground, || {}, |datum| datum == [level]);
+        heard_while(
+            &ground,
+            || flown.command(&[level]),
+            |datum| datum == [level],
+        );
+        assert_eq!(chip.lamp(), level.to_string(), "the lamp's line");
     }
 }
 

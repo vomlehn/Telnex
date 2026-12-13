@@ -99,103 +99,108 @@ impl Flown {
         tcsos::fs::create_dir(dir.path().join("telemetry"))
             .expect("the log's directory");
 
-        // Every port is one found free and let go, for tcspecial to bind;
-        // another test can take one in between, and tcspecial then stops
-        // at once. That is the test's doing, not tcspecial's, so the
-        // ports are found afresh and it is flown again, a few times.
+        // Every port tcspecial binds is one tcs_testing reserves against
+        // every other test process, below the kernel's ephemeral range, so
+        // nothing else is given it between being found and being bound.
+        // The ground's own sockets are bound here, before tcspecial starts,
+        // so that nothing it sends them is lost.
         let at = |port: u16| port + offset;
-        let mut tries = 0;
-        let (flying, graph, uplink) = loop {
-            tries += 1;
-            let mut written = text.clone();
-            let (commands, take_at, uplink) =
-                (super::bound(), super::free(), super::free());
-            let ports = [
-                (
-                    format!("127.0.0.1:{}", at(3200)),
-                    format!("127.0.0.1:{take_at}"),
-                ),
-                (
-                    format!("127.0.0.1:{}", at(3210)),
-                    format!("127.0.0.1:{}", super::port(&commands)),
-                ),
-                (
-                    format!("127.0.0.1:{}", at(3300)),
-                    format!("127.0.0.1:{}", super::free()),
-                ),
-                (
-                    format!("127.0.0.1:{}", at(3310)),
-                    format!("127.0.0.1:{}", super::free()),
-                ),
-                (
-                    format!("127.0.0.1:{}", at(3400)),
-                    format!("127.0.0.1:{}", super::free()),
-                ),
-                (
-                    format!("127.0.0.1:{}", at(3410)),
-                    format!("127.0.0.1:{}", super::free()),
-                ),
-                (
-                    format!("127.0.0.1:{}", at(3500)),
-                    format!("127.0.0.1:{}", super::free()),
-                ),
-                (
-                    format!("127.0.0.1:{}", at(3510)),
-                    format!("127.0.0.1:{}", super::free()),
-                ),
-                (format!(":{}\"", at(3600)), format!(":{uplink}\"")),
-                (
-                    format!("\"127.0.0.1:{}\"", at(3700)),
-                    format!("\"127.0.0.1:{}\"", super::free()),
-                ),
-                (
-                    format!("/tmp/telemetry/{name}"),
-                    dir.path().join("telemetry").display().to_string(),
-                ),
-                (
-                    format!("/tmp/tcspecial-{name}.state"),
-                    dir.path().join("tcspecial.state").display().to_string(),
-                ),
-            ];
-            // All at once, so that a port found free is never taken for
-            // one of the example's, nor a change for either.
-            let mut moves: Vec<(&str, &str, usize)> = ports
-                .iter()
-                .map(|(was, now)| (was.as_str(), now.as_str(), 1))
-                .collect();
-            moves.push(device);
-            moves.extend(changed.iter().map(|&(was, now)| (was, now, 1)));
-            written = super::moved_each(&written, &moves);
+        let mut written = text.clone();
+        let (commands, beacons, take_at, uplink) =
+            (super::bound(), super::bound(), super::free(), super::free());
+        let ports = [
+            (
+                format!("127.0.0.1:{}", at(3200)),
+                format!("127.0.0.1:{take_at}"),
+            ),
+            (
+                format!("127.0.0.1:{}", at(3210)),
+                format!("127.0.0.1:{}", super::port(&commands)),
+            ),
+            (
+                format!("127.0.0.1:{}", at(3300)),
+                format!("127.0.0.1:{}", super::free()),
+            ),
+            (
+                format!("127.0.0.1:{}", at(3310)),
+                format!("127.0.0.1:{}", super::free()),
+            ),
+            (
+                format!("127.0.0.1:{}", at(3400)),
+                format!("127.0.0.1:{}", super::free()),
+            ),
+            (
+                format!("127.0.0.1:{}", at(3410)),
+                format!("127.0.0.1:{}", super::free()),
+            ),
+            (
+                format!("127.0.0.1:{}", at(3500)),
+                format!("127.0.0.1:{}", super::free()),
+            ),
+            (
+                format!("127.0.0.1:{}", at(3510)),
+                format!("127.0.0.1:{}", super::port(&beacons)),
+            ),
+            (format!(":{}\"", at(3600)), format!(":{uplink}\"")),
+            (
+                format!("\"127.0.0.1:{}\"", at(3700)),
+                format!("\"127.0.0.1:{}\"", super::free()),
+            ),
+            (
+                format!("/tmp/telemetry/{name}"),
+                dir.path().join("telemetry").display().to_string(),
+            ),
+            (
+                format!("/tmp/tcspecial-{name}.state"),
+                dir.path().join("tcspecial.state").display().to_string(),
+            ),
+        ];
+        // All at once, so that a port found free is never taken for
+        // one of the example's, nor a change for either.
+        let mut moves: Vec<(&str, &str, usize)> = ports
+            .iter()
+            .map(|(was, now)| (was.as_str(), now.as_str(), 1))
+            .collect();
+        moves.push(device);
+        moves.extend(changed.iter().map(|&(was, now)| (was, now, 1)));
+        written = super::moved_each(&written, &moves);
 
-            let configuration = dir.path().join(format!("{name}.ytcs"));
-            tcsos::fs::write(&configuration, &written).expect("written");
-            let graph = Graph::load(&configuration).expect("it reads");
+        let configuration = dir.path().join(format!("{name}.ytcs"));
+        tcsos::fs::write(&configuration, &written).expect("written");
+        let graph = Graph::load(&configuration).expect("it reads");
 
-            let mut flying = super::Flying::logged(
-                &configuration,
-                &dir.path().join("tcspecial.log"),
-            );
+        let flying = super::Flying::logged(
+            &configuration,
+            &dir.path().join("tcspecial.log"),
+        );
 
-            // Nothing comes down until the ground has matched the start,
-            // with a CONNECT carrying the configuration's checksum.
-            let take: SocketAddr =
-                format!("127.0.0.1:{take_at}").parse().expect("an address");
-            let answered = super::connect_unless(
-                &commands,
-                take,
-                1,
-                super::checksum_of(&configuration),
-                || flying.exited(),
-            );
-            if answered.is_some() {
-                break (flying, graph, uplink);
-            }
-            if tries < 5 && flying.lost_a_port() {
-                continue;
-            }
-            panic!("nothing answered a CONNECT at {take}");
-        };
+        // tcspecial opens every node, and then its command links, before it
+        // starts its beacons: the first beacon says that everything is
+        // bound and open, so that a CONNECT sent then is taken, and what the
+        // test sends a device after it is in the device's queue.
+        let mut flying = flying;
+        let mut beacon = [0u8; 65535];
+        beacons.set_read_timeout(Some(PATIENCE)).expect("a timeout");
+        if beacons.recv(&mut beacon).is_err() {
+            let why = if flying.exited() {
+                "it stopped"
+            } else {
+                "none came"
+            };
+            panic!("tcspecial sent no beacon within {PATIENCE:?}: {why}");
+        }
 
+        // Nothing comes down until the ground has matched the start,
+        // with a CONNECT carrying the configuration's checksum.
+        let take: SocketAddr =
+            format!("127.0.0.1:{take_at}").parse().expect("an address");
+        super::connect_once(
+            &commands,
+            take,
+            1,
+            super::checksum_of(&configuration),
+            PATIENCE,
+        );
         Flown {
             _flying: flying,
             _dir: dir,
@@ -235,50 +240,35 @@ impl Flown {
         socket
     }
 
-    /// Sends a command up, as the ground does, until `arrived` says it has.
-    ///
-    /// Again and again, because the gateway node may not have bound its
-    /// socket the first time, and a command sent before then is lost.
+    /// Sends a command up, as the ground does, once: the gateway node is
+    /// bound before tcspecial's first beacon, which [`Flown::fly`] waits
+    /// for, so it is taken.
     ///
     /// # Arguments
     ///
     /// * `command` - What the ground sends.
-    /// * `arrived` - Says whether the device has it.
     ///
     /// # Panics
     ///
-    /// If the device does not have it within PATIENCE.
-    pub fn command_until(
-        &self,
-        command: &[u8],
-        mut arrived: impl FnMut() -> bool,
-    ) {
-        let ground = super::bound();
-        let deadline = Instant::now() + PATIENCE;
-        while Instant::now() < deadline {
-            ground.send_to(command, self.up).expect("sent");
-            let wait = Instant::now() + Duration::from_millis(250);
-            while Instant::now() < wait {
-                if arrived() {
-                    return;
-                }
-                tcsos::thread::sleep(Duration::from_millis(10));
-            }
-        }
-        panic!(
-            "{command:?}, sent up to {}, did not reach the device",
-            self.up
-        );
+    /// If it cannot be sent.
+    pub fn command(&self, command: &[u8]) {
+        super::bound().send_to(command, self.up).expect("sent");
     }
 }
 
-/// Listens on `at` while `poke` is called again and again, until a datagram
-/// `wanted` takes arrives.
+/// Makes the device produce something with `poke`, once, and listens on
+/// `at` until a datagram `wanted` takes arrives.
+///
+/// Once is enough: every node is open before [`Flown::fly`] returns, so
+/// what `poke` does is in the device's queue, and the ground's socket is
+/// bound before it, so nothing tcspecial sends it is lost. Each wait blocks
+/// until a datagram comes; the time allowed is how long a failure takes to
+/// say so.
 ///
 /// # Arguments
 ///
 /// * `at`     - The ground's socket for the source.
-/// * `poke`   - Makes the device produce something; called every 250 ms.
+/// * `poke`   - Makes the device produce something.
 /// * `wanted` - Says whether a datagram is the one looked for; every
 ///              datagram is shown it, in the order they arrive.
 ///
@@ -291,23 +281,24 @@ impl Flown {
 /// If none is taken within PATIENCE.
 pub fn heard_while(
     at: &UdpSocket,
-    mut poke: impl FnMut(),
+    poke: impl FnOnce(),
     mut wanted: impl FnMut(&[u8]) -> bool,
 ) -> Vec<u8> {
+    poke();
     let deadline = Instant::now() + PATIENCE;
     let mut buffer = [0u8; 65536];
-    while Instant::now() < deadline {
-        poke();
-        let wait = Instant::now() + Duration::from_millis(250);
-        while Instant::now() < wait {
-            if let Ok(got) = at.recv(&mut buffer) {
-                if wanted(&buffer[..got]) {
-                    return buffer[..got].to_vec();
-                }
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            panic!("nothing arrived at {:?} for the ground", at.local_addr());
+        }
+        at.set_read_timeout(Some(left)).expect("a timeout");
+        if let Ok(got) = at.recv(&mut buffer) {
+            if wanted(&buffer[..got]) {
+                return buffer[..got].to_vec();
             }
         }
     }
-    panic!("nothing arrived at {:?} for the ground", at.local_addr());
 }
 
 /// What reaches the ground of a device's bytes: they come down after the

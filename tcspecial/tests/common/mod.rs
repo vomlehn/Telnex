@@ -101,6 +101,48 @@ pub fn connect_unless(
     None
 }
 
+/// Sends CONNECT with `digest` from `from` to `to` once and waits for the
+/// answer: for a ground that knows tcspecial's command link is open, as its
+/// first beacon says, so that one CONNECT is taken.
+///
+/// # Arguments
+///
+/// * `from`     - Where the configuration's `tcs_cmd.send` says the ground
+///                sends from.
+/// * `to`       - Where it says tcspecial takes them, `tcs_cmd.recv`.
+/// * `sequence` - The CONNECT's sequence number.
+/// * `digest`   - The checksum it carries.
+/// * `most`     - How long the answer may take, which is how long a failure
+///                takes to say so.
+///
+/// # Returns
+///
+/// The answer.
+///
+/// # Panics
+///
+/// If nothing that is an answer arrives within `most`.
+#[allow(dead_code)]
+pub fn connect_once(
+    from: &UdpSocket,
+    to: SocketAddr,
+    sequence: u32,
+    digest: ConfigDigest,
+    most: Duration,
+) -> Telemetry {
+    let command =
+        Command::Connect(ConnectCommand::new(sequence, digest)).to_bytes();
+    from.send_to(&command, to).expect("sent");
+    from.set_read_timeout(Some(most)).expect("a timeout");
+    let mut buffer = [0u8; 65535];
+    let got = from
+        .recv(&mut buffer)
+        .unwrap_or_else(|e| panic!("nothing answered a CONNECT at {to}: {e}"));
+    Telemetry::read(&buffer[..got]).unwrap_or_else(|e| {
+        panic!("what came back from {to} is not an answer: {e:?}")
+    })
+}
+
 /// Binds a socket on a loopback port nothing holds.
 ///
 /// # Returns
@@ -206,22 +248,6 @@ impl Flying {
     #[allow(dead_code)]
     pub fn exited(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(Some(_)))
-    }
-
-    /// Whether tcspecial stopped because a port it was to bind was taken:
-    /// a port a test found free and handed it can be taken by another test
-    /// in between, which is no fault of tcspecial's.
-    ///
-    /// # Returns
-    ///
-    /// `true` if it has exited and its log says a port was taken.
-    #[allow(dead_code)]
-    pub fn lost_a_port(&mut self) -> bool {
-        let said = match &self.log {
-            Some(log) => tcsos::fs::read_to_string(log).unwrap_or_default(),
-            None => return false,
-        };
-        self.exited() && said.contains("Address already in use")
     }
 }
 
