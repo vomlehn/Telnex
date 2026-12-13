@@ -32,8 +32,9 @@ interface. Do these in order, on a copy of each configuration first:
 
 - **New device types**, all experimental: `evdev`, a hand controller's
   absolute axes; `phc`, a PTP hardware clock's time and its offset from
-  the system's; and `v4l2`, a camera's newest frame, of at most 32 KiB.
-  `iio` is now supported rather than experimental.
+  the system's; `usb`, a vendor-specific USB device, read and written by
+  its own endpoints; and `v4l2`, a camera's newest frame, of at most
+  32 KiB. `iio` is now supported rather than experimental.
 - **A rectangular wave aboard:** `rectangular_wave`, a function generator
   that drives a device with no word from the ground, set by its period,
   pulse duration or duty factor, rise and fall times and phase. The
