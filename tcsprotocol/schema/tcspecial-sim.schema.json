@@ -341,7 +341,7 @@
               "boolean",
               "null"
             ],
-            "description": "How often tcs-sim reads the lines of a gpio-sim chip that the vehicle drives, as a length of time: the kernel says nothing of their changing. For a gpio_out or a gpio_inout simulated on a chip, and refused for anything else. 20 ms where it is left out."
+            "description": "How often tcs-sim reads what the kernel says nothing of, as a length of time: the lines of a gpio-sim chip that the vehicle drives, 20 ms where it is left out; and the registers of a device on i2c-stub, its packet_interval where it is left out, or 10 ms for a device that sends nothing. Refused for anything else."
           },
           "segment_size": {
             "type": [
@@ -771,7 +771,7 @@
             "boolean",
             "null"
           ],
-          "description": "How often tcs-sim reads the lines of a gpio-sim chip that the vehicle drives, as a length of time: the kernel says nothing of their changing. For a gpio_out or a gpio_inout simulated on a chip, and refused for anything else. 20 ms where it is left out."
+          "description": "How often tcs-sim reads what the kernel says nothing of, as a length of time: the lines of a gpio-sim chip that the vehicle drives, 20 ms where it is left out; and the registers of a device on i2c-stub, its packet_interval where it is left out, or 10 ms for a device that sends nothing. Refused for anything else."
         },
         "segment_size": {
           "type": [

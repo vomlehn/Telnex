@@ -123,10 +123,14 @@ Requirement
    |                    | of     | packet, ``continuous`` included. Defaults   |
    |                    | time   | to the packet interval                      |
    +--------------------+--------+---------------------------------------------+
-   | polling_interval   | length | How often the lines of a ``gpio-sim`` chip  |
-   |                    | of     | that the vehicle drives are read. Only for  |
-   |                    | time   | a ``gpio_out`` or ``gpio_inout`` simulated  |
-   |                    |        | on a chip. Defaults to 20 ms                |
+   | polling_interval   | length | How often what the kernel says nothing of   |
+   |                    | of     | is read: the lines of a ``gpio-sim`` chip   |
+   |                    | time   | that the vehicle drives, 20 ms by default;  |
+   |                    |        | and the registers of a device on            |
+   |                    |        | ``i2c-stub``, the packet interval by        |
+   |                    |        | default, or 10 ms for a device that sends   |
+   |                    |        | nothing. Refused for any other device, and  |
+   |                    |        | for a chip simulated as its part            |
    +--------------------+--------+---------------------------------------------+
    | segment_size       | number | Bytes in one segment. Defaults to the whole |
    |                    |        | packet, whose size the tcspecial            |
@@ -1397,10 +1401,11 @@ Requirement
 
 Requirement
     Where nothing says that something has happened, the device looks, and
-    these are the only places it does. Each is looked at every packet
-    interval, or every 10 ms by a device that has none, but for the lines of
-    ``gpio-sim``, every ``polling_interval``, which is 20 ms unless the
-    simulator file says otherwise.
+    these are the only places it does. The first two, which are devices that
+    never announce anything, are read every ``polling_interval``; left out of
+    the simulator file, that is 20 ms for lines, and for registers the packet
+    interval, or 10 ms for a device that has none. The other two are looked
+    at every packet interval, or every 10 ms by a device that has none.
 
     - The registers of a chip on ``i2c-stub``: the kernel says nothing of
       what is written to them.

@@ -431,8 +431,8 @@ fn simulator_parameters(out: &mut String, dh: &DHConfig, sim: &ResolvedSim) {
     if let Some(polled) = sim.polling_interval {
         let _ = writeln!(
             out,
-            "  polling_interval {} ms, how often the lines the vehicle drives \
-             are read",
+            "  polling_interval {} ms, how often what the vehicle drives or \
+             writes is read",
             polled.as_millis()
         );
     }

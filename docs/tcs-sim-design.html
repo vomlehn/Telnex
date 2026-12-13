@@ -520,10 +520,14 @@ to the packet interval</td>
 <td>length
 of
 time</td>
-<td>How often the lines of a <tt class="docutils literal"><span class="pre">gpio-sim</span></tt> chip
-that the vehicle drives are read. Only for
-a <tt class="docutils literal">gpio_out</tt> or <tt class="docutils literal">gpio_inout</tt> simulated
-on a chip. Defaults to 20 ms</td>
+<td>How often what the kernel says nothing of
+is read: the lines of a <tt class="docutils literal"><span class="pre">gpio-sim</span></tt> chip
+that the vehicle drives, 20 ms by default;
+and the registers of a device on
+<tt class="docutils literal"><span class="pre">i2c-stub</span></tt>, the packet interval by
+default, or 10 ms for a device that sends
+nothing. Refused for any other device, and
+for a chip simulated as its part</td>
 </tr>
 <tr><td>segment_size</td>
 <td>number</td>
@@ -1770,10 +1774,11 @@ it does is then as prompt as a real device's, and not a matter of how
 often it looks, and a device with nothing to do costs nothing.</dd>
 <dt>Requirement</dt>
 <dd><p class="first">Where nothing says that something has happened, the device looks, and
-these are the only places it does. Each is looked at every packet
-interval, or every 10 ms by a device that has none, but for the lines of
-<tt class="docutils literal"><span class="pre">gpio-sim</span></tt>, every <tt class="docutils literal">polling_interval</tt>, which is 20 ms unless the
-simulator file says otherwise.</p>
+these are the only places it does. The first two, which are devices that
+never announce anything, are read every <tt class="docutils literal">polling_interval</tt>; left out of
+the simulator file, that is 20 ms for lines, and for registers the packet
+interval, or 10 ms for a device that has none. The other two are looked
+at every packet interval, or every 10 ms by a device that has none.</p>
 <ul class="last simple">
 <li>The registers of a chip on <tt class="docutils literal"><span class="pre">i2c-stub</span></tt>: the kernel says nothing of
 what is written to them.</li>

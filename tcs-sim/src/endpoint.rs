@@ -282,9 +282,7 @@ pub fn device_config_attached(
         sending,
         standing: Default::default(),
         driven: dh.driven,
-        polling_interval: sim
-            .polling_interval
-            .unwrap_or(tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL),
+        polling_interval: sim.polling_interval,
     })
 }
 

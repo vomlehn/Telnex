@@ -69,7 +69,9 @@
       <xs:element name="packet_interval" type="xs:string"/>
       <xs:element name="segment_interval" type="xs:string"/>
       <!-- How often the lines of a gpio-sim chip that the vehicle drives
-           are read, such as `20 ms`, which it is unless this says. -->
+           are read, such as `20 ms`, which it is unless this says; or the
+           registers of a device on i2c-stub, its packet_interval unless this
+           says, or 10 ms for a device that sends nothing. -->
       <xs:element name="polling_interval" type="xs:string"/>
       <xs:element name="segment_size" type="xs:string"/>
       <xs:element name="drop_percent" type="xs:string"/>

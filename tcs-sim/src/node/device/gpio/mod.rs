@@ -506,7 +506,11 @@ fn watch_driven_lines(
     while running.is_on() {
         driven.look(config, stats);
         // Polled, gpio-sim saying nothing when the vehicle drives a line.
-        running.wait(config.polling_interval);
+        running.wait(
+            config
+                .polling_interval
+                .unwrap_or(tcsprotocol::sim_config::GPIO_POLLING_INTERVAL),
+        );
     }
 }
 
@@ -690,7 +694,7 @@ mod tests {
             sending: Arc::new(AtomicBool::new(true)),
             standing: Default::default(),
             driven: true,
-            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
+            polling_interval: None,
         };
         let stats = Mutex::new(DeviceStats::default());
         let received = || stats.lock().unwrap().packets_recv;
@@ -753,7 +757,7 @@ mod tests {
             sending: Arc::new(AtomicBool::new(true)),
             standing: Default::default(),
             driven,
-            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
+            polling_interval: None,
         };
         (config, at)
     }

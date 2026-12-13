@@ -27,7 +27,8 @@ use crate::node::physical::{driven, Attachment};
 use crate::running::Running;
 
 /// How often a link that cannot be waited on is looked at, for a device
-/// with no packet interval to look at it by.
+/// with neither a polling interval nor a packet interval to look at it by:
+/// a stream that cannot take a connection just now.
 const LOOK_EVERY: Duration = Duration::from_millis(10);
 
 /// The most bytes taken from a link at once.
@@ -43,7 +44,8 @@ pub(crate) trait Link {
     /// What to wait on: [`Source::NONE`] for a link the vehicle can send
     /// nothing over, and `None` for one that has nothing to wait on just
     /// now, or ever, though something can happen to it. That one is looked
-    /// at every packet interval instead.
+    /// at every polling interval instead, or every packet interval where it
+    /// has none.
     fn source(&self) -> Option<Source>;
 
     /// Takes a connection that is waiting, on a link that has them.
@@ -353,10 +355,10 @@ pub(crate) fn exchange(
             until = sooner(until, change);
         }
         let source = link.source().unwrap_or_else(|| {
-            let look = if pacing.produces() {
-                pacing.packet_interval
-            } else {
-                LOOK_EVERY
+            let look = match config.polling_interval {
+                Some(polled) => polled,
+                None if pacing.produces() => pacing.packet_interval,
+                None => LOOK_EVERY,
             };
             until = sooner(until, Some(Instant::now() + look));
             Source::NONE
@@ -542,7 +544,7 @@ mod tests {
             sending: Arc::new(AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
-            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
+            polling_interval: None,
         }
     }
 
@@ -729,6 +731,45 @@ mod tests {
             assert!(!link.connect(&config, 0));
             assert_eq!(link.source().is_some(), waited_on, "{kind:?}");
         }
+    }
+
+    /// A link with nothing to wait on, as an I2C chip's registers have, is
+    /// looked at every polling interval, whatever the packet interval is.
+    #[test]
+    fn a_link_nothing_announces_is_looked_at_every_polling_interval() {
+        /// A link that says when it is looked at.
+        struct Looked(tcsos::sync::mpsc::Sender<()>);
+        impl Link for Looked {
+            fn source(&self) -> Option<Source> {
+                None
+            }
+            fn receive(&mut self, _into: &mut [u8]) -> usize {
+                let _ = self.0.send(());
+                0
+            }
+            fn send(&mut self, segment: &[u8]) -> io::Result<usize> {
+                Ok(segment.len())
+            }
+        }
+
+        let polled = Duration::from_millis(30);
+        let mut config = unhurried(DeviceProtocol::I2c, "", 0, None);
+        config.polling_interval = Some(polled);
+        let running = Arc::new(Running::new().expect("a wakeup"));
+        let (look, looks) = tcsos::sync::mpsc::channel();
+        let its = running.clone();
+        let started = Instant::now();
+        let device = tcsos::thread::spawn(move || {
+            exchange(&config, &its, &Default::default(), &mut Looked(look));
+        });
+        // An hour between its packets, so only the polling interval can
+        // have it look again.
+        for _ in 0..4 {
+            looks.recv_timeout(MOST).expect("it looks again");
+        }
+        assert!(started.elapsed() >= polled, "it looked too soon");
+        running.stop();
+        device.join().expect("it stops");
     }
 
     /// With a pty's far end let go a wait on it would end at once, over and

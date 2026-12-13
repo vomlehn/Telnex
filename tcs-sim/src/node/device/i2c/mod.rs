@@ -575,7 +575,8 @@ fn run_chip(
             guard.bytes_sent += wrote as u64;
         }
         first = false;
-        running.wait(pacing.packet_interval);
+        // One that only listens has no packet interval to step by.
+        running.wait(config.polling_interval.unwrap_or(pacing.packet_interval));
     }
 }
 

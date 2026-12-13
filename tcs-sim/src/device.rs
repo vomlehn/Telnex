@@ -142,9 +142,9 @@ pub struct DeviceConfig {
     /// Whether the device is only driven, so that its simulation sends nothing
     /// and watches what arrives: see `tcsprotocol::DHConfig::driven`.
     pub driven: bool,
-    /// How often the lines of its chip are read, for lines the vehicle
-    /// drives there: see `tcsprotocol::ResolvedSim::polling_interval`.
-    pub polling_interval: Duration,
+    /// How often what nothing announces is read, the lines of a chip or the
+    /// registers of one: see `tcsprotocol::ResolvedSim::polling_interval`.
+    pub polling_interval: Option<Duration>,
 }
 
 /// Runs the thread of a device of its configuration's kind, which makes
@@ -1148,7 +1148,7 @@ mod tests {
             sending: Arc::new(tcsos::sync::atomic::AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
-            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
+            polling_interval: None,
         }
     }
 
@@ -1563,7 +1563,7 @@ mod tests {
             sending: Arc::new(tcsos::sync::atomic::AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
-            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
+            polling_interval: None,
             triggered: false,
         };
 

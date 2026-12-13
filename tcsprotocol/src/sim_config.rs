@@ -1228,11 +1228,11 @@ pub struct SimSettings {
     /// Defaults to the packet interval.
     #[serde(default, deserialize_with = "blank_is_unstated")]
     pub segment_interval: Option<String>,
-    /// How often tcs-sim reads the lines of a `gpio-sim` chip that the
-    /// vehicle drives, as a length of time: the kernel says nothing of their
-    /// changing. For a `gpio_out` or a `gpio_inout` simulated on a chip, and
-    /// refused for anything else. Defaults to
-    /// [`DEFAULT_POLLING_INTERVAL`], 20 ms.
+    /// How often tcs-sim reads what the kernel says nothing of, as a length
+    /// of time: the lines of a `gpio-sim` chip that the vehicle drives, 20 ms
+    /// unless this says, and the registers of a device on `i2c-stub`, every
+    /// packet interval, or 10 ms for one that sends nothing. Refused for
+    /// anything else: see [`how_polled`].
     #[serde(default, deserialize_with = "blank_is_unstated")]
     pub polling_interval: Option<String>,
     /// Bytes in one segment. Defaults to the whole packet, which is the packet
@@ -2480,7 +2480,82 @@ pub struct SensorErrors {
 /// How often the lines of a `gpio-sim` chip that the vehicle drives are read,
 /// where the simulator file does not say: far quicker than any decision a
 /// vehicle makes about a heater, and slow enough to cost nothing.
-pub const DEFAULT_POLLING_INTERVAL: Duration = Duration::from_millis(20);
+pub const GPIO_POLLING_INTERVAL: Duration = Duration::from_millis(20);
+
+/// How often the registers of a device on `i2c-stub` that sends nothing are
+/// read, where the simulator file does not say: soon after the vehicle
+/// writes one, as its panel shows it.
+pub const I2C_POLLING_INTERVAL: Duration = Duration::from_millis(10);
+
+/// Settles how often what nothing announces is read: the lines of a
+/// `gpio-sim` chip that the vehicle drives, and the registers of a device on
+/// `i2c-stub`, the kernel saying nothing when either changes. tcs-sim is
+/// told of everything else it simulates.
+///
+/// # Arguments
+///
+/// * `device`          - The simulated device's name, for the complaint.
+/// * `dh`              - Its data handler.
+/// * `is_chip`         - Whether it is simulated as its part, register by
+///                       register.
+/// * `packet_interval` - Its packet interval; nought where it has none.
+/// * `stated`          - The polling interval the simulator file states.
+///
+/// # Returns
+///
+/// The interval; `None` where nothing is polled, or where the packet
+/// interval says how often.
+///
+/// # Errors
+///
+/// [`SimConfigError::NothingPolled`] where one is stated and would govern
+/// nothing, saying why.
+fn how_polled(
+    device: &str,
+    dh: &DHConfig,
+    is_chip: bool,
+    packet_interval: Duration,
+    stated: Option<Duration>,
+) -> Result<Option<Duration>, SimConfigError> {
+    // How often where the file does not say, or why it may not.
+    let polled = match &dh.endpoint {
+        EndpointConfig::Gpio(_) if !dh.driven => {
+            Err("tcs-sim moves its lines, and the vehicle only reads them")
+        }
+        EndpointConfig::Gpio(_)
+        | EndpointConfig::I2c(_)
+        | EndpointConfig::I2cTmass(_)
+            if dh.sim_address.is_some() =>
+        {
+            Err("its node gives a sim_address, so what the vehicle sends \
+                 arrives there")
+        }
+        EndpointConfig::Gpio(_) => Ok(Some(GPIO_POLLING_INTERVAL)),
+        // One that sends nothing has no packet interval to be read by.
+        EndpointConfig::I2c(_) | EndpointConfig::I2cTmass(_)
+            if packet_interval.is_zero() =>
+        {
+            Ok(Some(I2C_POLLING_INTERVAL))
+        }
+        EndpointConfig::I2c(_) | EndpointConfig::I2cTmass(_) if is_chip => {
+            Err("the registers of a part it simulates are read and written \
+                 every packet_interval")
+        }
+        EndpointConfig::I2c(_) | EndpointConfig::I2cTmass(_) => Ok(None),
+        _ => Err(
+            "only the lines of a gpio-sim chip that the vehicle drives, \
+                  and the registers of a device on i2c-stub, are",
+        ),
+    };
+    match (polled, stated) {
+        (Err(why), Some(_)) => Err(SimConfigError::NothingPolled {
+            device: device.to_string(),
+            why,
+        }),
+        (Err(_), None) => Ok(None),
+        (Ok(otherwise), stated) => Ok(stated.or(otherwise)),
+    }
+}
 
 /// What simulating one data handler takes, with every value settled.
 ///
@@ -2498,8 +2573,9 @@ pub struct ResolvedSim {
     /// than a setting that happens not to be used.
     pub packet_interval: Duration,
     pub segment_interval: Duration,
-    /// How often the lines of its chip are read, for lines the vehicle
-    /// drives there; `None` for a device nothing of which is polled.
+    /// How often what nothing announces is read, the lines of a chip that
+    /// the vehicle drives or the registers of a device on `i2c-stub`; `None`
+    /// where nothing is, or where every packet interval is how often.
     pub polling_interval: Option<Duration>,
     pub segment_size: u32,
     /// Whether this device answers requests rather than sending on its own,
@@ -3506,40 +3582,6 @@ impl SimConfigFile {
                 }
             };
 
-            // How often what nothing announces is read: the lines of a chip
-            // that the vehicle drives, and nothing else.
-            let nothing_polled = if !matches!(
-                dh.endpoint,
-                EndpointConfig::Gpio(_)
-            ) {
-                Some(
-                    "only lines of a gpio-sim chip that the vehicle drives are",
-                )
-            } else if !dh.driven {
-                Some("tcs-sim moves its lines, and the vehicle only reads them")
-            } else if dh.sim_address.is_some() {
-                Some(
-                    "its node gives a sim_address, so the vehicle tells \
-                     tcs-sim each change there",
-                )
-            } else {
-                None
-            };
-            let polling_interval =
-                match (nothing_polled, &settings.polling_interval) {
-                    (Some(why), Some(_)) => {
-                        return Err(SimConfigError::NothingPolled {
-                            device: device.name.clone(),
-                            why,
-                        })
-                    }
-                    (Some(_), None) => None,
-                    (None, Some(said)) => {
-                        Some(length_of_time("polling_interval", said.trim())?)
-                    }
-                    (None, None) => Some(DEFAULT_POLLING_INTERVAL),
-                };
-
             // A packet is one segment unless the file divides it, and
             // segments arrive at the packet rate unless it says otherwise.
             let segment_size = settings.segment_size.unwrap_or_else(|| {
@@ -3631,6 +3673,17 @@ impl SimConfigFile {
                 None => depends_of(&device.name, &settings, None)?,
             };
             let chip = chipped(&device.name, attached.as_ref(), &settings, dh)?;
+            let polling_interval = how_polled(
+                &device.name,
+                dh,
+                chip.is_some(),
+                packet_interval,
+                settings
+                    .polling_interval
+                    .as_deref()
+                    .map(|said| length_of_time("polling_interval", said.trim()))
+                    .transpose()?,
+            )?;
 
             // Its own end, as own_address says it, read once here.
             let by_path = matches!(
@@ -4484,7 +4537,7 @@ simulated_devices:
         let refused = settled(&lamp, "gpio_out", stated).unwrap_err();
         assert!(refused.to_string().contains("sim_address"), "{refused}");
 
-        // And a device that is not a set of lines.
+        // And a device that is neither.
         let mut heater = handler("lamp", 1);
         heater.driven = true;
         let said = "        protocol: udp\n";
@@ -4493,6 +4546,51 @@ simulated_devices:
             settled(&heater, "network", &format!("{said}{stated}")),
             Err(SimConfigError::NothingPolled { .. })
         ));
+    }
+
+    /// A device on the stub that sends nothing has its registers read every
+    /// 10 ms unless the file says otherwise, and one that sends has them read
+    /// every packet interval unless it does; one simulated as its part, or
+    /// reached at a sim_address, is refused a polling interval.
+    #[test]
+    fn registers_on_the_stub_are_polled() {
+        let ms = Duration::from_millis;
+        let bus = crate::I2cConfig {
+            bus: "/dev/i2c-1".to_string(),
+            address: 0x48,
+            ten_bit: false,
+            pec: false,
+            setup: Vec::new(),
+            reads: Vec::new(),
+        };
+        let mut switch = handler("switch", 1);
+        switch.endpoint = EndpointConfig::I2c(bus.clone());
+        let polled = |dh: &DHConfig, is_chip, packet_interval, stated| {
+            how_polled("switch", dh, is_chip, packet_interval, stated)
+        };
+        let none = Duration::ZERO;
+        assert_eq!(polled(&switch, false, none, None), Ok(Some(ms(10))));
+        assert_eq!(
+            polled(&switch, false, none, Some(ms(50))),
+            Ok(Some(ms(50)))
+        );
+        assert_eq!(polled(&switch, false, ms(1000), None), Ok(None));
+        assert_eq!(
+            polled(&switch, false, ms(1000), Some(ms(50))),
+            Ok(Some(ms(50)))
+        );
+
+        assert_eq!(polled(&switch, true, ms(1000), None), Ok(None));
+        let refused =
+            polled(&switch, true, ms(1000), Some(ms(50))).unwrap_err();
+        assert!(refused.to_string().contains("packet_interval"), "{refused}");
+
+        switch.endpoint = EndpointConfig::I2cTmass(bus);
+        switch.sim_address = Some("127.0.0.1:7950".parse().unwrap());
+        assert_eq!(polled(&switch, false, ms(1000), None), Ok(None));
+        let refused =
+            polled(&switch, false, ms(1000), Some(ms(50))).unwrap_err();
+        assert!(refused.to_string().contains("sim_address"), "{refused}");
     }
 
     /// A segment is a piece of a packet, so one larger than the packet is
