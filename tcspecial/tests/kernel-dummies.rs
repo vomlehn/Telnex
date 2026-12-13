@@ -337,9 +337,9 @@ fn a_gpio_device_is_flown_on_a_simulated_chip() {
 /// Reading a driven line back is how a GPIO output is confirmed, since the
 /// input circuitry is apart from the output driver. gpio-sim gives no notice
 /// of a line's value changing, and a gpio_out tells the ground nothing of a
-/// drive, so there is nothing to block on: the value is read back again
-/// until it is the level. The one wait here that looks rather than blocks,
-/// for want of anything in the kernel to wait on.
+/// drive, so there is nothing to block on: the value is read back every
+/// [`LAMP_READ_EVERY`] until it is the level. The one wait here that looks
+/// rather than blocks, for want of anything in the kernel to wait on.
 ///
 /// # Arguments
 ///
@@ -358,10 +358,16 @@ fn lamp_until(flown: &Flown, chip: &Chip, level: u8) {
         if chip.lamp() == wanted {
             return;
         }
-        tcsos::thread::sleep(Duration::from_millis(10));
+        tcsos::thread::sleep(LAMP_READ_EVERY);
     }
     panic!("the lamp's line did not go to {level}");
 }
+
+/// How often the lamp's line is read back while it is waited for: a device
+/// that never announces its value is read at an interval stated for it, and
+/// this is the one the user chose (2026-12-12). It adds up to a second to
+/// each wait, well inside [`PATIENCE`].
+const LAMP_READ_EVERY: Duration = Duration::from_secs(1);
 
 /// A GPIO device reports what its lines are every `state_interval`, with
 /// nothing to wake it: the gpio example's switch, reported every fifth of a
