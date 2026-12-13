@@ -106,6 +106,13 @@ pub fn bind_failed(what: &str, addr: &str, e: std::io::Error) -> TcsError {
     }
 }
 
+/// A reader and a writer of one endpoint, opened once: what each function
+/// here that opens a pair returns.
+pub type EndpointPair = (
+    Box<dyn EndpointReadable + Send>,
+    Box<dyn EndpointWritable + Send>,
+);
+
 /// Trait for endpoints that can wait for events
 pub trait EndpointWaitable {
     /// Gets what the endpoint's I/O is waited on through.
@@ -337,10 +344,7 @@ pub fn bind_oc_pair(
     what: &str,
     oc: &NetworkConfig,
     ground: Option<&NetworkConfig>,
-) -> TcsResult<(
-    Box<dyn EndpointReadable + Send>,
-    Box<dyn EndpointWritable + Send>,
-)> {
+) -> TcsResult<EndpointPair> {
     let reader = match ground {
         Some(ground) => UdpEndpoint::sending_to(what, oc, ground)?,
         None => UdpEndpoint::new(what, oc)?,
@@ -379,10 +383,7 @@ pub fn bind_oc_pair(
 pub fn bind_endpoint_pair(
     what: &str,
     config: &EndpointConfig,
-) -> TcsResult<(
-    Box<dyn EndpointReadable + Send>,
-    Box<dyn EndpointWritable + Send>,
-)> {
+) -> TcsResult<EndpointPair> {
     match config {
         EndpointConfig::Network(net_config) => match net_config.protocol {
             NetworkProtocol::Udp => {
@@ -407,6 +408,36 @@ pub fn bind_endpoint_pair(
                 "Unsupported network protocol".to_string(),
             )),
         },
+        other => open_device_pair(what, other),
+    }
+}
+
+/// Opens a reader and a writer for an endpoint that is not a network
+/// address, once.
+///
+/// A device on this machine is opened, whichever way its node uses it:
+/// there is no end that waits and no end that reaches out, so
+/// [`bind_endpoint_pair`] and [`hearing_endpoint_pair`] do the same with
+/// one, and both do it here.
+///
+/// # Arguments
+///
+/// * `what`   - What the endpoint is for, as errors name it.
+/// * `config` - The endpoint to open, which is not a network address.
+///
+/// # Returns
+///
+/// The reader and the writer, the writer sharing what the reader opened.
+///
+/// # Errors
+///
+/// What opening or duplicating the endpoint failed with, and
+/// `TcsError::Config` for a type this build does not contain.
+fn open_device_pair(
+    what: &str,
+    config: &EndpointConfig,
+) -> TcsResult<EndpointPair> {
+    match config {
         #[cfg(feature = "device-file")]
         EndpointConfig::DeviceFile(dev_config) => {
             let reader = DeviceFileEndpoint::new(what, dev_config)?;
@@ -583,10 +614,7 @@ pub fn bind_endpoint_pair(
 pub fn reaching_endpoint_pair(
     what: &str,
     config: &EndpointConfig,
-) -> TcsResult<(
-    Box<dyn EndpointReadable + Send>,
-    Box<dyn EndpointWritable + Send>,
-)> {
+) -> TcsResult<EndpointPair> {
     match config {
         EndpointConfig::Network(net_config)
             if net_config.protocol == NetworkProtocol::Udp =>
@@ -645,10 +673,7 @@ pub fn reaching_endpoint_pair(
 pub fn connect_endpoint_pair(
     what: &str,
     config: &EndpointConfig,
-) -> TcsResult<(
-    Box<dyn EndpointReadable + Send>,
-    Box<dyn EndpointWritable + Send>,
-)> {
+) -> TcsResult<EndpointPair> {
     hearing_endpoint_pair(what, config, None)
 }
 
@@ -681,10 +706,7 @@ pub fn hearing_endpoint_pair(
     what: &str,
     config: &EndpointConfig,
     sends_from: Option<&SendsFrom>,
-) -> TcsResult<(
-    Box<dyn EndpointReadable + Send>,
-    Box<dyn EndpointWritable + Send>,
-)> {
+) -> TcsResult<EndpointPair> {
     match config {
         EndpointConfig::Network(net_config) => match net_config.protocol {
             // Bound, not connected: the device is the end that speaks first
@@ -742,139 +764,7 @@ pub fn hearing_endpoint_pair(
             #[cfg(not(feature = "raw"))]
             NetworkProtocol::Raw(_) => Err(not_built(what, tcsprotocol::RAW)),
         },
-        #[cfg(feature = "device-file")]
-        EndpointConfig::DeviceFile(dev_config) => {
-            let reader = DeviceFileEndpoint::new(what, dev_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // Each of these is a device file with terms of its own, applied when
-        // it is opened: see the file for the kind. The duplicate carries what
-        // was set rather than setting it again.
-        #[cfg(feature = "serial")]
-        EndpointConfig::Serial(serial_config) => {
-            let reader = SerialEndpoint::new(what, serial_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        #[cfg(feature = "i2c")]
-        EndpointConfig::I2c(i2c_config) => {
-            let reader = I2cEndpoint::new(what, i2c_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        #[cfg(feature = "spi")]
-        EndpointConfig::Spi(spi_config) => {
-            let reader = SpiEndpoint::new(what, spi_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A sensor on a thermal mass is opened as the device on its bus is:
-        // see node::device::i2c_tmass.
-        #[cfg(feature = "i2c_tmass")]
-        EndpointConfig::I2cTmass(i2c_config) => {
-            let reader = I2cEndpoint::new(what, i2c_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        #[cfg(feature = "spi_tmass")]
-        EndpointConfig::SpiTmass(spi_config) => {
-            let reader = SpiEndpoint::new(what, spi_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A CAN controller is an interface rather than a file, so this is a
-        // socket -- but one socket, shared by the pair, as a device file is:
-        // a second socket on the bus would be a second member of it with a
-        // filter of its own. Neither bound to an address nor connected to
-        // one, so both factories do the same thing with it.
-        #[cfg(feature = "can")]
-        EndpointConfig::Can(can_config) => {
-            let reader = CanEndpoint::new(what, can_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A sensor's buffer: opened and read, and the writer it is paired
-        // with has nothing to write. See endpoint_iio.
-        #[cfg(feature = "iio")]
-        EndpointConfig::Iio(iio_config) => {
-            let reader = IioEndpoint::new(what, iio_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A hand controller's axes: opened, checked and read, and the
-        // writer it is paired with has nothing to write. See
-        // node::device::evdev.
-        #[cfg(feature = "evdev")]
-        EndpointConfig::Evdev(evdev_config) => {
-            let reader = EvdevEndpoint::new(what, evdev_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A PTP hardware clock: opened, its way of being read found and
-        // logged, and read; the writer it is paired with has nothing to
-        // write. See node::device::phc.
-        #[cfg(feature = "phc")]
-        EndpointConfig::Phc(phc_config) => {
-            let reader = PhcEndpoint::new(what, phc_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A camera: opened, its frame set and its buffers mapped, and the
-        // newest frame taken at each read; the writer it is paired with has
-        // nothing to write. See node::device::v4l2.
-        #[cfg(feature = "v4l2")]
-        EndpointConfig::V4l2(v4l2_config) => {
-            let reader = V4l2Endpoint::new(what, v4l2_config)?;
-            let writer = reader.writer()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A vendor-specific USB device: found by its IDs, its interfaces
-        // claimed, and its IN endpoint read; the writer shares the device,
-        // and sends through its OUT endpoint. See node::device::usb.
-        #[cfg(feature = "usb")]
-        EndpointConfig::Usb(usb_config) => {
-            let reader = UsbEndpoint::new(what, usb_config)?;
-            let writer = reader.writer();
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A channel to another core: a character device carrying whole
-        // messages both ways. See endpoint_rpmsg.
-        #[cfg(feature = "rpmsg")]
-        EndpointConfig::Rpmsg(rpmsg_config) => {
-            let reader = RpmsgEndpoint::new(what, rpmsg_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // Discrete lines, watched for changes or driven: the request is made
-        // once and the pair shares its descriptor, the kernel giving a line
-        // to one request at a time, and what one half is told the other
-        // reports -- a report asked for, a value passed on. See node/gpio.
-        #[cfg(any(
-            feature = "gpio_in",
-            feature = "gpio_out",
-            feature = "gpio_inout"
-        ))]
-        EndpointConfig::Gpio(gpio_config) => {
-            let reader = GpioEndpoint::new(what, gpio_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A synchronous line, which the kernel drives as a network interface:
-        // the line is set up once and the pair shares the socket its frames
-        // come and go on. See node/hdlc.
-        #[cfg(feature = "hdlc")]
-        EndpointConfig::Hdlc(hdlc_config) => {
-            let reader = HdlcEndpoint::new(what, hdlc_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
-        // A type this build does not contain. A configuration with one is
-        // refused as it is loaded, so this is reached only by an open nothing
-        // checked first; it says what the load would have. Unreachable in a
-        // build with every type, which is what the allow is for.
-        #[allow(unreachable_patterns)]
-        other => Err(not_built(what, other.kind().spelling())),
+        other => open_device_pair(what, other),
     }
 }
 
