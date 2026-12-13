@@ -133,6 +133,7 @@ mod tests {
             sending: Arc::new(tcsos::sync::atomic::AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
+            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
             triggered: false,
         })
     }

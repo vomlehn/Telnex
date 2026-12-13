@@ -282,6 +282,9 @@ pub fn device_config_attached(
         sending,
         standing: Default::default(),
         driven: dh.driven,
+        polling_interval: sim
+            .polling_interval
+            .unwrap_or(tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL),
     })
 }
 
@@ -394,6 +397,7 @@ mod tests {
             segment_interval: Duration::from_millis(u64::from(
                 segment_interval_ms,
             )),
+            polling_interval: None,
             segment_size,
             triggered: false,
             faults: Default::default(),

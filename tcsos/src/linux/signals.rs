@@ -247,6 +247,40 @@ pub fn set_flag_on_stop(flag: &'static std::sync::atomic::AtomicBool) {
     }
 }
 
+/// The signals that ask a program with a window to quit, noted as they come:
+/// see [`note_quits`]. Any thread may ask it anything at any time.
+#[derive(Debug)]
+pub struct Quits {
+    /// The number of the last that came; nought until one has.
+    signalled: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    /// Where each writes a byte as it comes, for a wait to sleep on.
+    arrived: std::os::unix::net::UnixStream,
+}
+
+impl Quits {
+    /// Says which signal has come.
+    ///
+    /// # Returns
+    ///
+    /// Its number; nought until one has.
+    pub fn signal(&self) -> usize {
+        self.signalled.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Sleeps until a signal has come: for a thread that has nothing else to
+    /// do, which tells the program's event loop.
+    pub fn wait(&self) {
+        use std::io::Read;
+
+        let mut byte = [0u8; 1];
+        // A read that is interrupted is taken up again. One of a socket
+        // whose other end each handler keeps open fails in no other way.
+        while self.signal() == 0 {
+            let _ = (&self.arrived).read(&mut byte);
+        }
+    }
+}
+
 /// Has the signals that ask a program with a window to quit -- SIGHUP,
 /// SIGINT and SIGTERM -- be noted rather than end it, so that its event
 /// loop can stop what it runs and clear what it made first; and a second,
@@ -258,31 +292,35 @@ pub fn set_flag_on_stop(flag: &'static std::sync::atomic::AtomicBool) {
 ///
 /// # Returns
 ///
-/// The number of the signal that came, which is nought until one has.
+/// What says that one has come, and sleeps until one does.
 ///
 /// # Errors
 ///
 /// Why a signal could not be handled, naming it.
-pub fn note_quits(
-    second: i32,
-) -> Result<std::sync::Arc<std::sync::atomic::AtomicUsize>, String> {
-    use signal_hook::flag;
+pub fn note_quits(second: i32) -> Result<Quits, String> {
+    use signal_hook::{flag, low_level::pipe};
+    use std::os::unix::net::UnixStream;
     use std::sync::atomic::{AtomicBool, AtomicUsize};
     use std::sync::Arc;
 
     let came = Arc::new(AtomicBool::new(false));
     let signalled = Arc::new(AtomicUsize::new(0));
+    let (arrived, arriving) = UnixStream::pair().map_err(|e| {
+        format!("cannot make what signals are waited on by: {e}")
+    })?;
     for signal in [libc::SIGHUP, libc::SIGINT, libc::SIGTERM] {
         // The exit first: it looks at whether a signal had already come,
-        // and the first one is to find that none had.
+        // and the first one is to find that none had. The byte last: what it
+        // wakes finds the number there.
         flag::register_conditional_shutdown(signal, second, came.clone())
             .and_then(|_| flag::register(signal, came.clone()))
             .and_then(|_| {
                 flag::register_usize(signal, signalled.clone(), signal as usize)
             })
+            .and_then(|_| pipe::register(signal, arriving.try_clone()?))
             .map_err(|e| format!("cannot handle signal {signal}: {e}"))?;
     }
-    Ok(signalled)
+    Ok(Quits { signalled, arrived })
 }
 
 #[cfg(test)]
@@ -321,5 +359,21 @@ mod tests {
             assert!(pending(), "it was taken after the end");
             assert_eq!(take_pending(), Some(TERMINATE));
         });
+    }
+
+    /// A quit signal wakes what sleeps until one comes, and says which it
+    /// was.
+    ///
+    /// SIGHUP, sent to the process once, which no other test here sends.
+    #[test]
+    fn a_quit_signal_ends_the_wait_for_one() {
+        let quits = Arc::new(note_quits(1).expect("they can be handled"));
+        assert_eq!(quits.signal(), 0);
+        let waiting = quits.clone();
+        let waiter = std::thread::spawn(move || waiting.wait());
+        // SAFETY: a signal sent to this process, handled above.
+        unsafe { libc::raise(libc::SIGHUP) };
+        waiter.join().expect("it ends");
+        assert_eq!(quits.signal(), libc::SIGHUP as usize);
     }
 }

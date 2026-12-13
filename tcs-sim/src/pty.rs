@@ -15,6 +15,7 @@
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use tcsos::fs::File;
+use tcsos::linux::pty::Opened;
 use tcsos::wait::{Source, Waitable};
 
 use crate::device::make_the_path_lead_to;
@@ -34,6 +35,8 @@ pub(crate) struct SimulatedNode {
     /// Whether the far end was shut when it was last read from: opened once,
     /// and let go since.
     shut: bool,
+    /// What says that the far end has been opened, for while it is shut.
+    opened: Opened,
 }
 
 impl SimulatedNode {
@@ -65,6 +68,9 @@ impl SimulatedNode {
         tcsos::linux::pty::make_raw(&master)?;
         tcsos::linux::pty::set_nonblocking(&master)?;
 
+        // Before anybody is led to it, so that no opening is missed.
+        let opened = Opened::watch(&slave)?;
+
         make_the_path_lead_to(&named, &slave)?;
 
         eprintln!("{} is simulated at {} -> {}", what, named.display(), slave);
@@ -74,6 +80,7 @@ impl SimulatedNode {
             slave,
             named,
             shut: false,
+            opened,
         })
     }
 
@@ -87,12 +94,21 @@ impl SimulatedNode {
 impl Link for SimulatedNode {
     fn source(&self) -> Option<Source> {
         // With the far end let go, the system has the pty ready at once for
-        // as long as nobody opens it again, and nothing says when somebody
-        // does: so it is looked at.
-        (!self.shut).then(|| self.master.source())
+        // as long as nobody opens it again, so what is waited on is that.
+        Some(if self.shut {
+            self.opened.source()
+        } else {
+            self.master.source()
+        })
     }
 
     fn receive(&mut self, into: &mut [u8]) -> usize {
+        // Forgotten before the pty is read, and not after: an opening that
+        // comes between the two has the read find it open, and one that comes
+        // later ends the next wait.
+        if self.shut {
+            self.opened.forget();
+        }
         match self.master.read(into) {
             Ok(n) => {
                 self.shut = n == 0;

@@ -497,6 +497,7 @@ mod tests {
     use tcsos::net::{TcpStream, UdpSocket};
     use tcsos::sync::atomic::{AtomicBool, AtomicU32};
     use tcsos::sync::Arc;
+    use tcsos::wait::{wait, Ready, Watch};
 
     /// A device with an hour between its turns, so that what it does within
     /// a test is done because something happened and not because it looked.
@@ -541,6 +542,7 @@ mod tests {
             sending: Arc::new(AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
+            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
         }
     }
 
@@ -729,11 +731,11 @@ mod tests {
         }
     }
 
-    /// With a pty's far end let go there is nothing to wait on, or a wait
-    /// on it would end at once, over and over, until it is opened again.
+    /// With a pty's far end let go a wait on it would end at once, over and
+    /// over, so what is waited on is its being opened again.
     #[test]
     #[cfg(target_os = "linux")]
-    fn a_pty_let_go_is_looked_at_and_not_waited_on() {
+    fn a_pty_let_go_is_waited_on_until_it_is_opened_again() {
         use crate::pty::SimulatedNode;
         use tcsos::fs::OpenOptions;
 
@@ -741,6 +743,12 @@ mod tests {
         let path = dir.path().join("line").display().to_string();
         let mut line = SimulatedNode::open("a line", &path).expect("a pty");
         let mut buf = [0u8; 8];
+        let ready = |line: &SimulatedNode, most: Duration| {
+            let source = line.source().expect("something to wait on");
+            let mut set = [Watch::new(source, Ready::READ)];
+            wait(&mut set, Some(most)).expect("it can be waited on");
+            set[0].got.any()
+        };
         let opened = || {
             OpenOptions::new()
                 .read(true)
@@ -750,16 +758,20 @@ mod tests {
         };
 
         assert_eq!(line.receive(&mut buf), 0);
-        assert!(line.source().is_some(), "not opened yet, and waited on");
+        assert!(!ready(&line, Duration::ZERO), "not opened yet");
         let far = opened();
         assert_eq!(line.receive(&mut buf), 0);
-        assert!(line.source().is_some(), "opened, and waited on");
+        assert!(!ready(&line, Duration::ZERO), "opened, with nothing sent");
         drop(far);
+        // The first finds it let go, and the second forgets the opening
+        // before that.
         assert_eq!(line.receive(&mut buf), 0);
-        assert!(line.source().is_none(), "let go, and looked at");
+        assert_eq!(line.receive(&mut buf), 0);
+        assert!(!ready(&line, Duration::ZERO), "let go, and nothing to do");
         let _far = opened();
+        assert!(ready(&line, MOST), "opened again, which ends the wait");
         assert_eq!(line.receive(&mut buf), 0);
-        assert!(line.source().is_some(), "opened again, and waited on");
+        assert!(!ready(&line, Duration::ZERO), "open, and waited on again");
     }
 
     /// What the world foresees wakes a device that signals it: a lander's

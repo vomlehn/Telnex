@@ -84,11 +84,9 @@ impl SimulatedLine {
     }
 }
 
-/// How often a driven chip's lines are looked at: gpio-sim says nothing when
-/// the vehicle drives one, so they are read. Far quicker than any
-/// decision a vehicle makes about a heater, and slow enough to cost nothing.
-const WATCH_EVERY: tcsos::time::Duration =
-    tcsos::time::Duration::from_millis(20);
+/// How long until the vehicle is tried again, where it could not be told its
+/// lines or heard.
+const TRY_AGAIN: tcsos::time::Duration = tcsos::time::Duration::from_millis(20);
 
 /// Finds the simulated lines of a chip, where the kernel has any.
 ///
@@ -277,7 +275,7 @@ pub fn run_gpio_udp_node(
         // Lines the vehicle drives are moved by what it sends and nothing
         // else. Watched lines also follow the world, which says when it
         // foresees a change, or move every packet interval.
-        let mut until = untold.then(|| Instant::now() + WATCH_EVERY);
+        let mut until = untold.then(|| Instant::now() + TRY_AGAIN);
         if !config.driven {
             let pacing = Pacing::read(&config);
             let moves = match &config.attachment {
@@ -319,7 +317,7 @@ pub fn run_gpio_udp_node(
                     "{}: cannot hear the vehicle at {at}: {e}",
                     config.name
                 );
-                running.wait(WATCH_EVERY);
+                running.wait(TRY_AGAIN);
             }
         }
         if config.driven {
@@ -507,7 +505,8 @@ fn watch_driven_lines(
     let mut driven = DrivenLines::new(lines);
     while running.is_on() {
         driven.look(config, stats);
-        running.wait(WATCH_EVERY);
+        // Polled, gpio-sim saying nothing when the vehicle drives a line.
+        running.wait(config.polling_interval);
     }
 }
 
@@ -691,6 +690,7 @@ mod tests {
             sending: Arc::new(AtomicBool::new(true)),
             standing: Default::default(),
             driven: true,
+            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
         };
         let stats = Mutex::new(DeviceStats::default());
         let received = || stats.lock().unwrap().packets_recv;
@@ -753,6 +753,7 @@ mod tests {
             sending: Arc::new(AtomicBool::new(true)),
             standing: Default::default(),
             driven,
+            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
         };
         (config, at)
     }

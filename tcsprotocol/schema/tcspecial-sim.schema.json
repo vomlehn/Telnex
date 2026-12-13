@@ -334,6 +334,15 @@
             ],
             "description": "How often a segment of a packet goes, as a length of time or the word `continuous`; defaults to the packet interval."
           },
+          "polling_interval": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ],
+            "description": "How often tcs-sim reads the lines of a gpio-sim chip that the vehicle drives, as a length of time: the kernel says nothing of their changing. For a gpio_out or a gpio_inout simulated on a chip, and refused for anything else. 20 ms where it is left out."
+          },
           "segment_size": {
             "type": [
               "string",
@@ -754,6 +763,15 @@
             "null"
           ],
           "description": "How often a segment of a packet goes, as a length of time or the word `continuous`; defaults to the packet interval."
+        },
+        "polling_interval": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ],
+          "description": "How often tcs-sim reads the lines of a gpio-sim chip that the vehicle drives, as a length of time: the kernel says nothing of their changing. For a gpio_out or a gpio_inout simulated on a chip, and refused for anything else. 20 ms where it is left out."
         },
         "segment_size": {
           "type": [

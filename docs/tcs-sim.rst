@@ -741,6 +741,13 @@ which is why the thermostat's simulator file leaves them with the devices.
    segment_interval       how long between the segments of one packet,
                           likewise, ``continuous`` included; defaults to the
                           packet interval
+   polling_interval       how often tcs-sim reads the lines of a gpio-sim
+                          chip that the vehicle drives, as a length of time;
+                          20 ms unless stated. Only for a gpio_out or a
+                          gpio_inout simulated on a chip, the kernel saying
+                          nothing of such a line's changing: tcs-sim is told
+                          of everything else it simulates, and stating this
+                          for another device is an error
    segment_size           bytes in one segment; defaults to the whole packet,
                           whose size the tcspecial configuration gives
 

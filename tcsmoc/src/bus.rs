@@ -53,7 +53,7 @@ use tcsos::sync::atomic::{AtomicBool, Ordering};
 use tcsos::sync::{Arc, Mutex};
 use tcsos::thread::JoinHandle;
 use tcsos::time::{Duration, Instant};
-use tcsos::wait::{Ready, Waitable, Watch};
+use tcsos::wait::{Ready, Waitable, Wakeup, Watch};
 
 use tcsprotocol::graph::parameters::{ci_config_of, flatten};
 use tcsprotocol::graph::telemetry::{msgids, Carries, MsgIdUse};
@@ -65,10 +65,6 @@ use tcsprotocol::{came_from, cfs, Bus, Command, HostPort};
 
 /// The longest datagram either end reads: the longest UDP datagram.
 const ROOM: usize = 65_536;
-
-/// How long a wait may last before either end looks at whether it has been
-/// told to stop, and at the clock.
-const TICK: Duration = Duration::from_millis(100);
 
 /// How many ground stations the simulated end keeps at once: more than a desk
 /// runs, and few enough to be made at once when it starts.
@@ -139,16 +135,16 @@ fn loopback(what: &str) -> Result<UdpSocket, String> {
         .map_err(|e| format!("the bus's {what} cannot be bound: {e}"))
 }
 
-/// Waits for any of `fds` to be readable, for at most `wait`.
+/// Waits for any of `fds` to be readable, or until something is due.
 ///
 /// # Arguments
 ///
 /// * `fds`  - What to wait on; each one's `got` is set.
-/// * `wait` - The longest to wait.
-fn wait_on(fds: &mut [Watch], wait: Duration) {
+/// * `wait` - How long until something is due; `None` where nothing is.
+fn wait_on(fds: &mut [Watch], wait: Option<Duration>) {
     // An interrupted or failed wait reads as nothing ready, and the caller's
     // loop asks again.
-    if tcsos::wait::wait(fds, Some(wait)).is_err() {
+    if tcsos::wait::wait(fds, wait).is_err() {
         for fd in fds.iter_mut() {
             fd.got = Ready::default();
         }
@@ -435,8 +431,9 @@ impl Keeper {
         .map(|fd| Watch::new(fd, Ready::READ));
         loop {
             self.tick(Instant::now());
-            let wait = self.liveness.until_due(Instant::now()).min(TICK);
-            wait_on(&mut fds, wait);
+            // Asleep until then: what comes on the bus or from a station's
+            // links, or the next thing the clock says to do.
+            wait_on(&mut fds, Some(self.liveness.until_due(Instant::now())));
             if fds[0].got.read {
                 self.take_from_bus(Instant::now());
             }
@@ -766,7 +763,8 @@ enum Who {
 /// Stopped, and its thread joined, when it is dropped.
 pub struct SimulatedCfs {
     at: SocketAddr,
-    stop: Arc<AtomicBool>,
+    /// Poked to stop it, and never drained.
+    stop: Arc<Wakeup>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -833,7 +831,9 @@ impl SimulatedCfs {
             room: vec![0u8; ROOM],
             out: vec![0u8; ROOM],
         };
-        let stop = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(Wakeup::new().map_err(|e| {
+            format!("the simulated cFS end cannot be started: {e}")
+        })?);
         let stopping = stop.clone();
         let thread = tcsos::thread::Builder::new()
             .name("sbn-simulated".to_string())
@@ -856,7 +856,7 @@ impl SimulatedCfs {
 
 impl Drop for SimulatedCfs {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
+        self.stop.poke();
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -883,20 +883,42 @@ struct Hub {
 }
 
 impl Hub {
-    /// Keeps the bus until told to stop.
+    /// Keeps the bus until told to stop, asleep until a datagram comes, a
+    /// peer is due something, or it is told to.
     ///
     /// # Arguments
     ///
-    /// * `stop` - Set when the simulated end is to stop.
-    fn run(&mut self, stop: &AtomicBool) {
-        let mut fds = [Watch::new(self.socket.source(), Ready::READ)];
-        while !stop.load(Ordering::SeqCst) {
+    /// * `stop` - Poked when the simulated end is to stop.
+    fn run(&mut self, stop: &Wakeup) {
+        let mut fds = [self.socket.source(), stop.source()]
+            .map(|source| Watch::new(source, Ready::READ));
+        while !fds[1].got.any() {
             self.tick(Instant::now());
-            wait_on(&mut fds, TICK);
+            let wait = self.until_due(Instant::now());
+            wait_on(&mut fds, wait);
             if fds[0].got.read {
                 self.take(Instant::now());
             }
         }
+    }
+
+    /// Says how long until a peer is due something: a heartbeat, or to be
+    /// taken for gone.
+    ///
+    /// # Arguments
+    ///
+    /// * `now` - The time.
+    ///
+    /// # Returns
+    ///
+    /// How long, nought where something is due already; `None` where no peer
+    /// is connected, so that nothing is due until one is heard from.
+    fn until_due(&self, now: Instant) -> Option<Duration> {
+        std::iter::once(&self.vehicle)
+            .chain(&self.stations)
+            .filter(|kept| kept.liveness.is_connected())
+            .map(|kept| kept.liveness.until_due(now))
+            .min()
     }
 
     /// The peer `who` names.

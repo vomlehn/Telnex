@@ -3,7 +3,7 @@
 //! terminal, and simulates a serial payload over a channel instead.
 
 use std::fs::File;
-use std::os::fd::{AsRawFd, FromRawFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
 /// Opens a pty and unlocks its slave.
 ///
@@ -142,4 +142,84 @@ pub fn set_nonblocking(file: &impl AsRawFd) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Ready to read once a file has been opened, by anybody: what says that a
+/// pty whose slave was let go has been opened again, which the master does
+/// not say.
+///
+/// Through inotify, of which the system gives each user so many: see
+/// `fs.inotify.max_user_instances`.
+#[derive(Debug)]
+pub struct Opened(OwnedFd);
+
+impl Opened {
+    /// Watches a file for being opened.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The file.
+    ///
+    /// # Returns
+    ///
+    /// What is ready once it has been, from now on.
+    ///
+    /// # Errors
+    ///
+    /// A message saying what failed, and the system's reason.
+    pub fn watch(path: &str) -> Result<Opened, String> {
+        let failed = || {
+            format!(
+                "{path} cannot be watched for being opened: {}; where there \
+                 are too many watches, fs.inotify.max_user_instances says how \
+                 many each user may have",
+                std::io::Error::last_os_error()
+            )
+        };
+        let name = std::ffi::CString::new(path)
+            .map_err(|_| format!("{path:?} has a nul in it"))?;
+        // SAFETY: a new descriptor is asked for, with the flags documented
+        // for it.
+        let fd = unsafe {
+            libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC)
+        };
+        if fd < 0 {
+            return Err(failed());
+        }
+        // SAFETY: a descriptor inotify_init1 has just made, which nothing
+        // else owns.
+        let opened = Opened(unsafe { OwnedFd::from_raw_fd(fd) });
+        // SAFETY: the name is nul-terminated and lives across the call, which
+        // copies it.
+        if unsafe { libc::inotify_add_watch(fd, name.as_ptr(), libc::IN_OPEN) }
+            < 0
+        {
+            return Err(failed());
+        }
+        Ok(opened)
+    }
+
+    /// Forgets every opening so far, so that this is ready again only once
+    /// there is another.
+    pub fn forget(&self) {
+        // Room for several events of a file watched by itself, which have no
+        // name and so are sixteen bytes each.
+        let mut events = [0u8; 256];
+        // SAFETY: a read into a buffer that lives across the call, from a
+        // descriptor this owns, whose reads do not wait.
+        while unsafe {
+            libc::read(
+                self.0.as_raw_fd(),
+                events.as_mut_ptr().cast(),
+                events.len(),
+            )
+        } > 0
+        {}
+    }
+}
+
+impl AsRawFd for Opened {
+    fn as_raw_fd(&self) -> std::os::fd::RawFd {
+        self.0.as_raw_fd()
+    }
 }

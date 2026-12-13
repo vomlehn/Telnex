@@ -68,6 +68,9 @@
       <xs:element name="own_address" type="xs:string"/>
       <xs:element name="packet_interval" type="xs:string"/>
       <xs:element name="segment_interval" type="xs:string"/>
+      <!-- How often the lines of a gpio-sim chip that the vehicle drives
+           are read, such as `20 ms`, which it is unless this says. -->
+      <xs:element name="polling_interval" type="xs:string"/>
       <xs:element name="segment_size" type="xs:string"/>
       <xs:element name="drop_percent" type="xs:string"/>
       <xs:element name="corrupt_percent" type="xs:string"/>

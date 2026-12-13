@@ -37,15 +37,13 @@
 //! A second one, for a stop that is taking too long, ends tcs-sim at once.
 
 use slint::{Model, ModelRc, SharedString, VecModel};
-use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
 use tcsmoc::simulator::NO_STARTUP_WINDOW;
 use tcsos::env;
 use tcsos::process;
-use tcsos::sync::atomic::{AtomicUsize, Ordering};
+use tcsos::signals::Quits;
 use tcsos::sync::{Arc, Mutex};
-use tcsos::time::Duration;
 
 use tcsprotocol::config::{device_path_from_args, SIM_DEVICE_CONFIG_PATH_VAR};
 use tcsprotocol::{
@@ -1893,7 +1891,7 @@ pub fn main() {
         });
     }
 
-    let signal = signalled.load(Ordering::SeqCst);
+    let signal = signalled.signal();
     if signal != 0 {
         eprintln!("tcs-sim: stopped by signal {signal}");
         process::exit(128 + signal as i32);
@@ -1921,7 +1919,7 @@ struct WorldPanes {
 /// * `count`     - How many devices there are.
 /// * `panes`     - The panes of the world to show beside the panels.
 /// * `devices`   - The simulated devices, in the panels' order.
-/// * `signalled` - The quit signal taken, or 0.
+/// * `signalled` - The quit signals, as they come.
 /// * `closed`    - What to say the window has closed with: see
 ///                 [`tcs_ui::windows`].
 ///
@@ -1934,7 +1932,7 @@ fn show_panels(
     count: usize,
     panes: WorldPanes,
     devices: Arc<Mutex<Vec<SimulatedDevice>>>,
-    signalled: Arc<AtomicUsize>,
+    signalled: Arc<Quits>,
     closed: tcs_ui::windows::Closed,
 ) {
     let WorldPanes { lander, controls } = panes;
@@ -2011,7 +2009,7 @@ fn show_panels(
         let quit = quit.clone();
         ui.on_quit_clicked(move || quit());
     }
-    quit_when_signalled(signalled, quit);
+    quit_when_signalled(signalled, &ui);
 
     // Periodic update timer, kept as long as the window is.
     let timer = slint::Timer::default();
@@ -2039,9 +2037,6 @@ fn show_panels(
     tcs_ui::windows::run(ui, (timer, lander, controls), closed).unwrap();
 }
 
-/// How often the event loop looks for a quit signal.
-const SIGNAL_POLL: Duration = Duration::from_millis(100);
-
 /// The status tcs-sim exits with on a second quit signal, which does not
 /// wait for the devices to stop.
 const SECOND_SIGNAL_STATUS: i32 = 1;
@@ -2053,34 +2048,33 @@ const SECOND_SIGNAL_STATUS: i32 = 1;
 ///
 /// # Returns
 ///
-/// The number of the signal that came, which is 0 until one has.
+/// What says that one has come, and sleeps until one does.
 ///
 /// # Errors
 ///
 /// Why a signal could not be handled, naming it.
-fn note_quit_signals() -> Result<Arc<AtomicUsize>, String> {
+fn note_quit_signals() -> Result<Arc<Quits>, String> {
     tcsos::signals::note_quits(SECOND_SIGNAL_STATUS)
+        .map(Arc::new)
         .map_err(|e| format!("tcs-sim: {e}"))
 }
 
-/// Runs `quit` from the event loop once a signal has come, and only once.
+/// Presses the window's Quit button once a signal has come, and only once.
+///
+/// A thread sleeps until one does, so that the event loop has nothing to
+/// look for. One that came before the window was made is found at once.
 ///
 /// # Arguments
 ///
-/// * `signalled` - The number of the signal that came, or 0; see
-///                 `note_quit_signals`.
-/// * `quit`      - What the Quit button does.
-fn quit_when_signalled(signalled: Arc<AtomicUsize>, quit: Rc<dyn Fn()>) {
-    let done = Cell::new(false);
-    let timer = slint::Timer::default();
-    timer.start(slint::TimerMode::Repeated, SIGNAL_POLL, move || {
-        if !done.get() && signalled.load(Ordering::SeqCst) != 0 {
-            done.set(true);
-            quit();
-        }
+/// * `signalled` - The quit signals: see `note_quit_signals`.
+/// * `ui`        - The window.
+fn quit_when_signalled(signalled: Arc<Quits>, ui: &MainWindow) {
+    let ui = ui.as_weak();
+    tcsos::thread::spawn(move || {
+        signalled.wait();
+        // Refused only where the event loop has ended, and tcs-sim with it.
+        let _ = ui.upgrade_in_event_loop(|ui| ui.invoke_quit_clicked());
     });
-    // For as long as the event loop runs, as the update timer is kept.
-    std::mem::forget(timer);
 }
 
 /// The environment variable naming the file tcs-sim writes, with a lander's
@@ -3369,6 +3363,7 @@ mod tests {
             segment_interval: Duration::from_millis(u64::from(
                 segment_interval_ms,
             )),
+            polling_interval: None,
             segment_size,
             triggered: false,
             faults: Default::default(),

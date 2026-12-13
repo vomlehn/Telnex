@@ -428,6 +428,14 @@ fn simulator_parameters(out: &mut String, dh: &DHConfig, sim: &ResolvedSim) {
         "  segment_interval {} ms",
         sim.segment_interval.as_millis()
     );
+    if let Some(polled) = sim.polling_interval {
+        let _ = writeln!(
+            out,
+            "  polling_interval {} ms, how often the lines the vehicle drives \
+             are read",
+            polled.as_millis()
+        );
+    }
     // A segment is a piece of a packet: equal to the packet is one piece, and
     // larger than the packet is a pair that cannot be sent -- which tcs-sim
     // will not start, so it is said here rather than left to be found by a

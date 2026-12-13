@@ -7,13 +7,8 @@
 //! thread pokes a node of tcspecial.
 
 use tcsos::sync::atomic::{AtomicBool, Ordering};
-use tcsos::thread;
 use tcsos::time::{Duration, Instant};
 use tcsos::wait::{wait, Ready, Source, Wakeup, Watch};
-
-/// The shortest wait the system's wait on sources takes: it counts whole
-/// milliseconds.
-const SHORTEST: Duration = Duration::from_millis(1);
 
 /// Whether a simulated device is to go on running, and what wakes its
 /// thread: shared by the thread and whatever stops it or has news for it.
@@ -104,12 +99,6 @@ impl Running {
             return;
         }
         let left = until.map(|at| at.saturating_duration_since(Instant::now()));
-        if let Some(left) = left.filter(|left| *left < SHORTEST) {
-            // Slept, so that a packet is not up to a millisecond early or
-            // late; whatever else happens can wait as long.
-            thread::sleep(left);
-            return;
-        }
         let mut set = [
             Watch::new(self.woken.source(), Ready::READ),
             Watch::new(from, Ready::READ),
@@ -125,6 +114,7 @@ impl Running {
 mod tests {
     use super::*;
     use tcsos::sync::{mpsc, Arc};
+    use tcsos::thread;
 
     /// An hour's wait ends when the device is stopped, whichever wait it is,
     /// and one taken after that does not begin.

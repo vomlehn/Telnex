@@ -123,6 +123,11 @@ Requirement
    |                    | of     | packet, ``continuous`` included. Defaults   |
    |                    | time   | to the packet interval                      |
    +--------------------+--------+---------------------------------------------+
+   | polling_interval   | length | How often the lines of a ``gpio-sim`` chip  |
+   |                    | of     | that the vehicle drives are read. Only for  |
+   |                    | time   | a ``gpio_out`` or ``gpio_inout`` simulated  |
+   |                    |        | on a chip. Defaults to 20 ms                |
+   +--------------------+--------+---------------------------------------------+
    | segment_size       | number | Bytes in one segment. Defaults to the whole |
    |                    |        | packet, whose size the tcspecial            |
    |                    |        | configuration gives                         |
@@ -1371,7 +1376,8 @@ Requirement
     overshoot is the heaters' heat over that. A decision is not a reading --
     it says what the actuator should be now -- so none may wait for the
     device to look, behind others that are older. Lines on ``gpio-sim`` are
-    looked at every 20 ms, as "What a simulated device waits for" says.
+    looked at every ``polling_interval``, as "What a simulated device waits
+    for" says.
 
 Requirement
     It must be a kind of device the simulator can be driven through: a
@@ -1393,18 +1399,27 @@ Requirement
     Where nothing says that something has happened, the device looks, and
     these are the only places it does. Each is looked at every packet
     interval, or every 10 ms by a device that has none, but for the lines of
-    ``gpio-sim``, every 20 ms.
+    ``gpio-sim``, every ``polling_interval``, which is 20 ms unless the
+    simulator file says otherwise.
 
     - The registers of a chip on ``i2c-stub``: the kernel says nothing of
       what is written to them.
     - The lines of a ``gpio-sim`` chip that the vehicle drives: the kernel
       says nothing of their changing.
-    - A pseudo-terminal whose far end was opened and then closed, until it
-      is opened again: the kernel has it ready at once for as long as it is
-      closed, so a wait on it would never sleep.
     - Whether a device is back on, for a stream with no connection that
       depends on its power or its temperature, which are not foreseen.
     - A connection the system could not give, as with no descriptors left.
+
+Requirement
+    A pseudo-terminal whose far end was opened and then closed is waited on
+    until it is opened again, through inotify: the kernel has the pty itself
+    ready at once for as long as it is closed, so a wait on that would never
+    sleep.
+
+Requirement
+    A quit signal -- SIGHUP, SIGINT or SIGTERM -- wakes a thread that sleeps
+    until one comes, which has the window quit as its ``Quit All`` button
+    does. The window does not look for one.
 
 Requirement
     A stream whose far end goes away listens again, and takes the next

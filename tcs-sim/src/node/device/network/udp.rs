@@ -253,6 +253,7 @@ mod tests {
             sending: Arc::new(tcsos::sync::atomic::AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
+            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
             triggered: false,
         });
         let started = Instant::now();
@@ -338,6 +339,7 @@ mod tests {
             sending: Arc::new(tcsos::sync::atomic::AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
+            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
             triggered: true,
         });
         device.start_and_wait();
@@ -402,6 +404,7 @@ mod tests {
             sending: Arc::new(tcsos::sync::atomic::AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
+            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
         })
     }
 
@@ -468,6 +471,7 @@ mod tests {
             sending: Arc::new(tcsos::sync::atomic::AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
+            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
         };
 
         // The name reaches the thread that does the talking, which is the
@@ -756,6 +760,7 @@ mod tests {
             sending: Arc::new(tcsos::sync::atomic::AtomicBool::new(true)),
             standing: Default::default(),
             driven: false,
+            polling_interval: tcsprotocol::sim_config::DEFAULT_POLLING_INTERVAL,
             triggered: false,
         });
         device.start().expect("the device starts");

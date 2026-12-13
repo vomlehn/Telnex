@@ -516,6 +516,15 @@ time</td>
 packet, <tt class="docutils literal">continuous</tt> included. Defaults
 to the packet interval</td>
 </tr>
+<tr><td>polling_interval</td>
+<td>length
+of
+time</td>
+<td>How often the lines of a <tt class="docutils literal"><span class="pre">gpio-sim</span></tt> chip
+that the vehicle drives are read. Only for
+a <tt class="docutils literal">gpio_out</tt> or <tt class="docutils literal">gpio_inout</tt> simulated
+on a chip. Defaults to 20 ms</td>
+</tr>
 <tr><td>segment_size</td>
 <td>number</td>
 <td>Bytes in one segment. Defaults to the whole
@@ -1742,7 +1751,8 @@ the vehicle cannot see a band crossed until its next sample, and the
 overshoot is the heaters' heat over that. A decision is not a reading --
 it says what the actuator should be now -- so none may wait for the
 device to look, behind others that are older. Lines on <tt class="docutils literal"><span class="pre">gpio-sim</span></tt> are
-looked at every 20 ms, as &quot;What a simulated device waits for&quot; says.</dd>
+looked at every <tt class="docutils literal">polling_interval</tt>, as &quot;What a simulated device waits
+for&quot; says.</dd>
 <dt>Requirement</dt>
 <dd>It must be a kind of device the simulator can be driven through: a
 socket, or discrete lines on <tt class="docutils literal"><span class="pre">gpio-sim</span></tt>, whose simulated device
@@ -1762,20 +1772,27 @@ often it looks, and a device with nothing to do costs nothing.</dd>
 <dd><p class="first">Where nothing says that something has happened, the device looks, and
 these are the only places it does. Each is looked at every packet
 interval, or every 10 ms by a device that has none, but for the lines of
-<tt class="docutils literal"><span class="pre">gpio-sim</span></tt>, every 20 ms.</p>
+<tt class="docutils literal"><span class="pre">gpio-sim</span></tt>, every <tt class="docutils literal">polling_interval</tt>, which is 20 ms unless the
+simulator file says otherwise.</p>
 <ul class="last simple">
 <li>The registers of a chip on <tt class="docutils literal"><span class="pre">i2c-stub</span></tt>: the kernel says nothing of
 what is written to them.</li>
 <li>The lines of a <tt class="docutils literal"><span class="pre">gpio-sim</span></tt> chip that the vehicle drives: the kernel
 says nothing of their changing.</li>
-<li>A pseudo-terminal whose far end was opened and then closed, until it
-is opened again: the kernel has it ready at once for as long as it is
-closed, so a wait on it would never sleep.</li>
 <li>Whether a device is back on, for a stream with no connection that
 depends on its power or its temperature, which are not foreseen.</li>
 <li>A connection the system could not give, as with no descriptors left.</li>
 </ul>
 </dd>
+<dt>Requirement</dt>
+<dd>A pseudo-terminal whose far end was opened and then closed is waited on
+until it is opened again, through inotify: the kernel has the pty itself
+ready at once for as long as it is closed, so a wait on that would never
+sleep.</dd>
+<dt>Requirement</dt>
+<dd>A quit signal -- SIGHUP, SIGINT or SIGTERM -- wakes a thread that sleeps
+until one comes, which has the window quit as its <tt class="docutils literal">Quit All</tt> button
+does. The window does not look for one.</dd>
 <dt>Requirement</dt>
 <dd>A stream whose far end goes away listens again, and takes the next
 connection, as a device that hangs up does. A vehicle started again then

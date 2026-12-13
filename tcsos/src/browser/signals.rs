@@ -9,7 +9,7 @@
 //! says whether one is waiting. There is nothing to block or unblock, so
 //! those do nothing.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -150,6 +150,36 @@ pub fn set_flag_on_stop(flag: &'static AtomicBool) {
     });
 }
 
+/// A stop asked of a program with a window, as [`note_quits`] notes it.
+#[derive(Debug)]
+pub struct Quits {
+    /// The program.
+    program: Arc<context::Program>,
+}
+
+impl Quits {
+    /// Says whether a stop has been asked for.
+    ///
+    /// # Returns
+    ///
+    /// [`TERMINATE`] once one has, nought until then.
+    pub fn signal(&self) -> usize {
+        if self.program.stop.load(Ordering::SeqCst) {
+            TERMINATE as usize
+        } else {
+            0
+        }
+    }
+
+    /// Waits until a stop has been asked for, looking every [`LOOK_EVERY`]:
+    /// a page has nothing to sleep on for one.
+    pub fn wait(&self) {
+        while self.signal() == 0 {
+            crate::browser::thread::sleep(LOOK_EVERY);
+        }
+    }
+}
+
 /// Has a stop asked of the calling program be noted, for a program with a
 /// window to quit by from its event loop. A second cannot end it at once,
 /// as on Linux, nothing in a page being able to end a program but itself.
@@ -160,21 +190,13 @@ pub fn set_flag_on_stop(flag: &'static AtomicBool) {
 ///
 /// # Returns
 ///
-/// [`TERMINATE`] once a stop has been asked for, nought until then.
+/// What says that a stop has been asked for, and waits until one is.
 ///
 /// # Errors
 ///
 /// None.
-pub fn note_quits(_second: i32) -> Result<Arc<AtomicUsize>, String> {
-    let program = context::current();
-    let noted = Arc::new(AtomicUsize::new(0));
-    let set = noted.clone();
-    crate::browser::thread::spawn(move || loop {
-        if program.stop.load(Ordering::SeqCst) {
-            set.store(TERMINATE as usize, Ordering::SeqCst);
-            return;
-        }
-        crate::browser::thread::sleep(LOOK_EVERY);
-    });
-    Ok(noted)
+pub fn note_quits(_second: i32) -> Result<Quits, String> {
+    Ok(Quits {
+        program: context::current(),
+    })
 }
