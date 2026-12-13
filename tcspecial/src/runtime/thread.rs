@@ -285,7 +285,7 @@ pub fn refusing<T>(f: impl FnOnce() -> T) -> T {
 /// # Errors
 ///
 /// Why the thread could not be started: what it would lock does not fit
-/// under the limit on locked memory (see [`room_to_lock`]), the system
+/// under the limit on locked memory (see `room_to_lock`), the system
 /// would not make it, or it ended before it ran `f`.
 ///
 /// The first is checked before the thread is made because the standard

@@ -1157,7 +1157,7 @@ pub struct SimSettings {
     ///
     /// Required of every simulated device, from itself or from its group
     /// and never from both: see [`SimConfigFile::simulate_of`]. Not taken over
-    /// a group's by [`SimSettings::over`], as every other setting is, because
+    /// a group's by `SimSettings::over`, as every other setting is, because
     /// a device may not override its group's.
     #[serde(default, deserialize_with = "blank_is_unstated")]
     pub simulate: Option<bool>,
@@ -1286,7 +1286,7 @@ pub struct SimSettings {
     /// of time: the lines of a `gpio-sim` chip that the vehicle drives, 20 ms
     /// unless this says, and the registers of a device on `i2c-stub`, every
     /// packet interval, or 10 ms for one that sends nothing. Refused for
-    /// anything else: see [`how_polled`].
+    /// anything else: see `how_polled`.
     #[serde(default, deserialize_with = "blank_is_unstated")]
     pub polling_interval: Option<String>,
     /// Bytes in one segment. Defaults to the whole packet, which is the packet
@@ -2494,7 +2494,7 @@ fn resistance_of(said: &str) -> Result<f64, String> {
 
 /// Whether a simulated device may be joined to this terminal of a component.
 ///
-/// What [`lined`] holds a file to, put as the editor asks it when a line is
+/// What `lined` holds a file to, put as the editor asks it when a line is
 /// drawn between a device and a component: a device watching GPIO lines
 /// is pulled to decisions, so only a decision output; any other may report
 /// a value, signal a decision or drive an input.
@@ -2648,7 +2648,7 @@ pub struct ResolvedSim {
     /// it.
     pub attached: Option<Attached>,
     /// What it is as a chip, for a register-mapped device tcs-sim
-    /// simulates as its part: see [`chipped`].
+    /// simulates as its part: see `chipped`.
     pub chip: Option<ChipSim>,
     /// Whether it starts enabled: see [`SimSettings::enable`].
     pub enabled: bool,

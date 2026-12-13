@@ -31,6 +31,9 @@
 //! send a heartbeat and when silence has gone on long enough to disconnect.
 //! It is a value asked with the time, so that what it decides can be tested
 //! without waiting five or ten seconds for it.
+//!
+//! [`Liveness`]: crate::sbn::Liveness
+//! [`ident_of`]: crate::sbn::ident_of
 
 use tcsos::time::{Duration, Instant};
 

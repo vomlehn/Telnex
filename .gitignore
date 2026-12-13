@@ -25,6 +25,9 @@ target
 __pycache__/
 build.out
 
+# What `make embedded-docs` builds from the comments in the code.
+/docs/api/
+
 # Resume command written by the SessionEnd hook
 claude-resume
 claude-resume-*

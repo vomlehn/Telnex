@@ -9,7 +9,7 @@
 //! calls for each part, inner parts first.
 //!
 //! Everything the tree points to is held by the allocation it is the start
-//! of, in a [`Said`] and in arrays of its own structures, whose buffers stay
+//! of, in a `Said` and in arrays of its own structures, whose buffers stay
 //! where they are; `tcs_config_free` lets all of it go at once. Nothing in
 //! the tree is changed once it is made, so it may be read from several
 //! threads at once, and is freed once, from any thread, when none still

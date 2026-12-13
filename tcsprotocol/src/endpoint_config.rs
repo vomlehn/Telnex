@@ -14,7 +14,7 @@
 //! What is left here is the part that was never about the file: the terms
 //! (`LinkTerms`), what they mean once settled ([`GroupKind`] and the
 //! per-kind parameters), where a device is reached ([`EndpointLocation`]),
-//! and the scalar spellings a file may use ([`Scalar`], [`ByteList`]).
+//! and the scalar spellings a file may use ([`Scalar`]).
 //!
 //! The syntax a tcspecial configuration states them in is specified in
 //! `docs/tcspecial-design.rst`, under "Device Configuration Files".

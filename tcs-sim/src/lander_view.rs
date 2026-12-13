@@ -9,7 +9,7 @@
 //! The pictures are path commands in the world's own metres, Y counted down
 //! from the top as a picture's is, which the window scales to its size: see
 //! `ui/lander.slint`. They are drawn here, from the lander's figures, and the
-//! window is brought up to the world every [`REFRESH`].
+//! window is brought up to the world every `REFRESH`.
 //!
 //! The window watches the world without starting it. The world's clock
 //! starts at the first question a simulated device asks, so that a lander
@@ -597,7 +597,7 @@ const SKY_DETAIL: f64 = 2.0;
 /// # Returns
 ///
 /// The picture, white stars on nothing, as wide as the scene is drawn at
-/// first times [`SKY_DETAIL`], and as tall as the display's proportions
+/// first times `SKY_DETAIL`, and as tall as the display's proportions
 /// make that.
 pub fn sky(f: &Resolved) -> slint::SharedPixelBuffer<slint::Rgba8Pixel> {
     sky_of(f, stars(f))
@@ -1095,7 +1095,7 @@ pub fn kilonewtons(newtons: f64) -> String {
 
 /// The thrust of the lander's engines along each axis, as the pane shows
 /// it: the throttles it burns at, from those it is given -- see
-/// [`throttles`] -- times each axis's full thrust; nothing with the tank
+/// `throttles` -- times each axis's full thrust; nothing with the tank
 /// dry or once it has crashed, as its plumes show.
 ///
 /// # Arguments

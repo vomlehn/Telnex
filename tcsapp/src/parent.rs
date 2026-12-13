@@ -142,7 +142,7 @@ struct End {
 }
 
 /// What came off an interface into a caller's buffer: see
-/// [`End::read_now_into`].
+/// `End::read_now_into`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadInto {
     /// A whole packet of this many bytes, now at the front of the buffer.

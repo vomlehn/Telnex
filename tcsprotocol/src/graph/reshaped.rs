@@ -26,7 +26,7 @@
 //!
 //! What a file says is read as its language reads it, so that a word in a
 //! comment is not taken for a key; the text is searched only for the line to
-//! point at, as [`super::renamed`] does.
+//! point at.
 
 use quick_xml::events::{BytesStart, Event};
 

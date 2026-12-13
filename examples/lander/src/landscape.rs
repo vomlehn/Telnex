@@ -59,7 +59,7 @@ fn tenth(x: f64) -> f64 {
 /// middle half of the width and its height within the lowest fifth; then
 /// the ground out from each of its ends to the edges, a stretch at a time,
 /// each toward a height chosen between nought and the highest the ground
-/// may be, and no steeper than [`STEEPEST_MADE`].
+/// may be, and no steeper than `STEEPEST_MADE`.
 ///
 /// # Arguments
 ///

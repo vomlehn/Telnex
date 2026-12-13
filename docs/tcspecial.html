@@ -8247,11 +8247,19 @@ of the five.</p>
 </span><span class="generic prompt">                       # </span>checkouts<span class="whitespace"> </span>stand,<span class="whitespace"> </span>and<span class="whitespace"> </span>each<span class="whitespace"> </span>published<span class="whitespace"> </span>crate<span class="whitespace">
 </span><span class="generic prompt">                       # </span>built<span class="whitespace"> </span>from<span class="whitespace"> </span>its<span class="whitespace"> </span>package<span class="whitespace">
 </span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>docs<span class="whitespace">            </span><span class="comment single"># every page under docs/, with rst2html
+</span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>embedded-docs<span class="whitespace">   </span><span class="comment single"># the code's own documentation, into docs/api
 </span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>runmocy<span class="whitespace">         </span><span class="comment single"># run tcs-moc on example.ytcs, which starts
 </span><span class="generic prompt">                       # </span>tcspecial<span class="whitespace"> </span>and<span class="whitespace"> </span>tcs-sim<span class="punctuation">;</span><span class="whitespace"> </span>runmocx<span class="whitespace"> </span>on<span class="whitespace"> </span>example.xtcs<span class="whitespace">
 </span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>run<span class="whitespace">             </span><span class="comment single"># run tcspecial alone
 </span><span class="generic prompt">$ </span>make<span class="whitespace"> </span>clean<span class="whitespace">           </span><span class="comment single"># and make distclean</span>
 </pre>
+<p><tt class="docutils literal">make <span class="pre">embedded-docs</span></tt> makes pages from the comments in the code, of public
+items only and of no generated code: open <tt class="docutils literal">docs/api/rust/doc/tcsmoc/index.html</tt>
+for a Rust crate, <tt class="docutils literal">docs/api/c/html/index.html</tt> for <tt class="docutils literal"><span class="pre">tcsmoc-c.h</span></tt>, and
+<tt class="docutils literal">docs/api/python/tcsmoc.html</tt> or <tt class="docutils literal">tcsprotocol.html</tt> for the Python. They
+are never committed, so a checkout has them once it has run. <tt class="docutils literal">make check</tt>
+refuses a comment that rustdoc or Doxygen warns of, such as one that links to
+a private item.</p>
 <p>The examples build and run from <tt class="docutils literal">examples/</tt>, as <a class="reference external" href="../examples/index.html">its README</a> says.</p>
 <p>The cFS and F´ sides are built from those projects' own trees, which this
 one does not hold:</p>

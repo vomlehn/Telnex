@@ -269,7 +269,7 @@ impl Command {
     ///
     /// # Errors
     ///
-    /// What [`opcode_of`] and [`whole`] refuse -- an opcode no command has,
+    /// What `opcode_of` and `whole` refuse -- an opcode no command has,
     /// or a length that is not exactly its layout's -- and
     /// [`LinkError::Value`] for a SET_NODE attribute or value too long for
     /// the command to hold.
@@ -594,7 +594,7 @@ impl Telemetry {
     ///
     /// # Errors
     ///
-    /// What [`opcode_of`] and [`whole`] refuse -- an opcode no command has,
+    /// What `opcode_of` and `whole` refuse -- an opcode no command has,
     /// or a length that is not exactly its layout's -- and a sample longer
     /// than one is shown.
     pub fn read(datagram: &[u8]) -> Result<Telemetry, LinkError> {

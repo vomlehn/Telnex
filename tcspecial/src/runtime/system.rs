@@ -147,7 +147,7 @@ impl Desk {
 ///
 /// Cheap to clone and safe to hold: everything in it is a channel or a
 /// descriptor, and nothing the pass owns is reachable through it. The channels
-/// are made once, with room for [`JOBS_AT_ONCE`], so handing a job over and
+/// are made once, with room for `JOBS_AT_ONCE`, so handing a job over and
 /// hearing how it went allocate nothing.
 #[derive(Clone)]
 pub struct Workbench {
@@ -229,7 +229,7 @@ impl Workbench {
     ///
     /// Why the work was refused or failed, as the pass answered; or that the
     /// answers are lost (a lock poisoned), that the pass is no longer taking
-    /// work, or that it did not answer within [`WORK_DEADLINE`].
+    /// work, or that it did not answer within `WORK_DEADLINE`.
     pub fn ask(&self, work: Work) -> Result<(), String> {
         let answers = self.answers.lock().map_err(|_| {
             "the command interpreter's answers are lost".to_string()

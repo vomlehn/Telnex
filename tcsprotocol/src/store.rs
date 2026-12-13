@@ -57,6 +57,8 @@
 //! Uplinking a configuration by CFDP, and the provisioning crate that is to
 //! receive, check, keep and remove them in flight, are not built: see the
 //! design.
+//!
+//! [`TOP_DIR`]: crate::store::TOP_DIR
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -350,7 +352,7 @@ impl Store {
     ///
     /// The file, `<checksum>.ytcs` or `<checksum>.xtcs` in the directory
     /// named `<checksum>` or one of the [`TOP_DIR`] directories down in it,
-    /// or `None` where there is none. See [`Store::found`].
+    /// or `None` where there is none. See `Store::found`.
     pub fn find(&self, digest: ConfigDigest) -> Option<PathBuf> {
         self.found(digest).map(|(path, _)| path)
     }
@@ -483,7 +485,7 @@ impl Store {
     /// under: a name anybody gives it is not trusted. A checksum already
     /// held writes nothing, since the configuration held already means the
     /// same, so a configuration once kept is never overwritten. One written
-    /// is laid out as [`layout`] says, its top file as far down its tree as
+    /// is laid out as `layout` says, its top file as far down its tree as
     /// its includes climb. It is written to a directory beside its name,
     /// each file flushed and read-only, mode 0444, each directory in it
     /// flushed, and the directory renamed into place, so that a power

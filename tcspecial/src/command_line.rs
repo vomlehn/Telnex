@@ -44,6 +44,8 @@
 //!
 //! The binary is no more than a call of [`main`], so that a web page, which
 //! starts its programs as functions, can start tcspecial too.
+//!
+//! [`tcspecial::runtime::start`]: crate::runtime::start
 
 use std::path::Path;
 

@@ -5,12 +5,12 @@
 //! Hanrahan extend it (*An Extension of Wilkinson's Algorithm for
 //! Positioning Tick Labels on Axes*, IEEE TVCG 16(6), 2010), the method
 //! R's `labeling::extended` and ggplot2's axes use. Every run of evenly
-//! spaced labels whose spacing is a "nice" step -- one of [`NICE`] times a
+//! spaced labels whose spacing is a "nice" step -- one of `NICE` times a
 //! power of ten, skipping some -- is scored on four things, weighted by
-//! [`WEIGHTS`]: its simplicity (nicer steps, and nought among the labels),
+//! `WEIGHTS`: its simplicity (nicer steps, and nought among the labels),
 //! its coverage (how near its ends are to the scale's), its density (how
 //! near its count is to the target, which the scale's length sets: see
-//! [`target`]) and its legibility. The search stops
+//! `target`) and its legibility. The search stops
 //! when no run it has yet to look at could score better than the best it
 //! has, by the bounds the paper gives.
 //!

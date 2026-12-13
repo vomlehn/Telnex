@@ -7998,10 +7998,19 @@ The rest of the targets, each described by ``make help``:
                           # checkouts stand, and each published crate
                           # built from its package
    $ make docs            # every page under docs/, with rst2html
+   $ make embedded-docs   # the code's own documentation, into docs/api
    $ make runmocy         # run tcs-moc on example.ytcs, which starts
                           # tcspecial and tcs-sim; runmocx on example.xtcs
    $ make run             # run tcspecial alone
    $ make clean           # and make distclean
+
+``make embedded-docs`` makes pages from the comments in the code, of public
+items only and of no generated code: open ``docs/api/rust/doc/tcsmoc/index.html``
+for a Rust crate, ``docs/api/c/html/index.html`` for ``tcsmoc-c.h``, and
+``docs/api/python/tcsmoc.html`` or ``tcsprotocol.html`` for the Python. They
+are never committed, so a checkout has them once it has run. ``make check``
+refuses a comment that rustdoc or Doxygen warns of, such as one that links to
+a private item.
 
 The examples build and run from ``examples/``, as `its README
 <../examples/index.html>`__ says.

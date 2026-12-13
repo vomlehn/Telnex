@@ -525,7 +525,7 @@ pub fn pane_of(node_type: &str) -> Pane {
 /// `(top, height)`, and the same for all three: each band sits at the very top
 /// of its own pane and all three are of one depth. How wide one is comes from
 /// the dividers rather than from here -- a band spans the pane it belongs to,
-/// and the panes' edges move -- which is what [`names_bands`] is for.
+/// and the panes' edges move -- which is what `names_bands` is for.
 ///
 /// Three bands and not a strip across the sheet. A name belongs to a pane: the
 /// band is painted in that pane's own tint, so the colour that says which pane

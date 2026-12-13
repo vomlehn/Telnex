@@ -8,7 +8,7 @@
 //! mass it is joined to. See [`crate::graph::reach::simulated_over_udp`].
 //!
 //! So nothing here is a rule of its own. The terms are `i2c`'s, read by
-//! [`super::i2c::group_kind_named`] under this type's name so that a complaint
+//! `super::i2c::group_kind_named` under this type's name so that a complaint
 //! names the type the file wrote, and a bus is judged a dummy device as `i2c`
 //! judges one. A rule written for `i2c` is this type's too, in one place.
 

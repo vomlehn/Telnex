@@ -18,6 +18,10 @@
 //! words rather than in a parser's. Anything that wants a configuration as
 //! tcspecial would run it -- a ground tool, a test -- may run tcsload and
 //! read its answer with [`of_text`].
+//!
+//! [`FORMAT`]: crate::loaded::FORMAT
+//! [`Loaded`]: crate::loaded::Loaded
+//! [`of_text`]: crate::loaded::of_text
 
 use std::path::PathBuf;
 

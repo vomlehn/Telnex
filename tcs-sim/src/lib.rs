@@ -23,7 +23,7 @@
 //! so that tcspecial finds them whatever the panels say; a panel's button
 //! decides only whether its device sends. Before making any, tcs-sim binds the
 //! readiness socket its simulator file states as `tcs-sim.ready`, and answers
-//! there whether they are made: see [`ready`].
+//! there whether they are made: see `ready`.
 //!
 //! `--wait[=<seconds>]` is the other end of that: given the same files and
 //! mode, it waits for a simulator already started on them to be ready, and
@@ -90,7 +90,13 @@ use tcsprotocol::simulate::{
 };
 use tcsprotocol::{ResolvedSim, SimConfigFile};
 
-slint::include_modules!();
+/// What Slint generated from the windows' `.slint` files, whose reference
+/// those files are, so that the program documentation leaves it out.
+mod windows {
+    slint::include_modules!();
+}
+#[doc(hidden)]
+pub use windows::*;
 
 /// What a panel's status says of a device that is sending, and of one that
 /// is not.

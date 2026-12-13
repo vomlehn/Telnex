@@ -18,6 +18,7 @@ mod generated {
 }
 
 use generated::{Colors, Theme};
+#[doc(hidden)]
 pub use generated::{StartupLine, StartupWindow};
 
 /// Says what was found as a program started, on stderr and in a window of

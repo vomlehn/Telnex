@@ -2,16 +2,16 @@
 //! spelling of `tcsprotocol::graph::handler`'s two sets, YAML's and XML's,
 //! and of `tcsprotocol::sim_handler`'s.
 //!
-//! A C handler is a table of function pointers and a context. [`Calling`]
+//! A C handler is a table of function pointers and a context. `Calling`
 //! is the Rust handler that stands for it: each of its callbacks puts the
 //! parts it is given into the header's structures, calls the C function,
-//! and holds what it makes as a [`Held`], which is handed on to the next
+//! and holds what it makes as a `Held`, which is handed on to the next
 //! callback as a pointer or, where the reading stops first, given to the
 //! table's `drop`. So the reader, its checks and its messages are
 //! tcsprotocol's, and only the spelling is here.
 //!
 //! What the structures point to -- the strings, and the arrays of them --
-//! is held by a [`Said`] for as long as the one call it is made for, which
+//! is held by a `Said` for as long as the one call it is made for, which
 //! is the header's promise: good only during the call.
 
 use std::cell::RefCell;

@@ -24,6 +24,10 @@
 //! is that type's own rule, beside its other rules in
 //! `crate::node::device`; this says which of them a node is asked, and what
 //! the answers come to.
+//!
+//! [`judge`]: crate::simulate::judge
+//! [`refusals`]: crate::simulate::refusals
+//! [`run_for`]: crate::simulate::run_for
 
 use std::fmt;
 use std::path::{Path, PathBuf};

@@ -17,7 +17,7 @@
 //! the interface it was written for as the `tcspecial` section's `interface`,
 //! and every program refuses one that is not its build's own; `tcs-verify
 //! --interface-digest` prints it. A ground station reads its own copy with
-//! [`InterfaceDigest::of_files`] and compares the two. See "The configuration
+//! `InterfaceDigest::of_files` and compares the two. See "The configuration
 //! names its interface" in `docs/tcspecial-design.rst`.
 
 use std::fmt;

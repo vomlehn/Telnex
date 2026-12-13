@@ -25,11 +25,11 @@
 //! report asked for through the writer is made by the reader, and a value
 //! driven through the writer is passed on and reported by it. What they share
 //! is made once, when the node is opened, and is three numbers -- see
-//! [`Shared`] -- so that nothing is allocated as data passes.
+//! `Shared` -- so that nothing is allocated as data passes.
 //!
 //! In a run that simulates them, a node that gives a `sim_address` has its
 //! lines answered for by tcs-sim over UDP rather than by a chip: see
-//! [`UdpLines`]. Everything above is the same either way -- the reports,
+//! `UdpLines`. Everything above is the same either way -- the reports,
 //! what is passed on -- and only where a level comes from and where a drive
 //! goes differ.
 //!
@@ -360,7 +360,7 @@ impl GpioEndpoint {
     /// Asks the chip for the configured lines: the watched ones with edge
     /// detection where it is asked for, and the driven ones as outputs. Or,
     /// where the run simulates them, reaches tcs-sim's at the node's
-    /// `sim_address`: see [`UdpLines`].
+    /// `sim_address`: see `UdpLines`.
     ///
     /// # Arguments
     ///
@@ -424,7 +424,7 @@ impl GpioEndpoint {
     /// The request's descriptor is duplicated rather than the request made
     /// again: the kernel gives a line to one request at a time, so a second
     /// request for the same lines would be refused. What the two tell each
-    /// other is shared, not copied: see [`Shared`].
+    /// other is shared, not copied: see `Shared`.
     ///
     /// # Returns
     ///

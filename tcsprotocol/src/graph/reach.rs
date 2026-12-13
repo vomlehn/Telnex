@@ -89,7 +89,7 @@ pub struct Reach {
     pub stream: Option<StreamParams>,
     /// Where a datagram device that speaks first sends from, where its node
     /// says: the one address its datagrams are read from. See
-    /// [`crate::SendsFrom`], and [`sends_from_of`] for what a node may say.
+    /// [`crate::SendsFrom`], and `sends_from_of` for what a node may say.
     pub sends_from: Option<crate::SendsFrom>,
     /// Where the node is reached over UDP when it is simulated, for a type the
     /// operating system has no faithful dummy device for: see

@@ -124,7 +124,7 @@ pub struct Include {
     /// The subdiagram's name.
     pub name: String,
     /// The file's path from the including file's directory, without an
-    /// extension: see [`include_path`].
+    /// extension: see `include_path`.
     pub path: String,
     /// The subdiagram whose file wrote this include, or `None` where the top
     /// file did. Not written in the file -- the file it is written in says
@@ -968,7 +968,7 @@ pub struct Graph {
     ///
     /// The editor's own, as `placed` is: the flight software never looks at it
     /// -- a concern is a question about a drawing and not about a vehicle --
-    /// and the one reader is tcs-cfge. See [`Tcs-cfge::set_aside`].
+    /// and the one reader is tcs-cfge. See `Document::aside` there.
     pub set_aside: std::collections::BTreeSet<(String, String)>,
     /// What the files call the arriving ends of their links: each node's
     /// names, and the name each link was written to.
@@ -1079,7 +1079,7 @@ impl Graph {
     ///
     /// The top file first, then each file it names, each in the top file's
     /// format and at its include name read from the top file's directory --
-    /// see [`include_path`]. An include that names a file twice, or names the
+    /// see `include_path`. An include that names a file twice, or names the
     /// top file, is refused rather than read twice.
     ///
     /// # Arguments
@@ -1094,7 +1094,7 @@ impl Graph {
     /// # Errors
     ///
     /// [`TcsError::Config`], naming the file, for a file that does not read,
-    /// an include name of a shape [`include_path`] refuses, a subdiagram
+    /// an include name of a shape `include_path` refuses, a subdiagram
     /// named twice, a file read twice, an included file with a `tcspecial`
     /// section, a node in the wrong section, and a link to a name its far
     /// end does not list.

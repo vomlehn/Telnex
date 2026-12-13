@@ -12,6 +12,8 @@
 //! station that only listens knows to ask: see [`crate::beacon::Beacon`].
 //! Something wrong here is not a reason to stop: the vehicle runs on, and
 //! says so.
+//!
+//! [`ErrorNumber`]: crate::status::ErrorNumber
 
 use std::ffi::CStr;
 use std::fmt;

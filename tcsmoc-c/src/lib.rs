@@ -12,14 +12,14 @@
 //! out as a pointer and taken back by its `_close`; a function that cannot do
 //! what it was asked returns NULL or -1 and leaves the reason for
 //! [`tcs_last_error`]; and no panic crosses into C, where unwinding is
-//! undefined -- each body runs under [`guard`], and a panic is reported as an
+//! undefined -- each body runs under `guard`, and a panic is reported as an
 //! error like any other.
 //!
 //! # Memory
 //!
 //! What this layer hands to C it holds in buffers of fixed size, so that it
 //! allocates nothing as a station runs: the text of an error, what a beacon
-//! said, a pass's remarks and warnings -- see [`Text`] and [`Notes`], and
+//! said, a pass's remarks and warnings -- see `Text` and `Notes`, and
 //! `TCS_ERROR_BYTES`, `TCS_TEXT_BYTES` and `TCS_MAX_REMARKS` in the header,
 //! which say how large. Text too long for its buffer is cut short at a
 //! character, ending "...", so that a cut is seen rather than taken for the
@@ -2056,7 +2056,7 @@ pub unsafe extern "C" fn tcs_uplink_open(
 /// # Safety
 ///
 /// `uplink` NULL or made by `tcs_uplink_open` and not yet closed, used from
-/// one thread at a time; `data` as [`bytes_of`].
+/// one thread at a time; `data` as `bytes_of`.
 #[no_mangle]
 pub unsafe extern "C" fn tcs_uplink_send(
     uplink: *mut tcs_uplink,
@@ -2296,7 +2296,7 @@ unsafe fn command_a_node(
 ///
 /// # Safety
 ///
-/// As [`command_a_node`].
+/// As `command_a_node`.
 #[no_mangle]
 pub unsafe extern "C" fn tcs_client_start_node(
     client: *mut tcs_client,
@@ -2310,7 +2310,7 @@ pub unsafe extern "C" fn tcs_client_start_node(
 ///
 /// # Safety
 ///
-/// As [`command_a_node`].
+/// As `command_a_node`.
 #[no_mangle]
 pub unsafe extern "C" fn tcs_client_stop_node(
     client: *mut tcs_client,

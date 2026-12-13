@@ -37,7 +37,7 @@ pub fn stack_bounds() -> Option<(usize, usize, usize)> {
 /// the standard library maps in the new thread, for a stack overflow's
 /// signal, `max(SIGSTKSZ, AT_MINSIGSTKSZ)` page-rounded, with its own guard
 /// page; and what the heap may grow by before that alternative stack is
-/// mapped, [`HEAP_GROWTH`]. Each guard is counted though nothing can touch
+/// mapped, `HEAP_GROWTH`. Each guard is counted though nothing can touch
 /// it, as the kernel counts what is mapped of a locked region rather than
 /// what is in RAM. To count too much refuses a thread that would have
 /// fitted; to count too little lets the standard library's own start-up

@@ -21,6 +21,8 @@
 //! the list of those this build contains. `network` is always here, because
 //! the ground link is one; its raw protocol is the feature `raw`. See "Which
 //! Node Types Are Built" in docs/tcspecial-design.rst.
+//!
+//! [`BUILT`]: crate::node::device::BUILT
 
 #[cfg(feature = "can")]
 pub mod can;

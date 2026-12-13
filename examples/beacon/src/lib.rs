@@ -10,7 +10,13 @@ pub mod program;
 use slint::ComponentHandle;
 use tcs_ui::Shown;
 
-slint::include_modules!();
+/// What Slint generated from the windows' `.slint` files, whose reference
+/// those files are, so that the program documentation leaves it out.
+mod windows {
+    slint::include_modules!();
+}
+#[doc(hidden)]
+pub use windows::*;
 
 /// Every shape a beacon's message takes at its widest: tcspecial at version
 /// 255.255.255, each part being a byte, and an MD5 digest written in one hex

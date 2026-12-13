@@ -68,6 +68,10 @@
 //! The order of the types, of the devices of one and of the groups means
 //! nothing: each list is held in name order, whatever order it is written
 //! in.
+//!
+//! [`parse`]: crate::sim_handler::parse
+//! [`xml`]: crate::sim_handler::xml
+//! [`yaml`]: crate::sim_handler::yaml
 
 pub mod xml;
 pub mod yaml;

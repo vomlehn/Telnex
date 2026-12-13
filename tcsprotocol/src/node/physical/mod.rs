@@ -64,6 +64,11 @@
 //! YAML only. A model is written by hand or by a tool that writes YAML, and
 //! a second spelling would be a second thing to keep the same as the first:
 //! a simulator file written in XML has no `world`.
+//!
+//! [`Model`]: crate::node::physical::Model
+//! [`WorldSection`]: crate::node::physical::WorldSection
+//! [`setting`]: crate::node::physical::setting
+//! [`terminal`]: crate::node::physical::terminal
 
 pub mod battery;
 pub mod bodies;
@@ -1533,7 +1538,7 @@ pub fn connectable_terminals(
 }
 
 /// Every way a component of one type can be connected to one of another:
-/// each output of the first and input of the second that [`why_not`] lets
+/// each output of the first and input of the second that `why_not` lets
 /// be joined.
 ///
 /// What a line drawn from one component to another can mean. The editor

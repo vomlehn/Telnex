@@ -31,6 +31,8 @@
 //!
 //! The gateway nodes are written in the `gateway` section, and the radio's
 //! node type is `gateway_radio`.
+//!
+//! [`GatewayKind::on_bus`]: crate::gateway::GatewayKind::on_bus
 
 use std::fmt;
 

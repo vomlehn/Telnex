@@ -401,10 +401,9 @@ impl<'de> Visitor<'de> for Entry {
 
 /// Finds the line a node of a name is written on, for a complaint about it.
 ///
-/// A scan and not a parse, as [`super::renamed`]'s is: the file has been
-/// read, and this only points at a node in it. A node is named in YAML by its
-/// first key, the word for its section, and in XML by the name attribute of
-/// the element that word is.
+/// A scan and not a parse: the file has been read, and this only points at a
+/// node in it. A node is named in YAML by its first key, the word for its
+/// section, and in XML by the name attribute of the element that word is.
 ///
 /// # Arguments
 ///

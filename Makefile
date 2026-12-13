@@ -163,6 +163,8 @@ help:
 	@echo "  make buildsim    - Build tcs-sim"
 	@echo "  make buildgui    - Build tcs-cfge"
 	@echo "  make test        - Run all tests"
+	@echo "  make embedded-docs - Build the code's own documentation" \
+		"into docs/api"
 	@echo "  make test-all    - make check, whole-set and package-check"
 	@echo "  make whole-set   - Test against the TCS checkouts beside" \
 		"this, not crates.io"
@@ -361,6 +363,66 @@ test:
 .PHONY: doc-headers
 doc-headers: tcs-xtce-checkout
 	python3 -I $(TCS_XTCE)/tests/doc_headers.py
+
+# The program documentation, as HTML, from the comments in the code:
+# rustdoc's of every library crate, in DOC_DIR/rust/doc; Doxygen's of
+# tcsmoc-c.h, in DOC_DIR/c/html; and pydoc's of the Python packages, in
+# DOC_DIR/python. Only public items are documented, and no generated code,
+# whose reference is what it was generated from. Made, never committed:
+# the pages change with every change to the code.
+DOC_DIR := $(CURDIR)/docs/api
+
+# Rustdoc's command, which refuses a warning, such as a link to an item
+# that has no page, as the compiler's are refused.
+RUSTDOC := RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --lib
+
+.PHONY: embedded-docs
+embedded-docs: embedded-docs-rust embedded-docs-c embedded-docs-python
+
+# Made under target/, beside what is already compiled there, and only the
+# pages copied out. The old pages go first, since rustdoc leaves those of
+# an item that has gone.
+.PHONY: embedded-docs-rust
+embedded-docs-rust:
+	rm -rf $(BUILT_DOCS) $(DOC_DIR)/rust
+	cd $(RUST) && $(RUSTDOC)
+	mkdir -p $(DOC_DIR)/rust
+	cp -R $(BUILT_DOCS) $(DOC_DIR)/rust/doc
+
+# Where cargo doc leaves its pages.
+BUILT_DOCS = $(or $(CARGO_TARGET_DIR),target)/doc
+
+.PHONY: embedded-docs-c
+embedded-docs-c:
+	rm -rf $(DOC_DIR)/c
+	mkdir -p $(DOC_DIR)/c
+	cd tcsmoc-c && DOC_DIR=$(DOC_DIR) doxygen Doxyfile
+
+# pydoc imports what it documents, and the packages load the Rust they are
+# built on, so that is built first. The writer of the pages is tcs-xtce's,
+# run from its checkout as the header checker is.
+.PHONY: embedded-docs-python
+embedded-docs-python: tcs-xtce-checkout
+	cd $(RUST) && cargo build -p tcsmoc-c -p tcsmoc-python
+	rm -rf $(DOC_DIR)/python
+	PYTHONPATH=$(CURDIR)/python python3 \
+		$(TCS_XTCE)/python/pydoc-pages.py $(DOC_DIR)/python \
+		tcsprotocol tcsmoc
+
+# Rustdoc's and Doxygen's warnings refused, without leaving any pages in
+# DOC_DIR: part of make check. Doxygen is not needed to build TCS, so where
+# it is missing this says so and checks the Rust alone.
+.PHONY: embedded-docs-check
+embedded-docs-check:
+	cd $(RUST) && $(RUSTDOC) -q
+	@if command -v doxygen > /dev/null; then \
+		$(MAKE) --no-print-directory embedded-docs-c \
+			DOC_DIR=$(CURDIR)/target/doxygen-check; \
+	else \
+		echo "warning: doxygen is not installed, so tcsmoc-c.h's" \
+			"comments are not checked; on Ubuntu or Debian," \
+			"sudo apt install doxygen" >&2; \
+	fi
 
 # Stop, saying what to do, unless the tcs-xtce checkout beside this one is
 # there with the tag of the release tcsprotocol pins tcsxtce, its runtime,
@@ -1725,6 +1787,7 @@ check:
 	$(MAKE) --no-print-directory generated-check
 	$(MAKE) --no-print-directory crates-used-check
 	$(MAKE) --no-print-directory doc-headers
+	$(MAKE) --no-print-directory embedded-docs-check
 	$(MAKE) --no-print-directory html-check
 	$(MAKE) --no-print-directory -C container check
 	$(MAKE) --no-print-directory memory-check

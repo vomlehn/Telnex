@@ -12,7 +12,7 @@
 //! then the next wave. Every operation of a stage runs at once, each on its
 //! node's thread, and the stage ends when the last of them has -- so a slow
 //! device holds up nothing but itself, and three sensors of a group are read
-//! at one moment rather than at three. See [`Worker`] for why a thread per
+//! at one moment rather than at three. See `Worker` for why a thread per
 //! node rather than a thread per operation or a pool.
 //!
 //! A device's link to the ground is the exception: it has no thread, and the
@@ -21,7 +21,7 @@
 //! never waits on a device, and a thread for it was a stack locked into RAM
 //! for every source the ground hears from: six of the 23 node threads
 //! lander-a had.
-//! See [`Worker::threaded`].
+//! See `Worker::threaded`.
 //!
 //! # Waiting for a device
 //!

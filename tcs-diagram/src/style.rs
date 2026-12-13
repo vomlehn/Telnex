@@ -610,7 +610,7 @@ pub fn edge_of(outline: Outline, edge: Edge, size: (u32, u32)) -> String {
 ///
 /// The inner line as SVG path data, dashed where the edge is broken; an
 /// empty string unless the edge is doubled and the node is more than
-/// twice [`DOUBLE`] in each direction.
+/// twice `DOUBLE` in each direction.
 pub fn inner_of(
     outline: Outline,
     edge: Edge,

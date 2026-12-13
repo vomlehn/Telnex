@@ -18,7 +18,13 @@ use tcsprotocol::{Edge, NO_TRANSFER_TIME};
 
 use crate::oc_link::Arrivals;
 
-slint::include_modules!();
+/// What Slint generated from the windows' `.slint` files, whose reference
+/// those files are, so that the program documentation leaves it out.
+mod windows {
+    slint::include_modules!();
+}
+#[doc(hidden)]
+pub use windows::*;
 
 mod beacon_receive;
 mod ci_link;

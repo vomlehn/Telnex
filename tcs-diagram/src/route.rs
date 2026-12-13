@@ -23,7 +23,7 @@
 //! only one anybody sees, and a link that is invisible is a link a reader
 //! takes to be absent. So a route is laid against the routes already laid,
 //! every column and row is offered in lanes either side of itself, and a
-//! shared run costs more than a bend: see [`shared`] and [`LANE`].
+//! shared run costs more than a bend: see [`shared`] and `LANE`.
 //!
 //! And lines between the same two points kept together. Four links from one
 //! terminal to another -- a subdiagram's readings, all going to the gateway --
@@ -32,7 +32,7 @@
 //! each taking whatever clear column it found first, and the bundle reads as
 //! four unrelated lines. So such a link is offered the route of the first one
 //! laid, moved over a lane or more, and takes it wherever that runs through
-//! no node and along no other line: see [`parallel`].
+//! no node and along no other line: see `parallel`.
 //!
 //! The route is computed here rather than in the markup, for two reasons. It
 //! is arithmetic, and arithmetic in a layout language is hard to read and
@@ -385,7 +385,7 @@ pub fn arrow(ends: Ends) -> String {
 /// The longest run rather than a chosen one, because the route is chosen now
 /// and its shape is not known in advance: whichever segment the route gave
 /// most room to is the segment with room for this. A route whose longest run
-/// has no room for one gets none -- see [`ROOM`] -- which is a short link,
+/// has no room for one gets none -- see `ROOM` -- which is a short link,
 /// where the head at the end is already next to everything else about it.
 pub fn marker(ends: Ends, around: &[Obstacle]) -> String {
     marker_on(&way(ends, around, &[]))
@@ -401,7 +401,7 @@ pub fn marker(ends: Ends, around: &[Obstacle]) -> String {
 /// # Returns
 ///
 /// The marker as SVG path data, or an empty string when the longest run
-/// is shorter than [`ROOM`] or there is no run at all.
+/// is shorter than `ROOM` or there is no run at all.
 pub fn marker_on(points: &[(f32, f32)]) -> String {
     let (from, to) = match longest(points) {
         Some(run) => run,
@@ -668,7 +668,7 @@ fn from_segment(from: (f32, f32), to: (f32, f32), at: (f32, f32)) -> f32 {
 /// How many nodes other than its own ends a link's line runs through.
 ///
 /// The nodes it is joined to do not count, which is the same distinction
-/// [`blocking`] draws: a line leaves its source and arrives at its target, so
+/// `blocking` draws: a line leaves its source and arrives at its target, so
 /// crossing those two boxes is what it is for. It is not a distinction about
 /// edges either, now that a point where a line meets a node can be inside the
 /// node's box -- a slanted outline does not reach its own box at the row a
@@ -1194,11 +1194,11 @@ fn laned(tracks: Vec<f32>) -> Vec<f32> {
 /// Only straight runs on the same track count. Two lines crossing share a
 /// point, which is a crossing and reads as one; two lines on the same track
 /// share a length, and the one drawn first is not on the screen at all. A
-/// shorter coincidence than [`TOUCH`] is not counted, because it is what a
+/// shorter coincidence than `TOUCH` is not counted, because it is what a
 /// crossing looks like from close up and is not worth a detour.
 ///
 /// In lane-widths rather than pixels so that the number is comparable with the
-/// bends it is weighed against: see [`Cost`].
+/// bends it is weighed against: see `Cost`.
 ///
 /// # Arguments
 ///

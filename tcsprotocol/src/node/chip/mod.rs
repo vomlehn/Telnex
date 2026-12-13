@@ -18,6 +18,9 @@
 //! as `docs/simulated-parts.rst` gives them. A fact that could not be checked
 //! there is left out rather than guessed: an empty address list means the
 //! addresses are not checked, not that there are none.
+//!
+//! [`UNKNOWN`]: crate::node::chip::UNKNOWN
+//! [`UNK_PREFIX`]: crate::node::chip::UNK_PREFIX
 
 use crate::graph::role::Role;
 use crate::types::DHType;

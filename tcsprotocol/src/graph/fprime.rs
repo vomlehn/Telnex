@@ -527,7 +527,7 @@ pub struct Refused {
 /// letters, digits and underscores, not starting with a digit.
 ///
 /// FPP's own keywords are names like any other here, because the model
-/// writes every name escaped (see [`fpp_name`]).
+/// writes every name escaped (see `fpp_name`).
 ///
 /// # Arguments
 ///

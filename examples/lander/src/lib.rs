@@ -43,7 +43,13 @@ use tcsprotocol::simulate::Mode;
 use crate::readings::Readings;
 use crate::station::{Craft, Station};
 
-slint::include_modules!();
+/// What Slint generated from the windows' `.slint` files, whose reference
+/// those files are, so that the program documentation leaves it out.
+mod windows {
+    slint::include_modules!();
+}
+#[doc(hidden)]
+pub use windows::*;
 
 /// What `--help` prints.
 const USAGE: &str = "\

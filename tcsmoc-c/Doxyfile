@@ -1,0 +1,26 @@
+# The C and C++ interface's documentation, as HTML, made by Doxygen from the
+# comments of tcsmoc-c's one header, include/tcsmoc-c.h.
+#
+# make embedded-docs, at the top, runs it here, with DOC_DIR set to where
+# the pages go: DOC_DIR/c/html/index.html is the first.
+# Only what differs from Doxygen's defaults is set.
+
+PROJECT_NAME           = "tcsmoc-c"
+PROJECT_BRIEF          = "A TCS ground station's C and C++ interface"
+OUTPUT_DIRECTORY       = $(DOC_DIR)/c
+INPUT                  = include/tcsmoc-c.h
+# The header's comments describe everything in it, whether a Doxygen
+# command marks it or not.
+EXTRACT_ALL            = YES
+EXTRACT_STATIC         = YES
+JAVADOC_AUTOBRIEF      = YES
+OPTIMIZE_OUTPUT_FOR_C  = YES
+# The header's own text, beside its documentation.
+SOURCE_BROWSER         = YES
+# The part of the header only C++ sees is documented too.
+PREDEFINED             = __cplusplus=202302L
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_AS_ERROR          = FAIL_ON_WARNINGS

@@ -558,7 +558,7 @@ impl Handler for Tree {
         })
     }
 
-    /// Makes the model's node: see [`node_file`].
+    /// Makes the model's node: see `node_file`.
     fn node(&mut self, parts: NodeParts) -> Made<NodeFile> {
         Ok(node_file(NodeSaid {
             name: parts.name,

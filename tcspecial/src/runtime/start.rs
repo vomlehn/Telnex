@@ -70,7 +70,7 @@ fn stop() {
 /// when the run simulates.
 static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
 
-/// The run's simulation mode: see [`MODE`].
+/// The run's simulation mode: see `MODE`.
 pub fn mode() -> Mode {
     MODE.get().copied().unwrap_or(Mode::None)
 }
@@ -128,7 +128,7 @@ pub fn summary(line: impl std::fmt::Display) {
 ///
 /// # Returns
 ///
-/// Nothing, once the vehicle has stopped and [`clean_up`] has let go of
+/// Nothing, once the vehicle has stopped and `clean_up` has let go of
 /// everything it held.
 ///
 /// # Errors

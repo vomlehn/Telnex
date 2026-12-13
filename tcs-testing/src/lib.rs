@@ -30,7 +30,7 @@
 //! each give one port before either program bound it, and one program then
 //! could not bind it. So a port is reserved across processes too, before it
 //! is given: a lock on the byte at the port's number in one file every test
-//! process on the machine opens ([`PORTS_FILE`], in `$XDG_RUNTIME_DIR` or
+//! process on the machine opens (`PORTS_FILE`, in `$XDG_RUNTIME_DIR` or
 //! else the system's temporary directory), held until the process ends,
 //! when the kernel lets it go however the process ended. A port another
 //! process holds the lock on is passed over, as one this process has given
