@@ -664,8 +664,8 @@ ina226:``, as a type's is ``- type i2c:``.
 Requirement
     The layers are for nodes of the device types: ``i2c``, ``spi``,
     ``serial``, ``can``, ``iio``, ``rpmsg``, ``hdlc``, the GPIO types,
-    ``evdev``, ``phc``, ``v4l2``, ``audio``, ``rtc``, ``wifi`` and
-    ``bluetooth``.
+    ``evdev``, ``phc``, ``v4l2``, ``usb``, ``audio``, ``rtc``, ``wifi``
+    and ``bluetooth``.
     A ``manufacturer`` under any other type -- ``network``,
     ``device-file``, a vehicle node -- is refused, saying that only a
     device has a maker.
@@ -10698,15 +10698,17 @@ Requirement
     presents.
 
 Some of what follows is still **experimental and not yet supported**: RS-485
-on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev``, ``phc`` and
-``v4l2`` types of device. Each is written, parses, reaches a handler and has
-tests of its rules. None but ``evdev``, ``phc`` and ``v4l2`` has been run
-against the hardware it describes or against a dummy device the kernel
-makes. ``evdev`` has, against an event device made through ``uinput``;
-``phc``, against a ``netdevsim`` device's clock; and ``v4l2``, against a
-``vivid`` camera; all by ``tcspecial/tests/kernel-dummies.rs``. None has an
+on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev``, ``phc``, ``v4l2``
+and ``usb`` types of device. Each is written, parses, reaches a handler and
+has tests of its rules. None but ``evdev``, ``phc``, ``v4l2`` and ``usb``
+has been run against the hardware it describes or against a dummy device the
+kernel makes. ``evdev`` has, against an event device made through
+``uinput``; ``phc``, against a ``netdevsim`` device's clock; ``v4l2``,
+against a ``vivid`` camera; and ``usb``, against a device played on
+``dummy_hcd``; all by ``tcspecial/tests/kernel-dummies.rs``. None has an
 example of its own yet (see `Evdev Devices: a Joystick`_, `Phc Devices: a
-PTP Hardware Clock`_ and `V4l2 Devices: a Camera`_).
+PTP Hardware Clock`_, `V4l2 Devices: a Camera`_ and `Usb Devices: a
+Vendor-Specific Device`_).
 
 .. _IIO needs a kernel with the buffer:
 
@@ -12050,6 +12052,131 @@ more. It shows ``vivid``'s own test pattern. tcs-sim cannot make or drive
 one yet, so a simulator file that simulates a v4l2 device must give it a
 ``sim_address``, where tcs-sim sends its frames, each as one datagram.
 
+Usb Devices: a Vendor-Specific Device
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+**Built** (2026-12-13), experimental: run against a device played through
+``raw_gadget`` on ``dummy_hcd`` by ``tcspecial/tests/kernel-dummies.rs``,
+and against a simulated device at a ``sim_address`` by
+``tcspecial/tests/simulated-devices.rs``. No example has one yet.
+
+Many instruments speak USB with a protocol of their own, which no class
+driver in the kernel knows: a spectrometer, a data logger, a motor
+controller. A ``usb`` node reaches one through usbfs, the kernel's raw
+access to a USB device, ``/dev/bus/usb/BBB/DDD``, as libusb does, with
+system calls and no library between, for the reason a ``v4l2`` node has
+none. What is read from the device's IN endpoint is a reading, and what
+reaches the node's ``moc-in`` is sent to its OUT endpoint. "Endpoint" here
+is USB's word, a numbered channel on the device, written ``in_endpoint``
+and ``out_endpoint`` and always called a USB endpoint in this document; it
+is not tcspecial's endpoint, the way a node reaches its device.
+
+A device that has a class driver is reached through that driver's own
+type: a USB serial adapter as ``serial``, a USB joystick as ``evdev``, a
+USB camera as ``v4l2``.
+
+.. table:: A usb device's terms
+
+   +--------------+----------+-------------------------------------------------+
+   | Name         | Required | Description                                     |
+   +==============+==========+=================================================+
+   | vendor,      | Yes      | Its vendor and product IDs, ``idVendor`` and    |
+   | product      |          | ``idProduct``, as ``lsusb`` shows them:         |
+   |              |          | ``0x1209``                                      |
+   +--------------+----------+-------------------------------------------------+
+   | serial       | No       | Its serial number, ``iSerial``, which tells     |
+   |              |          | apart two devices of one vendor and product     |
+   +--------------+----------+-------------------------------------------------+
+   | in_endpoint  | No       | The IN USB endpoint its readings are read from: |
+   |              |          | ``0x81`` to ``0x8f``, bulk or interrupt         |
+   +--------------+----------+-------------------------------------------------+
+   | out_endpoint | No       | The OUT USB endpoint what reaches its           |
+   |              |          | ``moc-in`` is sent to: ``0x01`` to ``0x0f``,    |
+   |              |          | bulk or interrupt                               |
+   +--------------+----------+-------------------------------------------------+
+   | read_size    | With     | How many bytes one IN transfer asks for         |
+   |              | in_end-  |                                                 |
+   |              | point    |                                                 |
+   +--------------+----------+-------------------------------------------------+
+
+.. code-block:: yaml
+
+   - type usb:
+       - manufacturer unknown:
+           - part unk-1:
+               - device: spectrometer
+                 vendor: 0x1209
+                 product: 0x0001
+                 in_endpoint: 0x81
+                 out_endpoint: 0x02
+                 read_size: 512
+                 trigger: "READ\r"
+                 polling_interval: 10 s
+                 world-out:
+                   - gateway.spectrometer
+
+Requirement
+    A usb device is found by its vendor and product IDs, and by its serial
+    number where one is given, and never by its bus and device numbers,
+    which change each time it is plugged in. Where no device matches, or
+    more than one does with no serial number to choose between them, the
+    node fails to open, saying which and, for several, their serial
+    numbers.
+
+Requirement
+    A usb node gives at least one USB endpoint. A line out of it needs an
+    ``in_endpoint``, and a line into it, a ``trigger`` or an ``init``
+    needs an ``out_endpoint``: each is refused when the configuration is
+    checked otherwise. Endpoint 0, the control endpoint, is never one;
+    control and isochronous transfers are not supported, and a USB
+    endpoint that takes them is refused when the device is opened.
+
+Requirement
+    A reading is what one IN transfer brings. Its ``read_size`` is how
+    much the transfer asks for, which the device ends sooner with a short
+    packet: it is required with an ``in_endpoint``, and refused without
+    one. A device whose readings fill whole packets ends a transfer only
+    by filling it, so its ``read_size`` is one reading exactly.
+
+Requirement
+    When it opens the device, a usb node reads its descriptors for the
+    interface each USB endpoint is on, in the configuration in use and on
+    the interface's first alternate setting, and claims those interfaces.
+    An interface a kernel driver holds is refused, naming the driver, and
+    never taken from it: a device a driver knows is reached through the
+    driver's own type.
+
+Requirement
+    One transfer is made for each direction when the device is opened,
+    with its own buffer, and reused, so that moving bytes allocates
+    nothing in tcspecial's main loop. The IN transfer is always
+    outstanding, given back to the device as soon as what it brought is
+    taken; usbfs says a transfer has finished by making its descriptor
+    writable, so the node waits on an epoll instance that watches for
+    that, which is readable when it has, and never polls.
+
+Requirement
+    What reaches ``moc-in`` is sent as one OUT transfer. One sent while
+    the last is still outstanding is dropped and reported, as a write to a
+    socket with no room is.
+
+Requirement
+    A usb device is not locked against another tcspecial, as every other
+    character device is: usbfs gives an interface to the first that
+    claims it, and refuses another, which is the lock. Two usb nodes that
+    name the same IDs and serial number are refused when the configuration
+    is checked.
+
+How its simulated and dummy devices are told apart is in `How a Simulated
+or Dummy Device Is Recognised`_: its dummy device is one on ``dummy_hcd``,
+the kernel's dummy host controller, whose device controller is joined to
+it in the one kernel, under its platform device. A test plays the device
+through ``raw_gadget``, which hands the device's side to a program;
+tcs-helpers' ``bin/mkusb`` loads both and gives the user
+``/dev/raw-gadget`` and the devices on that bus. tcs-sim does not play one
+yet, so a simulator file that simulates a usb device must give it a
+``sim_address``, where tcs-sim sends its readings and takes what is sent
+to its OUT endpoint.
+
 Audio, Clock and Radio Devices
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Not implemented: this is the design, for review. None of these types
@@ -13074,6 +13201,10 @@ each dummy device:
    +-----------------------------+-----------------+---------------------------+
    | ``v4l2``                    | ``simulated``,  | a ``vivid`` camera, from  |
    |                             | ``dummy``       | ``bin/mkv4l2``            |
+   +-----------------------------+-----------------+---------------------------+
+   | ``usb``                     | ``simulated``,  | a device a test plays on  |
+   |                             | ``dummy``       | ``dummy_hcd``, once       |
+   |                             |                 | ``bin/mkusb`` lets it     |
    +-----------------------------+-----------------+---------------------------+
    | ``audio``                   | ``simulated``,  | a ``snd-aloop`` card,     |
    |                             | ``dummy``       | from ``bin/mkaloop``      |

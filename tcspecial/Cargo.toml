@@ -76,6 +76,7 @@ default = [
     "evdev",
     "phc",
     "v4l2",
+    "usb",
     "rpmsg",
     "gpio_in",
     "gpio_out",
@@ -101,6 +102,7 @@ iio = []
 evdev = []
 phc = []
 v4l2 = []
+usb = []
 rpmsg = []
 # The three kinds of a set of discrete lines, which share one module: a
 # build with any of them has it.

@@ -690,6 +690,25 @@ pub fn simulable(dh: &DHConfig) -> Result<(), String> {
         }
     }
 
+    // Nor, yet, a USB device's. Its dummy device is one played through
+    // raw-gadget on dummy_hcd, which lives only while the program playing
+    // it holds it, and tcs-sim does not play one yet: see "Usb Devices: a
+    // Vendor-Specific Device" in docs/tcspecial-design.rst. So it is reached
+    // at its sim_address, where the simulator sends its readings, or not
+    // simulated at all.
+    if let EndpointConfig::Usb(usb) = &dh.endpoint {
+        if dh.sim_address.is_none() {
+            return Err(format!(
+                "simulated device \"{}\" is a USB device ({}), whose dummy \
+                 device tcs-sim does not play yet: give its node a \
+                 sim_address, such as 127.0.0.1:7950, for tcs-sim to send \
+                 its readings to, or take it out of the simulator file",
+                dh.name.0,
+                crate::node::device::usb::named(usb)
+            ));
+        }
+    }
+
     // Nor a PTP clock's. Its dummy device is a netdevsim device's clock,
     // which root makes, and whose time is the kernel's to keep: tcs-sim
     // could not give it a reading to report. So it is reached at its
@@ -5491,6 +5510,41 @@ simulated_devices:
         );
         let at = "127.0.0.1:7950".parse().expect("an address");
         assert_eq!(simulable(&stick(Some(at))), Ok(()));
+    }
+
+    /// A USB device is simulated only at its sim_address: with none it is
+    /// refused, saying to give one, tcs-sim not playing its dummy device
+    /// yet.
+    #[test]
+    fn a_usb_device_is_simulated_only_at_its_sim_address() {
+        let device = |sim_address: Option<std::net::SocketAddr>| DHConfig {
+            part: None,
+            role: None,
+            name: DHName::new("spectrometer"),
+            endpoint: EndpointConfig::Usb(crate::types::UsbConfig {
+                vendor: 0x1209,
+                product: 0x0001,
+                serial: None,
+                in_endpoint: Some(0x81),
+                out_endpoint: None,
+                in_transfer: 64,
+            }),
+            packet_size: 64,
+            oc: None,
+            ground: None,
+            mode: DHMode::Periodic,
+            stale_interval: None,
+            sends_from: None,
+            sim_address,
+            driven: false,
+        };
+        let why = simulable(&device(None)).expect_err("no sim_address");
+        assert!(
+            why.contains("1209:0001") && why.contains("sim_address"),
+            "{why}"
+        );
+        let at = "127.0.0.1:7950".parse().expect("an address");
+        assert_eq!(simulable(&device(Some(at))), Ok(()));
     }
 
     /// A camera is simulated only at its sim_address: with none it is

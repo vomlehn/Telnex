@@ -1,7 +1,8 @@
 //! tcspecial flown against the kernel's dummy devices for a CAN bus, a GPIO
-//! chip, an I2C bus, an IIO sensor, a joystick, a PTP clock and a camera:
-//! what holds CAN, GPIO, I2C and IIO, which are supported, and evdev, phc
-//! and v4l2, which are experimental, to the kernel's interface. The IIO test needs a
+//! chip, an I2C bus, an IIO sensor, a joystick, a PTP clock, a camera and
+//! a USB device: what holds CAN, GPIO, I2C and IIO, which are supported,
+//! and evdev, phc, v4l2 and usb, which are experimental, to the kernel's
+//! interface. The IIO test needs a
 //! kernel whose `iio_dummy` has a buffer, which a stock distribution kernel's
 //! has not.
 //!
@@ -39,8 +40,8 @@ use tcsprotocol::simulate::Host;
 mod common;
 
 use common::flown::{
-    as_a_camera, as_a_clock, as_a_joystick, heard_while, uncounted, Flown,
-    PATIENCE,
+    as_a_camera, as_a_clock, as_a_joystick, as_a_usb_device, heard_while,
+    uncounted, Flown, PATIENCE,
 };
 use tcsos::linux::evdev::{MadeAxis, Uinput};
 use tcsos::time::{Duration, Instant};
@@ -1178,4 +1179,218 @@ fn a_v4l2_device_that_will_not_give_the_frame_is_refused() {
         said.contains("was asked for a 160 by 120 MJPG frame and gave"),
         "{said}"
     );
+}
+
+// ---------------------------------------------------------------- USB
+
+/// The IDs the played device gives: pid.codes' test vendor and product,
+/// which no real device answers to.
+const USB_VENDOR: u16 = 0x1209;
+const USB_PRODUCT: u16 = 0x0001;
+
+/// The usbfs directories of dummy_hcd's buses, where the device played
+/// will appear: watched before it is plugged in, so that udev's handing its
+/// node over is not missed.
+///
+/// # Returns
+///
+/// Each, `/dev/bus/usb/BBB`.
+///
+/// # Errors
+///
+/// Why there is none, with what makes one.
+fn dummy_buses() -> Result<Vec<PathBuf>, String> {
+    use tcsprotocol::node::device::usb::DUMMY_DRIVER;
+    let platform = Path::new("/sys/bus/platform/devices");
+    let mut buses = Vec::new();
+    for entry in tcsos::fs::read_dir(platform)
+        .map_err(|e| format!("cannot list {}: {e}", platform.display()))?
+        .flatten()
+    {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.starts_with(&format!("{DUMMY_DRIVER}.")) {
+            continue;
+        }
+        for hub in tcsos::fs::read_dir(entry.path())
+            .map_err(|e| format!("cannot list {name}: {e}"))?
+            .flatten()
+        {
+            let number = tcsos::fs::read_to_string(hub.path().join("busnum"));
+            if let Ok(number) = number {
+                let number: u32 = number.trim().parse().map_err(|_| {
+                    format!("{name}'s busnum is not a number: {number}")
+                })?;
+                buses.push(PathBuf::from(format!("/dev/bus/usb/{number:03}")));
+            }
+        }
+    }
+    if buses.is_empty() {
+        return Err(format!(
+            "there is no {DUMMY_DRIVER} host controller: make one with \
+             `{MAKE} usb`"
+        ));
+    }
+    Ok(buses)
+}
+
+/// Plugs a device in on dummy_hcd, played by this process through
+/// raw-gadget, and waits until the host has configured it and udev has
+/// given its usbfs node to this user.
+///
+/// The device has a bulk IN endpoint, 0x81, and a bulk OUT one, 0x02, on a
+/// vendor-specific interface that no kernel driver binds.
+///
+/// # Returns
+///
+/// The device, which is played until this process ends: raw-gadget has no
+/// way to unplug it while its control requests are answered.
+///
+/// # Errors
+///
+/// Why it could not be played, with what lets this user play one.
+fn usb_gadget() -> Result<tcsos::linux::raw_gadget::Gadget, String> {
+    use tcsos::linux::raw_gadget::{Gadget, MadeDevice, MadeEndpoint};
+    use tcsos::linux::usbfs::{find, Wanted};
+    let buses = dummy_buses()?;
+    let dirs: Vec<&Path> = buses.iter().map(PathBuf::as_path).collect();
+    // Watched before the device is plugged in: see `DirWatch::until`.
+    let watch = tcsos::linux::fs::DirWatch::new(
+        &dirs,
+        tcsos::linux::fs::Changes::Attributes,
+    )
+    .map_err(|e| format!("cannot watch {buses:?}: {e}"))?;
+    let gadget = Gadget::plug_in(MadeDevice {
+        vendor: USB_VENDOR,
+        product: USB_PRODUCT,
+        name: "tcspecial test device".to_string(),
+        serial: "kernel-dummies".to_string(),
+        endpoints: vec![
+            MadeEndpoint {
+                address: 0x81,
+                interrupt: false,
+                max_packet: 512,
+            },
+            MadeEndpoint {
+                address: 0x02,
+                interrupt: false,
+                max_packet: 512,
+            },
+        ],
+    })
+    .map_err(|e| {
+        format!(
+            "cannot play a USB device through /dev/raw-gadget: {e}. Load \
+             dummy_hcd and raw_gadget, and give this user /dev/raw-gadget, \
+             with `{MAKE} usb`"
+        )
+    })?;
+    gadget.configured()?;
+    let wanted = Wanted {
+        vendor: USB_VENDOR,
+        product: USB_PRODUCT,
+        serial: None,
+    };
+    let found = find(Path::new("/sys"), &wanted)
+        .map_err(|e| format!("the device played was not found: {e:?}"))?;
+    if !tcsprotocol::node::device::usb::judged(
+        &Host::this(),
+        &tcsprotocol::UsbConfig {
+            vendor: USB_VENDOR,
+            product: USB_PRODUCT,
+            serial: None,
+            in_endpoint: None,
+            out_endpoint: None,
+            in_transfer: 0,
+        },
+    )
+    .is_dummy()
+    {
+        return Err(format!(
+            "{} is on {} and is not judged a dummy device",
+            found.path.display(),
+            found.sys.display()
+        ));
+    }
+    // Made root's, and given to this user by udev just after.
+    let mut refused = None;
+    let opened = watch
+        .until(PATIENCE, || {
+            match tcsos::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&found.path)
+            {
+                Ok(_) => Some(()),
+                Err(e) => {
+                    refused = Some(e);
+                    None
+                }
+            }
+        })
+        .map_err(|e| format!("cannot wait for udev: {e}"))?;
+    if opened.is_none() {
+        return Err(format!(
+            "{} was plugged in, and is not this user's to open: {refused:?}. \
+             Give this user the devices on dummy_hcd with `{MAKE} usb`",
+            found.path.display()
+        ));
+    }
+    Ok(gadget)
+}
+
+/// A USB device played through raw-gadget is read and written as a real
+/// one is: what it sends from its IN endpoint reaches the ground, and what
+/// is written to the node's endpoint reaches its OUT endpoint.
+///
+/// One test, because dummy_hcd has one device controller, which one
+/// process plays one device on.
+#[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
+fn a_usb_device_is_flown_on_dummy_hcd() {
+    let gadget = match usb_gadget() {
+        Ok(gadget) => std::sync::Arc::new(gadget),
+        Err(why) => return tcs_testing::dummy_missing("usb", &why),
+    };
+
+    // Read: the device sends its readings, each a transfer of its own,
+    // for as long as the test runs; each send waits for tcspecial to take
+    // the last.
+    let reading = b"spectrum 0042".to_vec();
+    {
+        let (gadget, reading) = (gadget.clone(), reading.clone());
+        std::thread::spawn(
+            move || {
+                while gadget.send(0x81, &reading).is_ok() {}
+            },
+        );
+    }
+    {
+        let (sensor, replaced) = as_a_usb_device(
+            "serial: kernel-dummies\n                out_endpoint: 0x02",
+        );
+        let flown = Flown::fly("iio", 40, (&sensor, &replaced, 1));
+        let ground = flown.ground_of("sensor");
+        let heard = heard_while(&ground, || {}, |datum| !datum.is_empty());
+        assert_eq!(uncounted(&heard), reading.as_slice());
+    }
+
+    // Written: tcspecial has gone, and let go of the device, so the
+    // endpoint is opened here, as tcspecial opens it.
+    let config = tcsprotocol::UsbConfig {
+        vendor: USB_VENDOR,
+        product: USB_PRODUCT,
+        serial: Some("kernel-dummies".to_string()),
+        in_endpoint: Some(0x81),
+        out_endpoint: Some(0x02),
+        in_transfer: 512,
+    };
+    let endpoint =
+        tcspecial::node::device::usb::UsbEndpoint::new("device", &config)
+            .unwrap_or_else(|e| panic!("the device opens: {e}"));
+    let mut writer = endpoint.writer();
+    use tcspecial::endpoint::EndpointWritable;
+    assert_eq!(writer.write(b"on").expect("the write is taken"), 2);
+    let mut taken = [0u8; 64];
+    let n = gadget.take(0x02, &mut taken).expect("the device takes it");
+    assert_eq!(&taken[..n], b"on");
 }

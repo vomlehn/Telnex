@@ -2045,6 +2045,39 @@ impl Graph {
             });
         }
 
+        // A usb node's terminals are a device's, and which of them carries
+        // anything is which USB endpoints it gives: a line out of one that
+        // reads no IN endpoint would carry nothing, and a line into one with
+        // no OUT endpoint would have nowhere to go.
+        for node in self.nodes.iter().filter(|n| n.node_type == "usb") {
+            let given =
+                |attribute: &str| node.attributes.contains_key(attribute);
+            let leaves =
+                self.links.iter().any(|l| l.origin().node == node.name);
+            let arrives = self.links.iter().any(|l| {
+                l.to.each()
+                    .into_iter()
+                    .any(|to| Destination::parse(to).node == node.name)
+            });
+            for (linked, attribute, line, direction) in [
+                (leaves, "in_endpoint", "leaves it", "read from"),
+                (arrives, "out_endpoint", "reaches it", "sent to"),
+            ] {
+                if linked && !given(attribute) {
+                    problems.push(Problem::BadNode {
+                        node: node.name.clone(),
+                        why: format!(
+                            "\"{}\": a line {line}, and it gives no \
+                             {attribute}, the USB endpoint that line's data \
+                             would be {direction}: give {attribute}, or take \
+                             the line out",
+                            node.name
+                        ),
+                    });
+                }
+            }
+        }
+
         // A ground link that receives -- commands, or a line out of it --
         // says where aboard the ground sends them: both its address and its
         // port. One that only sends to its ground_base binds nothing.
@@ -2915,6 +2948,14 @@ pub(crate) fn claims_of(
         EndpointConfig::Phc(phc) => Claim::Path(phc.path.clone()),
         // One node to a camera: a device streams to one reader.
         EndpointConfig::V4l2(v4l2) => Claim::Path(v4l2.path.clone()),
+        // One node to a USB device, which reads and writes both its USB
+        // endpoints: usbfs gives an interface to one claimant. Named by its
+        // IDs and serial number; one without a serial number and one with
+        // that could be the same device are not told apart here, and the
+        // second to open it is refused when it claims the interface.
+        EndpointConfig::Usb(usb) => {
+            Claim::Path(format!("usb {}", crate::node::device::usb::named(usb)))
+        }
         EndpointConfig::Rpmsg(rpmsg) => Claim::Path(rpmsg.path.clone()),
         EndpointConfig::Spi(spi) | EndpointConfig::SpiTmass(spi) => {
             Claim::Path(spi.path.clone())
@@ -3274,6 +3315,13 @@ mod tests {
             "can" => &[("interface", "can0"), ("can_id", "0x100")],
             "iio" => &[("path", "/dev/iio:device0")],
             "phc" => &[("path", "/dev/ptp0")],
+            "usb" => &[
+                ("vendor", "0x1209"),
+                ("product", "0x0001"),
+                ("in_endpoint", "0x81"),
+                ("out_endpoint", "0x01"),
+                ("read_size", "64"),
+            ],
             "v4l2" => &[
                 ("path", "/dev/video0"),
                 ("width", "160"),
@@ -3359,6 +3407,47 @@ mod tests {
             from: from.to_string(),
             to: Destinations::of(to.iter().map(|s| s.to_string()).collect()),
             comment: None,
+        }
+    }
+
+    /// A usb node is linked only in the directions it has USB endpoints
+    /// for: a line out of it needs an in_endpoint, and a line into it an
+    /// out_endpoint.
+    #[test]
+    fn a_usb_node_is_linked_only_where_it_has_a_usb_endpoint() {
+        let told = |without: &str| {
+            let mut device = node("spectrometer", "usb");
+            device.attributes.remove(without);
+            if without == "in_endpoint" {
+                device.attributes.remove("read_size");
+            }
+            let g = graph(
+                vec![device, node("gateway", "gateway_radio")],
+                vec![
+                    link("spectrometer", &["gateway"]),
+                    link("gateway", &["spectrometer"]),
+                ],
+            );
+            g.check()
+                .into_iter()
+                .filter_map(|p| match p {
+                    Problem::BadNode { node, why }
+                        if node == "spectrometer" =>
+                    {
+                        Some(why)
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<String>>()
+        };
+        assert_eq!(told("nothing"), Vec::<String>::new());
+        for without in ["in_endpoint", "out_endpoint"] {
+            let said = told(without);
+            assert!(
+                said.iter()
+                    .any(|why| why.contains(&format!("gives no {without}"))),
+                "{without}: {said:?}"
+            );
         }
     }
 
@@ -4717,6 +4806,7 @@ mod tests {
             "evdev",
             "phc",
             "v4l2",
+            "usb",
             "rpmsg",
             "network",
             "device-file",

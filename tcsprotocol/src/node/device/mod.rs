@@ -31,4 +31,5 @@ pub mod rpmsg;
 pub mod serial;
 pub mod spi;
 pub mod spi_tmass;
+pub mod usb;
 pub mod v4l2;

@@ -1,0 +1,102 @@
+# A vendor-specific USB device, read and written through its own USB
+# endpoints.
+#
+# A device: what the vehicle carries this flight. What is read from its IN
+# endpoint leaves by world-out on their way to the ground, and what arrives
+# at moc-in is sent to its OUT endpoint. Its Rust is
+# tcspecial/src/node/device/usb/.
+node: usb
+type: usb
+about: A vendor-specific USB device, through its own USB endpoints.
+world-in: false
+world-out: true
+moc-in: true
+moc-out: false
+attributes:
+  - name: vendor
+    required: true
+    kind: whole
+    about: >
+      Its vendor ID, idVendor, as `lsusb` shows it before the colon:
+      0x1209.
+  - name: product
+    required: true
+    kind: whole
+    about: >
+      Its product ID, idProduct, as `lsusb` shows it after the colon:
+      0x0001.
+  - name: serial
+    required: false
+    about: >
+      Its serial number, iSerial, as `lsusb -v` shows it: needed where two
+      devices of one vendor and product ID are plugged in, which are
+      otherwise refused as the vehicle opens them.
+  - name: in_endpoint
+    required: false
+    kind: whole
+    about: >
+      The USB endpoint its readings are read from: an IN endpoint's
+      address, 0x81 to 0x8f, as `lsusb -v` shows it under
+      bEndpointAddress, bulk or interrupt. Needed for a line out of it.
+  - name: out_endpoint
+    required: false
+    kind: whole
+    about: >
+      The USB endpoint what reaches its moc-in is sent to: an OUT
+      endpoint's address, 0x01 to 0x0f, bulk or interrupt. Needed for a
+      line into it, a trigger or an init.
+  - name: read_size
+    required: false
+    kind: whole
+    about: >
+      How many bytes one transfer from its in_endpoint asks for, which the
+      device may end sooner: a whole number of the endpoint's packets,
+      wMaxPacketSize. Needed with in_endpoint, and only with it.
+  - name: group
+    required: false
+    about: >
+      The device group that reads it, where it is in one.
+  - name: trigger
+    required: false
+    kind: bytes
+    about: >
+      What to send to its out_endpoint to make it answer: "READ\r", [55],
+      or parts of both one after another. A device with none is one that
+      sends on its own.
+  - name: polling_interval
+    required: false
+    kind: interval
+    about: >
+      How often it is asked, where it states a trigger: 1 s, 100 ms. A
+      device that sends on its own states none, its readings being read as
+      they arrive.
+  - name: init
+    required: false
+    kind: bytes
+    about: >
+      What to send to its out_endpoint as the vehicle opens it -- at
+      startup, and whenever the ground starts it again -- written as a
+      trigger is. A write that fails stops the node from starting.
+  - name: sim_address
+    required: false
+    about: >
+      Where the device is reached over UDP when it is simulated, as a
+      loopback address and port: 127.0.0.1:7950. Under simulate: some or
+      all tcspecial reaches that address instead of the device, and
+      tcs-sim answers there; under simulate: none, the flight setting, it
+      is not used and the device is opened.
+  - name: world-out-type
+    required: false
+    about: >
+      The type it sends: a whole number such as u16, a value, or bytes,
+      which is what it sends where unstated.
+  - name: moc-in-type
+    required: false
+    about: >
+      The type it is driven with: u8, a value, or bytes, which is what it
+      takes where unstated.
+  - name: format
+    required: false
+    about: >
+      How its part lays out the number it sends, where that is not the
+      type's own layout.

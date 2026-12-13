@@ -47,7 +47,7 @@ pub use crate::node::device::serial::{ByteLength, StopBits};
 pub use crate::node::device::spi::{BitOrder, BitsPerWord, CsActive, SpiMode};
 use crate::types::{
     CanConfig, EndpointConfig, EvdevConfig, GpioConfig, I2cConfig, IioConfig,
-    PhcConfig, RpmsgConfig, SerialConfig, SpiConfig, V4l2Config,
+    PhcConfig, RpmsgConfig, SerialConfig, SpiConfig, UsbConfig, V4l2Config,
 };
 use crate::TcsError;
 
@@ -290,6 +290,36 @@ pub(crate) fn endpoint_of(
                 "\"{what}\" names a device file, but a synchronous line is a \
                  network interface: say interface, not path"
             )),
+            // A USB device is found by its IDs, for the reason given at
+            // `EndpointLocation::Usb`.
+            GroupKind::Usb(_) => Err(format!(
+                "\"{what}\" names a device file, but a usb device is found by \
+                 its IDs: say vendor and product, not path"
+            )),
+        },
+        // Its USB endpoints are attributes of the node's own, read onto it
+        // with its IDs: see `crate::graph::reach`.
+        EndpointLocation::Usb {
+            vendor,
+            product,
+            serial,
+        } => match kind {
+            GroupKind::Usb(_) => Ok(EndpointConfig::Usb(UsbConfig {
+                vendor: *vendor,
+                product: *product,
+                serial: serial.clone(),
+                in_endpoint: None,
+                out_endpoint: None,
+                in_transfer: 0,
+            })),
+            // Only a usb device is located by IDs, so this is unreachable
+            // through the parser; an error rather than a panic, for the
+            // reason the bus arm above gives.
+            _ => Err(format!(
+                "\"{what}\" is found by USB IDs, which a {} link does not \
+                 find it by",
+                kind.type_name()
+            )),
         },
     }
 }
@@ -310,6 +340,8 @@ pub enum GroupKind {
     Phc(crate::node::device::phc::PhcParams),
     /// See [`crate::node::device::v4l2`].
     V4l2(crate::node::device::v4l2::V4l2Params),
+    /// See [`crate::node::device::usb`].
+    Usb(crate::node::device::usb::UsbParams),
     /// Experimental; see [`crate::node::device::rpmsg`].
     Rpmsg(RpmsgParams),
     /// See [`crate::node::device::gpio`].
@@ -334,6 +366,7 @@ impl GroupKind {
             GroupKind::Evdev(_) => "evdev",
             GroupKind::Phc(_) => "phc",
             GroupKind::V4l2(_) => "v4l2",
+            GroupKind::Usb(_) => "usb",
             GroupKind::Rpmsg(_) => "rpmsg",
             GroupKind::Gpio(gpio) => gpio.kind.type_name(),
             GroupKind::Hdlc(_) => "hdlc",
@@ -357,6 +390,7 @@ impl GroupKind {
             | GroupKind::Evdev(_)
             | GroupKind::Phc(_)
             | GroupKind::V4l2(_)
+            | GroupKind::Usb(_)
             | GroupKind::Rpmsg(_)
             | GroupKind::Gpio(_)
             | GroupKind::Hdlc(_) => None,
@@ -535,6 +569,16 @@ pub enum EndpointLocation {
     /// device needs both -- several devices commonly share one bus and
     /// differ only in the identifier. See [`crate::node::device::can`].
     Can { interface: String, can_id: u32 },
+    /// A USB device's IDs, and its serial number where one is given.
+    ///
+    /// Not a path: the bus and device numbers usbfs names a device by
+    /// change each time it is plugged in, and its IDs do not. See
+    /// [`crate::node::device::usb`].
+    Usb {
+        vendor: u16,
+        product: u16,
+        serial: Option<String>,
+    },
 }
 
 // ---------------------------------------------------------------------------

@@ -132,6 +132,7 @@ pub fn simulated_over_udp(kind: DHType) -> bool {
             | DHType::Evdev
             | DHType::Phc
             | DHType::V4l2
+            | DHType::Usb
             | DHType::I2cTmass
             | DHType::SpiTmass
             | DHType::GpioIn
@@ -467,6 +468,11 @@ pub fn reach_of(node: &Node) -> Result<Reach, String> {
     if let EndpointConfig::V4l2(v4l2) = &mut endpoint {
         frame(what, node, v4l2, read_size)?;
     }
+    // And a USB device's is what its IN endpoint's transfer brings, which
+    // only it can say the most of.
+    if let EndpointConfig::Usb(usb) = &mut endpoint {
+        usb_endpoints(what, node, usb, read_size)?;
+    }
 
     // A read is delivered as one datum, so one that could hold more than a
     // datum carries would arrive cut short -- and a line read in pieces is a
@@ -595,6 +601,57 @@ fn frame(
     v4l2.pixel_format = frame.pixel_format;
     v4l2.buffers = frame.buffers;
     Ok(())
+}
+
+/// Reads a USB device's USB endpoints onto its endpoint.
+///
+/// # Arguments
+///
+/// * `what`      - The node's name, for the messages.
+/// * `node`      - The node, whose `in_endpoint` and `out_endpoint` are
+///                 read.
+/// * `usb`       - Its endpoint, which is given them.
+/// * `read_size` - Its `read_size`: the room one IN transfer is given,
+///                 which only a node that reads gives, and must.
+///
+/// # Errors
+///
+/// A message naming the node for neither USB endpoint, one of the wrong
+/// form, or a `read_size` missing where it reads or given where it does
+/// not.
+fn usb_endpoints(
+    what: &str,
+    node: &Node,
+    usb: &mut crate::types::UsbConfig,
+    read_size: Option<u32>,
+) -> Result<(), String> {
+    use crate::node::device::usb::endpoint_of;
+    let address = |attribute: &str| {
+        node.attributes
+            .get(attribute)
+            .map(|value| endpoint_of(what, attribute, value.as_str()))
+            .transpose()
+    };
+    usb.in_endpoint = address("in_endpoint")?;
+    usb.out_endpoint = address("out_endpoint")?;
+    usb.in_transfer = read_size.unwrap_or(0);
+    match (usb.in_endpoint, usb.out_endpoint, read_size) {
+        (None, None, _) => Err(format!(
+            "\"{what}\" is a usb node with no USB endpoint: give in_endpoint \
+             for the one its readings are read from, out_endpoint for the \
+             one what reaches its moc-in is sent to, or both"
+        )),
+        (Some(_), _, None) => Err(format!(
+            "\"{what}\" reads its in_endpoint, so it needs the most one \
+             transfer from it may bring: say read_size, a whole number of \
+             the endpoint's packets, as `lsusb -v` gives wMaxPacketSize"
+        )),
+        (None, Some(_), Some(_)) => Err(format!(
+            "\"{what}\" gives read_size and no in_endpoint, so nothing is \
+             read from it: take read_size out, or give in_endpoint"
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Reads a register-mapped I2C device's registers onto its endpoint.
@@ -985,6 +1042,18 @@ fn take(
         "world-out-type" | "moc-in-type" | "format" => {}
         // A camera's frame, which only a v4l2 node has: read below, once its
         // endpoint is made. See `node::device::v4l2::frame_of`.
+        // A USB device's USB endpoints, which only a usb node has: read
+        // below, once its endpoint is made. See `usb_endpoints`.
+        other if crate::node::device::usb::ATTRIBUTES.contains(&other) => {
+            if kind != DHType::Usb {
+                return Err(format!(
+                    "\"{what}\" is {} {} node, and {other} names a USB \
+                     endpoint: only a usb node has one",
+                    kind.article(),
+                    node.node_type
+                ));
+            }
+        }
         other if crate::node::device::v4l2::ATTRIBUTES.contains(&other) => {
             if kind != DHType::V4l2 {
                 return Err(format!(
@@ -1027,7 +1096,8 @@ fn take(
             return Err(format!(
                 "\"{what}\" is {} {} node, which is simulated at its own \
                  endpoint, so sim_address does not apply to it: only hdlc, \
-                 spi, rpmsg, iio, evdev, phc, v4l2, i2c_tmass, spi_tmass, \
+                 spi, rpmsg, iio, evdev, phc, v4l2, usb, i2c_tmass, \
+                 spi_tmass, \
                  gpio_in, gpio_out and gpio_inout nodes are reached over UDP \
                  when simulated",
                 kind.article(),
@@ -1116,6 +1186,10 @@ fn cannot_be_asked(endpoint: &EndpointConfig) -> Option<&'static str> {
             "a camera's newest frame is taken as it stands, each reading a \
              sample: there is nothing to ask it",
         ),
+        EndpointConfig::Usb(usb) if usb.out_endpoint.is_none() => Some(
+            "a trigger is sent to the device's OUT endpoint, and this node \
+             gives no out_endpoint",
+        ),
         _ => None,
     }
 }
@@ -1159,6 +1233,10 @@ fn cannot_be_written(endpoint: &EndpointConfig) -> Option<&'static str> {
         EndpointConfig::V4l2(_) => Some(
             "a v4l2 device is only captured from: its controls, such as \
              exposure, are not supported",
+        ),
+        EndpointConfig::Usb(usb) if usb.out_endpoint.is_none() => Some(
+            "an init is sent to the device's OUT endpoint, and this node \
+             gives no out_endpoint",
         ),
         _ => None,
     }
@@ -1378,6 +1456,9 @@ const LOCATORS: &[&str] = &[
     "ip_protocol",
     "interface",
     "can_id",
+    "vendor",
+    "product",
+    "serial",
 ];
 
 /// What locates a node of this type.
@@ -1403,6 +1484,9 @@ fn locators(kind: DHType) -> &'static [&'static str] {
         // An interface and nothing else: a raw HDLC frame carries no address,
         // so one line is one node.
         DHType::Hdlc => &["interface"],
+        // Its IDs, and its serial number where two of a kind are plugged
+        // in: see `crate::node::device::usb`.
+        DHType::Usb => &crate::node::device::usb::LOCATORS,
         // Everything else is a device node.
         _ => &["path"],
     }
@@ -1441,6 +1525,7 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         "evdev" => Ok(DHType::Evdev),
         "phc" => Ok(DHType::Phc),
         "v4l2" => Ok(DHType::V4l2),
+        "usb" => Ok(DHType::Usb),
         "rpmsg" => Ok(DHType::Rpmsg),
         "gpio_in" => Ok(DHType::GpioIn),
         "gpio_out" => Ok(DHType::GpioOut),
@@ -1471,7 +1556,8 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         )),
         other => Err(format!(
             "\"{}\": there is no node type called \"{other}\". The interfaces \
-             are i2c, spi, serial, hdlc, can, iio, evdev, phc, v4l2, rpmsg, \
+             are i2c, spi, serial, hdlc, can, iio, evdev, phc, v4l2, usb, \
+             rpmsg, \
              gpio, \
              device-file \
              and network; a gateway is gateway_radio, gateway_yamcs, \
@@ -1542,6 +1628,24 @@ fn location_of(
         )?;
         return Ok(EndpointLocation::Interface {
             interface: interface.as_str().to_string(),
+        });
+    }
+
+    // A USB device is found by its IDs: see `EndpointLocation::Usb`.
+    if kind == DHType::Usb {
+        use crate::node::device::usb::{id_of, serial_of};
+        let id = |attribute: &str, wants: &str| {
+            required(what, node, attribute, "a usb node", wants)
+                .and_then(|value| id_of(what, attribute, value.as_str()))
+        };
+        return Ok(EndpointLocation::Usb {
+            vendor: id("vendor", "its vendor ID")?,
+            product: id("product", "its product ID")?,
+            serial: node
+                .attributes
+                .get("serial")
+                .map(|value| serial_of(what, value.as_str()))
+                .transpose()?,
         });
     }
 
@@ -1933,6 +2037,103 @@ mod tests {
         ))
         .expect_err("a width on a clock");
         assert!(said.contains("only a v4l2 node"), "{said}");
+    }
+
+    /// A USB device is found by its IDs, and gives at least one USB
+    /// endpoint; it reads with a read_size and only then, and is written,
+    /// by a trigger or an init, only through an OUT endpoint. Its
+    /// attributes are refused on another type, and a path on it.
+    #[test]
+    fn a_usb_device_is_found_by_its_ids_and_held_to_its_endpoints() {
+        let device = |attributes: &[(&str, &str)]| {
+            let mut all = vec![("vendor", "0x1209"), ("product", "0x0001")];
+            all.extend_from_slice(attributes);
+            reach_of(&node("spectrometer", "usb", &all))
+        };
+        let reach = device(&[
+            ("serial", "SN 42"),
+            ("in_endpoint", "0x81"),
+            ("out_endpoint", "0x02"),
+            ("read_size", "512"),
+            ("trigger", "[01]"),
+        ])
+        .expect("a device that reads and is written");
+        assert_eq!(reach.read_size, Some(512));
+        assert_eq!(
+            reach.endpoint,
+            EndpointConfig::Usb(crate::types::UsbConfig {
+                vendor: 0x1209,
+                product: 0x0001,
+                serial: Some("SN 42".to_string()),
+                in_endpoint: Some(0x81),
+                out_endpoint: Some(0x02),
+                in_transfer: 512,
+            })
+        );
+        assert!(device(&[("out_endpoint", "0x01"), ("init", "[00]")]).is_ok());
+
+        for (attributes, says) in [
+            (&[][..], "no USB endpoint"),
+            (&[("in_endpoint", "0x81")][..], "say read_size"),
+            (
+                &[("out_endpoint", "0x01"), ("read_size", "8")][..],
+                "take read_size out",
+            ),
+            (
+                &[
+                    ("in_endpoint", "0x81"),
+                    ("read_size", "8"),
+                    ("trigger", "[01]"),
+                ][..],
+                "no out_endpoint",
+            ),
+            (
+                &[
+                    ("in_endpoint", "0x81"),
+                    ("read_size", "8"),
+                    ("init", "[01]"),
+                ][..],
+                "no out_endpoint",
+            ),
+            (
+                &[("in_endpoint", "0x01"), ("read_size", "8")][..],
+                "IN USB endpoint",
+            ),
+            (&[("out_endpoint", "0x81")][..], "OUT USB endpoint"),
+            (
+                &[("out_endpoint", "1"), ("serial", "A\u{1}B")][..],
+                "serial",
+            ),
+            (
+                &[("out_endpoint", "1"), ("path", "/dev/bus/usb/001/002")][..],
+                "located by vendor",
+            ),
+        ] {
+            let said = device(attributes).expect_err(says);
+            assert!(said.contains(says), "{attributes:?}: {said}");
+        }
+        let said = reach_of(&node(
+            "spectrometer",
+            "usb",
+            &[("product", "0x0001"), ("out_endpoint", "1")],
+        ))
+        .expect_err("no vendor");
+        assert!(said.contains("say vendor"), "{said}");
+
+        let said = reach_of(&node(
+            "clock",
+            "phc",
+            &[("path", "/dev/ptp0"), ("in_endpoint", "0x81")],
+        ))
+        .expect_err("a USB endpoint on a clock");
+        assert!(said.contains("only a usb node"), "{said}");
+        let said = reach_of(&node(
+            "clock",
+            "phc",
+            &[("path", "/dev/ptp0"), ("vendor", "0x1209")],
+        ))
+        .expect_err("a vendor on a clock");
+        assert!(said.contains("does not locate it"), "{said}");
     }
 
     /// A ground link says where the ground is, as one address and port.

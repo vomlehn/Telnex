@@ -284,6 +284,23 @@ fn endpoint_parameters(out: &mut String, endpoint: &EndpointConfig) {
         EndpointConfig::Phc(phc) => {
             let _ = writeln!(out, "  path             {}", phc.path);
         }
+        EndpointConfig::Usb(usb) => {
+            let _ = writeln!(
+                out,
+                "  device           {}",
+                crate::node::device::usb::named(usb)
+            );
+            let address = |a: Option<u8>| match a {
+                Some(a) => format!("{a:#04x}"),
+                None => "none".to_string(),
+            };
+            let _ = writeln!(
+                out,
+                "  USB endpoints    in {}, out {}",
+                address(usb.in_endpoint),
+                address(usb.out_endpoint)
+            );
+        }
         EndpointConfig::V4l2(v4l2) => {
             let _ = writeln!(out, "  path             {}", v4l2.path);
             let _ = writeln!(

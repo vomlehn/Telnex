@@ -147,6 +147,7 @@
       <xs:enumeration value="evdev"/>
       <xs:enumeration value="phc"/>
       <xs:enumeration value="v4l2"/>
+      <xs:enumeration value="usb"/>
       <xs:enumeration value="rpmsg"/>
       <xs:enumeration value="gpio_in"/>
       <xs:enumeration value="gpio_out"/>
@@ -229,9 +230,9 @@
       <!-- Where a udp or unix_dgram device that speaks first sends from:
            host:port, or a path. -->
       <xs:element name="sends_from" type="xs:string"/>
-      <!-- Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, i2c_tmass,
-           spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over
-           UDP when simulated: a loopback host:port. -->
+      <!-- Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, usb,
+           i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is
+           reached over UDP when simulated: a loopback host:port. -->
       <xs:element name="sim_address" type="xs:string"/>
       <xs:element name="interface" type="xs:string"/>
       <xs:element name="can_id" type="xs:string"/>
@@ -254,6 +255,15 @@
       <xs:element name="height" type="xs:string"/>
       <xs:element name="pixel_format" type="xs:string"/>
       <xs:element name="buffers" type="xs:string"/>
+      <!-- A usb device: its vendor and product IDs and, where two of a
+           kind are plugged in, its serial number; the IN USB endpoint its
+           readings are read from, 0x81 to 0x8f, and the OUT one what
+           reaches its moc-in is sent to, 0x01 to 0x0f. -->
+      <xs:element name="vendor" type="xs:string"/>
+      <xs:element name="product" type="xs:string"/>
+      <xs:element name="serial" type="xs:string"/>
+      <xs:element name="in_endpoint" type="xs:string"/>
+      <xs:element name="out_endpoint" type="xs:string"/>
       <xs:element name="trigger" type="xs:string"/>
       <!-- What a device is set to as the vehicle opens it, written as a
            trigger is. -->

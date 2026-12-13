@@ -227,6 +227,17 @@ pub fn device_config_attached(
                     dh.name.0, phc.path
                 ))
             }
+            // A USB device with no sim_address, whose dummy device tcs-sim
+            // does not play yet. Refused by `simulable` above, as an event
+            // device is. See node::device::usb.
+            (EndpointConfig::Usb(usb), None) => {
+                return Err(format!(
+                    "simulated device \"{}\" is a USB device ({}), whose \
+                     dummy device tcs-sim does not play yet",
+                    dh.name.0,
+                    tcsprotocol::node::device::usb::named(usb)
+                ))
+            }
             // A camera with no sim_address, which tcs-sim cannot make.
             // Refused by `simulable` above, as a PTP clock is. See
             // node::device::v4l2.
@@ -362,6 +373,9 @@ pub fn endpoint_description(endpoint: &EndpointConfig) -> String {
         EndpointConfig::Evdev(evdev) => format!("evdev {}", evdev.path),
         EndpointConfig::Phc(phc) => format!("PTP clock {}", phc.path),
         EndpointConfig::V4l2(v4l2) => format!("camera {}", v4l2.path),
+        EndpointConfig::Usb(usb) => {
+            format!("USB {}", tcsprotocol::node::device::usb::named(usb))
+        }
         EndpointConfig::Rpmsg(rpmsg) => {
             format!("rpmsg {} ({})", rpmsg.path, rpmsg.service)
         }
