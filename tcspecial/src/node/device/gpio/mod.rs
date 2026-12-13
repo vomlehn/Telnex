@@ -1204,27 +1204,47 @@ mod tests {
         (tcs_sim, config)
     }
 
-    /// Reads from an endpoint until something arrives, for at most a second:
-    /// a datagram on the loopback interface is quick, but not instant.
+    /// Waits until what tcs-sim sent is at the endpoint's socket, for at most
+    /// a second: a datagram on the loopback interface is quick, but not
+    /// instant, and its arrival is what makes the socket readable.
     ///
     /// # Arguments
     ///
     /// * `endpoint` - The endpoint.
     ///
-    /// # Returns
+    /// # Panics
     ///
-    /// What was read.
-    fn read_some(endpoint: &mut GpioEndpoint) -> Vec<u8> {
-        let mut buffer = [0u8; 256];
-        let until = Instant::now() + Duration::from_secs(1);
-        while Instant::now() < until {
-            let n = endpoint.read(&mut buffer).expect("it reads");
-            if n > 0 {
-                return buffer[..n].to_vec();
+    /// If nothing arrives within the second.
+    fn arrived(endpoint: &GpioEndpoint) {
+        let mut set = [tcsos::wait::Watch::new(
+            endpoint.io_source(),
+            tcsos::wait::Ready::READ,
+        )];
+        let ready = tcsos::wait::wait_ms(&mut set, 1000).expect("it waits");
+        assert_eq!(ready, 1, "nothing tcs-sim sent arrived within a second");
+    }
+
+    /// Takes what tcs-sim sent into what simulated lines last heard, once it
+    /// has arrived, as a read does before it reports.
+    ///
+    /// # Arguments
+    ///
+    /// * `endpoint` - The endpoint, whose lines are simulated.
+    ///
+    /// # Panics
+    ///
+    /// If nothing arrives within a second, the lines are not simulated, or
+    /// what arrived is not a state of them.
+    fn taken(endpoint: &GpioEndpoint) {
+        arrived(endpoint);
+        match &endpoint.lines {
+            Lines::Udp(udp) => {
+                udp.take(&endpoint.what, endpoint.offsets.len())
+                    .expect("a state of the lines");
             }
-            tcsos::thread::sleep(Duration::from_millis(5));
+            #[cfg(target_os = "linux")]
+            Lines::Chip(_) => panic!("the lines are not simulated"),
         }
-        Vec::new()
     }
 
     /// Simulated watched lines say hello, keep the last state tcs-sim sends,
@@ -1240,25 +1260,30 @@ mod tests {
         assert_eq!(n, 0, "the hello is empty");
 
         // The first report is due as the node opens: the latest state, line
-        // 3 high -- bit 0 of a u8 -- and not the one before it.
+        // 3 high -- bit 0 of a u8 -- and not the one before it. Each is
+        // taken as it arrives, so that both have before the report is read.
         tcs_sim.send_to(b"00", vehicle).expect("sent");
+        taken(&endpoint);
         tcs_sim.send_to(b"10", vehicle).expect("sent");
-        tcsos::thread::sleep(Duration::from_millis(50));
-        assert_eq!(read_some(&mut endpoint), vec![0b01]);
+        taken(&endpoint);
+        let mut buffer = [0u8; 16];
+        assert_eq!(endpoint.read(&mut buffer).expect("due"), 1);
+        assert_eq!(buffer[0], 0b01);
         assert_eq!(endpoint.stream(), Some(Stream::Groundward));
 
         // Then nothing until the next is due or one is asked for.
-        let mut buffer = [0u8; 16];
         assert_eq!(endpoint.read(&mut buffer).expect("nothing due"), 0);
 
-        // Line 3 falls and line 7 rises: bit 1.
+        // Line 3 falls and line 7 rises: bit 1, which the read asked for
+        // takes from the socket itself.
         tcs_sim.send_to(b"01", vehicle).expect("sent");
-        tcsos::thread::sleep(Duration::from_millis(50));
+        arrived(&endpoint);
         endpoint.shared.asked.store(true, Ordering::Release);
-        assert_eq!(read_some(&mut endpoint), vec![0b10]);
+        assert_eq!(endpoint.read(&mut buffer).expect("asked"), 1);
+        assert_eq!(buffer[0], 0b10);
 
         tcs_sim.send_to(b"2", vehicle).expect("sent");
-        tcsos::thread::sleep(Duration::from_millis(50));
+        arrived(&endpoint);
         let refused = endpoint.read(&mut buffer).expect_err("not a state");
         assert!(refused.to_string().contains("not a 1 or a 0"), "{refused}");
     }
