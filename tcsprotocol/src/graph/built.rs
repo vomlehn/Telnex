@@ -25,7 +25,7 @@ use crate::types::{DHType, RAW};
 /// every build, because the link to the ground is UDP; and so is every node
 /// that reaches no interface. These words are the Cargo features' names too,
 /// which a test of tcspecial's holds them to.
-pub const OPTIONAL_TYPES: [&str; 14] = [
+pub const OPTIONAL_TYPES: [&str; 15] = [
     "device-file",
     "serial",
     "i2c",
@@ -34,6 +34,7 @@ pub const OPTIONAL_TYPES: [&str; 14] = [
     "spi_tmass",
     "can",
     "iio",
+    "evdev",
     "rpmsg",
     "gpio_in",
     "gpio_out",
@@ -106,7 +107,7 @@ pub fn not_built(nodes: &[Node], built: &[&str]) -> Vec<Problem> {
 /// The message, saying how to build for it.
 pub fn not_built_message(node: &str, node_type: &str) -> String {
     let article = match node_type {
-        "i2c" | "iio" => "an",
+        "i2c" | "iio" | "evdev" => "an",
         _ => "a",
     };
     format!(

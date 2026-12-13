@@ -664,7 +664,7 @@ ina226:``, as a type's is ``- type i2c:``.
 Requirement
     The layers are for nodes of the device types: ``i2c``, ``spi``,
     ``serial``, ``can``, ``iio``, ``rpmsg``, ``hdlc``, the GPIO types,
-    ``input``, ``audio``, ``camera``, ``rtc``, ``wifi`` and ``bluetooth``.
+    ``evdev``, ``audio``, ``camera``, ``rtc``, ``wifi`` and ``bluetooth``.
     A ``manufacturer`` under any other type -- ``network``,
     ``device-file``, a vehicle node -- is refused, saying that only a
     device has a maker.
@@ -10446,7 +10446,9 @@ Requirement
     channel two processes may share by design; a GPIO line and a socket's
     address are refused a second holder by the kernel already; and a CAN or
     HDLC interface hands every socket on it every frame, so two tcspecials
-    on one see all of it, not part. A device that cannot be locked at all
+    on one see all of it, not part. Nor is an event device locked: its axes
+    are read as they stand, so two tcspecials reading one stick each read
+    all of it. A device that cannot be locked at all
     is opened unlocked, with a warning: a device the vehicle needs is not
     refused for want of a lock only another tcspecial would ask for.
 
@@ -10629,10 +10631,12 @@ Requirement
     presents.
 
 Some of what follows is still **experimental and not yet supported**: RS-485
-on a serial line, and the ``rpmsg`` and ``hdlc`` types of device. Each is
-written, parses, reaches a handler and has tests of its rules; none has been
-run against the hardware it describes or against a dummy device the kernel
-makes.
+on a serial line, and the ``rpmsg``, ``hdlc`` and ``evdev`` types of device.
+Each is written, parses, reaches a handler and has tests of its rules. None
+but ``evdev`` has been run against the hardware it describes or against a
+dummy device the kernel makes; ``evdev`` has, against an event device made
+through ``uinput``, by ``tcspecial/tests/kernel-dummies.rs``, and has no
+example of its own yet (see `Evdev Devices: a Joystick`_).
 
 .. _IIO needs a kernel with the buffer:
 
@@ -11690,19 +11694,27 @@ Requirement
     and so runs at the greatest rate it can produce that does not exceed the
     rate the device gives.
 
-Input Devices: a Joystick
-~~~~~~~~~~~~~~~~~~~~~~~~~~
-Not implemented: this is the design, for review. The lander's joystick is
-read today as a ``network`` device, a value tcs-sim sends over UDP.
+Evdev Devices: a Joystick
+~~~~~~~~~~~~~~~~~~~~~~~~~
+**Built** (2026-12-12), experimental: run against an event device made
+through ``uinput`` by ``tcspecial/tests/kernel-dummies.rs``, and against a
+simulated device at a ``sim_address`` by
+``tcspecial/tests/simulated-devices.rs``. The lander's joystick is still
+read as a ``network`` device, a value tcs-sim sends over UDP, and tcs-sim
+does not yet make the ``uinput`` dummy device its requirement below asks
+for.
 
 A hand controller -- a joystick, a crewed rover's drive stick, a pilot's
 throttle -- is an input device in Linux. Its driver, whether USB, Bluetooth
 or a GPIO-wired panel, gives an event device, ``/dev/input/eventN``, and the
-same reads serve every one of them. An ``input`` node reads such a
+same reads serve every one of them. An ``evdev`` node reads such a
 device. Its axes are absolute axes: the stick's place within a range the
 driver states.
 
-.. table:: An input device's terms
+It is called ``evdev``, the kernel's name for the interface, and not
+``input``, a word a vote's inputs and a ``gpio_in``'s lines already use.
+
+.. table:: An evdev device's terms
 
    +-------------+----------+--------------------------------------------------+
    | Name        | Required | Description                                      |
@@ -11719,12 +11731,17 @@ driver states.
 
 .. code-block:: yaml
 
-   # Not built yet: the design, for review.
-   - type input:
-       - device: joystick_3_4_x
-         path: /dev/input/by-id/usb-Example_Stick-event-joystick
-         axes:
-           - { axis: ABS_X, minimum: -10000, maximum: 10000 }
+   - type evdev:
+       - manufacturer unknown:
+           - part unk-1:
+               - device: joystick_3_4
+                 path: /dev/input/by-id/usb-Example_Stick-event-joystick
+                 polling_interval: 50 ms
+                 axes:
+                   - { axis: ABS_X, minimum: -100, maximum: 100 }
+                   - { axis: ABS_Y, minimum: 0, maximum: 100 }
+                 world-out:
+                   - gateway.joystick_3_4
 
 Requirement
     A reading is each named axis's value now, as the device holds it, read
@@ -11733,7 +11750,9 @@ Requirement
     sample, like a register's, not a queue of events: a reading cannot fall
     behind the stick, and a stick held still still gives a reading. The
     events the device queues are not read, and the kernel drops them when
-    its buffer is full, which costs nothing.
+    its buffer is full, which costs nothing. Nothing announces a reading,
+    so an evdev node is read as an I2C device is: at its own
+    ``polling_interval``, or its group's.
 
 Requirement
     When it opens the device, tcspecial checks that it has each named axis,
@@ -11741,20 +11760,34 @@ Requirement
     configuration states. A device that differs is refused, naming the
     axis and both ranges. The conversion node after the device is written
     for a range, and a stick with another one would turn a full deflection
-    into the wrong number with nothing to say so.
+    into the wrong number with nothing to say so. Each axis states its own
+    range, so an axis from 0 to 100 sits beside one from -100 to 100.
 
 Requirement
     An axis is named by its Linux name, ``ABS_X`` to ``ABS_MISC``, and a
-    name Linux does not have, or one named twice, is refused. An input
-    device states no ``packet_size``: it is four bytes an axis.
+    name Linux does not have, one named twice, a bound that is not a whole
+    number that fits 32 bits, a ``minimum`` not less than its ``maximum``
+    and an empty list are refused. The multi-touch axes above ``ABS_MISC``
+    are not taken: each is a slot's value, not one number. An evdev device
+    states no ``read_size``: it is four bytes an axis.
 
 Requirement
-    An input device is only read. Nothing is written to the device:
-    force feedback and lights are not supported.
+    An evdev device is only read. Nothing is written to the device: force
+    feedback and lights are not supported, and buttons are not read. It has
+    one terminal, ``world-out``, so a link into it, a ``trigger`` or an
+    ``init`` is refused when the configuration is checked.
+
+Requirement
+    An event device is not locked against another tcspecial, as every
+    other character device is: a sample taken by one takes nothing from
+    another, so two vehicles may read one stick, each its own
+    axes, as the lander's two do.
 
 How its simulated and dummy devices are told apart is in `How a Simulated
-Device Is Reached`_: its dummy device is one tcs-sim makes through the
-kernel's ``uinput``.
+or Dummy Device Is Recognised`_: its dummy device is an event device made
+through the kernel's ``uinput`` whose name begins ``tcs-sim``; a node may
+give a ``sim_address`` to be reached over UDP instead, where tcs-sim sends
+its readings in the same four bytes an axis.
 
 Audio, Camera, Clock and Radio Devices
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -12495,6 +12528,14 @@ Requirement
 
 How a Simulated or Dummy Device Is Recognised
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Both kinds are kept, though a dummy device is the better test, the code
+that runs against it being the code that flies. A dummy device needs an
+operating system that makes one, as Linux makes ``i2c-stub`` and
+``gpio-sim``, and many operating systems have nothing like them. A
+simulated device needs only a UDP socket or a pseudo-terminal, so it lets
+tcspecial be developed and tested on an operating system with no dummy
+devices.
+
 Requirement
     Tcspecial decides for itself whether each device is a real device, a dummy
     device or a simulated device, from the endpoint it is configured to reach,
@@ -12769,7 +12810,7 @@ device:
 ``dummy``
     A dummy device: the kernel's, at ``path``, which tcspecial opens as it would
     the hardware. A script in tcs-helpers' ``bin/`` makes it, except for an
-    ``input`` device and a Bluetooth controller, which only live while the
+    ``evdev`` device and a Bluetooth controller, which only live while the
     program that made them holds them open: tcs-sim makes those, through
     ``uinput`` and ``hci_vhci``, once ``bin/mkuinput`` or ``bin/mkvhci`` has
     let it, and links ``path`` to an input device, as it links a
@@ -12789,7 +12830,7 @@ each dummy device:
    | ``gpio_in``, ``gpio_out``,  | ``simulated``,  | a ``gpio-sim`` chip, from |
    | ``gpio_inout``              | ``dummy``       | ``bin/mkgpio``            |
    +-----------------------------+-----------------+---------------------------+
-   | ``input``                   | ``simulated``,  | a ``uinput`` device       |
+   | ``evdev``                   | ``simulated``,  | a ``uinput`` device       |
    |                             | ``dummy``       | tcs-sim makes, once       |
    |                             |                 | ``bin/mkuinput`` lets it  |
    +-----------------------------+-----------------+---------------------------+

@@ -736,6 +736,7 @@ fn judged_at(host: &Host, endpoint: &EndpointConfig) -> Judged {
         EndpointConfig::SpiTmass(at) => device::spi_tmass::judged(&at.path),
         EndpointConfig::Can(at) => device::can::judged(host, &at.interface),
         EndpointConfig::Iio(at) => device::iio::judged(host, &at.path),
+        EndpointConfig::Evdev(at) => device::evdev::judged(host, &at.path),
         EndpointConfig::Rpmsg(at) => device::rpmsg::judged(&at.path),
         EndpointConfig::Gpio(at) => device::gpio::judged(host, &at.path),
         EndpointConfig::Hdlc(at) => device::hdlc::judged(&at.interface),

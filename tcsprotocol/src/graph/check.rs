@@ -2857,6 +2857,10 @@ pub(crate) fn claims_of(
         // node's is a claim on an identifier.
         EndpointConfig::Hdlc(hdlc) => Claim::Path(hdlc.interface.clone()),
         EndpointConfig::Iio(iio) => Claim::Path(iio.path.clone()),
+        // One node to an event device, which lists every axis it reads: two
+        // would be one stick read twice, each with its own idea of the
+        // ranges.
+        EndpointConfig::Evdev(evdev) => Claim::Path(evdev.path.clone()),
         EndpointConfig::Rpmsg(rpmsg) => Claim::Path(rpmsg.path.clone()),
         EndpointConfig::Spi(spi) | EndpointConfig::SpiTmass(spi) => {
             Claim::Path(spi.path.clone())
@@ -3174,6 +3178,10 @@ mod tests {
             ],
             "can" => &[("interface", "can0"), ("can_id", "0x100")],
             "iio" => &[("path", "/dev/iio:device0")],
+            "evdev" => &[
+                ("path", "/dev/input/event0"),
+                ("axes", "axis=ABS_X minimum=-100 maximum=100"),
+            ],
             "rpmsg" => &[("path", "/dev/rpmsg0"), ("service", "telemetry")],
             "gpio_out" => &[("path", "/dev/gpiochip0"), ("lines", "3,4,5")],
             "gpio_in" | "gpio_inout" => &[
@@ -4602,6 +4610,7 @@ mod tests {
             "hdlc",
             "can",
             "iio",
+            "evdev",
             "rpmsg",
             "network",
             "device-file",

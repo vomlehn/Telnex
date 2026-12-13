@@ -72,6 +72,36 @@
       ],
       "additionalProperties": false
     },
+    "axisRange": {
+      "description": "An absolute axis an evdev device reads for each reading, with the range the device must state for it.",
+      "type": "object",
+      "properties": {
+        "axis": {
+          "description": "The axis, by its Linux name: ABS_X to ABS_MISC, such as ABS_X or ABS_THROTTLE.",
+          "type": "string"
+        },
+        "minimum": {
+          "description": "The least value the device must state the axis takes, a whole number that fits 32 bits.",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "maximum": {
+          "description": "The greatest value the device must state the axis takes, more than the minimum.",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "required": [
+        "axis",
+        "minimum",
+        "maximum"
+      ],
+      "additionalProperties": false
+    },
     "gatewayNode": {
       "type": "object",
       "properties": {
@@ -237,7 +267,7 @@
           "type": "string"
         },
         "sim_address": {
-          "description": "Where an hdlc, spi, rpmsg, iio, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
+          "description": "Where an hdlc, spi, rpmsg, iio, evdev, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
           "type": "string"
         },
         "interface": {
@@ -1006,7 +1036,7 @@
           "type": "string"
         },
         "sim_address": {
-          "description": "Where an hdlc, spi, rpmsg, iio, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
+          "description": "Where an hdlc, spi, rpmsg, iio, evdev, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
           "type": "string"
         },
         "interface": {
@@ -1850,7 +1880,7 @@
           "type": "string"
         },
         "sim_address": {
-          "description": "Where an hdlc, spi, rpmsg, iio, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
+          "description": "Where an hdlc, spi, rpmsg, iio, evdev, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is reached over UDP when it is simulated, as a loopback address and port: 127.0.0.1:7950. Used under simulate: some or all, and not under none, the flight setting, when the device is opened.",
           "type": "string"
         },
         "interface": {
@@ -1889,6 +1919,14 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/registerRead"
+          }
+        },
+        "axes": {
+          "description": "An evdev device's absolute axes, in order, each read as a signed 32-bit number for each reading, with the range the device must state for it: each an axis, a minimum and a maximum. Four bytes an axis are the reading, so the node gives no read_size.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/axisRange"
           }
         },
         "polling_interval": {
@@ -2543,6 +2581,7 @@
         "type spi_tmass",
         "type can",
         "type iio",
+        "type evdev",
         "type rpmsg",
         "type gpio_in",
         "type gpio_out",
@@ -3123,6 +3162,13 @@
             }
           },
           "type iio": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/makerEntry"
+            }
+          },
+          "type evdev": {
             "type": "array",
             "minItems": 1,
             "items": {

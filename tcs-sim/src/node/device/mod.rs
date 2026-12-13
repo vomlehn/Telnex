@@ -9,6 +9,7 @@
 pub mod can;
 #[cfg(target_os = "linux")]
 pub mod device_file;
+pub mod evdev;
 pub mod gpio;
 #[cfg(target_os = "linux")]
 pub mod i2c;

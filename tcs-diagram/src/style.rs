@@ -157,12 +157,26 @@ pub enum Edge {
     /// edge for the fourteenth device type, the six by two weights being
     /// all taken.
     DashDotted,
+    /// Two lines of dashes and dots: the dash-dotted line doubled, as the
+    /// dashed and dotted ones are. An eighth edge for the fifteenth device
+    /// type, an event device, the seven by two weights being all taken.
+    DashDottedDouble,
 }
 
 impl Edge {
     /// Whether a second line is drawn inside the first.
+    ///
+    /// # Returns
+    ///
+    /// `true` for a doubled edge: double, dashed, dotted or dash-dotted.
     pub fn doubled(self) -> bool {
-        matches!(self, Edge::Double | Edge::DashedDouble | Edge::DottedDouble)
+        matches!(
+            self,
+            Edge::Double
+                | Edge::DashedDouble
+                | Edge::DottedDouble
+                | Edge::DashDottedDouble
+        )
     }
 
     /// Whether the line is broken.
@@ -178,6 +192,7 @@ impl Edge {
                 | Edge::Dotted
                 | Edge::DottedDouble
                 | Edge::DashDotted
+                | Edge::DashDottedDouble
         )
     }
 
@@ -187,11 +202,14 @@ impl Edge {
     /// # Returns
     ///
     /// The pieces, in pixels: a dot's for a dotted edge, a dash and a dot by
-    /// turns for a dash-dotted one, and a dash's for any other.
+    /// turns for a dash-dotted one, single or doubled, and a dash's for any
+    /// other.
     fn pattern(self) -> &'static [(f32, f32)] {
         match self {
             Edge::Dotted | Edge::DottedDouble => &[(DOT, DOT_GAP)],
-            Edge::DashDotted => &[(DASH, GAP), (DOT, GAP)],
+            Edge::DashDotted | Edge::DashDottedDouble => {
+                &[(DASH, GAP), (DOT, GAP)]
+            }
             _ => &[(DASH, GAP)],
         }
     }
@@ -1295,6 +1313,9 @@ pub enum NodeType {
     Hdlc,
     Can,
     Iio,
+    /// A hand controller's absolute axes, read through an event device: see
+    /// `tcsprotocol::node::device::evdev`.
+    Evdev,
     Rpmsg,
     Network,
     DeviceFile,
@@ -1354,7 +1375,7 @@ pub enum NodeType {
 
 impl NodeType {
     /// Every type, for the palette and for the tests.
-    pub const ALL: [NodeType; 33] = [
+    pub const ALL: [NodeType; 34] = [
         NodeType::I2c,
         NodeType::Spi,
         NodeType::I2cTmass,
@@ -1363,6 +1384,7 @@ impl NodeType {
         NodeType::Hdlc,
         NodeType::Can,
         NodeType::Iio,
+        NodeType::Evdev,
         NodeType::Rpmsg,
         NodeType::Network,
         NodeType::DeviceFile,
@@ -1407,6 +1429,7 @@ impl NodeType {
             NodeType::Hdlc => "hdlc",
             NodeType::Can => "can",
             NodeType::Iio => "iio",
+            NodeType::Evdev => "evdev",
             NodeType::Rpmsg => "rpmsg",
             NodeType::Network => "network",
             NodeType::DeviceFile => "device-file",
@@ -1596,6 +1619,18 @@ impl NodeType {
                 ("sim_address", false),
                 ("world-out-type", false),
                 ("moc-in-type", false),
+                ("format", false),
+            ],
+            // Its axes, each with the range the device must state, are the
+            // reading, which says its size: no read_size, trigger or init,
+            // there being nothing to ask or write.
+            NodeType::Evdev => &[
+                ("path", true),
+                ("axes", true),
+                ("group", false),
+                ("polling_interval", false),
+                ("sim_address", false),
+                ("world-out-type", false),
                 ("format", false),
             ],
             NodeType::Rpmsg => &[
@@ -1889,6 +1924,7 @@ impl NodeType {
             | NodeType::Hdlc
             | NodeType::Can
             | NodeType::Iio
+            | NodeType::Evdev
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile => "Sensors/actuators",
@@ -1964,6 +2000,7 @@ impl NodeType {
             | NodeType::Hdlc
             | NodeType::Can
             | NodeType::Iio
+            | NodeType::Evdev
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile
@@ -2102,6 +2139,16 @@ impl NodeType {
                 outline: Parallelogram,
                 edge: DashedDouble,
                 weight: Wide,
+                size: (WIDTH, HEIGHT),
+            },
+            NodeType::Evdev => Appearance {
+                face: Face::Mono,
+                label_size: 14,
+                label_weight: 400,
+                label_italic: false,
+                outline: Parallelogram,
+                edge: DashDottedDouble,
+                weight: Narrow,
                 size: (WIDTH, HEIGHT),
             },
             NodeType::Rpmsg => Appearance {

@@ -130,6 +130,7 @@ pub use link::{
     AnswerPacker, CommandPacker, LinkError, ANSWER_BYTES, COMMAND_BYTES,
 };
 pub use node::device::can::CanParams;
+pub use node::device::evdev::EvdevParams;
 pub use node::device::gpio::{Bias, GpioParams};
 pub use node::device::hdlc::{
     ClockType, Encoding, FrameCheck, HdlcParams, Standard,

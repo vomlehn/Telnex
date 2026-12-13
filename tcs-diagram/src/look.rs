@@ -244,8 +244,8 @@ pub fn ramp_order(pane: Pane) -> Vec<&'static str> {
 ///
 /// # Returns
 ///
-/// 0 for a type the rungs were chosen for, 1 for an app, 2 for a type
-/// that came after the apps, the sensors on a thermal mass among them.
+/// 0 for a type the rungs were chosen for, 1 for an app, and from 2 up for
+/// the types that came after the apps, in the order they came.
 pub fn came_later(node_type: NodeType) -> u8 {
     match node_type {
         NodeType::AppDeviceVeh
@@ -266,6 +266,8 @@ pub fn came_later(node_type: NodeType) -> u8 {
         NodeType::GpioOut | NodeType::GpioInout => 3,
         // And the framing nodes, which came after those.
         NodeType::Cobs | NodeType::LengthFramed => 4,
+        // And the event device, which came after those.
+        NodeType::Evdev => 5,
         _ => 0,
     }
 }

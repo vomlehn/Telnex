@@ -2142,10 +2142,14 @@ under <tt class="docutils literal">simulated</tt>, makes its pseudo-terminal and
 <tt class="docutils literal">dummy</tt>. It checks the settings of the ways not chosen but makes
 nothing for them, so a run never has two endpoints for one device.</dd>
 </dl>
-<p>Not implemented: an <tt class="docutils literal">input</tt> device, <a class="reference external" href="tcspecial-design.html#input-devices-a-joystick">Input Devices: a Joystick</a>, and its dummy device.</p>
+<p>Not implemented: an <tt class="docutils literal">evdev</tt> device's dummy device, <a class="reference external" href="tcspecial-design.html#evdev-devices-a-joystick">Evdev Devices: a
+Joystick</a>. Until it is,
+tcs-sim simulates an <tt class="docutils literal">evdev</tt> device only at its <tt class="docutils literal">sim_address</tt>, sending
+its readings there, four bytes an axis, and refuses one with none, saying
+to give one.</p>
 <dl class="docutils">
 <dt>Requirement</dt>
-<dd>The dummy device of an <tt class="docutils literal">input</tt> device is an event device tcs-sim
+<dd>The dummy device of an <tt class="docutils literal">evdev</tt> device is an event device tcs-sim
 makes through the kernel's <tt class="docutils literal">uinput</tt>, one for each component of the
 physical model the devices read, named <tt class="docutils literal"><span class="pre">tcs-sim</span></tt> and the
 component's name, with every axis and range those devices' <tt class="docutils literal">axes</tt>
@@ -2172,7 +2176,7 @@ tcs-helpers' <tt class="docutils literal"><span class="pre">bin/mk-kernel-dummie
 the device, naming the script.</p>
 <p class="last"><strong>Built</strong> (2026-12-03), the scripts: tcs-helpers' <tt class="docutils literal">bin/mkuinput</tt> and
 <tt class="docutils literal">bin/rmuinput</tt>, which share the rule's path in <tt class="docutils literal"><span class="pre">bin/uinput-rule</span></tt>.
-tcs-sim's input device, and its refusal, are not built yet.</p>
+tcs-sim's evdev dummy device, and its refusal, are not built yet.</p>
 </dd>
 </dl>
 <p>Two lander tcspecials read one joystick: <tt class="docutils literal"><span class="pre">lander-a</span></tt> its <tt class="docutils literal">ABS_X</tt> and

@@ -1,6 +1,7 @@
 //! tcspecial flown against the kernel's dummy devices for a CAN bus, a GPIO
-//! chip, an I2C bus and an IIO sensor: what holds CAN, GPIO, I2C and IIO,
-//! which are supported, to the kernel's interface. The IIO test needs a
+//! chip, an I2C bus, an IIO sensor and a joystick: what holds CAN, GPIO, I2C
+//! and IIO, which are supported, and evdev, which is experimental, to the
+//! kernel's interface. The IIO test needs a
 //! kernel whose `iio_dummy` has a buffer, which a stock distribution kernel's
 //! has not.
 //!
@@ -9,8 +10,10 @@
 //! holds and its device moved to the one this host has, and plays the
 //! device's far end itself, through the kernel and not through tcs-sim:
 //! frames on the virtual bus `vcan`, pulls and values of a `gpio-sim` chip's
-//! lines, the registers of an `i2c-stub` bus's chips, and the buffer of an
-//! `iio_dummy` sensor, which the kernel fills itself. What is checked is that
+//! lines, the registers of an `i2c-stub` bus's chips, the buffer of an
+//! `iio_dummy` sensor, which the kernel fills itself, and the axes of a
+//! joystick made through `uinput`, which the IIO example flies in place of
+//! its sensor, evdev having no example of its own. What is checked is that
 //! the device's data reaches the ground, and that the ground's commands reach
 //! the device where the type has an output, which an I2C chip that is polled
 //! and an IIO sensor have not.
@@ -35,8 +38,11 @@ use tcsprotocol::simulate::Host;
 
 mod common;
 
-use common::flown::{heard_while, uncounted, Flown, PATIENCE};
+use common::flown::{as_a_joystick, heard_while, uncounted, Flown, PATIENCE};
+use tcsos::linux::evdev::{MadeAxis, Uinput};
 use tcsos::time::{Duration, Instant};
+use tcspecial::node::device::evdev::EvdevEndpoint;
+use tcsprotocol::node::device::evdev::Axis;
 
 /// What makes every device here on the machine a test is run on, for a test
 /// whose device is missing to name: from the tcspecial checkout, with the
@@ -826,4 +832,138 @@ fn an_iio_device_is_flown_on_a_dummy_sensor() {
         got.len(),
         sensor.scan_bytes
     );
+}
+
+// ---------------------------------------------------------------- evdev
+
+/// The axes the joystick here is made with: `ABS_X` from -100 to 100 and
+/// `ABS_Y` from 0 to 100, as `common::flown::as_a_joystick` names them.
+const STICK: [MadeAxis; 2] = [
+    MadeAxis {
+        code: 0x00,
+        minimum: -100,
+        maximum: 100,
+    },
+    MadeAxis {
+        code: 0x01,
+        minimum: 0,
+        maximum: 100,
+    },
+];
+
+/// Makes a joystick through the kernel's uinput, named as tcs-sim names
+/// the event devices it makes, so that tcspecial judges it a dummy device.
+///
+/// # Arguments
+///
+/// * `axes` - Its axes, each with the range it states.
+///
+/// # Returns
+///
+/// The joystick, which lives while it is held.
+///
+/// # Errors
+///
+/// Why it could not be made, with what gives this user `/dev/uinput`.
+fn uinput_stick(axes: &[MadeAxis]) -> Result<Uinput, String> {
+    let stick = Uinput::create("tcs-sim joystick", axes).map_err(|e| {
+        format!(
+            "cannot make an event device through /dev/uinput: {e}. Give this \
+             user /dev/uinput with `{MAKE} uinput`"
+        )
+    })?;
+    // Given to this user by udev just after the kernel makes it, root's.
+    stick.wait_until_readable(PATIENCE).map_err(|e| {
+        format!(
+            "{} was made, and is not this user's to read: {e}. Give this user \
+             the event devices tcs-sim makes with `{MAKE} uinput`",
+            stick.path()
+        )
+    })?;
+    if !tcsprotocol::node::device::evdev::judged(&Host::this(), stick.path())
+        .is_dummy()
+    {
+        return Err(format!(
+            "{} was made through uinput and is not judged a dummy device",
+            stick.path()
+        ));
+    }
+    Ok(stick)
+}
+
+/// A joystick's axes, moved, reach the ground as the stick stands, four
+/// bytes an axis, most significant first, each in the range it states: the
+/// event device the kernel makes through uinput, read as a real one is.
+#[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
+fn an_evdev_device_is_flown_on_a_uinput_joystick() {
+    let mut stick = match uinput_stick(&STICK) {
+        Ok(stick) => stick,
+        Err(why) => return tcs_testing::dummy_missing("uinput", &why),
+    };
+
+    let (sensor, joystick) =
+        as_a_joystick(&format!("path: \"{}\"", stick.path()));
+    let flown = Flown::fly("iio", 40, (&sensor, &joystick, 1));
+    let ground = flown.ground_of("sensor");
+
+    // Hard left and three quarters forward: the readings already coming
+    // down are the stick at rest, and the one wanted is the stick moved.
+    let moved: Vec<u8> =
+        [(-100i32).to_be_bytes(), 75i32.to_be_bytes()].concat();
+    let heard = heard_while(
+        &ground,
+        || {
+            stick
+                .set(&[(0x00, -100), (0x01, 75)])
+                .expect("the stick moves")
+        },
+        |datum| uncounted(datum) == moved.as_slice(),
+    );
+    assert_eq!(uncounted(&heard), moved.as_slice());
+}
+
+/// An event device whose axis states another range than the configuration
+/// gives it is refused as it is opened, naming the axis and both ranges;
+/// and so is one without an axis the configuration names.
+#[test]
+#[ignore = "needs the kernel's dummy devices: make kernel-dummies-test"]
+fn an_evdev_device_with_another_range_or_no_such_axis_is_refused() {
+    // Its Y from 0 to 255, where the configuration says 0 to 100.
+    let wide = [
+        STICK[0],
+        MadeAxis {
+            maximum: 255,
+            ..STICK[1]
+        },
+    ];
+    let stick = match uinput_stick(&wide) {
+        Ok(stick) => stick,
+        Err(why) => return tcs_testing::dummy_missing("uinput", &why),
+    };
+    let axis = |code: u16, minimum: i32, maximum: i32| Axis {
+        code,
+        minimum,
+        maximum,
+    };
+    let refused = |axes: Vec<Axis>| {
+        let config = tcsprotocol::EvdevConfig {
+            path: stick.path().to_string(),
+            axes,
+        };
+        match EvdevEndpoint::new("stick", &config) {
+            Err(e) => format!("{e}"),
+            Ok(_) => panic!("{} was opened as {:?}", stick.path(), config.axes),
+        }
+    };
+
+    let said = refused(vec![axis(0x00, -100, 100), axis(0x01, 0, 100)]);
+    assert!(
+        said.contains("ABS_Y")
+            && said.contains("from 0 to 255")
+            && said.contains("0 to 100"),
+        "{said}"
+    );
+    let said = refused(vec![axis(0x06, 0, 100)]);
+    assert!(said.contains("has no axis ABS_THROTTLE"), "{said}");
 }

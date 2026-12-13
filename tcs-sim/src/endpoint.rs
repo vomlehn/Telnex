@@ -206,6 +206,17 @@ pub fn device_config_attached(
                 EndpointConfig::Spi(spi) | EndpointConfig::SpiTmass(spi),
                 None,
             ) => (DeviceProtocol::Spi, spi.path.clone(), 0, 0),
+            // An event device with no sim_address, whose dummy device tcs-sim
+            // does not make yet. Refused by `simulable` above, where the
+            // reason is written; said again here rather than assumed. See
+            // node::device::evdev.
+            (EndpointConfig::Evdev(evdev), None) => {
+                return Err(format!(
+                    "simulated device \"{}\" is an event device ({}), whose \
+                     dummy device tcs-sim does not make yet",
+                    dh.name.0, evdev.path
+                ))
+            }
         };
 
     let packet_size = u32::try_from(dh.packet_size).map_err(|_| {
@@ -327,6 +338,7 @@ pub fn endpoint_description(endpoint: &EndpointConfig) -> String {
             format!("CAN {} id {:#x}", can.interface, can.can_id)
         }
         EndpointConfig::Iio(iio) => format!("IIO {}", iio.path),
+        EndpointConfig::Evdev(evdev) => format!("evdev {}", evdev.path),
         EndpointConfig::Rpmsg(rpmsg) => {
             format!("rpmsg {} ({})", rpmsg.path, rpmsg.service)
         }

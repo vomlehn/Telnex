@@ -454,7 +454,8 @@ pub struct Recorded {
 /// and the editor's writers ask it.
 ///
 /// `setup` and `reads`, a register-mapped I2C device's: see
-/// `node::device::i2c::registers_of`.
+/// `node::device::i2c::registers_of`. `axes`, an evdev node's: see
+/// `node::device::evdev::axes_of`.
 pub const RECORDS: &[Recorded] = &[
     Recorded {
         attribute: "setup",
@@ -467,6 +468,12 @@ pub const RECORDS: &[Recorded] = &[
         node_type: "i2c",
         fields: &["register", "bytes"],
         required: &["register", "bytes"],
+    },
+    Recorded {
+        attribute: "axes",
+        node_type: "evdev",
+        fields: &["axis", "minimum", "maximum"],
+        required: &["axis", "minimum", "maximum"],
     },
 ];
 

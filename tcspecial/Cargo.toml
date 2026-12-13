@@ -73,6 +73,7 @@ default = [
     "spi_tmass",
     "can",
     "iio",
+    "evdev",
     "rpmsg",
     "gpio_in",
     "gpio_out",
@@ -95,6 +96,7 @@ i2c_tmass = ["i2c"]
 spi_tmass = ["spi"]
 can = []
 iio = []
+evdev = []
 rpmsg = []
 # The three kinds of a set of discrete lines, which share one module: a
 # build with any of them has it.

@@ -1,0 +1,59 @@
+# A hand controller's absolute axes, read through the kernel's event device.
+#
+# A device: what the vehicle carries this flight. Its readings leave by
+# world-out on their way to the ground; nothing arrives at it, an event
+# device being only read. Its Rust is tcspecial/src/node/device/evdev/.
+node: evdev
+type: evdev
+about: A hand controller's absolute axes, read through an event device.
+world-in: false
+world-out: true
+moc-in: false
+moc-out: false
+attributes:
+  - name: path
+    required: true
+    kind: path
+    about: >
+      The event device it is reached through: best a stable name under
+      /dev/input/by-id/, since the numbers of /dev/input/eventN follow the
+      order devices are found in.
+  - name: axes
+    required: true
+    about: >
+      The absolute axes each reading reports, in order, each with the range
+      the device must state for it: axis=ABS_X minimum=-100 maximum=100,
+      one entry for each axis, from ABS_X to ABS_MISC. Each is four bytes
+      of a reading, a signed number, most significant byte first. A device
+      that states another range, or lacks an axis, is refused as it is
+      opened.
+  - name: group
+    required: false
+    about: >
+      The device group that reads it, where it is in one: the interval of
+      its group is how often its axes are read.
+  - name: polling_interval
+    required: false
+    kind: interval
+    about: >
+      How often its axes are read, from the start of one read to the start
+      of the next: 50 ms, 1 s. Said by a device in no group; one in a group
+      is read when its group is.
+  - name: sim_address
+    required: false
+    about: >
+      Where the device is reached over UDP when it is simulated, as a
+      loopback address and port: 127.0.0.1:7950. Under simulate: some or
+      all tcspecial reads from that address instead of its event device,
+      and tcs-sim sends its readings there; under simulate: none, the
+      flight setting, it is not used and the event device is opened.
+  - name: world-out-type
+    required: false
+    about: >
+      The type it sends: a structure of its axes, (x: i32, y: i32), or
+      bytes, which is what it sends where unstated.
+  - name: format
+    required: false
+    about: >
+      How the number it sends is laid out, where that is not the type's own
+      layout.

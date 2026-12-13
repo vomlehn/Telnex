@@ -323,3 +323,51 @@ pub fn uncounted(datum: &[u8]) -> &[u8] {
     .expect("counted");
     &datum[start..]
 }
+
+/// The IIO example's sensor, as the example writes it, and a joystick's two
+/// axes written in its place: an `evdev` node, which no example shows, so
+/// the tests fly the IIO example with its sensor replaced.
+///
+/// The joystick reads `ABS_X` from -100 to 100 and `ABS_Y` from 0 to 100,
+/// one axis's range unlike the other's, every 50 ms, and is still called
+/// `sensor`, so that the example's gateway takes it as it took the sensor.
+///
+/// # Arguments
+///
+/// * `at` - What locates it, as it is to be written under the node: a
+///          `path`, and a `sim_address` where it is simulated.
+///
+/// # Returns
+///
+/// What the example says, and what to say instead: a `device` for
+/// [`Flown::fly`].
+///
+/// # Panics
+///
+/// If the example does not say what it is expected to.
+pub fn as_a_joystick(at: &str) -> (String, String) {
+    let example = tcsos::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../examples/iio/iio.ytcs"
+    ))
+    .expect("the example reads");
+    let from = example.find("  - type iio:\n").expect("the sensor's type");
+    let end = "                  - gateway.sensor\n";
+    let to = example[from..].find(end).expect("the sensor's link") + from;
+    let sensor = example[from..to + end.len()].to_string();
+    let joystick = format!(
+        "  - type evdev:
+      - manufacturer unknown:
+          - part unk-12:
+              - device: sensor
+                polling_interval: \"50 ms\"
+                {at}
+                axes:
+                  - {{ axis: ABS_X, minimum: -100, maximum: 100 }}
+                  - {{ axis: ABS_Y, minimum: 0, maximum: 100 }}
+                world-out:
+                  - gateway.sensor
+"
+    );
+    (sensor, joystick)
+}

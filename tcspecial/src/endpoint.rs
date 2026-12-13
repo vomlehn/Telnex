@@ -28,6 +28,8 @@ use tcsprotocol::{
 use crate::node::device::can::CanEndpoint;
 #[cfg(feature = "device-file")]
 use crate::node::device::device_file::DeviceFileEndpoint;
+#[cfg(feature = "evdev")]
+use crate::node::device::evdev::EvdevEndpoint;
 #[cfg(any(
     feature = "gpio_in",
     feature = "gpio_out",
@@ -433,6 +435,15 @@ pub fn bind_endpoint_pair(
             let writer = reader.try_clone()?;
             Ok((Box::new(reader), Box::new(writer)))
         }
+        // A hand controller's axes: opened, checked and read, and the
+        // writer it is paired with has nothing to write. See
+        // node::device::evdev.
+        #[cfg(feature = "evdev")]
+        EndpointConfig::Evdev(evdev_config) => {
+            let reader = EvdevEndpoint::new(what, evdev_config)?;
+            let writer = reader.try_clone()?;
+            Ok((Box::new(reader), Box::new(writer)))
+        }
         // A channel to another core: a character device carrying whole
         // messages both ways. See endpoint_rpmsg.
         #[cfg(feature = "rpmsg")]
@@ -729,6 +740,15 @@ pub fn hearing_endpoint_pair(
         #[cfg(feature = "iio")]
         EndpointConfig::Iio(iio_config) => {
             let reader = IioEndpoint::new(what, iio_config)?;
+            let writer = reader.try_clone()?;
+            Ok((Box::new(reader), Box::new(writer)))
+        }
+        // A hand controller's axes: opened, checked and read, and the
+        // writer it is paired with has nothing to write. See
+        // node::device::evdev.
+        #[cfg(feature = "evdev")]
+        EndpointConfig::Evdev(evdev_config) => {
+            let reader = EvdevEndpoint::new(what, evdev_config)?;
             let writer = reader.try_clone()?;
             Ok((Box::new(reader), Box::new(writer)))
         }
