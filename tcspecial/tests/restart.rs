@@ -772,3 +772,56 @@ fn a_child_that_dies_is_given_up_for_what_is_beneath() {
     let said = tcsos::fs::read_to_string(&state).expect("the state file");
     assert!(!said.contains("stack "), "popped: {said}");
 }
+
+/// tcspecial started by a program that ignores SIGCHLD, which passes
+/// through `exec` to what that program starts, runs all the same, and its
+/// supervisor sees its child end. Before, it could not wait for tcsload and
+/// would not start.
+#[test]
+fn a_child_is_waited_for_whatever_started_tcspecial() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let beacons = socket();
+    let commands = socket();
+    let commands_at = commands.local_addr().expect("where").port();
+    let beacons_at = beacons.local_addr().expect("where").port();
+    let kept = dir.path().join("kept");
+    tcsos::fs::create_dir(&kept).expect("a store");
+    let state = dir.path().join("tcspecial.state");
+    let only = dir.path().join("only.ytcs");
+    written(
+        &only,
+        &state,
+        &kept,
+        free(),
+        commands_at,
+        beacons_at,
+        "20 min",
+    );
+
+    let mut vehicle = Running(
+        Command::new("env")
+            .arg("--ignore-signal=CHLD")
+            .arg(env!("CARGO_BIN_EXE_tcspecial"))
+            .arg(&only)
+            .arg("--quiet")
+            .env(
+                "DEVICE_SIM_YAML",
+                concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/simulate/all-sim.yaml"
+                ),
+            )
+            .env_remove("RUST_LOG")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("tcspecial runs"),
+    );
+    beacon(&beacons);
+
+    // A process this test's tcspecial started. Nothing is beneath the
+    // command line's configuration, so a desk's supervisor stops.
+    let _ = tcsos::process::kill(child_of(vehicle.0.id()));
+    let status = vehicle.0.wait().expect("it is waited for");
+    assert_eq!(status.code(), Some(1), "{status}");
+}

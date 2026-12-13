@@ -78,6 +78,10 @@ none stated, the run is none, the flight setting.
 /// says, and exits with the run's status; 1 for a command line,
 /// configuration or build that refuses it, with the reason said.
 pub fn main() {
+    // Before any child is started, tcsload being the first, so that each can
+    // be waited for whatever this was started by.
+    tcsos::child::heed_children();
+
     // The process that was started is the supervisor, which starts this
     // same program as its child to run the vehicle: see
     // `runtime::supervisor`. A child ends when its supervisor does, and

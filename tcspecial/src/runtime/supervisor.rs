@@ -34,7 +34,8 @@
 //! the count back to nought. See "The supervisor and the configuration
 //! stack" in `docs/tcspecial-design.rst`.
 //!
-//! Single-threaded, and allocating nothing while it waits: what it starts
+//! Single-threaded, and allocating nothing while it waits, asleep until the
+//! child ends or a stop comes: what it starts
 //! children with is made before the first. Between children it reads and
 //! writes the state file, which allocates, as every change to that file
 //! does, once for each child.
@@ -76,8 +77,6 @@ const FIRST_DELAY: Duration = Duration::from_secs(1);
 const MOST_DELAY: Duration = Duration::from_secs(60);
 /// How long a bottom must stay up for the delay to go back to the least.
 const STAYED_UP: Duration = Duration::from_secs(60);
-/// How long the wait for a child or a signal lasts before it looks again.
-const LOOK: Duration = Duration::from_millis(200);
 
 /// Whether this process is a supervisor's child, and so the tcspecial that
 /// runs the vehicle.
@@ -265,7 +264,7 @@ pub fn run(first: tcsprotocol::loaded::Loaded, mode: Mode) -> i32 {
         };
         info!("supervisor: child {pid} started");
         let mut stopping = false;
-        let ended = tcsos::child::wait_for(&pid, LOOK, &mut stopping);
+        let ended = tcsos::child::wait_for(&pid, &mut stopping);
         if stopping {
             info!("supervisor: stopped, child {pid} {ended:?}");
             return if stopped(ended) { GOOD } else { BAD };

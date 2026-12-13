@@ -76,6 +76,20 @@ pub fn block_stops_and_children() {
     unsafe { libc::sigprocmask(libc::SIG_BLOCK, &all, std::ptr::null_mut()) };
 }
 
+/// Has the system keep how each child ended until it is asked, and say by
+/// SIGCHLD that one has.
+///
+/// That is what it does unless told otherwise, but a program that ignores
+/// SIGCHLD passes that on to what it starts, through `exec`: a child's
+/// status is then thrown away as it ends, and nothing can be waited for. So
+/// whatever started this program is not trusted to have left it alone. The
+/// first thing a program that starts children does.
+pub fn heed_children() {
+    // SAFETY: setting a signal to its default action, which installs no
+    // handler.
+    unsafe { libc::signal(libc::SIGCHLD, libc::SIG_DFL) };
+}
+
 /// What every child is started with, made once.
 pub struct Spawner {
     /// The program, this one.
@@ -211,22 +225,23 @@ impl Spawner {
 
 /// Waits for a child to end, passing SIGINT and SIGTERM on to it.
 ///
+/// Asleep until a signal comes: SIGCHLD where the child has ended, or a
+/// stop. It looks at nothing by the clock. A child that ends between the
+/// look and the sleep is not missed, since
+/// [`block_stops_and_children`], which must have been called before the
+/// child was started, keeps its SIGCHLD pending, and that ends the sleep at
+/// once. [`heed_children`] must have been called too.
+///
 /// # Arguments
 ///
 /// * `child`    - The child.
-/// * `look`     - How long each wait for a signal lasts before it looks
-///                again whether the child has ended.
 /// * `stopping` - Set where a stop signal was taken, and passed on.
 ///
 /// # Returns
 ///
 /// How it ended.
-pub fn wait_for(child: &Child, look: Duration, stopping: &mut bool) -> Ended {
+pub fn wait_for(child: &Child, stopping: &mut bool) -> Ended {
     let set = signals(true);
-    let look = libc::timespec {
-        tv_sec: look.as_secs() as libc::time_t,
-        tv_nsec: look.subsec_nanos() as libc::c_long,
-    };
     loop {
         let mut status: libc::c_int = 0;
         // SAFETY: `status` is this frame's own, and the pid is a child this
@@ -240,9 +255,9 @@ pub fn wait_for(child: &Child, look: Duration, stopping: &mut bool) -> Ended {
                 Ended::Signalled(libc::WTERMSIG(status))
             };
         }
-        // SAFETY: waiting on a set and a timeout that live across the call.
-        let taken =
-            unsafe { libc::sigtimedwait(&set, std::ptr::null_mut(), &look) };
+        // SAFETY: waiting on a set that lives across the call; no
+        // information about the signal is asked for.
+        let taken = unsafe { libc::sigwaitinfo(&set, std::ptr::null_mut()) };
         if taken == libc::SIGINT || taken == libc::SIGTERM {
             *stopping = true;
             // SAFETY: a signal sent to the child this process started.

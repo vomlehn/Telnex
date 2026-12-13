@@ -44,6 +44,13 @@ impl Ended {
 /// Does nothing: there are no signals to block.
 pub fn block_stops_and_children() {}
 
+/// Does nothing: a page keeps how a program ended for whoever started it.
+pub fn heed_children() {}
+
+/// How long a wait for a stop lasts before [`wait_for`] looks again whether
+/// the child has ended: a page has nothing to sleep on for either.
+const LOOK: Duration = Duration::from_millis(200);
+
 /// What every child is started with: this program, its arguments, and its
 /// variables with one more.
 #[derive(Debug)]
@@ -115,20 +122,18 @@ impl Spawner {
 /// # Arguments
 ///
 /// * `child`    - The child.
-/// * `look`     - How long each wait for a stop lasts before it looks
-///                again whether the child has ended.
 /// * `stopping` - Set where a stop was taken, and passed on.
 ///
 /// # Returns
 ///
 /// How it ended.
-pub fn wait_for(child: &Child, look: Duration, stopping: &mut bool) -> Ended {
+pub fn wait_for(child: &Child, stopping: &mut bool) -> Ended {
     let mut child = child.0.clone();
     loop {
         if let Ok(Some(status)) = child.try_wait() {
             return Ended::Exited(status.code().unwrap_or(101));
         }
-        if crate::browser::signals::take(look).is_some() {
+        if crate::browser::signals::take(LOOK).is_some() {
             *stopping = true;
             let _ = child.kill();
         }

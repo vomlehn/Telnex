@@ -8278,6 +8278,14 @@ Requirement
     (``PR_SET_PDEATHSIG``), so that no child runs without a supervisor.
 
 Requirement
+    The supervisor sleeps until its child ends, which SIGCHLD says, or a
+    stop comes, and looks at nothing by the clock. tcspecial gives SIGCHLD
+    its default action before it starts anything: a program that ignores
+    the signal passes that on to what it starts, and a child's status is
+    then thrown away as it ends, so that neither tcsload nor the child
+    could be waited for.
+
+Requirement
     The configuration stack is a list of configurations, by checksum, kept
     in the state file. Its top is the configuration the next child runs.
     Its bottom is the configuration on tcspecial's command line, which
