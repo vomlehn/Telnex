@@ -703,23 +703,24 @@ mod tests {
     ///
     /// # Returns
     ///
-    /// The stack of each measured thread of that node, a page of 64 at a
-    /// time through all of them: the tests run side by side, and the
-    /// threads of the others may be more than one page, which once hid
-    /// this test's own.
+    /// The stack of each measured thread of that node, all read in one
+    /// call: the tests run side by side, and the threads of the others may
+    /// be more than one page. Read a page at a time, a thread of another test
+    /// that ended between pages moved this test's own back into a page
+    /// already read, and it was missed.
     fn of_role(node: NodeId) -> Vec<ThreadStack> {
-        let mut found = Vec::new();
-        let mut into = [ThreadStack::default(); 64];
-        let mut first = 0;
+        let mut into = vec![ThreadStack::default(); 64];
         loop {
-            let (all, filled) = stacks(first, &mut into);
-            found.extend(
-                into[..filled].iter().filter(|thread| thread.node == node),
-            );
-            first += filled;
-            if filled == 0 || first >= all {
-                return found;
+            let (all, filled) = stacks(0, &mut into);
+            if all <= into.len() {
+                return into[..filled]
+                    .iter()
+                    .filter(|thread| thread.node == node)
+                    .copied()
+                    .collect();
             }
+            // More started since the room was made: make room for them too.
+            into.resize(all + 64, ThreadStack::default());
         }
     }
 
