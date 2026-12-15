@@ -9291,6 +9291,12 @@ rules. XML says an entity in UTF-16 must begin with a byte order mark, and
 UTF-16 with none: so UTF-16 with no mark is read where the declaration names
 the order, which Appendix F provides for, and a mark with one of those names
 is two statements that contradict each other.</p>
+<p>Both are points the specifications leave open: XML 1.0 says UTF-16 must
+begin with a byte order mark yet Appendix F finds UTF-16 without one, and it
+says nothing of a mark with a name that means none. Each is settled as above,
+and neither is given an option to read it another way: the user chose that
+(2026-12-14), the reading taken being the one that contradicts neither XML
+nor Unicode.</p>
 <p>UTF-16 is decoded by encoding_rs, the decoder quick-xml uses for it, and
 UTF-32, which encoding_rs does not read, by the standard library: no third
 decoder. A file is decoded once, as it is read, so the parsers, and the
