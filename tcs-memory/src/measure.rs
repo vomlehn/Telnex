@@ -182,7 +182,22 @@ pub fn measure(
             text
         })
     });
+    // Its end wakes the beacon watch, so that a tcspecial that stops
+    // before its first beacon is seen to have stopped: the watch, having
+    // heard nothing, would otherwise wait for ever for a beacon or a change
+    // of stage that never comes. The thread sleeps on the child's pidfd and
+    // ends with the child, which Running stops however this ends.
     let mut running = Running(child);
+    let ending = tcsos::process::EndWatch::of(&running.0)
+        .map_err(|e| format!("{shown}: cannot watch tcspecial: {e}"))?;
+    let waker = beacons
+        .waker()
+        .map_err(|e| format!("{shown}: cannot watch tcspecial: {e}"))?;
+    std::thread::spawn(move || {
+        if ending.wait(None).unwrap_or(false) {
+            let _ = waker.wake();
+        }
+    });
     let stopped = |running: &mut Running| -> Option<String> {
         match running.0.try_wait() {
             Ok(Some(status)) => Some(format!(
@@ -344,6 +359,30 @@ pub fn of_answer(text: &str, graph: &Graph) -> Result<Measurement, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A tcspecial that stops before its first beacon is said to have
+    /// stopped. Before, the beacon watch, having heard nothing, waited for
+    /// ever and the measurement never ended; the bound on the wait here
+    /// only turns that hang into a failure.
+    #[test]
+    fn a_tcspecial_that_stops_at_once_is_said_to_have_stopped() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(measure(
+                Path::new("/bin/false"),
+                Path::new(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../examples/ping/ping.ytcs"
+                )),
+                Duration::from_secs(3600),
+            ));
+        });
+        let said = rx
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the measurement ended")
+            .expect_err("nothing was measured");
+        assert!(said.contains("tcspecial stopped"), "{said}");
+    }
 
     /// The ping example's configuration, which names two nodes.
     ///
