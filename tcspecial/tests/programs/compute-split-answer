@@ -1,0 +1,4 @@
+#!/bin/sh
+# A computation: answers 291.5 to every input, in two writes 0.2 s apart,
+# so that an answer arrives in pieces.
+while read line; do printf '29'; sleep 0.2; printf '1.5\n'; done

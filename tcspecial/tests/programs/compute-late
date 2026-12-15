@@ -1,0 +1,4 @@
+#!/bin/sh
+# A computation: answers each input only after 5 s, later than the tests
+# that run it allow.
+while read line; do sleep 5; echo late; done

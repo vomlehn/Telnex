@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+# Exits 0 where it was started with no signal blocked, 1 where some were,
+# and 2 where its status gives no mask: for the test that segsend starts
+# with no signal blocked.
+import sys
+for line in open('/proc/self/status'):
+    if line.startswith('SigBlk:'):
+        sys.exit(0 if int(line.split()[1], 16) == 0 else 1)
+sys.exit(2)

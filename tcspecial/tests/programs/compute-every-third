@@ -1,0 +1,8 @@
+#!/bin/sh
+# A computation: answers the third input with 3, and each other with an
+# empty line, which is no answer.
+n=0
+while read line; do
+	n=$(( $n + 1 ))
+	if [ $n -eq 3 ]; then echo $n; else echo; fi
+done

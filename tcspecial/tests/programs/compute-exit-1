@@ -1,0 +1,4 @@
+#!/bin/sh
+# A computation: reads one input and exits with status 1.
+read line
+exit 1

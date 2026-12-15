@@ -1,0 +1,9 @@
+#!/bin/sh
+# A computation: answers 7 with two named fields, x=-3 and on=1, and
+# anything else with a field that is not a number.
+while read line; do
+	case "$line" in
+	7) echo x=-3 on=1 ;;
+	*) echo x=nought ;;
+	esac
+done

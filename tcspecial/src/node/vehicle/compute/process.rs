@@ -674,7 +674,7 @@ mod tests {
         assert_eq!(p.why_stopped(), Some("it could not be executed"));
     }
 
-    /// Writes a program for this test, in whatever shell there is.
+    /// Names a program for this test, in whatever shell there is.
     ///
     /// A shell script rather than a Rust helper binary: what is being tested
     /// is the arrangement a configuration can actually name, which is a
@@ -682,70 +682,40 @@ mod tests {
     ///
     /// # Arguments
     ///
-    /// * `script` - The shell script, without its `#!` line.
+    /// * `name` - The program's file name in `tests/programs`, which says
+    ///            what it does there. See `crate::test_program` for why it
+    ///            is a fixed file.
     ///
     /// # Returns
     ///
-    /// The directory it is in, which removes it when dropped, and its
-    /// path.
-    ///
-    /// # Panics
-    ///
-    /// If it cannot be written or made executable.
-    fn program(script: &str) -> (tempfile::TempDir, String) {
-        use std::io::Write as _;
-
-        let where_ = tempfile::tempdir().expect("a directory");
-        let path = where_.path().join("computation");
-        let mut file =
-            tcsos::fs::File::create(&path).expect("the program is written");
-        write!(file, "#!/bin/sh\n{script}").expect("the program is written");
-        file.flush().expect("flushed");
-        drop(file);
-        tcsos::fs::set_mode(&path, 0o755).expect("and made runnable");
-
-        let name = path.to_str().expect("a path").to_string();
-        (where_, name)
+    /// Its path.
+    fn program(name: &str) -> String {
+        crate::test_program(name)
+            .to_str()
+            .expect("a path")
+            .to_string()
     }
 
-    /// Writes a program and starts a node that never restarts it.
+    /// Starts a node, running one of the tests' programs, that never
+    /// restarts it.
     ///
     /// # Arguments
     ///
-    /// * `script`  - The program, as a shell script without its `#!` line.
+    /// * `name`    - The program's file name in `tests/programs`.
     /// * `timeout` - How long it has to answer.
     ///
     /// # Returns
     ///
-    /// The directory the program is in, to be kept as long as it runs, and
-    /// the node, its program running.
+    /// The node, its program running.
     ///
     /// # Panics
     ///
-    /// If the program cannot be written or started.
-    fn running(
-        script: &str,
-        timeout: Duration,
-    ) -> (tempfile::TempDir, Process) {
-        let (where_, name) = program(script);
-        let mut p = process(&name, timeout, Restart::Never);
-        start_despite_the_race(&mut p);
+    /// If the program cannot be started.
+    fn running(name: &str, timeout: Duration) -> Process {
+        let mut p = process(&program(name), timeout, Restart::Never);
+        p.start().expect("the program starts");
         assert!(p.is_running());
-        (where_, p)
-    }
-
-    /// Starts the node's program, once no copy of this process holds it
-    /// open for writing: see `crate::when_not_busy`.
-    ///
-    /// # Arguments
-    ///
-    /// * `p` - The node whose program to start.
-    ///
-    /// # Panics
-    ///
-    /// If it fails.
-    fn start_despite_the_race(p: &mut Process) {
-        crate::when_not_busy(|| p.start()).expect("the program starts");
+        p
     }
 
     /// A line in, a line out: what the program is for.
@@ -753,10 +723,7 @@ mod tests {
     fn a_program_answers_what_it_is_handed() {
         // Doubles whatever arrives, which is arithmetic enough to tell an
         // answer from an echo.
-        let (_where, mut p) = running(
-            "while read line; do echo $(( $line * 2 )); done\n",
-            Duration::from_secs(2),
-        );
+        let mut p = running("compute-double", Duration::from_secs(2));
 
         assert_eq!(answered(&mut p, 21.0), 42.0);
         assert_eq!(answered(&mut p, 50.0), 100.0);
@@ -785,20 +752,12 @@ mod tests {
         .expect("a value")
     }
 
-    /// A named input reaches the program as its name and its value.
-    ///
-    /// The program answers 1 for a line that begins with the name and 0 for
-    /// one that does not, because what it answers with is a number: the line
-    /// itself is not one, and a program that echoed it would be answering
     /// A program handed a whole number reads it in decimal, and one that
     /// answers a structure writes its fields as name=value: each type's one
     /// text form, both ways. An answer that is not the type is refused.
     #[test]
     fn a_program_reads_and_writes_each_types_text() {
-        let (_where, name) = program(
-            "while read line; do case \"$line\" in 7) echo x=-3 on=1;; \
-             *) echo x=nought;; esac; done\n",
-        );
+        let name = program("compute-fields");
         let mut p = Process::of(ProcessParams {
             executable: name,
             timeout: Duration::from_secs(2),
@@ -806,23 +765,25 @@ mod tests {
             takes: LinkType::of("u8").expect("a type"),
             sends: LinkType::of("x: i16, on: boolean").expect("a type"),
         });
-        start_despite_the_race(&mut p);
+        p.start().expect("the program starts");
 
         let out = p.give(None, &[7]).expect("an answer").expect("a datum");
         assert_eq!(&out[..], &[0xff, 0xfd, 1], "x is -3 and on is 1");
 
+        // Named by its program.
         let why = p.give(None, &[8]).expect_err("not a structure");
-        assert!(why.contains("computation"), "{why}");
+        assert!(why.contains("compute-fields"), "{why}");
     }
 
+    /// A named input reaches the program as its name and its value.
+    ///
+    /// The program answers 1 for a line that begins with the name and 0 for
+    /// one that does not, because what it answers with is a number: the line
+    /// itself is not one, and a program that echoed it would be answering
     /// with something this cannot read as a value.
     #[test]
     fn a_named_input_arrives_named() {
-        let (_where, mut p) = running(
-            "while read line; do case \"$line\" in in1=293.15) echo 1;; *) \
-             echo 0;; esac; done\n",
-            Duration::from_secs(2),
-        );
+        let mut p = running("compute-named-input", Duration::from_secs(2));
 
         let out = p
             .give(Some("in1"), &kelvin(293.15))
@@ -843,11 +804,7 @@ mod tests {
     /// third arrival and not before.
     #[test]
     fn an_empty_line_is_nothing_to_send_yet() {
-        let (_where, mut p) = running(
-            "n=0\nwhile read line; do n=$(( $n + 1 )); \
-             if [ $n -eq 3 ]; then echo $n; else echo; fi; done\n",
-            Duration::from_secs(2),
-        );
+        let mut p = running("compute-every-third", Duration::from_secs(2));
 
         assert_eq!(p.give(None, &kelvin(1.0)).expect("a pass"), None);
         assert_eq!(p.give(None, &kelvin(2.0)).expect("a pass"), None);
@@ -861,11 +818,7 @@ mod tests {
     /// A program that answers in two writes still answers once.
     #[test]
     fn an_answer_split_across_writes_is_one_answer() {
-        let (_where, mut p) = running(
-            "while read line; do printf '29'; sleep 0.2; printf '1.5\\n'; \
-             done\n",
-            Duration::from_secs(3),
-        );
+        let mut p = running("compute-split-answer", Duration::from_secs(3));
 
         assert_eq!(answered(&mut p, 1.0), 291.5);
     }
@@ -873,10 +826,7 @@ mod tests {
     /// A program that does not answer in time is treated as having failed.
     #[test]
     fn a_program_that_misses_its_deadline_has_failed() {
-        let (_where, mut p) = running(
-            "while read line; do sleep 5; echo late; done\n",
-            Duration::from_millis(200),
-        );
+        let mut p = running("compute-late", Duration::from_millis(200));
 
         let said = p
             .give(None, &kelvin(1_f64))
@@ -900,8 +850,7 @@ mod tests {
     /// A program that exits is reported with what it exited with.
     #[test]
     fn a_program_that_exits_is_reported() {
-        let (_where, mut p) =
-            running("read line\nexit 3\n", Duration::from_secs(2));
+        let mut p = running("compute-exit-3", Duration::from_secs(2));
 
         let said = p
             .give(None, &kelvin(1_f64))
@@ -933,10 +882,10 @@ mod tests {
     /// still lost.
     #[test]
     fn a_restart_is_taken_and_the_datum_is_still_lost() {
-        let (_where, name) = program("read line\nexit 1\n");
+        let name = program("compute-exit-1");
         let mut p =
             process(&name, Duration::from_secs(2), Restart::WhenItStops);
-        start_despite_the_race(&mut p);
+        p.start().expect("the program starts");
 
         // The first datum kills it, and it is started again. The datum is
         // refused all the same: it went into a program that died without

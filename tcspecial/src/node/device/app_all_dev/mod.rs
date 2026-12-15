@@ -147,36 +147,23 @@ impl AppAllDev {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
     use std::path::PathBuf;
 
     use tcsprotocol::node::vehicle::Restart;
 
-    /// Writes a simulated program in place of a device of this kind.
+    /// Names a simulated program in place of a device of this kind.
     ///
     /// `cat`, reading and writing the one interface this kind is given: what
     /// asks arrives at descriptor 1 and the answer goes back to the same
     /// descriptor, which is device data there. The real thing is the
     /// `app_all_dev` crate, which has tests of its own.
     ///
-    /// # Arguments
-    ///
-    /// * `where_` - The directory to write it in.
-    ///
     /// # Returns
     ///
-    /// The program's path.
-    ///
-    /// # Panics
-    ///
-    /// If it cannot be written or made executable.
-    fn simulated_app(where_: &std::path::Path) -> PathBuf {
-        let path = where_.join("simulated_app");
-        let mut file = tcsos::fs::File::create(&path).expect("a program");
-        file.write_all(b"#!/bin/sh\nexec cat <&1\n")
-            .expect("a program");
-        tcsos::fs::set_mode(&path, 0o755).expect("a program that can be run");
-        path
+    /// The program's path: `tests/programs/app-echo-on-1`. See
+    /// `crate::test_program` for why it is a fixed file.
+    fn simulated_app() -> PathBuf {
+        crate::test_program("app-echo-on-1")
     }
 
     /// Makes the attributes such a node is given.
@@ -206,10 +193,8 @@ mod tests {
     /// interface its kind has.
     #[test]
     fn asked_for_a_reading_it_answers() {
-        let where_ = tempfile::tempdir().expect("a directory");
-        let program = simulated_app(where_.path());
-        let mut node = crate::when_not_busy(|| AppAllDev::of(&says(&program)))
-            .expect("it starts");
+        let program = simulated_app();
+        let mut node = AppAllDev::of(&says(&program)).expect("it starts");
 
         node.give_gateway_data(b"READ").expect("it takes a packet");
         assert_eq!(
@@ -245,8 +230,7 @@ mod tests {
     /// And a node of another kind is not opened as one of these.
     #[test]
     fn a_node_of_another_kind_is_not_opened_as_this_one() {
-        let where_ = tempfile::tempdir().expect("a directory");
-        let mut params = says(&simulated_app(where_.path()));
+        let mut params = says(&simulated_app());
         params.kind = Kind::GatewayVeh;
 
         let said = AppAllDev::of(&params).expect_err("a node of another kind");

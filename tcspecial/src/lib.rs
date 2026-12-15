@@ -43,37 +43,28 @@ pub use node::device::serial::*;
 pub use node::device::spi::*;
 pub use telemetry_log::*;
 
-/// Starts something, once no copy of this process holds a program a test
-/// has just written open for writing.
+/// Names one of the programs the tests run, kept in `tests/programs`.
 ///
-/// `Text file busy` -- `os error 26` -- is what `exec` answers while anything
-/// holds the program open for writing, and in a test binary that includes this
-/// process itself: a test in another thread writes a simulated program, and a
-/// third thread forks between its own fork and its exec, so the fork inherits
-/// the open descriptor and the program cannot be run until it is closed. The
-/// descriptor goes as that exec happens, and every program this crate starts
-/// is started through `tcsos::process::spawn`, whose starts
-/// `tcsos::process::after_spawns` waits for: after it, no copy is left.
-///
-/// Only for the tests, and only around starting a program from a file a test
-/// has just written and closed. Nothing in flight does that: a mission's app
-/// is installed before the vehicle is powered.
+/// Fixed files, never written while the tests run, because a program a
+/// test writes and then runs can be refused: `exec` answers `Text file
+/// busy` while anything holds the file open for writing, and a fork made
+/// by another test's thread while the file is being written holds a copy
+/// of the writing descriptor until that fork's own `exec`. The guard
+/// `tcsos::process` keeps sees only the starts made through it, and not a
+/// fork made by the standard library's `Command` used directly or by
+/// another library, whereas a file nobody writes cannot be busy. A test that needs a program under a name of its own, or a place
+/// of its own, links to one of these.
 ///
 /// # Arguments
 ///
-/// * `start` - What starts the program.
+/// * `name` - The program's file name in `tests/programs`.
 ///
 /// # Returns
 ///
-/// What `start` returned.
-///
-/// # Errors
-///
-/// Whatever `start` failed with.
+/// Its path.
 #[cfg(test)]
-pub(crate) fn when_not_busy<T>(
-    start: impl FnOnce() -> Result<T, String>,
-) -> Result<T, String> {
-    tcsos::process::after_spawns();
-    start()
+pub(crate) fn test_program(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/programs")
+        .join(name)
 }

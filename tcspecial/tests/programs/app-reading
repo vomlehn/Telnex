@@ -1,0 +1,4 @@
+#!/bin/sh
+# A simulated device-side app: writes one packet, a four-byte length of 6
+# and then "293.15", to descriptor 1, and reads nothing.
+printf '\006\000\000\000293.15' >&1

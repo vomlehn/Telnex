@@ -1,0 +1,3 @@
+#!/bin/sh
+# A computation: answers each number it is given with twice it.
+while read line; do echo $(( $line * 2 )); done

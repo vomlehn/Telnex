@@ -1,0 +1,4 @@
+#!/bin/sh
+# A simulated app: copies descriptor 1 back to descriptor 1, the one
+# stream an app_all_dev or app_gateway_veh node is given.
+exec cat <&1

@@ -3526,9 +3526,8 @@ mod tests {
     /// readings and answers with commands.
     mod app {
         use super::*;
-        use std::io::Write;
 
-        /// A simulated app, written in shell.
+        /// A simulated app, in shell.
         ///
         /// `cat` with its descriptors arranged for the kind of app it
         /// simulates: the real apps are the `app_device_veh`,
@@ -3538,24 +3537,24 @@ mod tests {
         ///
         /// # Arguments
         ///
-        /// * `where_`   - The directory to write the program in.
-        /// * `redirect` - The shell redirections `cat` is run with.
+        /// * `redirect` - The shell redirections `cat` is run with: `""`,
+        ///                `">&0"` or `"<&1"`.
         ///
         /// # Returns
         ///
-        /// The program's path.
+        /// The program's path, in `tests/programs`. See
+        /// `crate::test_program` for why it is a fixed file.
         ///
         /// # Panics
         ///
-        /// If the program cannot be written or made executable.
-        fn simulated_app(where_: &Path, redirect: &str) -> std::path::PathBuf {
-            let path = where_.join("simulated_app");
-            let mut file = tcsos::fs::File::create(&path).expect("a program");
-            write!(file, "#!/bin/sh\nexec cat {redirect}\n")
-                .expect("a program");
-            tcsos::fs::set_mode(&path, 0o755)
-                .expect("a program that can be run");
-            path
+        /// If no program runs `cat` with those redirections.
+        fn simulated_app(redirect: &str) -> std::path::PathBuf {
+            crate::test_program(match redirect {
+                "" => "app-echo",
+                ">&0" => "app-echo-on-0",
+                "<&1" => "app-echo-on-1",
+                other => panic!("no program runs cat {other}"),
+            })
         }
 
         /// Makes a node of this type, running that program.
@@ -3666,14 +3665,12 @@ mod tests {
         /// What an `app_device_veh` answers is on the other stream.
         #[test]
         fn what_an_app_device_veh_answers_is_vehicleward() {
-            let where_ = tempfile::tempdir().expect("a directory");
             // Reads device data at descriptor 0 and writes what it read back
             // to the same descriptor, which is gateway data there.
-            let program = simulated_app(where_.path(), ">&0");
-            let mut port = crate::when_not_busy(|| {
+            let program = simulated_app(">&0");
+            let mut port =
                 AppPort::open(&node("fore", "app_device_veh", &program))
-            })
-            .expect("it starts");
+                    .expect("it starts");
 
             port.give(Arriving::on(Stream::Groundward), b"293.15")
                 .expect("a reading it takes");
@@ -3691,15 +3688,13 @@ mod tests {
         /// And an `app_all_veh` keeps the two apart.
         #[test]
         fn an_app_all_veh_keeps_the_two_streams_apart() {
-            let where_ = tempfile::tempdir().expect("a directory");
             // Plain `cat`: device data read at descriptor 0 is written as
             // device data at descriptor 1, and the vehicleward side is left
             // alone.
-            let program = simulated_app(where_.path(), "");
-            let mut port = crate::when_not_busy(|| {
+            let program = simulated_app("");
+            let mut port =
                 AppPort::open(&node("through", "app_all_veh", &program))
-            })
-            .expect("it starts");
+                    .expect("it starts");
 
             port.give(Arriving::on(Stream::Groundward), b"293.15")
                 .expect("a reading it takes");
@@ -3717,12 +3712,10 @@ mod tests {
         /// A datum on a stream an app does not take is refused, and named.
         #[test]
         fn a_datum_on_the_wrong_stream_is_refused() {
-            let where_ = tempfile::tempdir().expect("a directory");
-            let program = simulated_app(where_.path(), ">&0");
-            let mut port = crate::when_not_busy(|| {
+            let program = simulated_app(">&0");
+            let mut port =
                 AppPort::open(&node("fore", "app_device_veh", &program))
-            })
-            .expect("it starts");
+                    .expect("it starts");
 
             let said = port
                 .give(Arriving::on(Stream::Vehicleward), b"SET 300")
@@ -3739,14 +3732,11 @@ mod tests {
         /// about that.
         #[test]
         fn what_an_app_all_pl_answers_is_groundward() {
-            let where_ = tempfile::tempdir().expect("a directory");
             // Reads at descriptor 1 and writes back to it, which is device
             // data there.
-            let program = simulated_app(where_.path(), "<&1");
-            let mut port = crate::when_not_busy(|| {
-                AppPort::open(&node("bay", "app_all_dev", &program))
-            })
-            .expect("it starts");
+            let program = simulated_app("<&1");
+            let mut port = AppPort::open(&node("bay", "app_all_dev", &program))
+                .expect("it starts");
 
             port.give(Arriving::on(Stream::Vehicleward), b"READ")
                 .expect("what asks it for a reading");
@@ -3766,27 +3756,15 @@ mod tests {
         /// is goes on.
         #[test]
         fn an_apps_packet_is_its_terminals_type() {
-            let where_ = tempfile::tempdir().expect("a directory");
             // Two packets of device data: two bytes, then one.
-            let path = where_.path().join("reports");
-            let mut file = tcsos::fs::File::create(&path).expect("a program");
-            write!(
-                file,
-                "#!/bin/sh\nprintf '\\002\\000\\000\\000\\001\\002' >&1\n\
-                 printf '\\001\\000\\000\\000\\007' >&1\n"
-            )
-            .expect("a program");
-            drop(file);
-            tcsos::fs::set_mode(&path, 0o755)
-                .expect("a program that can be run");
+            let path = crate::test_program("app-two-reports");
 
             let mut bay = node("bay", "app_dev", &path);
             bay.attributes.insert(
                 "world-out-type".to_string(),
                 tcsprotocol::Scalar::of("u8"),
             );
-            let mut port = crate::when_not_busy(|| AppPort::open(&bay))
-                .expect("it starts");
+            let mut port = AppPort::open(&bay).expect("it starts");
 
             let mut buffer = [0u8; 64];
             let sources = interfaces(&port);
@@ -3818,26 +3796,12 @@ mod tests {
         /// wrong.
         #[test]
         fn an_app_pl_is_read_and_takes_nothing() {
-            let where_ = tempfile::tempdir().expect("a directory");
             // One packet of device data, written to descriptor 1 and read by
             // nobody: six bytes after a length of six.
-            let path = where_.path().join("reports");
-            let mut file = tcsos::fs::File::create(&path).expect("a program");
-            write!(
-                file,
-                "#!/bin/sh\nprintf '\\006\\000\\000\\000293.15' >&1\n"
-            )
-            .expect("a program");
-            // Closed before it is run: a program still open for writing is a
-            // program the kernel refuses to execute.
-            drop(file);
-            tcsos::fs::set_mode(&path, 0o755)
-                .expect("a program that can be run");
+            let path = crate::test_program("app-reading");
 
-            let mut port = crate::when_not_busy(|| {
-                AppPort::open(&node("bay", "app_dev", &path))
-            })
-            .expect("it starts");
+            let mut port = AppPort::open(&node("bay", "app_dev", &path))
+                .expect("it starts");
 
             let mut buffer = [0u8; 64];
             let taken = taken_soon(&mut port, &mut buffer);

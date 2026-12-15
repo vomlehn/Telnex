@@ -1,0 +1,5 @@
+#!/bin/sh
+# A simulated device-side app: writes two packets to descriptor 1, two
+# bytes and then one, each after its four-byte length.
+printf '\002\000\000\000\001\002' >&1
+printf '\001\000\000\000\007' >&1

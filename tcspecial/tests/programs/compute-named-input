@@ -1,0 +1,8 @@
+#!/bin/sh
+# A computation: answers 1 where it is given in1=293.15, and 0 otherwise.
+while read line; do
+	case "$line" in
+	in1=293.15) echo 1 ;;
+	*) echo 0 ;;
+	esac
+done

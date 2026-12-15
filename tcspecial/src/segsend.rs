@@ -628,10 +628,10 @@ mod tests {
     use tcsos::time::Duration;
 
     /// A simulated `segsend` that records each name it is given, in a file
-    /// beside it, and deletes the segment as the shipped one does.
-    ///
-    /// Run once with no name before it is returned, which it ignores, so
-    /// that it is known to run: see `crate::when_not_busy`.
+    /// beside it, and deletes the segment as the shipped one does: a link,
+    /// named `segsend`, to `tests/programs/segsend-recording`, which
+    /// records beside the name it is run by. See `crate::test_program` for
+    /// why it is linked to and not written.
     ///
     /// # Arguments
     ///
@@ -643,25 +643,14 @@ mod tests {
     ///
     /// # Panics
     ///
-    /// If it cannot be written, made executable or run.
+    /// If the link cannot be made.
     fn recording(dir: &Path) -> PathBuf {
         let program = dir.join("segsend");
-        let record = dir.join("handed");
-        tcsos::fs::write(
+        std::os::unix::fs::symlink(
+            crate::test_program("segsend-recording"),
             &program,
-            format!(
-                "#!/bin/sh\n[ -n \"$1\" ] || exit 0\necho \"$1\" >> '{}'\nrm \
-                 -f \"$1\"\n",
-                record.display()
-            ),
         )
-        .expect("written");
-        tcsos::fs::set_mode(&program, 0o755).expect("made executable");
-        crate::when_not_busy(|| {
-            tcsos::process::status(&mut tcsos::process::Command::new(&program))
-                .map_err(|e| e.to_string())
-        })
-        .expect("the simulated segsend runs");
+        .expect("linked");
         program
     }
 
@@ -786,19 +775,7 @@ mod tests {
     /// the mask as it finds it, where a shell would clear it.
     #[test]
     fn segsend_starts_with_no_signal_blocked() {
-        let dir = tempfile::tempdir().expect("a directory");
-        let script = dir.path().join("mask");
-        tcsos::fs::write(
-            &script,
-            "#!/usr/bin/env python3\n\
-             import sys\n\
-             for line in open('/proc/self/status'):\n\
-             \x20   if line.startswith('SigBlk:'):\n\
-             \x20       sys.exit(0 if int(line.split()[1], 16) == 0 else 1)\n\
-             sys.exit(2)\n",
-        )
-        .expect("written");
-        tcsos::fs::set_mode(&script, 0o755).expect("made executable");
+        let script = crate::test_program("signal-mask");
         let mut room = Joined::new();
         let name = room
             .of(&[script.as_os_str().as_encoded_bytes()])

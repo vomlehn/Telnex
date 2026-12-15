@@ -1,0 +1,8 @@
+#!/bin/sh
+# A simulated segsend, for tcspecial's segsend tests: records each segment
+# it is handed in the file "handed" beside the name it was run by (a link
+# a test makes in a directory of its own), and deletes the segment as the
+# shipped segsend does. Run with no name, it does nothing.
+[ -n "$1" ] || exit 0
+echo "$1" >> "$(dirname "$0")/handed"
+rm -f "$1"
