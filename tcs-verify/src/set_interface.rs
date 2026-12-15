@@ -270,13 +270,15 @@ fn set_in_xml(text: &str, ours: &str) -> Result<(String, Set), String> {
 pub fn set_in_file(path: &Path) -> Result<Set, String> {
     let said = |why: String| format!("{}: {why}", path.display());
     let ours = InterfaceDigest::of_this_build().to_string();
-    let xml = matches!(
-        tcsprotocol::ConfigFormat::of_file(path)
-            .map_err(|e| said(e.to_string()))?,
-        tcsprotocol::ConfigFormat::Xml
-    );
-    let text = tcsos::fs::read_to_string(path)
+    let format = tcsprotocol::ConfigFormat::of_file(path)
+        .map_err(|e| said(e.to_string()))?;
+    let xml = matches!(format, tcsprotocol::ConfigFormat::Xml);
+    // Read in the encoding its language finds, and written back in it.
+    let bytes = tcsos::fs::read(path)
         .map_err(|e| said(format!("cannot be read: {e}")))?;
+    let read = tcsprotocol::encoding::decode(&bytes, format)
+        .map_err(|e| said(e.to_string()))?;
+    let text = read.text;
     let (new, set) = set_in_text(&text, xml, &ours).map_err(said)?;
     if set == Set::Already {
         return Ok(set);
@@ -291,8 +293,11 @@ pub fn set_in_file(path: &Path) -> Result<Set, String> {
         beside.push(path.extension().unwrap_or_default());
         beside
     });
-    tcsos::fs::write(&beside, &new)
-        .map_err(|e| said(format!("cannot be written: {e}")))?;
+    tcsos::fs::write(
+        &beside,
+        tcsprotocol::encoding::encode(&new, read.encoding),
+    )
+    .map_err(|e| said(format!("cannot be written: {e}")))?;
     let checked = tcsprotocol::graph::Graph::load(&beside)
         .map_err(|e| e.to_string())
         .and_then(|graph| {
@@ -407,5 +412,33 @@ mod tests {
         assert_eq!(tcsos::fs::read_to_string(&path).unwrap(), good);
         assert_eq!(set_in_file(&path).unwrap(), Set::Already);
         assert_eq!(tcsos::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    /// A file in UTF-16 is set in place and stays UTF-16, with its byte
+    /// order mark. Before, it could not be read, and would have been
+    /// written back as UTF-8.
+    #[test]
+    fn a_file_keeps_its_encoding() {
+        use tcsprotocol::encoding::{decode, encode, ByteOrder, Encoding};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v.ytcs");
+        let example = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../examples/minimal/minimal.ytcs");
+        let good = tcsos::fs::read_to_string(example).unwrap();
+        let ours = InterfaceDigest::of_this_build().to_string();
+        let utf16 = Encoding::Utf16 {
+            order: ByteOrder::Big,
+            bom: true,
+        };
+        tcsos::fs::write(&path, encode(&good.replace(&ours, OURS), utf16))
+            .unwrap();
+        assert_eq!(set_in_file(&path).unwrap(), Set::Changed(OURS.to_string()));
+        let now = decode(
+            &tcsos::fs::read(&path).unwrap(),
+            tcsprotocol::ConfigFormat::Yaml,
+        )
+        .unwrap();
+        assert_eq!(now.encoding, utf16);
+        assert_eq!(now.text, good);
     }
 }

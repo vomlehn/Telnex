@@ -2184,8 +2184,9 @@ configuration to the build that is to fly it:
    vehicle.xtcs: interface is f15fb48a4356b5fb0a946594c2429773 already
 
 It changes that one value -- or adds the attribute where the section has
-none -- and leaves every other byte of the file as it was, comments and
-layout included; a file that is right already is not written. After a
+none -- and leaves every other byte of the file as it was, comments,
+layout and its character encoding included (see `Character encodings`_); a
+file that is right already is not written. After a
 change to ``tcsprotocol/xtce/link.xtce``, ``make set-interfaces`` does it to
 every configuration shipped in the tree. The
 configuration's checksum covers ``interface``, so a vehicle and a ground
@@ -3251,6 +3252,87 @@ JSON was read as well, and was what a file with no extension or an
 unfamiliar one was assumed to be, which made a misspelled extension not an
 error but a file parsed as the wrong language. Nothing was written in it
 that was not also written in YAML.
+
+Character encodings
+-------------------
+Every YAML and XML file a TCS program reads -- a configuration in either
+spelling, a simulator file, a node description tcs-cfge reads -- may be
+written in any of the encodings its language requires a reader to take.
+Most editors write UTF-8, and nothing needs doing; this is for a file
+written by a tool that writes UTF-16, as some Windows programs do.
+
+.. list-table:: The encodings each language's files may be in
+   :header-rows: 1
+   :widths: 14 30 56
+
+   * - Language
+     - Encodings
+     - How the encoding is found
+   * - YAML
+     - UTF-8, UTF-16 and UTF-32, each in either byte order, with or
+       without a byte order mark
+     - From the first bytes, as YAML 1.2's section 5.2 says: a byte order
+       mark where there is one, and otherwise the zero bytes around the
+       first character, which must then be ASCII. A file that begins
+       neither way is UTF-8.
+   * - XML
+     - UTF-8, with or without a byte order mark, and UTF-16
+     - From the byte order mark, or the bytes of the declaration's ``<?``,
+       as XML 1.0's Appendix F says; and the XML declaration's
+       ``encoding`` must agree with what the bytes are.
+
+UTF-16 in XML is written in one of two ways:
+
+1. With a byte order mark, and the declaration saying
+   ``encoding="UTF-16"`` or naming no encoding at all. This is what XML
+   expects of UTF-16, and what most tools write.
+2. With no byte order mark, and the declaration naming the byte order:
+   ``encoding="UTF-16LE"`` for the low byte first, ``encoding="UTF-16BE"``
+   for the high byte first.
+
+``encoding`` is matched without regard to case, so ``utf-8`` is UTF-8.
+
+What is refused, and why, is given at the line and column it was found,
+counted in characters, after the file's name:
+
+.. list-table:: What is refused, and what to do
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Refused
+     - What to do
+   * - Bytes that are no character in the encoding found: a byte no UTF-8
+       character begins with, half of a UTF-16 surrogate pair alone, a
+       UTF-32 value past the last character
+     - Look at the line and column given. A file saved as Latin-1 or
+       Windows-1252, say, holds bytes that are no UTF-8; save it again as
+       UTF-8.
+   * - A UTF-16 file with an odd number of bytes, or a UTF-32 one whose
+       length is no multiple of four
+     - The file was probably cut short, in copying or writing; make it
+       again.
+   * - An XML declaration naming any other encoding, ``ISO-8859-1`` say
+     - Save the file as UTF-8, or as UTF-16 with a byte order mark, and
+       declare that encoding.
+   * - An XML declaration naming another encoding than the bytes are in
+     - Make the declaration name the encoding the file is in, or save the
+       file in the one it names.
+   * - XML in UTF-16 with a byte order mark, declared ``UTF-16LE`` or
+       ``UTF-16BE``, names that mean the file has no mark
+     - Declare ``encoding="UTF-16"``, or save the file without the mark.
+   * - XML in UTF-16 with no byte order mark, declared ``UTF-16`` or with
+       no declaration
+     - Declare the byte order, as the message says, or save the file with
+       a byte order mark.
+   * - XML in UTF-32
+     - Save the file as UTF-8, or as UTF-16 with a byte order mark. XML
+       does not require a reader to take UTF-32, so TCS does not.
+
+A file is written back in the encoding it was read in: tcs-cfge saves an
+edited file, and ``tcs-verify --set-interface`` sets a configuration's
+interface, in the encoding and with the byte order mark it had. A file
+either of them begins, or a copy Save as writes in the other spelling, is
+UTF-8 with no mark.
 
 (The links carry packets stated in XTCE: the fixed commands in
 ``tcsprotocol/xtce/fixed.xtce`` and ``tcsprotocol/xtce/fixed-queries.xtce``,
@@ -8266,6 +8348,12 @@ row names one they do not, or a row's *asked* or *locked* is out of date.
      - Used by
      - What for
      - Source
+   * - `encoding_rs <https://crates.io/crates/encoding_rs>`__
+     - 0.8
+     - `0.8.44 <https://docs.rs/encoding_rs/0.8.44>`__
+     - tcsprotocol
+     - Decodes a configuration, simulator file or node description written in UTF-16.
+     - `repository <https://github.com/hsivonen/encoding_rs>`__
    * - `env_logger <https://crates.io/crates/env_logger>`__
      - 0.10
      - `0.10.2 <https://docs.rs/env_logger/0.10.2>`__

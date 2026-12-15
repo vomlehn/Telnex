@@ -100,7 +100,8 @@ Requirement
     ``--set-interface <configuration>...``, given configurations and
     nothing else, writes this build's interface digest into each as its
     ``tcspecial`` section's ``interface``, in place, leaving every other
-    byte as it was -- comments, order, layout and quoting -- and says for
+    byte as it was -- comments, order, layout, quoting and the
+    character encoding, byte order mark and all -- and says for
     each what it changed. One that names it already is not written. The
     file written is read back, and must name this build's interface,
     before it replaces the old one.

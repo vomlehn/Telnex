@@ -18,6 +18,8 @@ tcsos = { path = "../tcsos", version = "=0.1.0" }
 thiserror = "1.0"
 serde_norway = "0.9.42"
 quick-xml = { version = "0.42", features = ["serialize"] }
+# Decodes the UTF-16 a YAML or XML file may be written in: see encoding.rs.
+encoding_rs = "0.8"
 md5 = "0.8"
 # Packs and unpacks the commands and answers, from the code tcs-xtce generated
 # from xtce/link.xtce: tcsxtce, tcs-xtce's runtime. The version is the one

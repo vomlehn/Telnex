@@ -287,8 +287,8 @@ brings back very fond memories even after 30 years.
     - a Rust toolchain: [rustup](https://rustup.rs) or the system; not
       supplied.
     - `tcsos`, `tcsxtce`, `serde`, `serde_json`, `serde_norway`,
-      `quick-xml`, `md5`, `leb128` and `thiserror`: crates.io; Cargo fetches
-      them.
+      `quick-xml`, `encoding_rs`, `md5`, `leb128` and `thiserror`:
+      crates.io; Cargo fetches them.
     - `tcscrc`, every CRC and simple checksum by name, which a framing
       node's `checksum` names: [tcscrc](https://github.com/vomlehn/tcscrc),
       a Rust library with C/C++ and Python bridges, a deliverable of its

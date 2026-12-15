@@ -420,7 +420,8 @@ pub fn line_of_node(
     name: &str,
     nth: usize,
 ) -> Option<usize> {
-    let text = tcsos::fs::read_to_string(path).ok()?;
+    let format = crate::ConfigFormat::of_file(path).ok()?;
+    let text = crate::encoding::read_text(path, format).ok()?;
     let words = [Section::Gateway, Section::Vehicle, Section::Devices]
         .map(Section::node_word);
     let unquoted =

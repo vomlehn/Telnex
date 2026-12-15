@@ -9256,6 +9256,46 @@ variant of <tt class="docutils literal">ConfigFormat</tt> and no second set of s
 configuration exists in both formats, so each parser is exercised by a file
 someone runs rather than only by a fixture, and a test loads both of every set
 and compares the devices they produce.</p>
+<p><strong>Character encodings</strong></p>
+<dl class="docutils">
+<dt>Requirement</dt>
+<dd>Every YAML and XML file is read through
+<tt class="docutils literal"><span class="pre">tcsprotocol::encoding</span></tt>, which decodes it by its language's rule
+before either parser sees it. YAML is read in UTF-8, UTF-16 and UTF-32,
+each found from the first bytes as YAML 1.2's section 5.2 says. XML is
+read in UTF-8 and UTF-16, found from the byte order mark or the bytes
+of <tt class="docutils literal">&lt;?</tt> as XML 1.0's Appendix F says, and its declaration's
+<tt class="docutils literal">encoding</tt>, matched without regard to case, must agree with the
+bytes.</dd>
+<dt>Requirement</dt>
+<dd>Refused, each at the line and column it is found, counted in
+characters, with what to do: bytes that are no character in the
+encoding found, half a UTF-16 surrogate pair alone, a UTF-16 file of
+an odd length and a UTF-32 file of a length no multiple of four; in
+XML, a declaration naming any other encoding or another one than the
+bytes are in, UTF-32, UTF-16 with no byte order mark unless the
+declaration names its byte order as <tt class="docutils literal"><span class="pre">UTF-16LE</span></tt> or <tt class="docutils literal"><span class="pre">UTF-16BE</span></tt>, and
+a byte order mark with either of those names.</dd>
+<dt>Requirement</dt>
+<dd>A file a program rewrites -- tcs-cfge's save, <tt class="docutils literal"><span class="pre">tcs-verify</span>
+<span class="pre">--set-interface</span></tt> -- is written in the encoding, and with the byte
+order mark, it was read in. One a program begins is UTF-8 with no
+mark.</dd>
+</dl>
+<p>These are what each language requires of a reader, and no more: XML lets a
+processor refuse any encoding but UTF-8 and UTF-16, and one rule for every
+TCS program is easier to state and check than what each library happens to
+take. The two XML points follow tcs-xtce, which reads XTCE by the same
+rules. XML says an entity in UTF-16 must begin with a byte order mark, and
+<tt class="docutils literal"><span class="pre">UTF-16LE</span></tt> and <tt class="docutils literal"><span class="pre">UTF-16BE</span></tt> are the names, by Unicode's definition, of
+UTF-16 with none: so UTF-16 with no mark is read where the declaration names
+the order, which Appendix F provides for, and a mark with one of those names
+is two statements that contradict each other.</p>
+<p>UTF-16 is decoded by encoding_rs, the decoder quick-xml uses for it, and
+UTF-32, which encoding_rs does not read, by the standard library: no third
+decoder. A file is decoded once, as it is read, so the parsers, and the
+event and tree parsers in C, C++ and Python, which are given text, see only
+UTF-8.</p>
 <p><strong>How a file is read</strong></p>
 <p>A configuration file is read in two layers, as tcs-xtce reads an XTCE
 document.</p>

@@ -380,13 +380,18 @@ struct Within {
 /// cannot be read.
 fn comments_of(path: &Path) -> Said {
     let mut said = Said::default();
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return said;
-    };
     let xml = path
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("xtcs"));
+    let format = if xml {
+        tcsprotocol::ConfigFormat::Xml
+    } else {
+        tcsprotocol::ConfigFormat::Yaml
+    };
+    let Ok(text) = tcsprotocol::encoding::read_text(path, format) else {
+        return said;
+    };
 
     let mut waiting: Vec<String> = Vec::new();
     // Which node's entry the scan is inside, for the links written on it.

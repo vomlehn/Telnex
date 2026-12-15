@@ -37,6 +37,8 @@ use crate::faithful::Written;
 use crate::history::OnDisk;
 use crate::journal::{Edit, Journal};
 use crate::save::{write_atomically, SaveError};
+use tcsprotocol::encoding::{self, Encoding};
+use tcsprotocol::ConfigFormat;
 
 /// What the editor has open.
 pub struct Editor {
@@ -90,6 +92,11 @@ pub struct Editor {
     /// session has neither read nor written has nothing here, and is
     /// written as the editor writes it.
     written: BTreeMap<PathBuf, Written>,
+    /// The encoding each file was read in, by which it is written back: a
+    /// file read as UTF-16 is saved as UTF-16, with the byte order mark it
+    /// had. A file with nothing here is written as UTF-8, as the editor
+    /// writes every file it begins. See `tcsprotocol::encoding`.
+    encodings: BTreeMap<PathBuf, Encoding>,
     /// Whether every edit is written to the files as it is made: the
     /// settings' `autosave`. Off, an edit is written only by Save and as the
     /// editor exits; the history is written after every edit either way.
@@ -125,6 +132,7 @@ impl Editor {
             simulator_path: None,
             read_only: false,
             written: BTreeMap::new(),
+            encodings: BTreeMap::new(),
             autosave: crate::settings::DEFAULT_AUTOSAVE,
             on_disk: OnDisk::default(),
             open: true,
@@ -760,6 +768,7 @@ impl Editor {
         self.trouble = None;
         self.said = None;
         let mut written = BTreeMap::new();
+        let mut encodings = BTreeMap::new();
         for file in &files {
             // Merged into the old file where it is the same format, so that
             // what the edits did not touch is copied as it was.
@@ -771,7 +780,15 @@ impl Editor {
                 Some(old) => crate::faithful::text(&file.to, old, &file.text),
                 None => file.text.clone(),
             };
-            if let Err(why) = write_atomically(&file.to, text.as_bytes()) {
+            // In the encoding the file it was read from had, where it is
+            // the same language; a file the session begins is UTF-8.
+            let encoding = old
+                .and(self.encodings.get(&file.from).copied())
+                .unwrap_or(Encoding::UTF8);
+            encodings.insert(file.to.clone(), encoding);
+            if let Err(why) =
+                write_atomically(&file.to, &encoding::encode(&text, encoding))
+            {
                 let done: Vec<PathBuf> =
                     written.keys().map(path_clean::clean).collect();
                 let done: Vec<&PathBuf> = done.iter().collect();
@@ -806,6 +823,7 @@ impl Editor {
             self.simulator_path = Some(at.clone());
         }
         self.written = written;
+        self.encodings = encodings;
         self.unsaved = false;
         self.said = Some(format!("saved as {}", to.display()));
 
@@ -992,7 +1010,11 @@ impl Editor {
                 Some(written) => crate::faithful::text(&path, written, &now),
                 None => now.clone(),
             };
-            if let Err(why) = write_atomically(&path, text.as_bytes()) {
+            let encoding =
+                self.encodings.get(&path).copied().unwrap_or(Encoding::UTF8);
+            if let Err(why) =
+                write_atomically(&path, &encoding::encode(&text, encoding))
+            {
                 self.trouble = Some(describe(&why));
                 self.keep_unsaved_history();
                 return;
@@ -1035,15 +1057,28 @@ impl Editor {
     /// [`Editor::written`].
     ///
     /// A file that cannot be read -- one not there yet among them -- is
-    /// left out, and is written as the editor writes it.
+    /// left out, and is written as the editor writes it. Each is read in
+    /// the encoding its language finds, which it is written back in.
     ///
     /// # Arguments
     ///
     /// * `files` - Each file's path, with what the editor writes for it.
     fn remember(&mut self, files: Vec<(PathBuf, String)>) {
         for (path, base) in files {
-            if let Ok(kept) = std::fs::read_to_string(&path) {
-                self.written.insert(path, Written { base, kept });
+            let format = ConfigFormat::from_path(&path)
+                .or_else(|| ConfigFormat::from_data_path(&path));
+            let Some(format) = format else {
+                continue;
+            };
+            if let Ok(read) = encoding::read(&path, format) {
+                self.encodings.insert(path.clone(), read.encoding);
+                self.written.insert(
+                    path,
+                    Written {
+                        base,
+                        kept: read.text,
+                    },
+                );
             }
         }
     }
@@ -1227,6 +1262,51 @@ mod tests {
     /// Every way the editor changes something is asked: an edit, a save, an
     /// undo and a redo, the repair of a duplicated name, an arrangement and
     /// the forgetting of a history. The file is byte for byte what it was, no
+    /// A file read in UTF-16 is saved in UTF-16, with the byte order mark it
+    /// had, and a copy saved under another name in the same language is
+    /// too; a copy in the other language, which the session never read, is
+    /// UTF-8. Before, the editor wrote every file as UTF-8, and could not
+    /// read this one.
+    #[test]
+    fn a_file_is_saved_in_the_encoding_it_was_read_in() {
+        use tcsprotocol::encoding::{decode, encode, ByteOrder};
+        let where_ = tempfile::tempdir().expect("a directory");
+        let path = where_.path().join("vehicle.ytcs");
+        let by_hand = "\ndevices:\n  - type i2c:\n      - manufacturer \
+                       unknown:\n          - part unk-1:\n              \
+                       - device: temp_\u{e9}\n";
+        let utf16 = Encoding::Utf16 {
+            order: ByteOrder::Little,
+            bom: true,
+        };
+        std::fs::write(&path, encode(by_hand, utf16)).expect("a file");
+
+        let mut editor = Editor::open(&path, crate::pane::default_dividers())
+            .expect("it opens");
+        editor.edit(Edit::AddNode {
+            name: "added".into(),
+            node_type: "compute".into(),
+            home: None,
+        });
+        editor.save();
+        let saved = |path: &Path, format| {
+            decode(&std::fs::read(path).expect("saved"), format)
+                .expect("decodes")
+        };
+        let read = saved(&path, ConfigFormat::Yaml);
+        assert_eq!(read.encoding, utf16);
+        assert!(read.text.contains("temp_\u{e9}"), "{}", read.text);
+        assert!(read.text.contains("added"), "{}", read.text);
+
+        let copy = where_.path().join("copy").join("vehicle.ytcs");
+        assert!(editor.save_as(&copy, true).is_empty());
+        assert_eq!(saved(&copy, ConfigFormat::Yaml).encoding, utf16);
+        let xml = where_.path().join("xml").join("vehicle.xtcs");
+        assert!(editor.save_as(&xml, true).is_empty());
+        assert_eq!(saved(&xml, ConfigFormat::Xml).encoding, Encoding::UTF8);
+        editor.forget_history();
+    }
+
     /// history is written beside it, and the document in memory is the one
     /// that was read.
     #[test]

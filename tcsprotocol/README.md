@@ -141,8 +141,8 @@ dual licensed as above, without any additional terms or conditions.
     - a Rust toolchain: [rustup](https://rustup.rs) or the system; not
       supplied.
     - `tcsos`, `tcsxtce`, `serde`, `serde_json`, `serde_norway`,
-      `quick-xml`, `md5`, `leb128` and `thiserror`: crates.io; Cargo fetches
-      them.
+      `quick-xml`, `encoding_rs`, `md5`, `leb128` and `thiserror`:
+      crates.io; Cargo fetches them.
 
 ## See also
 

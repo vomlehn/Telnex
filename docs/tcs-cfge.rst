@@ -1076,6 +1076,12 @@ byte. One change is unavoidable: XML cannot hold two hyphens in a row inside
 a comment, so a run of hyphens in a comment written to an XML file becomes
 one.
 
+Each file is written in the encoding it was read in: one read as UTF-16, with
+a byte order mark, is saved as UTF-16 with the mark. A file tcs-cfge begins
+is UTF-8, and so is a copy Save as writes in the other spelling. See
+`Character encodings <tcspecial.html#character-encodings>`__ in the tcspecial
+manual for the encodings each language's files may be in.
+
 A configuration kept in both spellings -- ``vehicle.ytcs`` beside
 ``vehicle.xtcs`` -- is written in both, and so is each included file that has
 both. tcs-cfge never makes the second spelling of a file that has only one.

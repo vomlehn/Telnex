@@ -2758,7 +2758,7 @@ impl SimConfigFile {
                 path.display()
             ))
         })?;
-        let text = tcsos::fs::read_to_string(path)?;
+        let text = crate::encoding::read_text(path, format)?;
         SimConfigFile::parse(&text, format)
     }
 

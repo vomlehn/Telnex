@@ -552,7 +552,11 @@ pub fn compare(first: &Path, second: &Path, report: &mut Report) {
     let files: Vec<(PathBuf, String)> = files
         .into_iter()
         .map(|file| {
-            let text = tcsos::fs::read_to_string(&file).unwrap_or_default();
+            let text = ConfigFormat::of_file(&file)
+                .and_then(|format| {
+                    tcsprotocol::encoding::read_text(&file, format)
+                })
+                .unwrap_or_default();
             (file, text)
         })
         .collect();
@@ -1000,7 +1004,7 @@ fn check_graph(
         let Ok(format) = ConfigFormat::of_file(file) else {
             continue;
         };
-        let Ok(text) = tcsos::fs::read_to_string(file) else {
+        let Ok(text) = tcsprotocol::encoding::read_text(file, format) else {
             continue;
         };
         located.push((file.clone(), crate::locate::Where::of(&text, format)));
@@ -1286,7 +1290,7 @@ fn read(path: &Path, report: &mut Report) -> Option<(String, ConfigFormat)> {
         return None;
     };
 
-    match tcsos::fs::read_to_string(path) {
+    match tcsprotocol::encoding::read_text(path, format) {
         Ok(text) => Some((text, format)),
         Err(e) => {
             report.add(path, THE_FILE_ITSELF, e.to_string());

@@ -26,7 +26,6 @@
 //! XTCE and are no part of configuration: see [`crate::link`].)
 
 use std::path::Path;
-use tcsos::fs;
 
 use serde::de::DeserializeOwned;
 
@@ -377,7 +376,7 @@ pub fn load_config_file<T: DeserializeOwned, P: AsRef<Path>>(
 ) -> TcsResult<T> {
     let path = path.as_ref();
     let format = ConfigFormat::of_file(path)?;
-    let text = fs::read_to_string(path)?;
+    let text = crate::encoding::read_text(path, format)?;
     format.parse(&text)
 }
 
@@ -412,7 +411,7 @@ pub fn load_data_file<T: DeserializeOwned, P: AsRef<Path>>(
             path.display()
         ))
     })?;
-    let text = fs::read_to_string(path)?;
+    let text = crate::encoding::read_text(path, format)?;
     format.parse(&text)
 }
 

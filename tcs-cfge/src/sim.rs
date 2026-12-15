@@ -818,7 +818,8 @@ pub fn read(path: &Path) -> Result<Simulator, Trouble> {
         |e: &dyn std::fmt::Display| Trouble::Unreadable(format!("{e}"));
     let format = ConfigFormat::from_data_path(path)
         .ok_or_else(|| unreadable(&"not named .yaml"))?;
-    let text = std::fs::read_to_string(path).map_err(|e| unreadable(&e))?;
+    let text = tcsprotocol::encoding::read_text(path, format)
+        .map_err(|e| unreadable(&e))?;
     // A file in the shape it had before its devices were grouped by type
     // is refused and left as it is, as every program refuses it: read as
     // nothing, it would be written away at the next edit.

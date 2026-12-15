@@ -30,6 +30,7 @@ pub mod consolidation;
 /// The CRC every packet ends with, for what is not a packet.
 pub mod crc;
 pub mod display;
+pub mod encoding;
 pub mod endpoint_config;
 pub mod error;
 /// The fixed commands' and answers' packing code, which tcs-xtce generated

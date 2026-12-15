@@ -66,6 +66,13 @@ interface. Do these in order, on a copy of each configuration first:
   interface of its own, `tcs::config`.
 - **Links may carry `f32` and `f64`,** and the F´ bridge gives a source of
   floats, strings or a structure a channel of its own type.
+- **UTF-16 and UTF-32 files:** a configuration, simulator file or node
+  description may be written in any encoding its language requires a
+  reader to take: UTF-8, UTF-16 and UTF-32 for YAML, UTF-8 and UTF-16 for
+  XML. Each is found as the language says, refused with its line and
+  column where its bytes are no text, and written back by tcs-cfge and
+  `tcs-verify --set-interface` in the encoding it was read in. See
+  "Character encodings" in the tcspecial manual.
 
 ## Incompatible changes
 
