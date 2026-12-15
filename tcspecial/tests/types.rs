@@ -9,6 +9,8 @@ use tcsos::process::Command;
 
 use tcsprotocol::graph::built::{types_from, OPTIONAL_TYPES};
 
+mod common;
+
 #[test]
 fn types_prints_what_was_built_in_the_words_tcs_verify_takes() {
     let ran = Command::new(env!("CARGO_BIN_EXE_tcspecial"))
@@ -34,6 +36,7 @@ fn types_prints_what_was_built_in_the_words_tcs_verify_takes() {
 #[test]
 fn the_summary_says_which_types_were_built() {
     let ran = Command::new(env!("CARGO_BIN_EXE_tcspecial"))
+        .args(common::as_built())
         .arg("/nonexistent/tcspecial-types-test.ytcs")
         .env_remove("RUST_LOG")
         .output()

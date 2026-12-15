@@ -2029,6 +2029,34 @@ cannot be given the limit: memory that runs out is then found when a page
 is first written, if at all, and is no test of whether a vehicle has enough.
 Beacons say ``unlocked`` under it, as they do for a lock that failed.
 
+``--allow-debug-build``
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Flight software is always a release build, made with ``cargo build
+--release``. A debug build, which ``cargo build`` makes without it, is
+refused under ``simulate: none``, the flight setting:
+
+.. code-block:: text
+
+   tcspecial: this tcspecial is a debug build, which never flies, and this run is simulate: none, the flight setting: build tcspecial with cargo build --release, or, for a test on a desk, give --allow-debug-build
+
+``--allow-debug-build`` lets it run there, for a test on a desk; its beacons
+then say ``test``, as a debug build's always do. A release build refuses the
+option. Under ``simulate: some`` or ``all`` a debug build runs without it.
+
+A debug build maps about 1 MiB more than a release build, so on a desk whose
+limit on locked memory is 8 MiB its lock may be refused. It then runs
+unlocked, as any build does, and says what to do:
+
+.. code-block:: text
+
+   memory: not locked: its memory cannot be locked into RAM (Cannot allocate memory (os error 12)): the limit on what it may lock is 8192 KiB and it has 9100 KiB mapped. This is a debug build, which maps about 1 MiB more than a release build: build tcspecial with cargo build --release, or give --no-memlock to run without the lock
+
+Release builds check integer arithmetic as debug builds do: an overflow
+stops the operation, naming the line, rather than giving a value that has
+silently wrapped. In a node's operation that is reported against the node,
+and the pass goes on without it.
+
 ``--visual``
 ^^^^^^^^^^^^
 

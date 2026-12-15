@@ -16,6 +16,8 @@ use tcsos::fs::File;
 use tcsos::process::{Command, Stdio};
 use tcsos::time::Duration;
 
+mod common;
+
 /// Runs tcspecial as `command` says until it ends, or until its supervisor
 /// says it will start it again, when it is stopped, and collects what it
 /// says.
@@ -208,6 +210,7 @@ fn run(mode: Option<&str>, devices: &str) -> String {
     let dir = tempfile::tempdir().expect("a directory");
     let path = configuration(dir.path(), devices);
     let mut command = Command::new(env!("CARGO_BIN_EXE_tcspecial"));
+    command.args(common::as_built());
     match mode {
         Some(mode) => command.env("DEVICE_SIM_YAML", sim(mode)),
         None => command.env_remove("DEVICE_SIM_YAML"),
@@ -317,6 +320,7 @@ devices:
     let said = |mode: &str| {
         stderr_of(
             Command::new(env!("CARGO_BIN_EXE_tcspecial"))
+                .args(common::as_built())
                 .env("DEVICE_SIM_YAML", sim(mode))
                 .arg(&path),
         )

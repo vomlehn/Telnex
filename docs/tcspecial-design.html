@@ -1942,6 +1942,19 @@ limit all the same, since buffers grow with the configuration.</p>
 in <tt class="docutils literal">Cargo.toml</tt>. The thermostat example's child maps 7,580 KiB, a
 lander's 7,884 KiB.</p>
 </dd>
+<dt>Requirement</dt>
+<dd>A release build checks integer arithmetic as a debug build does
+(<tt class="docutils literal"><span class="pre">overflow-checks</span> = true</tt> under <tt class="docutils literal">[profile.release]</tt>): an overflow
+panics, naming its line, rather than wrapping. Code meant to wrap says
+so, with <tt class="docutils literal">wrapping_add</tt> and the like. A wrong number that flight
+software acts on is worse than an operation it refuses, and a panic in
+a node's operation is reported against the node while the pass goes on.</dd>
+<dt>Requirement</dt>
+<dd>A debug build whose lock is refused runs unlocked, as any build does,
+and its refusal says to build tcspecial with <tt class="docutils literal"><span class="pre">--release</span></tt> or to give
+<tt class="docutils literal"><span class="pre">--no-memlock</span></tt>, not to raise the limit: a release build locks within
+8 MiB, and a debug build is a desk's and never flies (see <a class="reference internal" href="#test-code-never-flies">Test Code
+Never Flies</a>).</dd>
 </dl>
 <p>A lock can fail at two moments, and only the second depends on the
 configuration. The call itself locks everything the process has mapped
@@ -13803,7 +13816,8 @@ served only testing.</dd>
 <tt class="docutils literal"><span class="pre">tcsprotocol::beacon::FlightCheck</span></tt>, and the ground's alarm
 <tt class="docutils literal"><span class="pre">tcsmoc::beacon::Beacons::flying</span></tt>.</p>
 <p><em>Test code</em> is code in tcspecial that exists for testing and must never run
-aboard: the visual window (<tt class="docutils literal"><span class="pre">--visual</span></tt>, see <a class="reference internal" href="#the-visual-window">The Visual Window</a>). The
+aboard: the visual window (<tt class="docutils literal"><span class="pre">--visual</span></tt>, see <a class="reference internal" href="#the-visual-window">The Visual Window</a>), and a
+debug build, made by <tt class="docutils literal">cargo build</tt> without <tt class="docutils literal"><span class="pre">--release</span></tt>. The
 simulation mode is what says a run is flight, so test code is held to it;
 and the ground, which cannot see the build, is told in every beacon what the
 vehicle found. What simulates the link to the ground -- a delay, bit errors
@@ -13825,6 +13839,20 @@ some</tt> or <tt class="docutils literal">simulate: all</tt> in the simulator fi
 without its feature, it is refused, saying how to build one that has it.
 A build that has the feature and is not asked for it runs.</dd>
 <dt>Requirement</dt>
+<dd>A debug build -- one built with Rust's debug assertions -- is refused
+under <tt class="docutils literal">simulate: none</tt>, before anything is opened, saying to build
+tcspecial with <tt class="docutils literal">cargo build <span class="pre">--release</span></tt>, unless <tt class="docutils literal"><span class="pre">--allow-debug-build</span></tt>
+is given, which a test on a desk gives. A release build given
+<tt class="docutils literal"><span class="pre">--allow-debug-build</span></tt> refuses it. Under <tt class="docutils literal">simulate: some</tt> or <tt class="docutils literal">all</tt>
+a debug build runs.</dd>
+</dl>
+<p>Flight software is never a debug build: it maps about 1 MiB more than a
+release build, more than the 8 MiB of locked memory a release build fits
+in, and it is not the build that was tested for flight. The tests run debug
+builds under the flight setting, so the refusal can be lifted, by an option
+the refusal names and nobody gives by accident.</p>
+<dl class="docutils">
+<dt>Requirement</dt>
 <dd>Every check for test code is made in one place,
 <tt class="docutils literal"><span class="pre">tcspecial::flight_checks::check</span></tt>, before the first beacon is sent.
 That function alone makes a <tt class="docutils literal">Checked</tt>, and the beacon sender cannot be
@@ -13832,9 +13860,9 @@ made without one, so no beacon can go before the checks are finished.
 A new piece of test code adds its check there, and nowhere after it.</dd>
 <dt>Requirement</dt>
 <dd>Every beacon carries the <em>flight check</em>: <tt class="docutils literal">flight</tt> where the run is
-under <tt class="docutils literal">simulate: none</tt> and the build has no feature that never flies,
-and <tt class="docutils literal">test</tt> otherwise -- a run under <tt class="docutils literal">some</tt> or <tt class="docutils literal">all</tt>, or a build
-with test code in it, whether or not that is asked for: such a build is
+under <tt class="docutils literal">simulate: none</tt> and the build has no feature that never flies
+and is not a debug build, and <tt class="docutils literal">test</tt> otherwise -- a run under <tt class="docutils literal">some</tt>
+or <tt class="docutils literal">all</tt>, a debug build, or a build with test code in it, whether or not that is asked for: such a build is
 not the one that was meant to fly. In every beacon, not in a message
 sent once, because any one packet can be lost: a ground station that
 missed the first beacons hears it in the next. See <a class="reference internal" href="#asynchronous-telemetry">Asynchronous

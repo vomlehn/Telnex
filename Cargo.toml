@@ -104,9 +104,15 @@ version = "0.4.0"
 # way. The ground programs, which draw their windows in software, keep the
 # default optimisation for speed. See the design's requirement that
 # tcspecial locks its memory.
+# Release builds keep Rust's checks on integer arithmetic, as debug builds
+# do: an overflow stops the operation, naming its line, rather than giving a
+# value that has silently wrapped. Flight software is a release build, and a
+# wrong number it acts on is worse than an operation it refuses. Code that is
+# meant to wrap says so, with wrapping_add and the like.
 [profile.release]
 lto = "fat"
 codegen-units = 1
+overflow-checks = true
 
 [profile.release.package.tcspecial]
 opt-level = "s"

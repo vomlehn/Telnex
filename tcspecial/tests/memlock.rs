@@ -108,6 +108,7 @@ fn run(mode: Option<&str>, args: &[&str]) -> (bool, Option<i32>, String) {
     let (path, _beacons) = configuration(dir.path());
     let mut command = Command::new(env!("CARGO_BIN_EXE_tcspecial"));
     command
+        .args(common::as_built())
         .args(args)
         .arg(&path)
         .env_remove("RUST_LOG")
@@ -203,8 +204,8 @@ fn watch(
     (found, status, said)
 }
 
-/// A lock the limit refuses is said, with the limit and what to change,
-/// and the vehicle runs unlocked: in flight, and on a desk too, where it
+/// A lock the limit refuses is said, with the limit and what to change for
+/// this build, and the vehicle runs unlocked: in flight, and on a desk too, where it
 /// once stopped. Every beacon says so, in its memory flag.
 #[test]
 fn a_refused_lock_is_run_without() {
@@ -215,7 +216,14 @@ fn a_refused_lock_is_run_without() {
         assert!(said.contains("cannot be locked"), "{mode:?}: {said}");
         assert!(said.contains("1024 KiB"), "{mode:?}: the limit: {said}");
         assert!(said.contains("--no-memlock"), "{mode:?}: {said}");
-        assert!(said.contains("LimitMEMLOCK"), "{mode:?}: {said}");
+        // A debug build, as this test's tcspecial is unless the tests are
+        // built for release, is told to be a release build instead.
+        let advice = if cfg!(debug_assertions) {
+            "cargo build --release"
+        } else {
+            "LimitMEMLOCK"
+        };
+        assert!(said.contains(advice), "{mode:?}: {said}");
     }
 }
 
@@ -327,6 +335,7 @@ fn until_running(limit: u64) -> String {
     let (path, beacons) = configuration(dir.path());
     let mut command = Command::new(env!("CARGO_BIN_EXE_tcspecial"));
     command
+        .args(common::as_built())
         .arg(&path)
         .env_remove("RUST_LOG")
         // The flight setting, under which a child that runs short is

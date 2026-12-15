@@ -37,6 +37,10 @@
 //! under `simulate: some` or `all`: see
 //! `tcspecial::runtime::memory`.
 //!
+//! `--allow-debug-build` lets a debug build run under `simulate: none`, as
+//! a test on a desk does; without it a debug build is refused there, since
+//! a debug build never flies. See `tcspecial::flight_checks`.
+//!
 //! `--types` prints the device types this build contains, separated by
 //! commas, and exits: what `tcs-verify --types=` takes, so that a
 //! configuration can be checked on the ground against the binary that will
@@ -64,6 +68,9 @@ usage: tcspecial [options] [configuration]
                      DEVICE_CONFIG_PATH environment variable, or the
                      build's default)
   --no-memlock       run without locking memory into RAM
+  --allow-debug-build
+                     let a debug build run under simulate: none, as a
+                     test on a desk does; refused by a release build
   -q, --quiet        no startup summary; warnings and worse only
   --visual           show the graph in a window (a build with the visual
                      feature, in a simulated run)
@@ -143,6 +150,10 @@ pub fn main() {
     let (no_memlock, args): (Vec<String>, Vec<String>) =
         args.into_iter().partition(|arg| arg == "--no-memlock");
     let memlock = no_memlock.is_empty();
+    let (debug_build, args): (Vec<String>, Vec<String>) = args
+        .into_iter()
+        .partition(|arg| arg == "--allow-debug-build");
+    let debug_build = !debug_build.is_empty();
     if let Err(e) = tcsprotocol::simulate::refuse_flag(&args) {
         eprintln!("tcspecial: {e}");
         process::exit(1);
@@ -251,7 +262,10 @@ pub fn main() {
     // of a build without it, is refused. The flight setting is what a run
     // without a simulator file gets, so test code there would be test code
     // in flight. See crate::flight_checks.
-    let asked = crate::flight_checks::Asked { visual };
+    let asked = crate::flight_checks::Asked {
+        visual,
+        debug_build,
+    };
     let checked = match crate::flight_checks::check(simulate, &asked) {
         Ok(checked) => checked,
         Err(refused) => {

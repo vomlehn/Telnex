@@ -7,6 +7,8 @@
 
 use tcsos::process::Command;
 
+mod common;
+
 /// Runs tcspecial, which must fail, and collects what it says.
 ///
 /// # Arguments
@@ -22,6 +24,7 @@ use tcsos::process::Command;
 /// If tcspecial cannot be run or exits successfully.
 fn said(args: &[&str]) -> String {
     let ran = Command::new(env!("CARGO_BIN_EXE_tcspecial"))
+        .args(common::as_built())
         .args(args)
         // The default, so that what is tested is the flag and not whatever
         // the environment this runs in asks for.

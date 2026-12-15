@@ -1423,6 +1423,21 @@ Requirement
     in ``Cargo.toml``. The thermostat example's child maps 7,580 KiB, a
     lander's 7,884 KiB.
 
+Requirement
+    A release build checks integer arithmetic as a debug build does
+    (``overflow-checks = true`` under ``[profile.release]``): an overflow
+    panics, naming its line, rather than wrapping. Code meant to wrap says
+    so, with ``wrapping_add`` and the like. A wrong number that flight
+    software acts on is worse than an operation it refuses, and a panic in
+    a node's operation is reported against the node while the pass goes on.
+
+Requirement
+    A debug build whose lock is refused runs unlocked, as any build does,
+    and its refusal says to build tcspecial with ``--release`` or to give
+    ``--no-memlock``, not to raise the limit: a release build locks within
+    8 MiB, and a debug build is a desk's and never flies (see `Test Code
+    Never Flies`_).
+
 A lock can fail at two moments, and only the second depends on the
 configuration. The call itself locks everything the process has mapped
 already -- its code, its libraries, what the allocator has set aside --
@@ -13423,7 +13438,8 @@ Implemented: the checks are ``tcspecial::flight_checks``, the beacon's field
 ``tcsmoc::beacon::Beacons::flying``.
 
 *Test code* is code in tcspecial that exists for testing and must never run
-aboard: the visual window (``--visual``, see `The Visual Window`_). The
+aboard: the visual window (``--visual``, see `The Visual Window`_), and a
+debug build, made by ``cargo build`` without ``--release``. The
 simulation mode is what says a run is flight, so test code is held to it;
 and the ground, which cannot see the build, is told in every beacon what the
 vehicle found. What simulates the link to the ground -- a delay, bit errors
@@ -13447,6 +13463,20 @@ Requirement
     A build that has the feature and is not asked for it runs.
 
 Requirement
+    A debug build -- one built with Rust's debug assertions -- is refused
+    under ``simulate: none``, before anything is opened, saying to build
+    tcspecial with ``cargo build --release``, unless ``--allow-debug-build``
+    is given, which a test on a desk gives. A release build given
+    ``--allow-debug-build`` refuses it. Under ``simulate: some`` or ``all``
+    a debug build runs.
+
+Flight software is never a debug build: it maps about 1 MiB more than a
+release build, more than the 8 MiB of locked memory a release build fits
+in, and it is not the build that was tested for flight. The tests run debug
+builds under the flight setting, so the refusal can be lifted, by an option
+the refusal names and nobody gives by accident.
+
+Requirement
     Every check for test code is made in one place,
     ``tcspecial::flight_checks::check``, before the first beacon is sent.
     That function alone makes a ``Checked``, and the beacon sender cannot be
@@ -13455,9 +13485,9 @@ Requirement
 
 Requirement
     Every beacon carries the *flight check*: ``flight`` where the run is
-    under ``simulate: none`` and the build has no feature that never flies,
-    and ``test`` otherwise -- a run under ``some`` or ``all``, or a build
-    with test code in it, whether or not that is asked for: such a build is
+    under ``simulate: none`` and the build has no feature that never flies
+    and is not a debug build, and ``test`` otherwise -- a run under ``some``
+    or ``all``, a debug build, or a build with test code in it, whether or not that is asked for: such a build is
     not the one that was meant to fly. In every beacon, not in a message
     sent once, because any one packet can be lost: a ground station that
     missed the first beacons hears it in the next. See `Asynchronous

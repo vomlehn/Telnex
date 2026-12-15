@@ -1,9 +1,11 @@
 //! The checks that no test code is flying, made before the first beacon.
 //!
 //! Test code is code for testing that must never run aboard: the visual
-//! window (`--visual`). It is in a build only with a feature that never
-//! flies, and is refused under `simulate: none`, the flight setting, even in
-//! a build that has it. Every such check is made here, in [`check`], and
+//! window (`--visual`), and a debug build. The window is in a build only
+//! with a feature that never flies, and is refused under `simulate: none`,
+//! the flight setting, even in a build that has it. A debug build is
+//! refused under the flight setting unless `--allow-debug-build` is given,
+//! which only a test on a desk gives. Every such check is made here, in [`check`], and
 //! nowhere after it.
 //!
 //! What simulates the link to the ground -- a delay, bit errors -- is not
@@ -27,6 +29,20 @@ use tcsprotocol::simulate::Mode;
 pub struct Asked {
     /// Whether `--visual` was given: the window showing the graph.
     pub visual: bool,
+    /// Whether `--allow-debug-build` was given: a debug build let run under
+    /// the flight setting, as a test on a desk does.
+    pub debug_build: bool,
+}
+
+/// Whether this is a debug build: one with Rust's debug assertions, as
+/// `cargo build` makes without `--release`. Never one to fly: it maps more
+/// than a release build, and is not the build that was tested for flight.
+///
+/// # Returns
+///
+/// Whether it is.
+pub fn is_debug_build() -> bool {
+    cfg!(debug_assertions)
 }
 
 /// That every check for test code has been made, and what they found.
@@ -125,14 +141,32 @@ pub fn check(mode: Mode, asked: &Asked) -> Result<Checked, Vec<String>> {
         );
     }
 
+    // A debug build under the flight setting is either a test on a desk,
+    // which says so, or the wrong build about to fly.
+    if is_debug_build() && mode.is_flight() && !asked.debug_build {
+        refused.push(format!(
+            "this tcspecial is a debug build, which never flies, and this run \
+             is simulate: {mode}, the flight setting: build tcspecial with \
+             cargo build --release, or, for a test on a desk, give \
+             --allow-debug-build"
+        ));
+    } else if asked.debug_build && !is_debug_build() {
+        refused.push(
+            "--allow-debug-build is for a debug build, and this tcspecial is \
+             a release build: leave it out"
+                .to_string(),
+        );
+    }
+
     if !refused.is_empty() {
         return Err(refused);
     }
-    let found = if mode.is_flight() && never_flies().is_empty() {
-        FlightCheck::Flight
-    } else {
-        FlightCheck::Test
-    };
+    let found =
+        if mode.is_flight() && never_flies().is_empty() && !is_debug_build() {
+            FlightCheck::Flight
+        } else {
+            FlightCheck::Test
+        };
     Ok(Checked { found })
 }
 
@@ -143,17 +177,49 @@ mod tests {
     /// Test code asked of a flight run is refused, whatever the build.
     #[test]
     fn test_code_is_refused_under_the_flight_setting() {
-        let visual = Asked { visual: true };
+        let visual = Asked {
+            visual: true,
+            debug_build: is_debug_build(),
+        };
         let said = check(Mode::None, &visual).unwrap_err();
         assert!(said[0].contains("the flight setting"), "{said:?}");
+    }
+
+    /// A debug build is refused under the flight setting, naming the
+    /// option that lets a test run it, and runs where that is given.
+    /// Before, a debug build ran under the flight setting unremarked.
+    #[test]
+    fn a_debug_build_is_refused_under_the_flight_setting() {
+        let nothing = Asked::default();
+        let allowed = Asked {
+            debug_build: true,
+            ..Asked::default()
+        };
+        if is_debug_build() {
+            let said = check(Mode::None, &nothing).unwrap_err();
+            assert!(said[0].contains("debug build"), "{said:?}");
+            assert!(said[0].contains("--allow-debug-build"), "{said:?}");
+            assert!(said[0].contains("--release"), "{said:?}");
+            let found = check(Mode::None, &allowed).expect("allowed");
+            assert_eq!(found.found(), FlightCheck::Test);
+            for mode in [Mode::Some, Mode::All] {
+                check(mode, &nothing).expect("a desk's run");
+            }
+        } else {
+            let said = check(Mode::All, &allowed).unwrap_err();
+            assert!(said[0].contains("release build"), "{said:?}");
+        }
     }
 
     /// Flight is said only of the flight setting in a build that may fly.
     #[test]
     fn flight_is_said_only_of_a_flight_run_of_a_flight_build() {
-        let nothing = Asked::default();
+        let nothing = Asked {
+            debug_build: is_debug_build(),
+            ..Asked::default()
+        };
         let flight = check(Mode::None, &nothing).expect("nothing asked");
-        let want = if never_flies().is_empty() {
+        let want = if never_flies().is_empty() && !is_debug_build() {
             FlightCheck::Flight
         } else {
             FlightCheck::Test

@@ -12,6 +12,23 @@ use tcsprotocol::config_digest::{digest_of_graph, ConfigDigest};
 use tcsprotocol::graph::Graph;
 use tcsprotocol::{Command, ConnectCommand, Telemetry};
 
+/// What lets the tcspecial these tests run, built as they are, run under
+/// `simulate: none`: `--allow-debug-build` in a debug build, which is
+/// refused there without it, and nothing in a release build, which refuses
+/// it.
+///
+/// # Returns
+///
+/// The arguments to give tcspecial.
+#[allow(dead_code)]
+pub fn as_built() -> &'static [&'static str] {
+    if cfg!(debug_assertions) {
+        &["--allow-debug-build"]
+    } else {
+        &[]
+    }
+}
+
 /// The checksum of the configuration in `path`, as tcspecial computes it.
 ///
 /// # Arguments

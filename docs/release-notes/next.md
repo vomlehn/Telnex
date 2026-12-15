@@ -89,6 +89,13 @@ interface. Do these in order, on a copy of each configuration first:
   refused without a `polling_interval`. It was read every 20 ms without
   saying so; state `20 ms` to keep that rate.
 - **The interface digest is new,** as the steps above say.
+- **A debug build is refused under `simulate: none`,** the flight
+  setting, since flight software is always a release build. Build
+  tcspecial with `cargo build --release`, or, for a test on a desk, give
+  `--allow-debug-build`. A debug build's beacons say `test`.
+- **Release builds stop on integer overflow** rather than wrapping
+  (`overflow-checks = true`). In a node's operation the overflow is
+  reported against the node and the pass goes on.
 - **QUERY_STATUS and QUERY_NODE answer more.** In the C interface,
   `tcs_client_query_node` takes one more argument, `int *thread`, and
   `tcs_vehicle_status` has fields for the signals and nodes threads; in

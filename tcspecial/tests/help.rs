@@ -15,6 +15,7 @@ fn help_says_how_it_is_run() {
         for option in [
             "simulate: none, some or all",
             "--no-memlock",
+            "--allow-debug-build",
             "--quiet",
             "--types",
         ] {

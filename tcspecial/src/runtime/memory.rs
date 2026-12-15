@@ -96,8 +96,38 @@ pub fn lock(asked: bool, mode: Mode) -> Locked {
 ///
 /// A sentence naming the limit, how much is mapped and what to change.
 fn refusal(error: std::io::Error) -> String {
-    let limit = tcsos::memory::lock_limit();
-    let mapped = Some(tcsos::memory::figures().mapped).filter(|&m| m > 0);
+    refusal_with(
+        &error,
+        tcsos::memory::lock_limit(),
+        Some(tcsos::memory::figures().mapped).filter(|&m| m > 0),
+        crate::flight_checks::is_debug_build(),
+    )
+}
+
+/// Says why a lock failed, and what to do about it, from the figures.
+///
+/// A debug build is told to be a release build or to go without the lock,
+/// rather than to have the limit raised: it maps about 1 MiB more than a
+/// release build, which locks within the 8 MiB most desks allow, and it
+/// never flies, so the limit it meets is a desk's.
+///
+/// # Arguments
+///
+/// * `error`  - What `mlockall` failed with.
+/// * `limit`  - The limit on what the process may lock, in bytes, where it
+///              is known.
+/// * `mapped` - What the process has mapped, in bytes, where it is known.
+/// * `debug`  - Whether this is a debug build.
+///
+/// # Returns
+///
+/// A sentence naming the limit, how much is mapped and what to change.
+fn refusal_with(
+    error: &std::io::Error,
+    limit: Option<u64>,
+    mapped: Option<u64>,
+    debug: bool,
+) -> String {
     let sizes = match (limit, mapped) {
         (Some(limit), Some(mapped)) => format!(
             ": the limit on what it may lock is {} and it has {} mapped",
@@ -109,11 +139,20 @@ fn refusal(error: std::io::Error) -> String {
         }
         _ => String::new(),
     };
-    format!(
-        "its memory cannot be locked into RAM ({error}){sizes}. {} -- or \
-         give --no-memlock to run without the lock",
-        tcsos::memory::RAISE_THE_LIMIT
-    )
+    if debug {
+        format!(
+            "its memory cannot be locked into RAM ({error}){sizes}. This is \
+             a debug build, which maps about 1 MiB more than a release \
+             build: build tcspecial with cargo build --release, or give \
+             --no-memlock to run without the lock"
+        )
+    } else {
+        format!(
+            "its memory cannot be locked into RAM ({error}){sizes}. {} -- or \
+             give --no-memlock to run without the lock",
+            tcsos::memory::RAISE_THE_LIMIT
+        )
+    }
 }
 
 /// A size in bytes, as KiB.
@@ -346,6 +385,29 @@ impl Digits {
 mod tests {
     use super::*;
 
+    /// A debug build whose lock is refused is told to be a release build
+    /// or to go without the lock, and not to raise the limit; a release
+    /// build is told what it was. Before, both were told to raise it.
+    #[test]
+    fn a_refused_lock_says_what_this_build_should_do() {
+        let error = std::io::Error::from(std::io::ErrorKind::OutOfMemory);
+        let mib = 1024 * 1024;
+        let debug = refusal_with(&error, Some(8 * mib), Some(9 * mib), true);
+        assert!(debug.contains("debug build"), "{debug}");
+        assert!(debug.contains("--release"), "{debug}");
+        assert!(debug.contains("--no-memlock"), "{debug}");
+        assert!(debug.contains("8192 KiB"), "{debug}");
+        assert!(debug.contains("9216 KiB"), "{debug}");
+        assert!(!debug.contains(tcsos::memory::RAISE_THE_LIMIT), "{debug}");
+
+        let release = refusal_with(&error, Some(8 * mib), Some(6 * mib), false);
+        assert!(
+            release.contains(tcsos::memory::RAISE_THE_LIMIT),
+            "{release}"
+        );
+        assert!(!release.contains("debug build"), "{release}");
+    }
+
     /// The process's figures are what tcsos reads, with the limit beside
     /// them.
     #[test]
@@ -396,11 +458,12 @@ mod tests {
         assert!(said.ends_with("as it is\n"), "{said}");
     }
 
-    /// A lock refused says what limit it was held to and what to change.
+    /// A lock refused in a release build says what limit it was held to
+    /// and what to change.
     #[test]
     fn a_refused_lock_says_what_to_change() {
-        let said =
-            refusal(std::io::Error::from(std::io::ErrorKind::OutOfMemory));
+        let error = std::io::Error::from(std::io::ErrorKind::OutOfMemory);
+        let said = refusal_with(&error, Some(8 << 20), Some(6 << 20), false);
         assert!(said.contains("LimitMEMLOCK"), "{said}");
         assert!(said.contains("ulimit -l"), "{said}");
         assert!(said.contains("--no-memlock"), "{said}");
