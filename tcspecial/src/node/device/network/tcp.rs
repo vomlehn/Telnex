@@ -369,15 +369,23 @@ mod tests {
     /// Promptness matters: StartDH is answered on the command interpreter's
     /// own thread, so a handler that waited longer than the ground's command
     /// timeout would leave the ground with nothing rather than an answer.
+    ///
+    /// The far end is a socket bound to the port and never listening, held
+    /// for the whole test, which refuses every connection as a closed port
+    /// does and keeps the port its own. The port was once let go, and a test
+    /// run beside this one could take it and listen without accepting, so
+    /// that an attempt waited out the kernel's resends of its SYN rather
+    /// than being refused, and the test waited about seven seconds.
     #[test]
     fn a_connection_nothing_ever_accepts_is_reported() {
-        use tcsos::net::TcpListener;
+        use socket2::{Domain, Socket, Type};
         use tcsos::time::Instant;
         use tcsprotocol::NetworkProtocol;
 
-        let probe = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = probe.local_addr().unwrap();
-        drop(probe);
+        let far = Socket::new(Domain::IPV4, Type::STREAM, None).unwrap();
+        let any: std::net::SocketAddr = "127.0.0.1:0".parse().unwrap();
+        far.bind(&any.into()).unwrap();
+        let addr = far.local_addr().unwrap().as_socket().expect("an address");
 
         let config = NetworkConfig {
             protocol: NetworkProtocol::Tcp,
@@ -406,5 +414,6 @@ mod tests {
             waited < ENDPOINT_CONNECT_BUDGET * 2,
             "it should give up near its budget, but waited {waited:?}"
         );
+        drop(far);
     }
 }
