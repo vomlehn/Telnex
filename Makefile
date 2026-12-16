@@ -1061,7 +1061,7 @@ EXAMPLES_BIN := beacon lorem_gateway
 PACKAGES := tcspecial tcsmoc tcs-tools tcspecial-test tcspecial-doc \
 	    tcspecial-examples
 # Its programs with windows are built with Slint, whose royalty-free
-# licence asks for its badge where they are downloaded: make
+# license asks for its badge where they are downloaded: make
 # publish-release adds it to the notes of every release (see tcs-helpers'
 # README).
 RELEASE_ATTRIBUTION := slint
@@ -1077,7 +1077,7 @@ INSTALL_CRATES := tcspecial tcs-verify tcs-conflict tcs-cfge tcsmoc-c \
 
 # The crates each package's programs and libraries are built from, whose
 # dependencies its THIRD-PARTY-NOTICES lists: every crate compiled into a
-# program has licence notices that must go with it, which tcs-helpers'
+# program has license notices that must go with it, which tcs-helpers'
 # third-party-notices.py gathers. segsend is a program of the tcspecial
 # crate's.
 FLIGHT_CRATES := tcspecial
@@ -1252,7 +1252,7 @@ install-files: $(addprefix install-,$(PACKAGES))
 # wrong devices. The second is for the state file and the telemetry log,
 # which a configuration names.
 #
-# Its README, licences and notices go with it; the manuals are
+# Its README, licenses and notices go with it; the manuals are
 # tcspecial-doc's.
 .PHONY: install-tcspecial
 install-tcspecial: tcs-helpers

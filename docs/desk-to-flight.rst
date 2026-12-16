@@ -85,7 +85,7 @@ file" in the `design <tcspecial-design.html#the-state-file>`__.
 and the packages do. Never with ``--features visual``.
 
 *Why:* the visual window brings a window toolkit into the flight software,
-which no vehicle needs, and the toolkit's licence does not cover embedded
+which no vehicle needs, and the toolkit's license does not cover embedded
 systems. A build that has it says so as a warning every time it starts.
 
 *See:* "The Visual Window" in the `design

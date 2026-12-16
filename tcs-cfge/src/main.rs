@@ -2549,7 +2549,7 @@ fn wire(
                  configuration as the graph it is, and edits it.",
                 &format!(
                     "Free software, under the MIT or the Apache 2.0 \
-                     licence, at your choice. Its source is at {SOURCE}, \
+                     license, at your choice. Its source is at {SOURCE}, \
                      and its manual under Help."
                 ),
             );

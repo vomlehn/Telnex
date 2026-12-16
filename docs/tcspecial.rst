@@ -744,7 +744,7 @@ software <manual.html#the-categories-of-tcs-software>`__):
 
 ``tcspecial``
    Operational code: what flies. ``bin/tcspecial``, with its README,
-   licences and notices in ``share/doc/tcspecial``; and empty
+   licenses and notices in ``share/doc/tcspecial``; and empty
    ``/etc/opt/tcs/tcspecial`` and ``/var/opt/tcs/tcspecial`` for a
    vehicle's configuration and its state and telemetry. No ``segsend``: a vehicle that keeps a log puts its own
    in ``/opt/tcs/bin``, beside tcspecial (see `Where the logs' segments

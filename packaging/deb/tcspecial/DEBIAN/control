@@ -12,7 +12,7 @@ Description: telemetry and control, special: spacecraft flight software
  nodes in a configured graph and relays their data and commands to and from
  the mission operations center over UDP. This package is what flies,
  operational code alone: tcspecial itself, tcsload, which reads its
- configurations for it, and its README, licences and notices. The
+ configurations for it, and its README, licenses and notices. The
  configuration checker and the test apps are the tcs-tools and
  tcspecial-test packages, and the manuals and examples tcspecial-doc.
  Everything is under /opt/tcs. /etc/profile.d/tcspecial.sh puts /opt/tcs/bin

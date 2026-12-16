@@ -244,17 +244,17 @@ for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
 dual licensed as above, without any additional terms or conditions.
 
 Each package lists the Rust crates compiled into its programs and
-libraries, with their licences and the notices those require, in
+libraries, with their licenses and the notices those require, in
 `/opt/tcs/share/doc/<package>/THIRD-PARTY-NOTICES`.
 
 The graphical programs -- tcs-cfge, tcs-moc, tcs-sim and tcspecial's visual
 window -- are built with [Slint](https://slint.dev), under its
-royalty-free licence for desktop applications, which asks for this
+royalty-free license for desktop applications, which asks for this
 attribution:
 
 [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
 
-That licence does not cover embedded systems, which is one more reason the
+That license does not cover embedded systems, which is one more reason the
 visual window is never in a tcspecial that flies.
 
 # Mandatory Note About the Name

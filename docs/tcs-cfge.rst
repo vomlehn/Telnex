@@ -271,7 +271,7 @@ The menus
     **tcs-cfge manual** opens this manual in the desktop's browser: the copy
     in the checkout tcs-cfge was built in, where there is one, which is the
     manual of that build and needs no network, and otherwise the published
-    one. **About tcs-cfge** says which release it is, and its licence.
+    one. **About tcs-cfge** says which release it is, and its license.
 
 While a question tcs-cfge asked at startup is waiting for an answer, the main
 window is greyed and takes no presses, and the menus are disabled.

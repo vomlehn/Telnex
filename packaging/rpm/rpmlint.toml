@@ -3,9 +3,9 @@
 # `make lint-packages` and never shipped. Each filter is a finding that
 # is intended, with why; anything else rpmlint reports is to be fixed.
 
-# Debian's rpmlint, unlike Fedora's, comes with no list of licences it
+# Debian's rpmlint, unlike Fedora's, comes with no list of licenses it
 # knows, and so calls every one invalid. rpmlint splits the SPDX expression
-# "MIT OR Apache-2.0" into its two licences itself; these are the two.
+# "MIT OR Apache-2.0" into its two licenses itself; these are the two.
 ValidLicenses = ["MIT", "Apache-2.0"]
 
 Filters = [
@@ -27,7 +27,7 @@ Filters = [
 	# Words of the trade that rpmlint's dictionary does not have.
 	" spelling-error \\('(libtcsmoc|gui|cfge|moc|config|pc|schemas|ui)',",
 	" spelling-error \\(\"tcspecial's\",",
-	" spelling-error \\('(tcspecial|licences)',",
+	" spelling-error \\('tcspecial',",
 	# lorem_gateway is named for the lorem ipsum it prints.
 	" spelling-error \\('lorem',",
 	# tcsmoc was tcspecial-moc, and before that tcspecial-ground, and

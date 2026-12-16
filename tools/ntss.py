@@ -130,7 +130,7 @@ DOCUMENT_FORMS = {".html", ".htm", ".rst", ".md", ".adoc", ".pdf"}
 DOCUMENT_DIRECTORIES = {"doc", "docs", "man"}
 
 # Files in a document's form that are not documentation written for a
-# reader of the project: licences and notices, which are law; change logs
+# reader of the project: licenses and notices, which are law; change logs
 # kept by tools; and instructions to an AI assistant.
 NOT_DOCUMENTS = re.compile(
     r"^(LICEN[CS]E|COPYING|NOTICE|THIRD-PARTY-NOTICES|CHANGELOG|CLAUDE)"
