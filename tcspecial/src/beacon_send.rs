@@ -85,6 +85,11 @@ pub struct BeaconSend {
     /// sends them holds one: two counters would both say "the third beacon"
     /// about different beacons.
     sent: Arc<AtomicU32>,
+    /// Which beacon the thread that sends them last finished with, sent or
+    /// failed, and whether that thread has ended: what
+    /// [`BeaconSend::restart_initiated`] waits on, so that a restart goes
+    /// ahead only once a beacon carrying its flag has gone.
+    finished: Arc<Finished>,
     /// What this build is, the digest of the configuration it read and the
     /// link digest of what it worked out of it, carried in every beacon.
     ///
@@ -339,6 +344,13 @@ impl BeaconSend {
 
         BeaconSend {
             sent: Arc::new(AtomicU32::new(0)),
+            finished: Arc::new(Finished {
+                lock: Mutex::new(Done {
+                    sequence: 0,
+                    ended: false,
+                }),
+                cvar: Condvar::new(),
+            }),
             pair,
             interval: Arc::new(Mutex::new(interval)),
             timing,
@@ -402,6 +414,9 @@ impl BeaconSend {
     /// * `out`    - What beacons go out of.
     /// * `packer` - What each beacon is packed with.
     fn beacon_send(&self, mut out: Out, mut packer: BeaconPacker) {
+        // Says the thread has ended when it does, by a panic too, so that a
+        // restart waiting for its beacon is not left waiting for ever.
+        let _ending = Ending(&self.finished);
         let mut failing = Failing::default();
 
         let outcome = self.send_beacon(&mut out, &mut packer);
@@ -456,16 +471,47 @@ impl BeaconSend {
         out: &mut Out,
         packer: &mut BeaconPacker,
     ) -> TcsResult<()> {
+        let mut sequence = 0;
+        let outcome = self.pack_and_send(out, packer, &mut sequence);
+        self.finished.with(sequence);
+        outcome
+    }
+
+    /// Packs the next beacon and sends it out of `out`, as
+    /// [`BeaconSend::send_beacon`] says.
+    ///
+    /// # Arguments
+    ///
+    /// * `out`      - What the beacon goes out of.
+    /// * `packer`   - What it is packed with.
+    /// * `sequence` - Set to the beacon's number as soon as it has one, so
+    ///                that a send that fails still finishes that beacon.
+    ///
+    /// # Returns
+    ///
+    /// Nothing, once the beacon is sent.
+    ///
+    /// # Errors
+    ///
+    /// `TcsError::Io` where the send fails.
+    fn pack_and_send(
+        &self,
+        out: &mut Out,
+        packer: &mut BeaconPacker,
+        sequence: &mut u32,
+    ) -> TcsResult<()> {
         // From one: the first beacon is the first beacon, and nought is what
         // every beacon used to carry.
-        let sequence =
-            self.sent.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
-        let beacon =
-            Beacon::new(sequence, self.version, self.digest, self.links)
-                .restart_flag(!self.matched.is_matched())
-                .flight_check(self.flight_check)
-                .memory_locked(crate::runtime::vehicle_status::memory_locked())
-                .ask_status(crate::runtime::vehicle_status::now().any_error());
+        // SeqCst, as the restart flag is read and set: a beacon numbered
+        // after the one a restart saw last was packed after its flag was
+        // set. See `BeaconSend::restart_initiated`.
+        let this = self.sent.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
+        *sequence = this;
+        let beacon = Beacon::new(this, self.version, self.digest, self.links)
+            .restart_flag(!self.matched.is_matched())
+            .flight_check(self.flight_check)
+            .memory_locked(crate::runtime::vehicle_status::memory_locked())
+            .ask_status(crate::runtime::vehicle_status::now().any_error());
         let data = packer.pack(&beacon);
         trace!("send_beacon: sending to {}", self.dest_addr);
         // Recorded before it is sent, as a command response is, so that a
@@ -527,8 +573,25 @@ impl BeaconSend {
     /// the restart flag: one beacon goes at once, and the rest every
     /// `reset_interval` until the process ends. They come fast, because the
     /// ground is waiting for the first one of the start that comes back.
+    ///
+    /// Returns once that first beacon has gone, or its sending failed:
+    /// the caller replaces the process next, and a restart that went ahead
+    /// at once left the beacon to a thread that might not have run, so that
+    /// none carried the flag. Waits for the thread that sends them, which
+    /// says when it has finished each beacon, and never on a clock; not at
+    /// all where that thread is not running, or has ended.
     pub fn restart_initiated(&self) {
+        // Every beacon numbered after this one is packed after the flag was
+        // set, the flag being set before this is called.
+        let seen = self.sent.load(Ordering::SeqCst);
         self.retime(self.timing.reset_interval);
+        let started = match self.unstarted.lock() {
+            Ok(unstarted) => unstarted.is_none(),
+            Err(poisoned) => poisoned.into_inner().is_none(),
+        };
+        if started {
+            self.finished.after(seen);
+        }
     }
 
     /// Beacons every `interval` from now on, starting with one now.
@@ -563,6 +626,77 @@ struct Framing {
     sender: tcsprotocol::ccsds::Sender,
     /// Where each packet is made: a header and the longest beacon.
     room: Vec<u8>,
+}
+
+/// Which beacon the thread that sends them last finished with, and
+/// whether it has ended, with what wakes a thread waiting on either.
+struct Finished {
+    /// What has happened, under the lock the condition variable needs.
+    lock: Mutex<Done>,
+    /// Woken at every beacon finished, and as the thread ends.
+    cvar: Condvar,
+}
+
+/// What [`Finished`] holds.
+struct Done {
+    /// The number of the last beacon finished, sent or failed: 0 before
+    /// the first.
+    sequence: u32,
+    /// Whether the thread that sends beacons has ended, which it does only
+    /// by a panic.
+    ended: bool,
+}
+
+impl Finished {
+    /// Says beacon `sequence` is finished, waking whoever waits.
+    ///
+    /// # Arguments
+    ///
+    /// * `sequence` - The beacon's number.
+    fn with(&self, sequence: u32) {
+        let mut done = match self.lock.lock() {
+            Ok(done) => done,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        done.sequence = sequence;
+        self.cvar.notify_all();
+    }
+
+    /// Waits until a beacon numbered after `seen` is finished, or the
+    /// thread that sends them has ended.
+    ///
+    /// # Arguments
+    ///
+    /// * `seen` - The number of the last beacon packed before the wait.
+    fn after(&self, seen: u32) {
+        let mut done = match self.lock.lock() {
+            Ok(done) => done,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        // Compared as a distance, so that the numbers wrapping round after
+        // four thousand million beacons changes nothing.
+        while !done.ended && (done.sequence.wrapping_sub(seen) as i32) <= 0 {
+            done = match self.cvar.wait(done) {
+                Ok(done) => done,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+        }
+    }
+}
+
+/// Says, as it is dropped, that the thread sending beacons has ended:
+/// held by that thread for as long as it runs.
+struct Ending<'a>(&'a Finished);
+
+impl Drop for Ending<'_> {
+    fn drop(&mut self) {
+        let mut done = match self.0.lock.lock() {
+            Ok(done) => done,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        done.ended = true;
+        self.0.cvar.notify_all();
+    }
 }
 
 type ArcCondPair<T> = Arc<CondPair<T>>;
@@ -922,6 +1056,35 @@ mod tests {
             let beacon = next(&ground, wait).expect("fast until it ends");
             assert!(beacon.restart_flag, "until the process ends");
         }
+    }
+
+    /// A restart initiated returns only once a beacon carrying the restart
+    /// flag has gone, since the process is replaced as soon as it returns:
+    /// the beacon "at once" was the beacon thread's to send, and a restart
+    /// that won the race against it sent none (the restart test's flake,
+    /// 2026-12-13). Loopback delivers a datagram as it is sent, so the
+    /// beacon is waiting at the ground when the call returns.
+    #[test]
+    fn a_restart_initiated_returns_once_a_flagged_beacon_has_gone() {
+        let (ground, sender, matched) = sending(BeaconTiming {
+            default_interval: Duration::from_secs(60),
+            reset_interval: Duration::from_secs(60),
+        });
+        // The first start's beacon, at once, and then none for a minute.
+        next(&ground, Duration::from_secs(5)).expect("the first beacon");
+        matched.connected();
+        sender.connected();
+        next(&ground, Duration::from_secs(5)).expect("the connected one");
+
+        matched.restart_taken();
+        sender.restart_initiated();
+        ground.set_nonblocking(true).expect("nonblocking");
+        let mut buffer = [0u8; 512];
+        let (size, _) = ground
+            .recv_from(&mut buffer)
+            .expect("a beacon had gone when the restart was let go on");
+        let beacon = Beacon::read(&buffer[..size]).expect("a beacon");
+        assert!(beacon.restart_flag, "set as the restart is taken");
     }
 
     /// A first start beacons with the restart flag set, and keeps it set
