@@ -2600,14 +2600,14 @@ impl CIConfig {
 /// A message naming the attribute, if it is not a whole number of sixteen
 /// bits.
 pub fn msgid_of(name: &str, said: &str) -> Result<u16, String> {
-    crate::whole::whole_u32(said.trim())
+    crate::whole::whole_u32(said)
         .map_err(|why| format!("{name}: {why}"))
         .and_then(|value| {
             u16::try_from(value).map_err(|_| {
                 format!(
                     "{name} is {}, and a message ID is sixteen bits, at most \
                      0xFFFF",
-                    said.trim()
+                    said
                 )
             })
         })
@@ -2629,7 +2629,7 @@ pub fn msgid_of(name: &str, said: &str) -> Result<u16, String> {
 /// A message naming the attribute, if it is not a whole number or is past
 /// [`crate::ccsds::MAX_APID`].
 pub fn apid_of(name: &str, said: &str) -> Result<u16, String> {
-    let value = crate::whole::whole_u32(said.trim())
+    let value = crate::whole::whole_u32(said)
         .map_err(|why| format!("{name}: {why}"))?;
     u16::try_from(value)
         .ok()
@@ -2638,7 +2638,7 @@ pub fn apid_of(name: &str, said: &str) -> Result<u16, String> {
             format!(
                 "{name} is {}, and an APID is eleven bits, 0 to {:#x}: give \
                  one in that range",
-                said.trim(),
+                said,
                 crate::ccsds::MAX_APID
             )
         })
@@ -2646,7 +2646,7 @@ pub fn apid_of(name: &str, said: &str) -> Result<u16, String> {
 
 /// Reads one of the whole numbers SBN identifies peers by.
 fn sbn_number(name: &str, said: &str) -> Result<u32, String> {
-    crate::whole::whole_u32(said.trim()).map_err(|why| format!("{name}: {why}"))
+    crate::whole::whole_u32(said).map_err(|why| format!("{name}: {why}"))
 }
 
 impl CIConfigJson {
@@ -3011,7 +3011,7 @@ impl CIConfigJson {
             .map_err(|why| format!("cfe_time.epoch: {why}"))?;
         let scale = match (time.scale.trim(), &time.leap_seconds) {
             ("tai", Some(leap)) => crate::cfs::Scale::Tai {
-                leap_seconds: crate::whole::whole_u32(leap.trim())
+                leap_seconds: crate::whole::whole_u32(leap)
                     .map_err(|why| format!("cfe_time.leap_seconds: {why}"))?,
             },
             ("tai", None) => {
@@ -3299,6 +3299,19 @@ impl std::fmt::Display for CommandStatus {
 #[cfg(test)]
 mod tests {
     use tcsos::time::Duration;
+
+    use super::{apid_of, msgid_of};
+
+    /// A message ID or an APID is exactly a number: one with a space around
+    /// it is refused, as every whole number is, rather than trimmed (trimmed
+    /// before 2026-12-16).
+    #[test]
+    fn an_id_with_a_space_around_it_is_refused() {
+        assert_eq!(msgid_of("beacon.tlm_msgid", "0x0880"), Ok(0x0880));
+        assert!(msgid_of("beacon.tlm_msgid", " 0x0880").is_err());
+        assert_eq!(apid_of("beacon.apid", "100"), Ok(100));
+        assert!(apid_of("beacon.apid", "100 ").is_err());
+    }
 
     /// A datagram is taken only from the socket the configuration names.
     ///

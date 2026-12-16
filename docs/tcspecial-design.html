@@ -3423,9 +3423,9 @@ and not the other, and a reader that has to put them back together.</dd>
 <h2><a class="toc-backref" href="#toc-entry-31">Numbers, as a configuration writes them</a></h2>
 <p>Every integer in every file this program reads has one grammar, in
 <tt class="docutils literal"><span class="pre">tcsprotocol::whole</span></tt>: decimal, or hexadecimal with an <tt class="docutils literal">0x</tt> prefix, with
-underscores anywhere among the digits. <tt class="docutils literal">1000</tt>, <tt class="docutils literal">1_000</tt>, <tt class="docutils literal">0x3e8</tt> and
-<tt class="docutils literal">0X3E8</tt> are one number written four ways, and the underscores carry no
-meaning beyond grouping digits for a reader.</p>
+underscores between digits. <tt class="docutils literal">1000</tt>, <tt class="docutils literal">1_000</tt>, <tt class="docutils literal">0x3e8</tt> and <tt class="docutils literal">0X3E8</tt> are
+one number written four ways, and the underscores carry no meaning beyond
+grouping digits for a reader.</p>
 <p>Hexadecimal because half of these numbers are hardware's own: an I2C address
 is <tt class="docutils literal">0x48</tt> in every datasheet and <tt class="docutils literal">72</tt> in none of them, and a configuration
 that made somebody convert it by hand would be a configuration with a
@@ -3442,6 +3442,12 @@ three slightly different grammars -- one took hex, one did not, one took a
 sign nothing wanted -- which is three answers to &quot;may I write this in
 hex&quot;, and which answer somebody got depended on which field they were
 filling in.</dd>
+<dt>Requirement</dt>
+<dd>A number is exactly one, or is refused: no space before or after it,
+no sign, and no underscore but between two digits (<tt class="docutils literal">_1000</tt>,
+<tt class="docutils literal">1000_</tt>, <tt class="docutils literal">0x_3e8</tt> and <tt class="docutils literal">1__000</tt> are refused). Text that holds a
+number and something else is not read as the number, since what the
+rest meant is unclear; the message says what to take out.</dd>
 <dt>Requirement</dt>
 <dd>Two different complaints, because they have two different answers: a
 number that is not one at all, and a number too large for what it is
