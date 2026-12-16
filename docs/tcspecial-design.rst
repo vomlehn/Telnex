@@ -10786,17 +10786,20 @@ Requirement
     presents.
 
 Some of what follows is still **experimental and not yet supported**: RS-485
-on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev``, ``phc``, ``v4l2``
-and ``usb`` types of device. Each is written, parses, reaches a handler and
-has tests of its rules. None but ``evdev``, ``phc``, ``v4l2`` and ``usb``
-has been run against the hardware it describes or against a dummy device the
-kernel makes. ``evdev`` has, against an event device made through
-``uinput``; ``phc``, against a ``netdevsim`` device's clock; ``v4l2``,
-against a ``vivid`` camera; and ``usb``, against a device played on
-``dummy_hcd``; all by ``tcspecial/tests/kernel-dummies.rs``. None has an
-example of its own yet (see `Evdev Devices: a Joystick`_, `Phc Devices: a
-PTP Hardware Clock`_, `V4l2 Devices: a Camera`_ and `Usb Devices: a
-Vendor-Specific Device`_).
+on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev``, ``phc``, ``v4l2``,
+``usb`` and ``bluetooth`` types of device. Each is written, parses, reaches a
+handler and has tests of its rules. None but ``evdev``, ``phc``, ``v4l2``
+and ``usb`` has been run against the hardware it describes or against a
+dummy device the kernel makes. ``evdev`` has, against an event device made
+through ``uinput``; ``phc``, against a ``netdevsim`` device's clock;
+``v4l2``, against a ``vivid`` camera; and ``usb``, against a device played
+on ``dummy_hcd``; all by ``tcspecial/tests/kernel-dummies.rs``.
+``bluetooth`` has no dummy device: its protocol is run against a GATT
+server played over a socket pair, and the node is flown at a
+``sim_address``, but no radio has carried it. None has an example of its
+own yet (see `Evdev Devices: a Joystick`_, `Phc Devices: a PTP Hardware
+Clock`_, `V4l2 Devices: a Camera`_, `Usb Devices: a Vendor-Specific
+Device`_ and `Bluetooth Devices: a Sensor's Characteristic`_).
 
 .. _IIO needs a kernel with the buffer:
 
@@ -12265,13 +12268,169 @@ yet, so a simulator file that simulates a usb device must give it a
 ``sim_address``, where tcs-sim sends its readings and takes what is sent
 to its OUT endpoint.
 
+Bluetooth Devices: a Sensor's Characteristic
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+**Built** (2026-12-15), experimental: its attribute protocol is run against
+a GATT server played over a Unix socket pair by ``tcsos``'s tests, and the
+node against a simulated device at a ``sim_address`` by
+``tcspecial/tests/simulated-devices.rs``. There is no dummy Bluetooth
+sensor, and no radio has carried it. No example has one yet.
+
+A sensor that speaks Bluetooth Low Energy holds its data in
+characteristics, each in a service and each named by a UUID: a
+thermometer's Health Thermometer service, ``1809``, holds its Temperature
+Measurement, ``2a1c``. A ``bluetooth`` node reaches one characteristic's
+value through the attribute protocol (ATT) over the kernel's Bluetooth
+sockets, with system calls and no daemon or library between, for the
+reason a ``v4l2`` node has none. Its value is a reading, and what reaches
+the node's ``moc-in`` is written to it.
+
+The words are the Bluetooth Core Specification's: ATT is its Volume 3 Part
+F, and the Generic Attribute Profile (GATT), whose procedures find a
+characteristic, is Part G. tcspecial is the GATT client, or central; the
+sensor is the GATT server, or peripheral. "Attribute" in ATT means an item
+the sensor holds, found at a *handle*; this document says "ATT attribute"
+for one, never meaning a node's attribute.
+
+.. table:: A bluetooth device's terms
+
+   +----------------+----------+-----------------------------------------------+
+   | Name           | Required | Description                                   |
+   +================+==========+===============================================+
+   | adapter        | Yes      | The adapter it is reached through, as the     |
+   |                |          | kernel names it: ``hci0``                     |
+   +----------------+----------+-----------------------------------------------+
+   | address        | Yes      | The sensor's device address:                  |
+   |                |          | ``C4:7C:8D:6A:3E:91``                         |
+   +----------------+----------+-----------------------------------------------+
+   | address_type   | Yes      | ``public``, an address its maker registered,  |
+   |                |          | or ``random``, one the sensor made itself     |
+   +----------------+----------+-----------------------------------------------+
+   | service        | Yes      | The UUID of the service its value is in:      |
+   |                |          | four hexadecimal digits for one the Bluetooth |
+   |                |          | SIG assigned, ``1809``, or all 128 bits       |
+   +----------------+----------+-----------------------------------------------+
+   | characteristic | Yes      | The UUID of the characteristic that is its    |
+   |                |          | value, written as ``service`` is: ``2a1c``    |
+   +----------------+----------+-----------------------------------------------+
+   | notify         | No       | ``true`` to take the value as the sensor      |
+   |                |          | notifies it rather than read it. Default      |
+   |                |          | ``false``                                     |
+   +----------------+----------+-----------------------------------------------+
+   | duplicate_uuid | No       | ``refuse`` or ``first``: what is done where a |
+   |                |          | UUID names more than one. Default ``refuse``  |
+   +----------------+----------+-----------------------------------------------+
+
+.. code-block:: yaml
+
+   - type bluetooth:
+       - manufacturer unknown:
+           - part unk-1:
+               - device: thermometer
+                 adapter: hci0
+                 address: "C4:7C:8D:6A:3E:91"
+                 address_type: public
+                 service: "1809"
+                 characteristic: 2a1c
+                 polling_interval: 10 s
+                 world-out:
+                   - gateway.thermometer
+
+Requirement
+    A bluetooth device is found by its adapter, its device address and
+    that address's type, each required: an LE connection must be told the
+    type, and the address does not show it. Each is read strictly: an
+    adapter is ``hci`` and its number; an address six pairs of
+    hexadecimal digits with colons between; a UUID four hexadecimal digits
+    or the 8-4-4-4-12 form, with no ``0x``, braces or spaces.
+
+Requirement
+    When it opens the device, a bluetooth node asks the adapter for its own
+    address, and refuses an adapter that is down; connects to the sensor on
+    ATT's fixed L2CAP channel; offers an ATT MTU of 517 bytes, so that the
+    most a characteristic may hold, 512 bytes, fits one answer; finds the
+    primary service by its UUID, and the characteristic in it by its own;
+    and refuses one that does not allow what the node does with it. A node
+    that reads needs the Read property, one that is notified the Notify
+    property, and one that writes -- a line into ``moc-in``, a
+    ``trigger`` or an ``init`` -- the Write property. A notified node has
+    its notifications turned on by writing its Client Characteristic
+    Configuration descriptor.
+
+Requirement
+    A node that is not notified is read on its schedule: its
+    ``polling_interval``, or its group's. Each read is a Read Request, and
+    Read Blob Requests while each answer is as long as a packet allows,
+    waited for no longer than ATT's transaction timeout of 30 seconds. One
+    in no group that states no ``polling_interval`` is refused when the
+    configuration is checked, as an I2C device is.
+
+Requirement
+    A node that is notified takes the newest notification that has arrived
+    each time it is woken, and is woken when one arrives. It states no
+    ``polling_interval``, which is refused, as it is on any device that
+    sends on its own.
+
+Requirement
+    What reaches ``moc-in`` is written as one Write Request, whose answer
+    is taken by the next read or write: ATT allows one request
+    outstanding at a time. One sent while the last is unanswered, or while
+    a read is being made, is dropped and reported, as a write to a socket
+    with no room is. A write the sensor refuses is reported by the next
+    write. A value longer than one Write Request carries, the ATT MTU less
+    3 bytes, is refused.
+
+Requirement
+    Every request the sensor makes of tcspecial is answered, as ATT
+    requires of a server: those that ask what tcspecial holds with
+    Attribute Not Found, the rest with Request Not Supported, an MTU
+    exchange with tcspecial's MTU. An indication is confirmed.
+
+Requirement
+    Nothing pairs yet. A characteristic the sensor gives only over an
+    authenticated or encrypted link is refused when it is first read or
+    written, saying that pairing is not supported.
+
+Requirement
+    One node to a sensor through one adapter: the kernel gives a sensor's
+    ATT channel to one socket and refuses a second with ``EBUSY``, so two
+    bluetooth nodes naming one address and adapter are refused when the
+    configuration is checked, whichever characteristics they want. A
+    sensor bluetoothd has connected to is refused for the same reason
+    when the node opens, saying so.
+
+**A UUID that names two.** GATT lets a sensor hold two primary services
+with one UUID, and a service two characteristics with one, which the
+specification leaves to the client to tell apart: a configuration that
+names such a value by its UUIDs is ambiguous. ``duplicate_uuid`` says what
+is done, both readings being cheap to offer:
+
+.. table:: What duplicate_uuid does
+
+   +-----------+---------------------------------------------------------------+
+   | Value     | What is done                                                  |
+   +===========+===============================================================+
+   | ``refuse``| The default: the node fails to open, naming the handles of    |
+   |           | each, as Python's bleak refuses with "Multiple                |
+   |           | Characteristics with this UUID"                               |
+   +-----------+---------------------------------------------------------------+
+   | ``first`` | The one with the lowest handle is taken, as Android's         |
+   |           | ``BluetoothGatt.getService(UUID)`` takes the first            |
+   +-----------+---------------------------------------------------------------+
+
+How its simulated device is told apart is in `How a Simulated or Dummy
+Device Is Recognised`_: it has no dummy device, so a simulator file that
+simulates a bluetooth device must give it a ``sim_address``, where
+tcs-sim sends its readings and takes what is written to it.
+
 Audio, Clock and Radio Devices
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Not implemented: this is the design, for review. None of these types
-exists yet. The camera that was designed here is built, as `V4l2 Devices: a
-Camera`_.
+exists yet. The camera and the Bluetooth sensor that were designed here
+are built, as `V4l2 Devices: a Camera`_ and `Bluetooth Devices: a Sensor's
+Characteristic`_.
 
-Four more kinds of device, each read through its own kernel interface,
+Three more kinds of device, each read through its own kernel interface,
 and each with a simulated device and, where the kernel offers one, a dummy
 device (see `How a Simulated Device Is Reached`_). Which real part each
 stands in for, a hydrophone or a radio, is chosen by the rule of `Parts
@@ -12280,7 +12439,7 @@ to Simulate <simulated-parts.html>`__ when it is built.
 Requirement
     Each type reads its device through the kernel's own interface, with
     system calls and no library between: ALSA's PCM device, the RTC
-    device, nl80211 and the Bluetooth sockets. A library such as alsa-lib
+    device and nl80211. A library such as alsa-lib
     is one more thing the flight software depends on and one more place a
     dummy device and the hardware could be read differently.
 
@@ -12375,32 +12534,6 @@ Requirement
     system's business, by its own supplicant, and not tcspecial's. Data
     sent over the interface is sent by ``network`` devices and gateways,
     which are not changed.
-
-**Bluetooth: a** ``bluetooth`` **device**
-
-A Bluetooth Low Energy sensor, read through the kernel's Bluetooth
-sockets: the attribute protocol over L2CAP, without a daemon.
-
-.. table:: A Bluetooth device's terms
-
-   +---------------+----------+------------------------------------------------+
-   | Name          | Required | Description                                    |
-   +===============+==========+================================================+
-   | adapter       | Yes      | The controller, such as ``hci0``               |
-   +---------------+----------+------------------------------------------------+
-   | address       | Yes      | The sensor's device address                    |
-   +---------------+----------+------------------------------------------------+
-   | handle        | Yes      | The attribute handle of the value it reads     |
-   +---------------+----------+------------------------------------------------+
-   | notify        | No       | ``true`` to take the value as the sensor       |
-   |               |          | notifies it rather than reading it. Default    |
-   |               |          | ``false``                                      |
-   +---------------+----------+------------------------------------------------+
-
-Requirement
-    A reading is the attribute's value as the sensor gives it. A packet
-    reaching its ``moc-in`` is written to the attribute. A lost
-    connection is retried as any device's endpoint is reopened.
 
 Where a Read of a Line Ends
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -13259,10 +13392,9 @@ device:
 ``dummy``
     A dummy device: the kernel's, at ``path``, which tcspecial opens as it would
     the hardware. A script in tcs-helpers' ``bin/`` makes it, except for an
-    ``evdev`` device and a Bluetooth controller, which only live while the
-    program that made them holds them open: tcs-sim makes those, through
-    ``uinput`` and ``hci_vhci``, once ``bin/mkuinput`` or ``bin/mkvhci`` has
-    let it, and links ``path`` to an input device, as it links a
+    ``evdev`` device, which only lives while the program that made it holds
+    it open: tcs-sim makes that, through ``uinput``, once ``bin/mkuinput``
+    has let it, and links ``path`` to an input device, as it links a
     pseudo-terminal.
 
 Which ways a type has, with the scripts in tcs-helpers' ``bin/`` that make
@@ -13304,10 +13436,7 @@ each dummy device:
    |                             | ``dummy``       | radio, from               |
    |                             |                 | ``bin/mkhwsim``           |
    +-----------------------------+-----------------+---------------------------+
-   | ``bluetooth``               | ``simulated``,  | a ``hci_vhci``            |
-   |                             | ``dummy``       | controller tcs-sim makes, |
-   |                             |                 | once ``bin/mkvhci`` lets  |
-   |                             |                 | it                        |
+   | ``bluetooth``               | ``simulated``   | none yet                  |
    +-----------------------------+-----------------+---------------------------+
    | ``iio``                     | ``simulated``,  | an ``iio_dummy`` device,  |
    |                             | ``pty``,        | from ``bin/mkiio``        |

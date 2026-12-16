@@ -1,6 +1,8 @@
 //! Linux's implementation of what `tcsos` offers, and what Linux alone
 //! has.
 
+pub mod att;
+pub mod bluetooth;
 pub mod can;
 pub mod child;
 pub mod env;

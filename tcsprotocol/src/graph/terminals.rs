@@ -333,9 +333,8 @@ pub fn terminals_of(node_type: &str) -> Option<Terminals> {
 
     match node_type {
         "i2c" | "spi" | "i2c_tmass" | "spi_tmass" | "serial" | "hdlc"
-        | "can" | "iio" | "rpmsg" | "usb" | "network" | "device-file" => {
-            Some(DEVICE)
-        }
+        | "can" | "iio" | "rpmsg" | "usb" | "bluetooth" | "network"
+        | "device-file" => Some(DEVICE),
         // A clock read and never set has the same shape, and so does a
         // camera, only captured from.
         "evdev" | "phc" | "v4l2" => Some(EVDEV),

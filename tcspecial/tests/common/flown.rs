@@ -497,3 +497,46 @@ pub fn as_a_usb_device(at: &str) -> (String, String) {
 "
     ))
 }
+
+/// The IIO example's sensor, as the example writes it, and a Bluetooth
+/// sensor's value written in its place: a `bluetooth` node, which no
+/// example shows.
+///
+/// A thermometer's Temperature Measurement, in its Health Thermometer
+/// service, and it is still called `sensor`, so that the example's gateway
+/// takes it as it took the sensor.
+///
+/// # Arguments
+///
+/// * `how` - How the value is had: `polling_interval: "50 ms"` to read it,
+///           or `notify: "true"` to take its notifications.
+/// * `at`  - What else is to be written under the node: a `sim_address`
+///           where it is simulated.
+///
+/// # Returns
+///
+/// What the example says, and what to say instead: a `device` for
+/// [`Flown::fly`].
+///
+/// # Panics
+///
+/// If the example does not say what it is expected to.
+#[allow(dead_code)]
+pub fn as_a_bluetooth_sensor(how: &str, at: &str) -> (String, String) {
+    in_place_of_the_iio_sensor(format!(
+        "  - type bluetooth:
+      - manufacturer unknown:
+          - part unk-14:
+              - device: sensor
+                adapter: hci0
+                address: \"C4:7C:8D:6A:3E:91\"
+                address_type: public
+                service: \"1809\"
+                characteristic: 2a1c
+                {how}
+                {at}
+                world-out:
+                  - gateway.sensor
+"
+    ))
+}

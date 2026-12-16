@@ -18,8 +18,8 @@ use tcsos::net::{SocketAddr, UdpSocket};
 mod common;
 
 use common::flown::{
-    as_a_camera, as_a_clock, as_a_joystick, as_a_usb_device, heard_while,
-    uncounted, Flown,
+    as_a_bluetooth_sensor, as_a_camera, as_a_clock, as_a_joystick,
+    as_a_usb_device, heard_while, uncounted, Flown,
 };
 
 /// A socket that plays tcs-sim, and the address it sends to: the
@@ -216,4 +216,31 @@ fn a_usb_device_is_flown_at_its_sim_address() {
         |datum| !datum.is_empty(),
     );
     assert_eq!(uncounted(&heard), reading.as_slice());
+}
+
+/// A simulated Bluetooth sensor's value reaches the ground as tcs-sim
+/// sends it, read at its interval or taken as notified: a desk's run
+/// reaches it over UDP at its `sim_address`, there being no dummy
+/// Bluetooth sensor.
+#[test]
+fn a_bluetooth_sensor_is_flown_at_its_sim_address() {
+    for how in ["polling_interval: \"50 ms\"", "notify: \"true\""] {
+        let (tcs_sim, at) = tcs_sim();
+        let (sensor, device) =
+            as_a_bluetooth_sensor(how, &format!("sim_address: \"{at}\""));
+        let flown = Flown::fly("iio", 40, (&sensor, &device, 1));
+        let ground = flown.ground_of("sensor");
+
+        // A Temperature Measurement: flags, then 36.6 as an IEEE 11073
+        // FLOAT, exponent -1.
+        let reading = vec![0x00, 0x6e, 0x01, 0x00, 0xff];
+        let heard = heard_while(
+            &ground,
+            || {
+                tcs_sim.send_to(&reading, at).expect("sent");
+            },
+            |datum| !datum.is_empty(),
+        );
+        assert_eq!(uncounted(&heard), reading.as_slice(), "{how}");
+    }
 }

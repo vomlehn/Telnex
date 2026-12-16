@@ -547,67 +547,68 @@ ul.auto-toc {
 <li><a class="reference internal" href="#phc-devices-a-ptp-hardware-clock" id="toc-entry-138">Phc Devices: a PTP Hardware Clock</a></li>
 <li><a class="reference internal" href="#v4l2-devices-a-camera" id="toc-entry-139">V4l2 Devices: a Camera</a></li>
 <li><a class="reference internal" href="#usb-devices-a-vendor-specific-device" id="toc-entry-140">Usb Devices: a Vendor-Specific Device</a></li>
-<li><a class="reference internal" href="#audio-clock-and-radio-devices" id="toc-entry-141">Audio, Clock and Radio Devices</a></li>
-<li><a class="reference internal" href="#where-a-read-of-a-line-ends" id="toc-entry-142">Where a Read of a Line Ends</a></li>
-<li><a class="reference internal" href="#value-syntax" id="toc-entry-143">Value Syntax</a></li>
+<li><a class="reference internal" href="#bluetooth-devices-a-sensor-s-characteristic" id="toc-entry-141">Bluetooth Devices: a Sensor's Characteristic</a></li>
+<li><a class="reference internal" href="#audio-clock-and-radio-devices" id="toc-entry-142">Audio, Clock and Radio Devices</a></li>
+<li><a class="reference internal" href="#where-a-read-of-a-line-ends" id="toc-entry-143">Where a Read of a Line Ends</a></li>
+<li><a class="reference internal" href="#value-syntax" id="toc-entry-144">Value Syntax</a></li>
 </ul>
 </li>
 </ul>
 </li>
-<li><a class="reference internal" href="#platforms-and-porting" id="toc-entry-144">Platforms and Porting</a><ul>
-<li><a class="reference internal" href="#what-the-flight-software-assumes" id="toc-entry-145">What the flight software assumes</a></li>
-<li><a class="reference internal" href="#linux-only" id="toc-entry-146">Linux-only</a></li>
-<li><a class="reference internal" href="#posix" id="toc-entry-147">POSIX</a></li>
-<li><a class="reference internal" href="#rust-s-standard-library" id="toc-entry-148">Rust's standard library</a></li>
-<li><a class="reference internal" href="#thoughts-on-real-time-operating-systems" id="toc-entry-149">Thoughts on real-time operating systems</a></li>
+<li><a class="reference internal" href="#platforms-and-porting" id="toc-entry-145">Platforms and Porting</a><ul>
+<li><a class="reference internal" href="#what-the-flight-software-assumes" id="toc-entry-146">What the flight software assumes</a></li>
+<li><a class="reference internal" href="#linux-only" id="toc-entry-147">Linux-only</a></li>
+<li><a class="reference internal" href="#posix" id="toc-entry-148">POSIX</a></li>
+<li><a class="reference internal" href="#rust-s-standard-library" id="toc-entry-149">Rust's standard library</a></li>
+<li><a class="reference internal" href="#thoughts-on-real-time-operating-systems" id="toc-entry-150">Thoughts on real-time operating systems</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#testing" id="toc-entry-150">Testing</a><ul>
-<li><a class="reference internal" href="#simulation-modes" id="toc-entry-151">Simulation Modes</a><ul>
-<li><a class="reference internal" href="#how-a-simulated-or-dummy-device-is-recognised" id="toc-entry-152">How a Simulated or Dummy Device Is Recognised</a></li>
-<li><a class="reference internal" href="#saying-which-devices-are-simulated" id="toc-entry-153">Saying Which Devices Are Simulated</a></li>
-<li><a class="reference internal" href="#how-a-simulated-device-is-reached" id="toc-entry-154">How a Simulated Device Is Reached</a></li>
-<li><a class="reference internal" href="#what-each-program-does-with-the-mode" id="toc-entry-155">What Each Program Does With the Mode</a></li>
+<li><a class="reference internal" href="#testing" id="toc-entry-151">Testing</a><ul>
+<li><a class="reference internal" href="#simulation-modes" id="toc-entry-152">Simulation Modes</a><ul>
+<li><a class="reference internal" href="#how-a-simulated-or-dummy-device-is-recognised" id="toc-entry-153">How a Simulated or Dummy Device Is Recognised</a></li>
+<li><a class="reference internal" href="#saying-which-devices-are-simulated" id="toc-entry-154">Saying Which Devices Are Simulated</a></li>
+<li><a class="reference internal" href="#how-a-simulated-device-is-reached" id="toc-entry-155">How a Simulated Device Is Reached</a></li>
+<li><a class="reference internal" href="#what-each-program-does-with-the-mode" id="toc-entry-156">What Each Program Does With the Mode</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#test-code-never-flies" id="toc-entry-156">Test Code Never Flies</a></li>
-<li><a class="reference internal" href="#simulation-done-by-the-ground" id="toc-entry-157">Simulation Done by the Ground</a></li>
-<li><a class="reference internal" href="#waiting-for-the-simulator" id="toc-entry-158">Waiting for the Simulator</a></li>
-<li><a class="reference internal" href="#gui-framework" id="toc-entry-159">GUI Framework</a></li>
+<li><a class="reference internal" href="#test-code-never-flies" id="toc-entry-157">Test Code Never Flies</a></li>
+<li><a class="reference internal" href="#simulation-done-by-the-ground" id="toc-entry-158">Simulation Done by the Ground</a></li>
+<li><a class="reference internal" href="#waiting-for-the-simulator" id="toc-entry-159">Waiting for the Simulator</a></li>
+<li><a class="reference internal" href="#gui-framework" id="toc-entry-160">GUI Framework</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#hints" id="toc-entry-160">Hints</a></li>
-<li><a class="reference internal" href="#possible-enhancements" id="toc-entry-161">Possible Enhancements</a></li>
-<li><a class="reference internal" href="#possible-future-directions" id="toc-entry-162">Possible Future Directions</a></li>
-<li><a class="reference internal" href="#development-approach" id="toc-entry-163">Development Approach</a></li>
-<li><a class="reference internal" href="#requirements" id="toc-entry-164">Requirements</a><ul>
-<li><a class="reference internal" href="#about-the-names-and-the-notes" id="toc-entry-165">About the names and the notes</a></li>
-<li><a class="reference internal" href="#the-name-of-the-project-is-tcspecial" id="toc-entry-166">The name of the project is TCSpecial</a></li>
-<li><a class="reference internal" href="#tcspecial-shall-include-a-process-named-tcspecial-that-runs-on-the-spacecraft" id="toc-entry-167">TCSpecial shall include a process named tcspecial that runs on the spacecraft</a></li>
-<li><a class="reference internal" href="#tcspecial-shall-include-a-library-named-tcsmoc-that-links-with-misssion-control-software" id="toc-entry-168">TCSpecial shall include a library named tcsmoc that links with misssion control software</a></li>
-<li><a class="reference internal" href="#tcspecial-shall-include-a-library-named-tcsprotocol-that-is-shared-between-tcspecial-and-tcsmoc" id="toc-entry-169">TCSpecial shall include a library named tcsprotocol that is shared between tcspecial and tcsmoc</a></li>
-<li><a class="reference internal" href="#tcspecial-shall-include-applications-named-tcs-moc-and-tcs-sim-that-provide-guis-for-testing-tcspecial-tcsprotocol-and-tcsmoc" id="toc-entry-170">TCSpecial shall include applications named tcs-moc and tcs-sim that provide GUIs for testing tcspecial, tcsprotocol, and tcsmoc</a></li>
-<li><a class="reference internal" href="#tcspecial-must-have-a-trait-named-command-interpreter-ci-that-parses-commands-sent-by-tcsmoc" id="toc-entry-171">TCSpecial must have a trait named Command Interpreter (CI) that parses commands sent by tcsmoc</a></li>
-<li><a class="reference internal" href="#tcspecial-must-have-a-trait-named-data-handler-dh-that-is-called-by-ci-to-process-commands" id="toc-entry-172">TCSpecial must have a trait named data handler (DH) that is called by CI to process commands</a><ul>
-<li><a class="reference internal" href="#ci-must-be-implemented-by-ci-udp-that-communicates-with-tcsmoc-via-udp-ip" id="toc-entry-173">CI must be implemented by CI_UDP that communicates with tcsmoc via UDP/IP</a></li>
-<li><a class="reference internal" href="#dh-udp-must-implement-dh-and-use-udp-to-send-telemetry-to-tcsmoc" id="toc-entry-174">DH_UDP must implement DH and use UDP to send telemetry to tcsmoc</a></li>
-<li><a class="reference internal" href="#ci-must-have-an-element-named-dh-of-type-btreemap" id="toc-entry-175">CI must have an element named dh of type BTreeMap</a><ul>
-<li><a class="reference internal" href="#ci-must-support-sending-telemetry-responses-to-all-ci-commands" id="toc-entry-176">CI must support sending telemetry responses to all CI commands</a></li>
-<li><a class="reference internal" href="#each-ci-telemetry-response-to-a-command-must-contain-a-timestamp-command-sequence-number-a-success-or-error-indication" id="toc-entry-177">Each CI telemetry response to a command must contain a timestamp, command sequence number, a success or error indication</a></li>
-<li><a class="reference internal" href="#ci-must-periodically-send-a-telemetry-beacon-message-with-a-timestamp-and-unique-sequence-number" id="toc-entry-178">CI must periodically send a Telemetry::Beacon message with a timestamp and unique sequence number</a></li>
-<li><a class="reference internal" href="#ci-must-parse-commands-from-the-ground-receved-via-udp-ip" id="toc-entry-179">CI must parse commands from the ground receved via UDP/IP</a></li>
-<li><a class="reference internal" href="#all-ci-commands-must-include-a-sequence-number-that-increments-for-each-command-sent" id="toc-entry-180">All CI commands must include a sequence number that increments for each command sent</a></li>
-<li><a class="reference internal" href="#ci-must-support-an-exit-command-that-terminates-the-tcspecial-process" id="toc-entry-181">CI must support an EXIT command that terminates the tcspecial process</a></li>
+<li><a class="reference internal" href="#hints" id="toc-entry-161">Hints</a></li>
+<li><a class="reference internal" href="#possible-enhancements" id="toc-entry-162">Possible Enhancements</a></li>
+<li><a class="reference internal" href="#possible-future-directions" id="toc-entry-163">Possible Future Directions</a></li>
+<li><a class="reference internal" href="#development-approach" id="toc-entry-164">Development Approach</a></li>
+<li><a class="reference internal" href="#requirements" id="toc-entry-165">Requirements</a><ul>
+<li><a class="reference internal" href="#about-the-names-and-the-notes" id="toc-entry-166">About the names and the notes</a></li>
+<li><a class="reference internal" href="#the-name-of-the-project-is-tcspecial" id="toc-entry-167">The name of the project is TCSpecial</a></li>
+<li><a class="reference internal" href="#tcspecial-shall-include-a-process-named-tcspecial-that-runs-on-the-spacecraft" id="toc-entry-168">TCSpecial shall include a process named tcspecial that runs on the spacecraft</a></li>
+<li><a class="reference internal" href="#tcspecial-shall-include-a-library-named-tcsmoc-that-links-with-misssion-control-software" id="toc-entry-169">TCSpecial shall include a library named tcsmoc that links with misssion control software</a></li>
+<li><a class="reference internal" href="#tcspecial-shall-include-a-library-named-tcsprotocol-that-is-shared-between-tcspecial-and-tcsmoc" id="toc-entry-170">TCSpecial shall include a library named tcsprotocol that is shared between tcspecial and tcsmoc</a></li>
+<li><a class="reference internal" href="#tcspecial-shall-include-applications-named-tcs-moc-and-tcs-sim-that-provide-guis-for-testing-tcspecial-tcsprotocol-and-tcsmoc" id="toc-entry-171">TCSpecial shall include applications named tcs-moc and tcs-sim that provide GUIs for testing tcspecial, tcsprotocol, and tcsmoc</a></li>
+<li><a class="reference internal" href="#tcspecial-must-have-a-trait-named-command-interpreter-ci-that-parses-commands-sent-by-tcsmoc" id="toc-entry-172">TCSpecial must have a trait named Command Interpreter (CI) that parses commands sent by tcsmoc</a></li>
+<li><a class="reference internal" href="#tcspecial-must-have-a-trait-named-data-handler-dh-that-is-called-by-ci-to-process-commands" id="toc-entry-173">TCSpecial must have a trait named data handler (DH) that is called by CI to process commands</a><ul>
+<li><a class="reference internal" href="#ci-must-be-implemented-by-ci-udp-that-communicates-with-tcsmoc-via-udp-ip" id="toc-entry-174">CI must be implemented by CI_UDP that communicates with tcsmoc via UDP/IP</a></li>
+<li><a class="reference internal" href="#dh-udp-must-implement-dh-and-use-udp-to-send-telemetry-to-tcsmoc" id="toc-entry-175">DH_UDP must implement DH and use UDP to send telemetry to tcsmoc</a></li>
+<li><a class="reference internal" href="#ci-must-have-an-element-named-dh-of-type-btreemap" id="toc-entry-176">CI must have an element named dh of type BTreeMap</a><ul>
+<li><a class="reference internal" href="#ci-must-support-sending-telemetry-responses-to-all-ci-commands" id="toc-entry-177">CI must support sending telemetry responses to all CI commands</a></li>
+<li><a class="reference internal" href="#each-ci-telemetry-response-to-a-command-must-contain-a-timestamp-command-sequence-number-a-success-or-error-indication" id="toc-entry-178">Each CI telemetry response to a command must contain a timestamp, command sequence number, a success or error indication</a></li>
+<li><a class="reference internal" href="#ci-must-periodically-send-a-telemetry-beacon-message-with-a-timestamp-and-unique-sequence-number" id="toc-entry-179">CI must periodically send a Telemetry::Beacon message with a timestamp and unique sequence number</a></li>
+<li><a class="reference internal" href="#ci-must-parse-commands-from-the-ground-receved-via-udp-ip" id="toc-entry-180">CI must parse commands from the ground receved via UDP/IP</a></li>
+<li><a class="reference internal" href="#all-ci-commands-must-include-a-sequence-number-that-increments-for-each-command-sent" id="toc-entry-181">All CI commands must include a sequence number that increments for each command sent</a></li>
+<li><a class="reference internal" href="#ci-must-support-an-exit-command-that-terminates-the-tcspecial-process" id="toc-entry-182">CI must support an EXIT command that terminates the tcspecial process</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#tcspecial-includes-zero-or-more-components-named-data-handler-dh" id="toc-entry-182">Tcspecial includes zero or more components named Data Handler (DH)</a></li>
+<li><a class="reference internal" href="#tcspecial-includes-zero-or-more-components-named-data-handler-dh" id="toc-entry-183">Tcspecial includes zero or more components named Data Handler (DH)</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#the-top-part-of-the-tcs-moc-window-is-for-sending-commands-to-tcspecial-s-ci-and-viewing-telemetry-from-tcspecial-s-ci" id="toc-entry-183">The top part of the tcs-moc window is for sending commands to tcspecial's CI and viewing telemetry from tcspecial's CI</a></li>
-<li><a class="reference internal" href="#the-middle-part-of-the-tcs-moc-window-is-for-viewing-telemetry-from-individual-dhs" id="toc-entry-184">The middle part of the tcs-moc window is for viewing telemetry from individual DHs</a></li>
+<li><a class="reference internal" href="#the-top-part-of-the-tcs-moc-window-is-for-sending-commands-to-tcspecial-s-ci-and-viewing-telemetry-from-tcspecial-s-ci" id="toc-entry-184">The top part of the tcs-moc window is for sending commands to tcspecial's CI and viewing telemetry from tcspecial's CI</a></li>
+<li><a class="reference internal" href="#the-middle-part-of-the-tcs-moc-window-is-for-viewing-telemetry-from-individual-dhs" id="toc-entry-185">The middle part of the tcs-moc window is for viewing telemetry from individual DHs</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#see-also" id="toc-entry-185">See Also</a></li>
+<li><a class="reference internal" href="#see-also" id="toc-entry-186">See Also</a></li>
 </ul>
 </div>
 <div class="section" id="introduction">
@@ -11024,17 +11025,20 @@ presents.</p>
 </dd>
 </dl>
 <p>Some of what follows is still <strong>experimental and not yet supported</strong>: RS-485
-on a serial line, and the <tt class="docutils literal">rpmsg</tt>, <tt class="docutils literal">hdlc</tt>, <tt class="docutils literal">evdev</tt>, <tt class="docutils literal">phc</tt>, <tt class="docutils literal">v4l2</tt>
-and <tt class="docutils literal">usb</tt> types of device. Each is written, parses, reaches a handler and
-has tests of its rules. None but <tt class="docutils literal">evdev</tt>, <tt class="docutils literal">phc</tt>, <tt class="docutils literal">v4l2</tt> and <tt class="docutils literal">usb</tt>
-has been run against the hardware it describes or against a dummy device the
-kernel makes. <tt class="docutils literal">evdev</tt> has, against an event device made through
-<tt class="docutils literal">uinput</tt>; <tt class="docutils literal">phc</tt>, against a <tt class="docutils literal">netdevsim</tt> device's clock; <tt class="docutils literal">v4l2</tt>,
-against a <tt class="docutils literal">vivid</tt> camera; and <tt class="docutils literal">usb</tt>, against a device played on
-<tt class="docutils literal">dummy_hcd</tt>; all by <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt>. None has an
-example of its own yet (see <a class="reference internal" href="#evdev-devices-a-joystick">Evdev Devices: a Joystick</a>, <a class="reference internal" href="#phc-devices-a-ptp-hardware-clock">Phc Devices: a
-PTP Hardware Clock</a>, <a class="reference internal" href="#v4l2-devices-a-camera">V4l2 Devices: a Camera</a> and <a class="reference internal" href="#usb-devices-a-vendor-specific-device">Usb Devices: a
-Vendor-Specific Device</a>).</p>
+on a serial line, and the <tt class="docutils literal">rpmsg</tt>, <tt class="docutils literal">hdlc</tt>, <tt class="docutils literal">evdev</tt>, <tt class="docutils literal">phc</tt>, <tt class="docutils literal">v4l2</tt>,
+<tt class="docutils literal">usb</tt> and <tt class="docutils literal">bluetooth</tt> types of device. Each is written, parses, reaches a
+handler and has tests of its rules. None but <tt class="docutils literal">evdev</tt>, <tt class="docutils literal">phc</tt>, <tt class="docutils literal">v4l2</tt>
+and <tt class="docutils literal">usb</tt> has been run against the hardware it describes or against a
+dummy device the kernel makes. <tt class="docutils literal">evdev</tt> has, against an event device made
+through <tt class="docutils literal">uinput</tt>; <tt class="docutils literal">phc</tt>, against a <tt class="docutils literal">netdevsim</tt> device's clock;
+<tt class="docutils literal">v4l2</tt>, against a <tt class="docutils literal">vivid</tt> camera; and <tt class="docutils literal">usb</tt>, against a device played
+on <tt class="docutils literal">dummy_hcd</tt>; all by <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt>.
+<tt class="docutils literal">bluetooth</tt> has no dummy device: its protocol is run against a GATT
+server played over a socket pair, and the node is flown at a
+<tt class="docutils literal">sim_address</tt>, but no radio has carried it. None has an example of its
+own yet (see <a class="reference internal" href="#evdev-devices-a-joystick">Evdev Devices: a Joystick</a>, <a class="reference internal" href="#phc-devices-a-ptp-hardware-clock">Phc Devices: a PTP Hardware
+Clock</a>, <a class="reference internal" href="#v4l2-devices-a-camera">V4l2 Devices: a Camera</a>, <a class="reference internal" href="#usb-devices-a-vendor-specific-device">Usb Devices: a Vendor-Specific
+Device</a> and <a class="reference internal" href="#bluetooth-devices-a-sensor-s-characteristic">Bluetooth Devices: a Sensor's Characteristic</a>).</p>
 <dl class="docutils" id="iio-needs-a-kernel-with-the-buffer">
 <dt>Requirement</dt>
 <dd>The IIO test of <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> is run on a kernel
@@ -12553,12 +12557,191 @@ yet, so a simulator file that simulates a usb device must give it a
 <tt class="docutils literal">sim_address</tt>, where tcs-sim sends its readings and takes what is sent
 to its OUT endpoint.</p>
 </div>
+<div class="section" id="bluetooth-devices-a-sensor-s-characteristic">
+<h3><a class="toc-backref" href="#toc-entry-141">Bluetooth Devices: a Sensor's Characteristic</a></h3>
+<p><strong>Built</strong> (2026-12-15), experimental: its attribute protocol is run against
+a GATT server played over a Unix socket pair by <tt class="docutils literal">tcsos</tt>'s tests, and the
+node against a simulated device at a <tt class="docutils literal">sim_address</tt> by
+<tt class="docutils literal"><span class="pre">tcspecial/tests/simulated-devices.rs</span></tt>. There is no dummy Bluetooth
+sensor, and no radio has carried it. No example has one yet.</p>
+<p>A sensor that speaks Bluetooth Low Energy holds its data in
+characteristics, each in a service and each named by a UUID: a
+thermometer's Health Thermometer service, <tt class="docutils literal">1809</tt>, holds its Temperature
+Measurement, <tt class="docutils literal">2a1c</tt>. A <tt class="docutils literal">bluetooth</tt> node reaches one characteristic's
+value through the attribute protocol (ATT) over the kernel's Bluetooth
+sockets, with system calls and no daemon or library between, for the
+reason a <tt class="docutils literal">v4l2</tt> node has none. Its value is a reading, and what reaches
+the node's <tt class="docutils literal"><span class="pre">moc-in</span></tt> is written to it.</p>
+<p>The words are the Bluetooth Core Specification's: ATT is its Volume 3 Part
+F, and the Generic Attribute Profile (GATT), whose procedures find a
+characteristic, is Part G. tcspecial is the GATT client, or central; the
+sensor is the GATT server, or peripheral. &quot;Attribute&quot; in ATT means an item
+the sensor holds, found at a <em>handle</em>; this document says &quot;ATT attribute&quot;
+for one, never meaning a node's attribute.</p>
+<table border="1" class="docutils">
+<caption>A bluetooth device's terms</caption>
+<colgroup>
+<col width="22%" />
+<col width="14%" />
+<col width="64%" />
+</colgroup>
+<thead valign="bottom">
+<tr><th class="head">Name</th>
+<th class="head">Required</th>
+<th class="head">Description</th>
+</tr>
+</thead>
+<tbody valign="top">
+<tr><td>adapter</td>
+<td>Yes</td>
+<td>The adapter it is reached through, as the
+kernel names it: <tt class="docutils literal">hci0</tt></td>
+</tr>
+<tr><td>address</td>
+<td>Yes</td>
+<td>The sensor's device address:
+<tt class="docutils literal">C4:7C:8D:6A:3E:91</tt></td>
+</tr>
+<tr><td>address_type</td>
+<td>Yes</td>
+<td><tt class="docutils literal">public</tt>, an address its maker registered,
+or <tt class="docutils literal">random</tt>, one the sensor made itself</td>
+</tr>
+<tr><td>service</td>
+<td>Yes</td>
+<td>The UUID of the service its value is in:
+four hexadecimal digits for one the Bluetooth
+SIG assigned, <tt class="docutils literal">1809</tt>, or all 128 bits</td>
+</tr>
+<tr><td>characteristic</td>
+<td>Yes</td>
+<td>The UUID of the characteristic that is its
+value, written as <tt class="docutils literal">service</tt> is: <tt class="docutils literal">2a1c</tt></td>
+</tr>
+<tr><td>notify</td>
+<td>No</td>
+<td><tt class="docutils literal">true</tt> to take the value as the sensor
+notifies it rather than read it. Default
+<tt class="docutils literal">false</tt></td>
+</tr>
+<tr><td>duplicate_uuid</td>
+<td>No</td>
+<td><tt class="docutils literal">refuse</tt> or <tt class="docutils literal">first</tt>: what is done where a
+UUID names more than one. Default <tt class="docutils literal">refuse</tt></td>
+</tr>
+</tbody>
+</table>
+<pre class="code yaml literal-block">
+<span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">type bluetooth</span><span class="punctuation">:</span><span class="whitespace">
+    </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">manufacturer unknown</span><span class="punctuation">:</span><span class="whitespace">
+        </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">part unk-1</span><span class="punctuation">:</span><span class="whitespace">
+            </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">device</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">thermometer</span><span class="whitespace">
+              </span><span class="name tag">adapter</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">hci0</span><span class="whitespace">
+              </span><span class="name tag">address</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;C4:7C:8D:6A:3E:91&quot;</span><span class="whitespace">
+              </span><span class="name tag">address_type</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">public</span><span class="whitespace">
+              </span><span class="name tag">service</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;1809&quot;</span><span class="whitespace">
+              </span><span class="name tag">characteristic</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">2a1c</span><span class="whitespace">
+              </span><span class="name tag">polling_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">10 s</span><span class="whitespace">
+              </span><span class="name tag">world-out</span><span class="punctuation">:</span><span class="whitespace">
+                </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="literal scalar plain">gateway.thermometer</span>
+</pre>
+<dl class="docutils">
+<dt>Requirement</dt>
+<dd>A bluetooth device is found by its adapter, its device address and
+that address's type, each required: an LE connection must be told the
+type, and the address does not show it. Each is read strictly: an
+adapter is <tt class="docutils literal">hci</tt> and its number; an address six pairs of
+hexadecimal digits with colons between; a UUID four hexadecimal digits
+or the 8-4-4-4-12 form, with no <tt class="docutils literal">0x</tt>, braces or spaces.</dd>
+<dt>Requirement</dt>
+<dd>When it opens the device, a bluetooth node asks the adapter for its own
+address, and refuses an adapter that is down; connects to the sensor on
+ATT's fixed L2CAP channel; offers an ATT MTU of 517 bytes, so that the
+most a characteristic may hold, 512 bytes, fits one answer; finds the
+primary service by its UUID, and the characteristic in it by its own;
+and refuses one that does not allow what the node does with it. A node
+that reads needs the Read property, one that is notified the Notify
+property, and one that writes -- a line into <tt class="docutils literal"><span class="pre">moc-in</span></tt>, a
+<tt class="docutils literal">trigger</tt> or an <tt class="docutils literal">init</tt> -- the Write property. A notified node has
+its notifications turned on by writing its Client Characteristic
+Configuration descriptor.</dd>
+<dt>Requirement</dt>
+<dd>A node that is not notified is read on its schedule: its
+<tt class="docutils literal">polling_interval</tt>, or its group's. Each read is a Read Request, and
+Read Blob Requests while each answer is as long as a packet allows,
+waited for no longer than ATT's transaction timeout of 30 seconds. One
+in no group that states no <tt class="docutils literal">polling_interval</tt> is refused when the
+configuration is checked, as an I2C device is.</dd>
+<dt>Requirement</dt>
+<dd>A node that is notified takes the newest notification that has arrived
+each time it is woken, and is woken when one arrives. It states no
+<tt class="docutils literal">polling_interval</tt>, which is refused, as it is on any device that
+sends on its own.</dd>
+<dt>Requirement</dt>
+<dd>What reaches <tt class="docutils literal"><span class="pre">moc-in</span></tt> is written as one Write Request, whose answer
+is taken by the next read or write: ATT allows one request
+outstanding at a time. One sent while the last is unanswered, or while
+a read is being made, is dropped and reported, as a write to a socket
+with no room is. A write the sensor refuses is reported by the next
+write. A value longer than one Write Request carries, the ATT MTU less
+3 bytes, is refused.</dd>
+<dt>Requirement</dt>
+<dd>Every request the sensor makes of tcspecial is answered, as ATT
+requires of a server: those that ask what tcspecial holds with
+Attribute Not Found, the rest with Request Not Supported, an MTU
+exchange with tcspecial's MTU. An indication is confirmed.</dd>
+<dt>Requirement</dt>
+<dd>Nothing pairs yet. A characteristic the sensor gives only over an
+authenticated or encrypted link is refused when it is first read or
+written, saying that pairing is not supported.</dd>
+<dt>Requirement</dt>
+<dd>One node to a sensor through one adapter: the kernel gives a sensor's
+ATT channel to one socket and refuses a second with <tt class="docutils literal">EBUSY</tt>, so two
+bluetooth nodes naming one address and adapter are refused when the
+configuration is checked, whichever characteristics they want. A
+sensor bluetoothd has connected to is refused for the same reason
+when the node opens, saying so.</dd>
+</dl>
+<p><strong>A UUID that names two.</strong> GATT lets a sensor hold two primary services
+with one UUID, and a service two characteristics with one, which the
+specification leaves to the client to tell apart: a configuration that
+names such a value by its UUIDs is ambiguous. <tt class="docutils literal">duplicate_uuid</tt> says what
+is done, both readings being cheap to offer:</p>
+<table border="1" class="docutils">
+<caption>What duplicate_uuid does</caption>
+<colgroup>
+<col width="15%" />
+<col width="85%" />
+</colgroup>
+<thead valign="bottom">
+<tr><th class="head">Value</th>
+<th class="head">What is done</th>
+</tr>
+</thead>
+<tbody valign="top">
+<tr><td><tt class="docutils literal">refuse</tt></td>
+<td>The default: the node fails to open, naming the handles of
+each, as Python's bleak refuses with &quot;Multiple
+Characteristics with this UUID&quot;</td>
+</tr>
+<tr><td><tt class="docutils literal">first</tt></td>
+<td>The one with the lowest handle is taken, as Android's
+<tt class="docutils literal">BluetoothGatt.getService(UUID)</tt> takes the first</td>
+</tr>
+</tbody>
+</table>
+<p>How its simulated device is told apart is in <a class="reference internal" href="#how-a-simulated-or-dummy-device-is-recognised">How a Simulated or Dummy
+Device Is Recognised</a>: it has no dummy device, so a simulator file that
+simulates a bluetooth device must give it a <tt class="docutils literal">sim_address</tt>, where
+tcs-sim sends its readings and takes what is written to it.</p>
+</div>
 <div class="section" id="audio-clock-and-radio-devices">
-<h3><a class="toc-backref" href="#toc-entry-141">Audio, Clock and Radio Devices</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-142">Audio, Clock and Radio Devices</a></h3>
 <p>Not implemented: this is the design, for review. None of these types
-exists yet. The camera that was designed here is built, as <a class="reference internal" href="#v4l2-devices-a-camera">V4l2 Devices: a
-Camera</a>.</p>
-<p>Four more kinds of device, each read through its own kernel interface,
+exists yet. The camera and the Bluetooth sensor that were designed here
+are built, as <a class="reference internal" href="#v4l2-devices-a-camera">V4l2 Devices: a Camera</a> and <a class="reference internal" href="#bluetooth-devices-a-sensor-s-characteristic">Bluetooth Devices: a Sensor's
+Characteristic</a>.</p>
+<p>Three more kinds of device, each read through its own kernel interface,
 and each with a simulated device and, where the kernel offers one, a dummy
 device (see <a class="reference internal" href="#how-a-simulated-device-is-reached">How a Simulated Device Is Reached</a>). Which real part each
 stands in for, a hydrophone or a radio, is chosen by the rule of <a class="reference external" href="simulated-parts.html">Parts
@@ -12567,7 +12750,7 @@ to Simulate</a> when it is built.</p>
 <dt>Requirement</dt>
 <dd>Each type reads its device through the kernel's own interface, with
 system calls and no library between: ALSA's PCM device, the RTC
-device, nl80211 and the Bluetooth sockets. A library such as alsa-lib
+device and nl80211. A library such as alsa-lib
 is one more thing the flight software depends on and one more place a
 dummy device and the hardware could be read differently.</dd>
 <dt>Requirement</dt>
@@ -12700,52 +12883,9 @@ system's business, by its own supplicant, and not tcspecial's. Data
 sent over the interface is sent by <tt class="docutils literal">network</tt> devices and gateways,
 which are not changed.</dd>
 </dl>
-<p><strong>Bluetooth: a</strong> <tt class="docutils literal">bluetooth</tt> <strong>device</strong></p>
-<p>A Bluetooth Low Energy sensor, read through the kernel's Bluetooth
-sockets: the attribute protocol over L2CAP, without a daemon.</p>
-<table border="1" class="docutils">
-<caption>A Bluetooth device's terms</caption>
-<colgroup>
-<col width="21%" />
-<col width="14%" />
-<col width="66%" />
-</colgroup>
-<thead valign="bottom">
-<tr><th class="head">Name</th>
-<th class="head">Required</th>
-<th class="head">Description</th>
-</tr>
-</thead>
-<tbody valign="top">
-<tr><td>adapter</td>
-<td>Yes</td>
-<td>The controller, such as <tt class="docutils literal">hci0</tt></td>
-</tr>
-<tr><td>address</td>
-<td>Yes</td>
-<td>The sensor's device address</td>
-</tr>
-<tr><td>handle</td>
-<td>Yes</td>
-<td>The attribute handle of the value it reads</td>
-</tr>
-<tr><td>notify</td>
-<td>No</td>
-<td><tt class="docutils literal">true</tt> to take the value as the sensor
-notifies it rather than reading it. Default
-<tt class="docutils literal">false</tt></td>
-</tr>
-</tbody>
-</table>
-<dl class="docutils">
-<dt>Requirement</dt>
-<dd>A reading is the attribute's value as the sensor gives it. A packet
-reaching its <tt class="docutils literal"><span class="pre">moc-in</span></tt> is written to the attribute. A lost
-connection is retried as any device's endpoint is reopened.</dd>
-</dl>
 </div>
 <div class="section" id="where-a-read-of-a-line-ends">
-<h3><a class="toc-backref" href="#toc-entry-142">Where a Read of a Line Ends</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-143">Where a Read of a Line Ends</a></h3>
 <p>A stream delivers bytes with no frame boundaries of its own, so a node on one
 needs to be told where one read ends. Four attributes say so, written flat
 beside the node's other terms. A stream is a line or a stream socket: a
@@ -12899,7 +13039,7 @@ guess. Writing <tt class="docutils literal">read_timeout: none</tt> says the fir
 neither attribute is reported as an error rather than being taken for it.</p>
 </div>
 <div class="section" id="value-syntax">
-<h3><a class="toc-backref" href="#toc-entry-143">Value Syntax</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-144">Value Syntax</a></h3>
 <p>XML carries every attribute value as text, while YAML distinguishes
 numbers from strings. Both are accepted everywhere a value is expected, so the
 same value may be written <tt class="docutils literal">8</tt> or <tt class="docutils literal">&quot;8&quot;</tt> without changing its meaning.</p>
@@ -12969,7 +13109,7 @@ the answer's reason, and the vehicle's log.</dd>
 </div>
 </div>
 <div class="section" id="platforms-and-porting">
-<h1><a class="toc-backref" href="#toc-entry-144">Platforms and Porting</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-145">Platforms and Porting</a></h1>
 <p>TCSpecial runs on Linux, and only on Linux. This section says which parts
 of it depend on Linux, which on POSIX, and which only on Rust's standard
 library, and sets down some thoughts on how each might be carried to a
@@ -12981,7 +13121,7 @@ documentation for the release and board in question. <a class="reference interna
 Built</a> gives the rule that already stops a build that asks for a Linux
 interface on another operating system.</p>
 <div class="section" id="what-the-flight-software-assumes">
-<h2><a class="toc-backref" href="#toc-entry-145">What the flight software assumes</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-146">What the flight software assumes</a></h2>
 <p>The flight software is ordinary hosted Rust. It uses the standard library
 throughout -- <tt class="docutils literal"><span class="pre">std::thread</span></tt>, <tt class="docutils literal"><span class="pre">std::net</span></tt>, <tt class="docutils literal"><span class="pre">std::fs</span></tt>, <tt class="docutils literal"><span class="pre">std::process</span></tt>
 and <tt class="docutils literal"><span class="pre">std::os::unix</span></tt> -- and nothing is <tt class="docutils literal">no_std</tt>. Its model of waiting is
@@ -13002,7 +13142,7 @@ what needs only Rust's standard library, what needs POSIX, and what needs
 Linux itself.</p>
 </div>
 <div class="section" id="linux-only">
-<h2><a class="toc-backref" href="#toc-entry-146">Linux-only</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-147">Linux-only</a></h2>
 <p>Each of these uses an interface only Linux has: a kernel ABI through a
 character device and <tt class="docutils literal">ioctl</tt>, a socket family, or a Linux file system.</p>
 <table border="1" class="docutils">
@@ -13079,7 +13219,7 @@ parity, and the baud rates above 921600</td>
 are not gated, and are smaller.</p>
 </div>
 <div class="section" id="posix">
-<h2><a class="toc-backref" href="#toc-entry-147">POSIX</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-148">POSIX</a></h2>
 <p>These need a POSIX layer, which VxWorks (in real-time processes), QNX,
 RTEMS, LynxOS and INTEGRITY's POSIX subsystem have in some measure, and
 FreeRTOS and Zephyr have only in part.</p>
@@ -13105,7 +13245,7 @@ it with <tt class="docutils literal">waitpid</tt>.</li>
 </ul>
 </div>
 <div class="section" id="rust-s-standard-library">
-<h2><a class="toc-backref" href="#toc-entry-148">Rust's standard library</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-149">Rust's standard library</a></h2>
 <p>These need only an operating system that Rust's standard library has been
 ported to.</p>
 <ul class="simple">
@@ -13125,7 +13265,7 @@ not a porting concern: they run on the ground, on Linux or another desktop
 system.</p>
 </div>
 <div class="section" id="thoughts-on-real-time-operating-systems">
-<h2><a class="toc-backref" href="#toc-entry-149">Thoughts on real-time operating systems</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-150">Thoughts on real-time operating systems</a></h2>
 <p>The first question for any of them is whether Rust's standard library is
 there, because that decides whether the work is a port or a rewrite.</p>
 <p>Where it is, most of TCSpecial would build as it is, and the work is in
@@ -13204,7 +13344,7 @@ Linux companion is likely the better answer.</p>
 </div>
 </div>
 <div class="section" id="testing">
-<h1><a class="toc-backref" href="#toc-entry-150">Testing</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-151">Testing</a></h1>
 <p>There are two components of testing software. Tcs-sim is a GUI used to simulate
 devices and tcs-moc is used to simulate the MOC. Both allow user interaction
 to change parameters and see what result the changes produce. A third program,
@@ -13243,7 +13383,7 @@ what is wrong with them.</p>
                            :    +-------------------------+     +-----------------+
 </pre>
 <div class="section" id="simulation-modes">
-<h2><a class="toc-backref" href="#toc-entry-151">Simulation Modes</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-152">Simulation Modes</a></h2>
 <p>Implemented, except that the mode and the judgements are not yet written
 to the telemetry log: they are said in the startup summary only. The run's
 simulator file is found and its mode read by
@@ -13332,7 +13472,7 @@ file says so, but the node is the same node either way, so there is
 nothing for the mode to tell apart.</dd>
 </dl>
 <div class="section" id="how-a-simulated-or-dummy-device-is-recognised">
-<h3><a class="toc-backref" href="#toc-entry-152">How a Simulated or Dummy Device Is Recognised</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-153">How a Simulated or Dummy Device Is Recognised</a></h3>
 <p>Both kinds are kept, though a dummy device is the better test, the code
 that runs against it being the code that flies. A dummy device needs an
 operating system that makes one, as Linux makes <tt class="docutils literal"><span class="pre">i2c-stub</span></tt> and
@@ -13432,7 +13572,7 @@ should say what kind of run it was.</dd>
 </dl>
 </div>
 <div class="section" id="saying-which-devices-are-simulated">
-<h3><a class="toc-backref" href="#toc-entry-153">Saying Which Devices Are Simulated</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-154">Saying Which Devices Are Simulated</a></h3>
 <p>Implemented: <tt class="docutils literal">simulate</tt> is read by
 <tt class="docutils literal"><span class="pre">tcsprotocol::sim_config::SimConfigFile::simulate_of</span></tt>, tcs-sim's
 comparison is <tt class="docutils literal"><span class="pre">tcsprotocol::simulate::disagreement</span></tt>, and a simulated
@@ -13568,7 +13708,7 @@ the hardware.</dd>
 </dl>
 </div>
 <div class="section" id="how-a-simulated-device-is-reached">
-<h3><a class="toc-backref" href="#toc-entry-154">How a Simulated Device Is Reached</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-155">How a Simulated Device Is Reached</a></h3>
 <p>Not implemented: this is the design, for review. When it is built, it
 replaces the <tt class="docutils literal">sim_address</tt> requirement of <a class="reference internal" href="#saying-which-devices-are-simulated">Saying Which Devices Are
 Simulated</a>, and narrows that section's last requirement, that tcspecial
@@ -13597,10 +13737,9 @@ at <tt class="docutils literal">path</tt>, which tcspecial opens.</dd>
 <dt><tt class="docutils literal">dummy</tt></dt>
 <dd>A dummy device: the kernel's, at <tt class="docutils literal">path</tt>, which tcspecial opens as it would
 the hardware. A script in tcs-helpers' <tt class="docutils literal">bin/</tt> makes it, except for an
-<tt class="docutils literal">evdev</tt> device and a Bluetooth controller, which only live while the
-program that made them holds them open: tcs-sim makes those, through
-<tt class="docutils literal">uinput</tt> and <tt class="docutils literal">hci_vhci</tt>, once <tt class="docutils literal">bin/mkuinput</tt> or <tt class="docutils literal">bin/mkvhci</tt> has
-let it, and links <tt class="docutils literal">path</tt> to an input device, as it links a
+<tt class="docutils literal">evdev</tt> device, which only lives while the program that made it holds
+it open: tcs-sim makes that, through <tt class="docutils literal">uinput</tt>, once <tt class="docutils literal">bin/mkuinput</tt>
+has let it, and links <tt class="docutils literal">path</tt> to an input device, as it links a
 pseudo-terminal.</dd>
 </dl>
 <p>Which ways a type has, with the scripts in tcs-helpers' <tt class="docutils literal">bin/</tt> that make
@@ -13680,12 +13819,8 @@ radio, from
 <tt class="docutils literal">bin/mkhwsim</tt></td>
 </tr>
 <tr><td><tt class="docutils literal">bluetooth</tt></td>
-<td><tt class="docutils literal">simulated</tt>,
-<tt class="docutils literal">dummy</tt></td>
-<td>a <tt class="docutils literal">hci_vhci</tt>
-controller tcs-sim makes,
-once <tt class="docutils literal">bin/mkvhci</tt> lets
-it</td>
+<td><tt class="docutils literal">simulated</tt></td>
+<td>none yet</td>
 </tr>
 <tr><td><tt class="docutils literal">iio</tt></td>
 <td><tt class="docutils literal">simulated</tt>,
@@ -13789,7 +13924,7 @@ their README, and choose <tt class="docutils literal">simulated</tt>.</dd>
 </dl>
 </div>
 <div class="section" id="what-each-program-does-with-the-mode">
-<h3><a class="toc-backref" href="#toc-entry-155">What Each Program Does With the Mode</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-156">What Each Program Does With the Mode</a></h3>
 <p>Tcspecial checks what it finds; tcs-sim checks what it has been asked to do.
 The two catch different mistakes, and only the first protects the hardware.</p>
 <dl class="docutils">
@@ -13831,7 +13966,7 @@ served only testing.</dd>
 </div>
 </div>
 <div class="section" id="test-code-never-flies">
-<h2><a class="toc-backref" href="#toc-entry-156">Test Code Never Flies</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-157">Test Code Never Flies</a></h2>
 <p>Implemented: the checks are <tt class="docutils literal"><span class="pre">tcspecial::flight_checks</span></tt>, the beacon's field
 <tt class="docutils literal"><span class="pre">tcsprotocol::beacon::FlightCheck</span></tt>, and the ground's alarm
 <tt class="docutils literal"><span class="pre">tcsmoc::beacon::Beacons::flying</span></tt>.</p>
@@ -13904,7 +14039,7 @@ flight code.</dd>
 </dl>
 </div>
 <div class="section" id="simulation-done-by-the-ground">
-<h2><a class="toc-backref" href="#toc-entry-157">Simulation Done by the Ground</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-158">Simulation Done by the Ground</a></h2>
 <p>Implemented: the check is <tt class="docutils literal"><span class="pre">tcsmoc::simulation::allow</span></tt> (in Python,
 <tt class="docutils literal">tcsmoc.simulation.allow</tt>), the bit errors <tt class="docutils literal"><span class="pre">tcsmoc::loss</span></tt>, and the
 relays <tt class="docutils literal"><span class="pre">tcs_moc::relay</span></tt>, the <tt class="docutils literal"><span class="pre">tcs-relay</span></tt> program, which
@@ -13961,7 +14096,7 @@ a random seed can be stated to have its run again.</dd>
 </dl>
 </div>
 <div class="section" id="waiting-for-the-simulator">
-<h2><a class="toc-backref" href="#toc-entry-158">Waiting for the Simulator</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-159">Waiting for the Simulator</a></h2>
 <p>Implemented: the messages are <tt class="docutils literal"><span class="pre">tcsprotocol::ready</span></tt>, tcs-sim's end is
 <tt class="docutils literal"><span class="pre">tcs-sim/src/ready.rs</span></tt>, a harness waits through <tt class="docutils literal"><span class="pre">tcsmoc::simulator</span></tt> or
 <tt class="docutils literal">python/tcsmoc/simulator.py</tt>, and tcs-moc and <tt class="docutils literal"><span class="pre">tcs-sim</span> <span class="pre">--wait</span></tt> are
@@ -14101,7 +14236,7 @@ a harness neither starts one nor asks.</dd>
 </dl>
 </div>
 <div class="section" id="gui-framework">
-<h2><a class="toc-backref" href="#toc-entry-159">GUI Framework</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-160">GUI Framework</a></h2>
 <p>The testing GUIs will all use
 the Rust slint crate
 with black on white. All windows will have a go away box which will shut down
@@ -14116,7 +14251,7 @@ outside them rather than on any press, a press inside being somebody selecting.<
 </div>
 </div>
 <div class="section" id="hints">
-<h1><a class="toc-backref" href="#toc-entry-160">Hints</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-161">Hints</a></h1>
 <p>These are some things that Claude doesn't seem to figure out by itself.</p>
 <ul class="simple">
 <li>Do not pass an i32 to PollFd::new() as the first argument. Instead, pass the i32
@@ -14131,7 +14266,7 @@ JSON.</li>
 </ul>
 </div>
 <div class="section" id="possible-enhancements">
-<h1><a class="toc-backref" href="#toc-entry-161">Possible Enhancements</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-162">Possible Enhancements</a></h1>
 <p>Build-time selection of CI and DH protocols to OC/spacecraft radio</p>
 <blockquote>
 Though most or all of on-board spacecraft protocols are based on datagrams, use
@@ -14149,7 +14284,7 @@ The EndpointWaitable trait, and each device interface, could be
 extended to other operating systems: see <a class="reference internal" href="#platforms-and-porting">Platforms and Porting</a>.</blockquote>
 </div>
 <div class="section" id="possible-future-directions">
-<h1><a class="toc-backref" href="#toc-entry-162">Possible Future Directions</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-163">Possible Future Directions</a></h1>
 <p>pkg-config files and the naming rule</p>
 <blockquote>
 <p>A pkg-config file tells a C or C++ build how to compile and link with an
@@ -14220,7 +14355,7 @@ code, so for now a name of one of these says only what it belongs to.</p>
 </blockquote>
 </div>
 <div class="section" id="development-approach">
-<h1><a class="toc-backref" href="#toc-entry-163">Development Approach</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-164">Development Approach</a></h1>
 <p>As of this writing, this design document is all there is of TCSpecial. The intent
 is to use AI to generate it from this code. Going from design to code, if
 AI is ready, should both save time and improve quality but these will only
@@ -14228,7 +14363,7 @@ be true to the extent that the design is accurate and complete. Right now
 I am using Claude Code as the AI code generator.</p>
 </div>
 <div class="section" id="requirements">
-<h1><a class="toc-backref" href="#toc-entry-164">Requirements</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-165">Requirements</a></h1>
 <p>These are the requirements TCSpecial was written against, as they were
 written, with the implementation notes that say where the software does
 something else. They are here rather than in a file of their own so that a
@@ -14238,7 +14373,7 @@ kept somewhere else is a requirement nobody reads while making a decision.</p>
 operations center and for conduiting telemetry from the devices back to it.
 What follows sets out the requirements for its operation.</p>
 <div class="section" id="about-the-names-and-the-notes">
-<h2><a class="toc-backref" href="#toc-entry-165">About the names and the notes</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-166">About the names and the notes</a></h2>
 <p>The requirements below are as they were written, with two types of change.</p>
 <p>The names are the ones the software goes by. Three were settled differently
 after this was written: the spacecraft process is <strong>tcspecial</strong>, not <tt class="docutils literal">tcssvr</tt>;
@@ -14268,19 +14403,19 @@ and <tt class="docutils literal">iio</tt> types and the discrete lines were once
 that each has been flown against the kernel's dummy device for it.</p>
 </div>
 <div class="section" id="the-name-of-the-project-is-tcspecial">
-<h2><a class="toc-backref" href="#toc-entry-166">The name of the project is TCSpecial</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-167">The name of the project is TCSpecial</a></h2>
 </div>
 <div class="section" id="tcspecial-shall-include-a-process-named-tcspecial-that-runs-on-the-spacecraft">
-<h2><a class="toc-backref" href="#toc-entry-167">TCSpecial shall include a process named tcspecial that runs on the spacecraft</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-168">TCSpecial shall include a process named tcspecial that runs on the spacecraft</a></h2>
 </div>
 <div class="section" id="tcspecial-shall-include-a-library-named-tcsmoc-that-links-with-misssion-control-software">
-<h2><a class="toc-backref" href="#toc-entry-168">TCSpecial shall include a library named tcsmoc that links with misssion control software</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-169">TCSpecial shall include a library named tcsmoc that links with misssion control software</a></h2>
 </div>
 <div class="section" id="tcspecial-shall-include-a-library-named-tcsprotocol-that-is-shared-between-tcspecial-and-tcsmoc">
-<h2><a class="toc-backref" href="#toc-entry-169">TCSpecial shall include a library named tcsprotocol that is shared between tcspecial and tcsmoc</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-170">TCSpecial shall include a library named tcsprotocol that is shared between tcspecial and tcsmoc</a></h2>
 </div>
 <div class="section" id="tcspecial-shall-include-applications-named-tcs-moc-and-tcs-sim-that-provide-guis-for-testing-tcspecial-tcsprotocol-and-tcsmoc">
-<h2><a class="toc-backref" href="#toc-entry-170">TCSpecial shall include applications named tcs-moc and tcs-sim that provide GUIs for testing tcspecial, tcsprotocol, and tcsmoc</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-171">TCSpecial shall include applications named tcs-moc and tcs-sim that provide GUIs for testing tcspecial, tcsprotocol, and tcsmoc</a></h2>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Implemented as two programs rather than one. Tcs-moc simulates the
@@ -14289,7 +14424,7 @@ ends of every link and one window driving both says less about either.</p>
 </div>
 </div>
 <div class="section" id="tcspecial-must-have-a-trait-named-command-interpreter-ci-that-parses-commands-sent-by-tcsmoc">
-<h2><a class="toc-backref" href="#toc-entry-171">TCSpecial must have a trait named Command Interpreter (CI) that parses commands sent by tcsmoc</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-172">TCSpecial must have a trait named Command Interpreter (CI) that parses commands sent by tcsmoc</a></h2>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Implemented differently. <tt class="docutils literal">CommandInterpreter</tt> is a struct, not a trait:
@@ -14300,7 +14435,7 @@ there really are many implementations, one per type of endpoint.</p>
 </div>
 </div>
 <div class="section" id="tcspecial-must-have-a-trait-named-data-handler-dh-that-is-called-by-ci-to-process-commands">
-<h2><a class="toc-backref" href="#toc-entry-172">TCSpecial must have a trait named data handler (DH) that is called by CI to process commands</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-173">TCSpecial must have a trait named data handler (DH) that is called by CI to process commands</a></h2>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Implemented differently, for the reason above: <tt class="docutils literal">DataHandler</tt> is a struct.
@@ -14308,7 +14443,7 @@ What differs between handlers is the endpoints they open, which is where
 the traits are.</p>
 </div>
 <div class="section" id="ci-must-be-implemented-by-ci-udp-that-communicates-with-tcsmoc-via-udp-ip">
-<h3><a class="toc-backref" href="#toc-entry-173">CI must be implemented by CI_UDP that communicates with tcsmoc via UDP/IP</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-174">CI must be implemented by CI_UDP that communicates with tcsmoc via UDP/IP</a></h3>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Implemented differently. There is no <tt class="docutils literal">CI_UDP</tt>: the command interpreter
@@ -14317,7 +14452,7 @@ and one for commands about a device.</p>
 </div>
 </div>
 <div class="section" id="dh-udp-must-implement-dh-and-use-udp-to-send-telemetry-to-tcsmoc">
-<h3><a class="toc-backref" href="#toc-entry-174">DH_UDP must implement DH and use UDP to send telemetry to tcsmoc</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-175">DH_UDP must implement DH and use UDP to send telemetry to tcsmoc</a></h3>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Implemented differently. There is no <tt class="docutils literal">DH_UDP</tt>. A node's endpoint is per
@@ -14352,7 +14487,7 @@ the <tt class="docutils literal">commands</tt> section says the ground may set.<
 </div>
 </div>
 <div class="section" id="ci-must-have-an-element-named-dh-of-type-btreemap">
-<h3><a class="toc-backref" href="#toc-entry-175">CI must have an element named dh of type BTreeMap</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-176">CI must have an element named dh of type BTreeMap</a></h3>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Implemented as a <tt class="docutils literal">BTreeMap</tt>, of nodes rather than of handlers and under
@@ -14364,10 +14499,10 @@ whole map, so a node held open for a slow read does not hold up a command
 about another.</p>
 </div>
 <div class="section" id="ci-must-support-sending-telemetry-responses-to-all-ci-commands">
-<h4><a class="toc-backref" href="#toc-entry-176">CI must support sending telemetry responses to all CI commands</a></h4>
+<h4><a class="toc-backref" href="#toc-entry-177">CI must support sending telemetry responses to all CI commands</a></h4>
 </div>
 <div class="section" id="each-ci-telemetry-response-to-a-command-must-contain-a-timestamp-command-sequence-number-a-success-or-error-indication">
-<h4><a class="toc-backref" href="#toc-entry-177">Each CI telemetry response to a command must contain a timestamp, command sequence number, a success or error indication</a></h4>
+<h4><a class="toc-backref" href="#toc-entry-178">Each CI telemetry response to a command must contain a timestamp, command sequence number, a success or error indication</a></h4>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Implemented. <tt class="docutils literal">TelemetryHeader</tt> carries the sequence number, the
@@ -14380,7 +14515,7 @@ read.</p>
 </div>
 </div>
 <div class="section" id="ci-must-periodically-send-a-telemetry-beacon-message-with-a-timestamp-and-unique-sequence-number">
-<h4><a class="toc-backref" href="#toc-entry-178">CI must periodically send a Telemetry::Beacon message with a timestamp and unique sequence number</a></h4>
+<h4><a class="toc-backref" href="#toc-entry-179">CI must periodically send a Telemetry::Beacon message with a timestamp and unique sequence number</a></h4>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p>Implemented, from one stated socket to another: a beacon went to a
@@ -14399,13 +14534,13 @@ says otherwise and is not met: one of the two is to change.</p>
 </div>
 </div>
 <div class="section" id="ci-must-parse-commands-from-the-ground-receved-via-udp-ip">
-<h4><a class="toc-backref" href="#toc-entry-179">CI must parse commands from the ground receved via UDP/IP</a></h4>
+<h4><a class="toc-backref" href="#toc-entry-180">CI must parse commands from the ground receved via UDP/IP</a></h4>
 </div>
 <div class="section" id="all-ci-commands-must-include-a-sequence-number-that-increments-for-each-command-sent">
-<h4><a class="toc-backref" href="#toc-entry-180">All CI commands must include a sequence number that increments for each command sent</a></h4>
+<h4><a class="toc-backref" href="#toc-entry-181">All CI commands must include a sequence number that increments for each command sent</a></h4>
 </div>
 <div class="section" id="ci-must-support-an-exit-command-that-terminates-the-tcspecial-process">
-<h4><a class="toc-backref" href="#toc-entry-181">CI must support an EXIT command that terminates the tcspecial process</a></h4>
+<h4><a class="toc-backref" href="#toc-entry-182">CI must support an EXIT command that terminates the tcspecial process</a></h4>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Not implemented. There is no EXIT command. RESTART comes nearest, and is
@@ -14424,7 +14559,7 @@ gave; a ground station asks about every node by asking about each.</p>
 </div>
 </div>
 <div class="section" id="tcspecial-includes-zero-or-more-components-named-data-handler-dh">
-<h3><a class="toc-backref" href="#toc-entry-182">Tcspecial includes zero or more components named Data Handler (DH)</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-183">Tcspecial includes zero or more components named Data Handler (DH)</a></h3>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Implemented, as nodes: a configuration draws zero or more, and what a
@@ -14436,10 +14571,10 @@ let a decision be made aboard.</p>
 </div>
 </div>
 <div class="section" id="the-top-part-of-the-tcs-moc-window-is-for-sending-commands-to-tcspecial-s-ci-and-viewing-telemetry-from-tcspecial-s-ci">
-<h2><a class="toc-backref" href="#toc-entry-183">The top part of the tcs-moc window is for sending commands to tcspecial's CI and viewing telemetry from tcspecial's CI</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-184">The top part of the tcs-moc window is for sending commands to tcspecial's CI and viewing telemetry from tcspecial's CI</a></h2>
 </div>
 <div class="section" id="the-middle-part-of-the-tcs-moc-window-is-for-viewing-telemetry-from-individual-dhs">
-<h2><a class="toc-backref" href="#toc-entry-184">The middle part of the tcs-moc window is for viewing telemetry from individual DHs</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-185">The middle part of the tcs-moc window is for viewing telemetry from individual DHs</a></h2>
 <div class="admonition note">
 <p class="first admonition-title">Note</p>
 <p class="last">Implemented, one panel per node the configuration draws. What the panel
@@ -14452,7 +14587,7 @@ device nobody sends to.</p>
 </div>
 </div>
 <div class="section" id="see-also">
-<h1><a class="toc-backref" href="#toc-entry-185">See Also</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-186">See Also</a></h1>
 <dl class="docutils">
 <dt><a class="reference external" href="https://vomlehn.github.io/tcs-xtce/docs/manual.html">tcs-xtce manual</a></dt>
 <dd>tcs-xtce turns an XTCE description of telemetry and command packets

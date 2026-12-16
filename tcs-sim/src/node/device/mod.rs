@@ -5,6 +5,7 @@
 //! socket where a network device would be, a file where a device file would
 //! be.
 
+pub mod bluetooth;
 #[cfg(target_os = "linux")]
 pub mod can;
 #[cfg(target_os = "linux")]

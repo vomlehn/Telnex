@@ -1003,7 +1003,7 @@ fn pace_of(node: &tcsprotocol::graph::Node) -> Option<Pace> {
     let said = node.attributes.get("polling_interval")?;
     let interval =
         tcsprotocol::graph::parse_interval(said.as_str().trim()).ok()?;
-    Some(if tcsprotocol::graph::interface::sends(&node.node_type) {
+    Some(if tcsprotocol::graph::interface::node_sends(node) {
         Pace::Ask(interval)
     } else {
         Pace::Poll(interval)

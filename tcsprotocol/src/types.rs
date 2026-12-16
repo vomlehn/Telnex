@@ -284,6 +284,11 @@ pub enum DHType {
     ///
     /// See [`crate::node::device::usb`].
     Usb,
+    /// A handler whose device is one value of a Bluetooth Low Energy
+    /// sensor, reached through the attribute protocol.
+    ///
+    /// See [`crate::node::device::bluetooth`].
+    Bluetooth,
     /// A handler whose device is software on another core, reached over an
     /// rpmsg channel.
     ///
@@ -452,7 +457,7 @@ impl DHType {
     /// Every kind, in the order [`DHType::spellings`] lists them: the
     /// interfaces a device node may be reached over, and the kinds a simulator
     /// file may simulate.
-    pub const ALL: [DHType; 18] = [
+    pub const ALL: [DHType; 19] = [
         DHType::Network,
         DHType::DeviceFile,
         DHType::Serial,
@@ -466,6 +471,7 @@ impl DHType {
         DHType::Phc,
         DHType::V4l2,
         DHType::Usb,
+        DHType::Bluetooth,
         DHType::Rpmsg,
         DHType::GpioIn,
         DHType::GpioOut,
@@ -498,6 +504,7 @@ impl DHType {
             DHType::Phc => "phc",
             DHType::V4l2 => "v4l2",
             DHType::Usb => "usb",
+            DHType::Bluetooth => "bluetooth",
             DHType::Rpmsg => "rpmsg",
             DHType::GpioIn => "gpio_in",
             DHType::GpioOut => "gpio_out",
@@ -575,7 +582,7 @@ impl DHType {
     /// Every kind, as a file would write them, for an error to list.
     pub fn spellings() -> String {
         "network, device-file, serial, i2c, spi, i2c_tmass, spi_tmass, can, \
-         iio, evdev, phc, v4l2, usb, rpmsg, gpio, or hdlc"
+         iio, evdev, phc, v4l2, usb, bluetooth, rpmsg, gpio, or hdlc"
             .to_string()
     }
 
@@ -1416,6 +1423,39 @@ pub struct UsbConfig {
     pub in_transfer: u32,
 }
 
+/// Configuration for an endpoint that is one value of a Bluetooth Low
+/// Energy sensor
+///
+/// Found by the adapter it is reached through, its device address and
+/// that address's type, and within it by its service's and its own UUIDs.
+/// See [`crate::node::device::bluetooth`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BluetoothConfig {
+    /// The adapter, as the kernel names it: `hci0`.
+    pub adapter: String,
+    /// The sensor's device address, most significant byte first.
+    pub address: [u8; 6],
+    /// Whether the address is a random one, rather than public.
+    pub random: bool,
+    /// The service's UUID, most significant byte first.
+    pub service: [u8; 16],
+    /// The characteristic's UUID, most significant byte first.
+    pub characteristic: [u8; 16],
+    /// Whether its value is taken as the sensor notifies it, rather than
+    /// read.
+    pub notify: bool,
+    /// What is done where a UUID names more than one.
+    pub duplicates: crate::node::device::bluetooth::Duplicates,
+    /// Whether the node reads the value: it has a line out and does not
+    /// take notifications. Said by tcspecial as it opens the node, from its
+    /// links, so that a characteristic that cannot be read is refused then;
+    /// false until then.
+    pub read: bool,
+    /// Whether the node writes the value: it has a line in, a trigger or an
+    /// init. Said as `read` is.
+    pub write: bool,
+}
+
 /// Configuration for an endpoint on a CAN bus
 ///
 /// See [`crate::node::device::can`] for what each term means
@@ -1497,6 +1537,8 @@ pub enum EndpointConfig {
     V4l2(V4l2Config),
     /// See [`UsbConfig`].
     Usb(UsbConfig),
+    /// See [`BluetoothConfig`].
+    Bluetooth(BluetoothConfig),
     /// Experimental; see [`RpmsgConfig`].
     Rpmsg(RpmsgConfig),
     /// See [`GpioConfig`].
@@ -1555,6 +1597,7 @@ impl EndpointConfig {
             EndpointConfig::Phc(_) => DHType::Phc,
             EndpointConfig::V4l2(_) => DHType::V4l2,
             EndpointConfig::Usb(_) => DHType::Usb,
+            EndpointConfig::Bluetooth(_) => DHType::Bluetooth,
             EndpointConfig::Rpmsg(_) => DHType::Rpmsg,
             EndpointConfig::Gpio(gpio) => match gpio.kind {
                 crate::node::device::gpio::Kind::In => DHType::GpioIn,
@@ -1763,6 +1806,9 @@ pub(crate) fn kind_of_terms(
         DHType::Phc => crate::node::device::phc::group_kind_of(name, wire),
         DHType::V4l2 => crate::node::device::v4l2::group_kind_of(name, wire),
         DHType::Usb => crate::node::device::usb::group_kind_of(name, wire),
+        DHType::Bluetooth => {
+            crate::node::device::bluetooth::group_kind_of(name, wire)
+        }
         DHType::Rpmsg => crate::node::device::rpmsg::group_kind_of(name, wire),
         DHType::GpioIn | DHType::GpioOut | DHType::GpioInout => {
             let kind = crate::node::device::gpio::Kind::of(kind.spelling())

@@ -2894,13 +2894,17 @@ The types with a choice, and their ways:
      - yes
      - yes
      - --
-   * - ``audio``, ``rtc``, ``wifi``, ``bluetooth`` (their dummy devices
-       are the kernel's loopback sound card, its test clock, its simulated
-       Wi-Fi radios and a virtual Bluetooth controller)
+   * - ``audio``, ``rtc``, ``wifi`` (their dummy devices are the
+       kernel's loopback sound card, its test clock and its simulated
+       Wi-Fi radios)
      - yes
      - --
      - yes
    * - ``hdlc`` (there is no HDLC dummy device)
+     - yes
+     - --
+     - --
+   * - ``bluetooth`` (there is no dummy Bluetooth sensor yet)
      - yes
      - --
      - --
@@ -3596,7 +3600,7 @@ electrical behaviour, a driver's own channels.
 
 Some of what follows is still marked **experimental, not yet supported**:
 RS-485 on a serial line, and the ``rpmsg``, ``hdlc``, ``evdev``, ``phc``,
-``v4l2`` and ``usb`` types of device.
+``v4l2``, ``usb`` and ``bluetooth`` types of device.
 Each is written, parses, reaches a handler and has tests of its rules; none
 has been run against the hardware it describes or a dummy device the kernel
 makes. They stay experimental because the kernel has no dummy device for
@@ -3612,7 +3616,10 @@ tcs-sim does not yet make its dummy device (see `An Evdev Device`_). So is
 ``phc``, flown against a ``netdevsim`` device's clock, ``v4l2``, flown
 against a ``vivid`` camera, and ``usb``, flown against a device played on
 ``dummy_hcd``, with no example of their own either (see `A Phc Device`_,
-`A V4l2 Device`_ and `A Usb Device`_).
+`A V4l2 Device`_ and `A Usb Device`_). ``bluetooth`` has no dummy device:
+it is flown at a ``sim_address``, and its protocol against a sensor
+played over a socket pair, but no radio has carried it (see `A Bluetooth
+Device`_).
 
 Read them as a statement of what the configuration will be rather than as a
 feature to rely on. They may change in ways the supported types will not.
@@ -3636,7 +3643,7 @@ Attributes Every Device Has
      - not an attribute but the type it is written under, as - type network: or
        <type name="network">, one of network | device-file | serial | i2c | spi
        | can | iio | gpio_in | gpio_out | gpio_inout, or one of the
-       experimental rpmsg | hdlc | evdev | phc | v4l2 | usb
+       experimental rpmsg | hdlc | evdev | phc | v4l2 | usb | bluetooth
 
 How a device is driven
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -4749,6 +4756,118 @@ you (see `Making the Kernel's Dummy Devices`_), and which
 against. tcs-sim does not play one yet, so a simulator file that
 simulates a usb device with no ``sim_address`` is refused, saying to give
 one.
+
+A Bluetooth Device
+------------------
+Keyword ``type bluetooth``. **Experimental, not yet supported**: see
+`Supported and experimental interfaces`_. One value of a Bluetooth Low
+Energy sensor -- a thermometer's temperature, a heart-rate strap's rate --
+read, taken as the sensor notifies it, or written. The value is one
+*characteristic* on the sensor, inside a *service*, each named by a UUID.
+tcspecial reaches it through the kernel's Bluetooth sockets, speaking the
+attribute protocol (ATT) itself, with no bluetoothd or library between.
+
+.. list-table:: The attributes of a bluetooth device
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Attribute
+     - What it says
+   * - ``adapter``
+     - the Bluetooth adapter it is reached through, as ``bluetoothctl
+       list`` shows it: ``hci0``
+   * - ``address``
+     - the sensor's device address, six pairs of hexadecimal digits with
+       colons between: ``"C4:7C:8D:6A:3E:91"``
+   * - ``address_type``
+     - ``public``, an address the sensor's maker registered, or
+       ``random``, one the sensor made itself
+   * - ``service``
+     - the UUID of the service the value is in: four hexadecimal digits
+       for one the Bluetooth SIG assigned, ``"1809"`` for Health
+       Thermometer, or all 128 bits,
+       ``6e400001-b5a3-f393-e0a9-e50e24dcca9e``
+   * - ``characteristic``
+     - the UUID of the characteristic that is the value, written as
+       ``service`` is: ``2a1c`` for Temperature Measurement
+   * - ``notify``
+     - optional: ``true`` to take the value as the sensor notifies it,
+       rather than read it every ``polling_interval``. Default ``false``
+   * - ``duplicate_uuid``
+     - optional: what is done where a UUID names more than one service, or
+       more than one characteristic in the service: ``refuse``, the
+       default, or ``first``, which takes the one the sensor lists first
+
+Quote a UUID of four digits, ``"1809"``, so that YAML reads it as text
+and not as a number.
+
+For example, a thermometer read every ten seconds:
+
+.. code-block:: yaml
+
+   devices:
+     - type bluetooth:
+         - manufacturer unknown:
+             - part unk-1:
+                 - device: thermometer
+                   adapter: hci0
+                   address: "C4:7C:8D:6A:3E:91"
+                   address_type: public
+                   service: "1809"
+                   characteristic: 2a1c
+                   polling_interval: 10 s
+                   world-out:
+                     - gateway.thermometer
+
+To choose the terms for a sensor:
+
+1. Run ``bluetoothctl list`` and give the adapter's name, ``hci0``, as
+   ``adapter``.
+2. Run ``sudo btmgmt find`` with the sensor advertising. Its line gives
+   its address and, after ``type``, ``LE Public`` or ``LE Random``: give
+   them as ``address`` and ``address_type``.
+3. Find the service and characteristic in the sensor's datasheet, or by
+   connecting to it once with ``bluetoothctl``: ``connect`` and its
+   address, then ``menu gatt`` and ``list-attributes``. Each
+   characteristic is listed under its service with its UUID. Give
+   ``disconnect`` when done: tcspecial cannot connect while bluetoothd
+   holds the sensor.
+4. Choose how the value is had: ``notify: true`` where the sensor
+   notifies it, as a heart-rate strap does, and a ``polling_interval``
+   otherwise.
+5. Run tcspecial as a user that may use the adapter. On most systems
+   that needs no more; where it does, the log says so.
+
+What to expect:
+
+1. When tcspecial opens the device it connects to the sensor, finds the
+   service and the characteristic by their UUIDs, and says in its log
+   which value it is and through which adapter. With the adapter down,
+   the sensor out of range, or bluetoothd connected to it, the node fails
+   to open, saying which and what to do.
+2. A characteristic that does not allow what the node does with it is
+   refused as it opens: one read needs the Read property, one notified
+   the Notify property, and one with a line into ``moc-in``, a
+   ``trigger`` or an ``init`` the Write property. ``bluetoothctl``'s
+   ``list-attributes`` and ``attribute-info`` show which it has.
+3. A reading is the characteristic's whole value, as the sensor gives
+   it, up to 512 bytes: read every ``polling_interval``, or the newest
+   notification each time one arrives.
+4. What reaches ``moc-in`` is written to the characteristic. One that
+   arrives before the sensor has answered the last is dropped, and the
+   log says so.
+5. tcspecial does not pair. A value the sensor gives only over a paired
+   link is refused, saying so.
+6. Only one node may use a sensor through one adapter, whichever
+   characteristic it wants: the kernel gives the sensor's connection to
+   one program. Two that name one address and adapter are refused when
+   the configuration is checked.
+
+On a desk, give the node a ``sim_address``, and tcs-sim sends its
+readings there, each as one datagram, and takes what tcspecial writes.
+There is no dummy Bluetooth sensor yet, so a simulator file that
+simulates a bluetooth device with no ``sim_address`` is refused, saying
+to give one.
 
 A GPIO Device
 --------------

@@ -2583,7 +2583,9 @@ program opens at.</p>
 <h1><a class="toc-backref" href="#toc-entry-12">More Simulated and Dummy Devices</a></h1>
 <p>Not implemented: this is the design, for review. tcspecial's side of each
 type is in <a class="reference external" href="tcspecial-design.html#audio-clock-and-radio-devices">Audio, Clock and Radio Devices</a>, but for the
-camera's, which is built, as <a class="reference external" href="tcspecial-design.html#v4l2-devices-a-camera">V4l2 Devices: a Camera</a>.</p>
+camera's and the Bluetooth sensor's, which are built, as <a class="reference external" href="tcspecial-design.html#v4l2-devices-a-camera">V4l2 Devices: a
+Camera</a> and <a class="reference external" href="tcspecial-design.html#bluetooth-devices-a-sensor-s-characteristic">Bluetooth
+Devices: a Sensor's Characteristic</a>.</p>
 <p>Five types have both a simulated device, where tcs-sim answers over UDP,
 and a dummy device, where tcspecial opens the kernel's device as it opens
 the hardware and tcs-sim works its other side. As for every type, the
@@ -2666,12 +2668,14 @@ The interface is judged a dummy device where its driver is
 <tt class="docutils literal">mac80211_hwsim</tt>.</dd>
 </dl>
 <p><strong>Bluetooth</strong></p>
+<p>Its tcspecial side is built: the <tt class="docutils literal">bluetooth</tt> node type. Over UDP each
+datagram is the characteristic's whole value, as for any device reached
+at a <tt class="docutils literal">sim_address</tt>: tcs-sim sends readings, which a node that reads
+takes on its schedule and a notified node as they arrive, and takes what
+tcspecial writes. It has no dummy device yet, and a simulator file that
+simulates one must give it a <tt class="docutils literal">sim_address</tt>. What follows is the design
+of its dummy device, not built.</p>
 <dl class="docutils">
-<dt>Requirement</dt>
-<dd>Over UDP, a read is <tt class="docutils literal">1</tt> and is answered with the attribute's value;
-a write is <tt class="docutils literal">0</tt> and the value; and tcs-sim sends a notification of
-its own accord at the device's packet interval, where <tt class="docutils literal">notify</tt> is
-set.</dd>
 <dt>Requirement</dt>
 <dd>The dummy device is a controller tcs-sim makes through <tt class="docutils literal">hci_vhci</tt>,
 which <tt class="docutils literal">bin/mkvhci</tt> lets it open. tcs-sim is then both the controller

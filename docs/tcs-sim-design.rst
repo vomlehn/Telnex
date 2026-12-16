@@ -2282,8 +2282,10 @@ More Simulated and Dummy Devices
 Not implemented: this is the design, for review. tcspecial's side of each
 type is in `Audio, Clock and Radio Devices
 <tcspecial-design.html#audio-clock-and-radio-devices>`__, but for the
-camera's, which is built, as `V4l2 Devices: a Camera
-<tcspecial-design.html#v4l2-devices-a-camera>`__.
+camera's and the Bluetooth sensor's, which are built, as `V4l2 Devices: a
+Camera <tcspecial-design.html#v4l2-devices-a-camera>`__ and `Bluetooth
+Devices: a Sensor's Characteristic
+<tcspecial-design.html#bluetooth-devices-a-sensor-s-characteristic>`__.
 
 Five types have both a simulated device, where tcs-sim answers over UDP,
 and a dummy device, where tcspecial opens the kernel's device as it opens
@@ -2374,11 +2376,13 @@ Requirement
 
 **Bluetooth**
 
-Requirement
-    Over UDP, a read is ``1`` and is answered with the attribute's value;
-    a write is ``0`` and the value; and tcs-sim sends a notification of
-    its own accord at the device's packet interval, where ``notify`` is
-    set.
+Its tcspecial side is built: the ``bluetooth`` node type. Over UDP each
+datagram is the characteristic's whole value, as for any device reached
+at a ``sim_address``: tcs-sim sends readings, which a node that reads
+takes on its schedule and a notified node as they arrive, and takes what
+tcspecial writes. It has no dummy device yet, and a simulator file that
+simulates one must give it a ``sim_address``. What follows is the design
+of its dummy device, not built.
 
 Requirement
     The dummy device is a controller tcs-sim makes through ``hci_vhci``,

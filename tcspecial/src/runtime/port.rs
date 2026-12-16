@@ -464,7 +464,17 @@ impl EndpointPort {
         // the operating system has no dummy device for, in a run that
         // simulates, is reached over UDP at its sim_address, by the same rule
         // of which end speaks first that a UDP device has.
-        let endpoint = reach.opened(crate::runtime::start::mode());
+        let mut endpoint = reach.opened(crate::runtime::start::mode());
+        // A Bluetooth sensor's characteristic is held, as it opens, to what
+        // the node does with it, which only its links say: read where a line
+        // leaves it and it is not notified, written where one reaches it or
+        // a trigger or an init is sent. See node::device::bluetooth.
+        if let tcsprotocol::EndpointConfig::Bluetooth(bt) = &mut endpoint {
+            bt.read = uses.produces() && !bt.notify;
+            bt.write = uses.accepts()
+                || reach.trigger.is_some()
+                || reach.init.is_some();
+        }
 
         let opened = if tcsprotocol::gateway::is_gateway(&node.node_type) {
             // Under Yamcs what the ground sends is CCSDS telecommands under

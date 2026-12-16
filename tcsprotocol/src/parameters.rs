@@ -301,6 +301,18 @@ fn endpoint_parameters(out: &mut String, endpoint: &EndpointConfig) {
                 address(usb.out_endpoint)
             );
         }
+        EndpointConfig::Bluetooth(bt) => {
+            let _ = writeln!(
+                out,
+                "  device           {}",
+                crate::node::device::bluetooth::named(bt)
+            );
+            let _ = writeln!(
+                out,
+                "  value            {}",
+                if bt.notify { "notified" } else { "read" }
+            );
+        }
         EndpointConfig::V4l2(v4l2) => {
             let _ = writeln!(out, "  path             {}", v4l2.path);
             let _ = writeln!(

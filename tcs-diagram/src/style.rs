@@ -362,9 +362,10 @@ pub const HEIGHT: u32 = 64;
 /// line style is made for a type, the user's choice. Held to it by the
 /// test that every other pair of types differs in two things that are not
 /// colour.
-pub const SHARES_A_LINE: [(NodeType, NodeType); 2] = [
+pub const SHARES_A_LINE: [(NodeType, NodeType); 3] = [
     (NodeType::V4l2, NodeType::I2c),
     (NodeType::Usb, NodeType::Serial),
+    (NodeType::Bluetooth, NodeType::Network),
 ];
 
 /// How tall a subdiagram's box is drawn: taller than the others by the
@@ -1338,6 +1339,9 @@ pub enum NodeType {
     /// A vendor-specific USB device, read and written through its own USB
     /// endpoints: see `tcsprotocol::node::device::usb`.
     Usb,
+    /// One value of a Bluetooth Low Energy sensor, read, notified or
+    /// written: see `tcsprotocol::node::device::bluetooth`.
+    Bluetooth,
     Rpmsg,
     Network,
     DeviceFile,
@@ -1397,7 +1401,7 @@ pub enum NodeType {
 
 impl NodeType {
     /// Every type, for the palette and for the tests.
-    pub const ALL: [NodeType; 37] = [
+    pub const ALL: [NodeType; 38] = [
         NodeType::I2c,
         NodeType::Spi,
         NodeType::I2cTmass,
@@ -1410,6 +1414,7 @@ impl NodeType {
         NodeType::Phc,
         NodeType::V4l2,
         NodeType::Usb,
+        NodeType::Bluetooth,
         NodeType::Rpmsg,
         NodeType::Network,
         NodeType::DeviceFile,
@@ -1458,6 +1463,7 @@ impl NodeType {
             NodeType::Phc => "phc",
             NodeType::V4l2 => "v4l2",
             NodeType::Usb => "usb",
+            NodeType::Bluetooth => "bluetooth",
             NodeType::Rpmsg => "rpmsg",
             NodeType::Network => "network",
             NodeType::DeviceFile => "device-file",
@@ -1697,6 +1703,26 @@ impl NodeType {
                 ("in_endpoint", false),
                 ("out_endpoint", false),
                 ("read_size", false),
+                ("group", false),
+                ("trigger", false),
+                ("polling_interval", false),
+                ("init", false),
+                ("sim_address", false),
+                ("world-out-type", false),
+                ("moc-in-type", false),
+                ("format", false),
+            ],
+            // Found by its adapter and address, and its value by its
+            // service and characteristic; read at a polling_interval, or
+            // notified, which the configuration's check holds it to.
+            NodeType::Bluetooth => &[
+                ("adapter", true),
+                ("address", true),
+                ("address_type", true),
+                ("service", true),
+                ("characteristic", true),
+                ("notify", false),
+                ("duplicate_uuid", false),
                 ("group", false),
                 ("trigger", false),
                 ("polling_interval", false),
@@ -2001,6 +2027,7 @@ impl NodeType {
             | NodeType::Phc
             | NodeType::V4l2
             | NodeType::Usb
+            | NodeType::Bluetooth
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile => "Sensors/actuators",
@@ -2080,6 +2107,7 @@ impl NodeType {
             | NodeType::Phc
             | NodeType::V4l2
             | NodeType::Usb
+            | NodeType::Bluetooth
             | NodeType::Rpmsg
             | NodeType::Network
             | NodeType::DeviceFile
@@ -2266,6 +2294,20 @@ impl NodeType {
                 outline: Parallelogram,
                 edge: Dashed,
                 weight: Narrow,
+                size: (WIDTH, HEIGHT),
+            },
+            // Shares the network device's, as each is reached through a
+            // link to something apart from the vehicle, told from it by its
+            // label and by its type written along its top: see
+            // `SHARES_A_LINE`.
+            NodeType::Bluetooth => Appearance {
+                face: Face::Plain,
+                label_size: 14,
+                label_weight: 400,
+                label_italic: true,
+                outline: Parallelogram,
+                edge: Dashed,
+                weight: Wide,
                 size: (WIDTH, HEIGHT),
             },
             NodeType::Rpmsg => Appearance {

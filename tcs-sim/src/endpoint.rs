@@ -230,6 +230,17 @@ pub fn device_config_attached(
             // A USB device with no sim_address, whose dummy device tcs-sim
             // does not play yet. Refused by `simulable` above, as an event
             // device is. See node::device::usb.
+            // A Bluetooth sensor with no sim_address, which has no dummy
+            // device. Refused by `simulable` above, as a USB device is. See
+            // node::device::bluetooth.
+            (EndpointConfig::Bluetooth(bt), None) => {
+                return Err(format!(
+                    "simulated device \"{}\" is a Bluetooth sensor ({}), \
+                     which has no dummy device yet",
+                    dh.name.0,
+                    tcsprotocol::node::device::bluetooth::named(bt)
+                ))
+            }
             (EndpointConfig::Usb(usb), None) => {
                 return Err(format!(
                     "simulated device \"{}\" is a USB device ({}), whose \
@@ -376,6 +387,10 @@ pub fn endpoint_description(endpoint: &EndpointConfig) -> String {
         EndpointConfig::Usb(usb) => {
             format!("USB {}", tcsprotocol::node::device::usb::named(usb))
         }
+        EndpointConfig::Bluetooth(bt) => format!(
+            "Bluetooth {}",
+            tcsprotocol::node::device::bluetooth::named(bt)
+        ),
         EndpointConfig::Rpmsg(rpmsg) => {
             format!("rpmsg {} ({})", rpmsg.path, rpmsg.service)
         }
