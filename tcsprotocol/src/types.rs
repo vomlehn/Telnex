@@ -3009,7 +3009,7 @@ impl CIConfigJson {
         let time = self.cfe_time.as_ref().ok_or_else(|| missing("cfe_time"))?;
         let epoch = crate::cfs::epoch_of(&time.epoch)
             .map_err(|why| format!("cfe_time.epoch: {why}"))?;
-        let scale = match (time.scale.trim(), &time.leap_seconds) {
+        let scale = match (time.scale.as_str(), &time.leap_seconds) {
             ("tai", Some(leap)) => crate::cfs::Scale::Tai {
                 leap_seconds: crate::whole::whole_u32(leap)
                     .map_err(|why| format!("cfe_time.leap_seconds: {why}"))?,
