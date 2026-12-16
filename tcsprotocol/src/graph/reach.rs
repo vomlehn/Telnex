@@ -133,6 +133,7 @@ pub fn simulated_over_udp(kind: DHType) -> bool {
             | DHType::Phc
             | DHType::V4l2
             | DHType::Usb
+            | DHType::Bluetooth
             | DHType::I2cTmass
             | DHType::SpiTmass
             | DHType::GpioIn
@@ -1096,8 +1097,8 @@ fn take(
             return Err(format!(
                 "\"{what}\" is {} {} node, which is simulated at its own \
                  endpoint, so sim_address does not apply to it: only hdlc, \
-                 spi, rpmsg, iio, evdev, phc, v4l2, usb, i2c_tmass, \
-                 spi_tmass, \
+                 spi, rpmsg, iio, evdev, phc, v4l2, usb, bluetooth, \
+                 i2c_tmass, spi_tmass, \
                  gpio_in, gpio_out and gpio_inout nodes are reached over UDP \
                  when simulated",
                 kind.article(),
@@ -1459,6 +1460,8 @@ const LOCATORS: &[&str] = &[
     "vendor",
     "product",
     "serial",
+    "adapter",
+    "address_type",
 ];
 
 /// What locates a node of this type.
@@ -1487,6 +1490,9 @@ fn locators(kind: DHType) -> &'static [&'static str] {
         // Its IDs, and its serial number where two of a kind are plugged
         // in: see `crate::node::device::usb`.
         DHType::Usb => &crate::node::device::usb::LOCATORS,
+        // An adapter, the sensor's address and that address's type: see
+        // `crate::node::device::bluetooth`.
+        DHType::Bluetooth => &crate::node::device::bluetooth::LOCATORS,
         // Everything else is a device node.
         _ => &["path"],
     }
@@ -1526,6 +1532,7 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         "phc" => Ok(DHType::Phc),
         "v4l2" => Ok(DHType::V4l2),
         "usb" => Ok(DHType::Usb),
+        "bluetooth" => Ok(DHType::Bluetooth),
         "rpmsg" => Ok(DHType::Rpmsg),
         "gpio_in" => Ok(DHType::GpioIn),
         "gpio_out" => Ok(DHType::GpioOut),
@@ -1557,7 +1564,7 @@ fn kind_of(node: &Node) -> Result<DHType, String> {
         other => Err(format!(
             "\"{}\": there is no node type called \"{other}\". The interfaces \
              are i2c, spi, serial, hdlc, can, iio, evdev, phc, v4l2, usb, \
-             rpmsg, \
+             bluetooth, rpmsg, \
              gpio, \
              device-file \
              and network; a gateway is gateway_radio, gateway_yamcs, \
@@ -1628,6 +1635,35 @@ fn location_of(
         )?;
         return Ok(EndpointLocation::Interface {
             interface: interface.as_str().to_string(),
+        });
+    }
+
+    // A Bluetooth sensor is found by its address, through an adapter: see
+    // `EndpointLocation::Bluetooth`.
+    if kind == DHType::Bluetooth {
+        use crate::node::device::bluetooth::{
+            adapter_of, address_of, random_of,
+        };
+        let given = |attribute: &str, wants: &str| {
+            required(what, node, attribute, "a bluetooth node", wants)
+                .map(|value| value.as_str().to_string())
+        };
+        return Ok(EndpointLocation::Bluetooth {
+            adapter: adapter_of(
+                what,
+                &given("adapter", "the adapter it is reached through")?,
+            )?,
+            address: address_of(
+                what,
+                &given("address", "the sensor's device address")?,
+            )?,
+            random: random_of(
+                what,
+                &given(
+                    "address_type",
+                    "whether its address is public or random",
+                )?,
+            )?,
         });
     }
 
@@ -1924,6 +1960,10 @@ fn put_term(terms: &mut LinkTerms, attribute: &str, value: &Scalar) -> bool {
         // A channel to another core.
         "service" => terms.service = value,
         "max_message_bytes" => terms.max_message_bytes = value,
+        // A Bluetooth sensor's value.
+        "characteristic" => terms.characteristic = value,
+        "notify" => terms.notify = value,
+        "duplicate_uuid" => terms.duplicate_uuid = value,
         // Discrete lines.
         "lines" => terms.lines = value,
         "edge" => terms.edge = value,
@@ -2037,6 +2077,88 @@ mod tests {
         ))
         .expect_err("a width on a clock");
         assert!(said.contains("only a v4l2 node"), "{said}");
+    }
+
+    /// A Bluetooth sensor is found by its adapter, address and address
+    /// type, and names its value by UUIDs; every one of them is read
+    /// strictly, and they are refused on another type.
+    #[test]
+    fn a_bluetooth_device_is_found_by_its_address_and_names_its_value() {
+        let device = |attributes: &[(&str, &str)]| {
+            let mut all = vec![
+                ("adapter", "hci0"),
+                ("address", "C4:7C:8D:6A:3E:91"),
+                ("address_type", "random"),
+                ("service", "6e400001-b5a3-f393-e0a9-e50e24dcca9e"),
+                ("characteristic", "2a1c"),
+            ];
+            all.retain(|(name, _)| {
+                !attributes.iter().any(|(given, _)| given == name)
+            });
+            all.extend(
+                attributes.iter().filter(|(_, value)| !value.is_empty()),
+            );
+            reach_of(&node("thermometer", "bluetooth", &all))
+        };
+        let reach = device(&[("notify", "true"), ("duplicate_uuid", "first")])
+            .expect("a sensor");
+        let EndpointConfig::Bluetooth(bt) = &reach.endpoint else {
+            panic!("{:?}", reach.endpoint)
+        };
+        assert_eq!(bt.adapter, "hci0");
+        assert_eq!(bt.address, [0xc4, 0x7c, 0x8d, 0x6a, 0x3e, 0x91]);
+        assert!(bt.random && bt.notify);
+        assert_eq!(
+            bt.duplicates,
+            crate::node::device::bluetooth::Duplicates::First
+        );
+        assert_eq!(
+            crate::node::device::bluetooth::uuid_written(&bt.characteristic),
+            "2a1c"
+        );
+        assert!(!bt.read && !bt.write, "said only as tcspecial opens it");
+        let plain = device(&[]).expect("a sensor");
+        let EndpointConfig::Bluetooth(bt) = &plain.endpoint else {
+            panic!("{:?}", plain.endpoint)
+        };
+        assert!(!bt.notify);
+        assert_eq!(
+            bt.duplicates,
+            crate::node::device::bluetooth::Duplicates::Refuse
+        );
+
+        for (attributes, says) in [
+            (&[("adapter", "")][..], "say adapter"),
+            (&[("address", "")][..], "say address"),
+            (&[("address_type", "")][..], "say address_type"),
+            (&[("service", "")][..], "service"),
+            (&[("characteristic", "")][..], "characteristic"),
+            (&[("adapter", "hci01")][..], "not an adapter"),
+            (&[("address", "C4:7C:8D:6A:3E")][..], "not a Bluetooth"),
+            (&[("address_type", "Random")][..], "give public"),
+            (&[("service", "0x1809")][..], "not a UUID"),
+            (&[("notify", "yes")][..], "not true or false"),
+            (&[("duplicate_uuid", "last")][..], "give refuse"),
+            (&[("path", "/dev/rfcomm0")][..], "does not locate it"),
+            (&[("datarate", "9600")][..], "datarate"),
+        ] {
+            let said = device(attributes).expect_err(says);
+            assert!(said.contains(says), "{attributes:?}: {said}");
+        }
+        let said = reach_of(&node(
+            "clock",
+            "phc",
+            &[("path", "/dev/ptp0"), ("characteristic", "2a1c")],
+        ))
+        .expect_err("a characteristic on a clock");
+        assert!(said.contains("characteristic"), "{said}");
+        let said = reach_of(&node(
+            "clock",
+            "phc",
+            &[("path", "/dev/ptp0"), ("adapter", "hci0")],
+        ))
+        .expect_err("an adapter on a clock");
+        assert!(said.contains("does not locate it"), "{said}");
     }
 
     /// A USB device is found by its IDs, and gives at least one USB

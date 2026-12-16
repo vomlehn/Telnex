@@ -18,6 +18,7 @@
 //! a network node may say being `crate::graph::reach`'s; a `network` or
 //! `device-file` node is a real device, which the mode does not count.
 
+pub mod bluetooth;
 pub mod can;
 pub mod evdev;
 pub mod gpio;

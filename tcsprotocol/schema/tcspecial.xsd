@@ -148,6 +148,7 @@
       <xs:enumeration value="phc"/>
       <xs:enumeration value="v4l2"/>
       <xs:enumeration value="usb"/>
+      <xs:enumeration value="bluetooth"/>
       <xs:enumeration value="rpmsg"/>
       <xs:enumeration value="gpio_in"/>
       <xs:enumeration value="gpio_out"/>
@@ -204,7 +205,8 @@
       <xs:element name="moc-in" type="arrival"/>
       <!-- Where a node is. A socket's address is address:port over tcp
            or udp ([::1]:5000 for IPv6), a path over a unix socket, and a
-           host alone on a raw one; an I2C device's is its bus address. -->
+           host alone on a raw one; an I2C device's is its bus address,
+           and a bluetooth device's the sensor's device address. -->
       <xs:element name="path" type="xs:string"/>
       <xs:element name="address" type="xs:string"/>
       <!-- Where a ground link's data goes: address:port, the port counted on
@@ -231,8 +233,9 @@
            host:port, or a path. -->
       <xs:element name="sends_from" type="xs:string"/>
       <!-- Where an hdlc, spi, rpmsg, iio, evdev, phc, v4l2, usb,
-           i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout device is
-           reached over UDP when simulated: a loopback host:port. -->
+           bluetooth, i2c_tmass, spi_tmass, gpio_in, gpio_out or gpio_inout
+           device is reached over UDP when simulated: a loopback
+           host:port. -->
       <xs:element name="sim_address" type="xs:string"/>
       <xs:element name="interface" type="xs:string"/>
       <xs:element name="can_id" type="xs:string"/>
@@ -264,6 +267,17 @@
       <xs:element name="serial" type="xs:string"/>
       <xs:element name="in_endpoint" type="xs:string"/>
       <xs:element name="out_endpoint" type="xs:string"/>
+      <!-- A bluetooth device: the adapter it is reached through, hci0,
+           and the type of the sensor's address, public or random (the
+           address itself is address, above); the UUID of its
+           characteristic (its service's is service, below); whether its
+           notifications are taken, true or false; and what a UUID that
+           names more than one means, refuse or first. -->
+      <xs:element name="adapter" type="xs:string"/>
+      <xs:element name="address_type" type="xs:string"/>
+      <xs:element name="characteristic" type="xs:string"/>
+      <xs:element name="notify" type="xs:string"/>
+      <xs:element name="duplicate_uuid" type="xs:string"/>
       <xs:element name="trigger" type="xs:string"/>
       <!-- What a device is set to as the vehicle opens it, written as a
            trigger is. -->
@@ -304,7 +318,8 @@
       <xs:element name="bit_order" type="xs:string"/>
       <xs:element name="cs_active" type="xs:string"/>
       <xs:element name="can_fd" type="xs:string"/>
-      <!-- A channel to another core. -->
+      <!-- A channel to another core, and the UUID of the service a
+           bluetooth device's characteristic is in. -->
       <xs:element name="service" type="xs:string"/>
       <xs:element name="max_message_bytes" type="xs:string"/>
       <!-- Discrete lines. -->

@@ -861,6 +861,7 @@ mod tests {
                 // programs first, the tree being sorted by path.
                 "app_all_dev",
                 "app_dev",
+                "bluetooth",
                 "can",
                 "device-file",
                 "evdev",
@@ -987,6 +988,7 @@ mod tests {
             "rs485_rts_on_send",
             "loopback",
             "can_fd",
+            "notify",
             "restart",
         ];
 

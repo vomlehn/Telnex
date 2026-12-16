@@ -24,6 +24,8 @@
 //!
 //! [`BUILT`]: crate::node::device::BUILT
 
+#[cfg(feature = "bluetooth")]
+pub mod bluetooth;
 #[cfg(feature = "can")]
 pub mod can;
 #[cfg(feature = "device-file")]
@@ -94,6 +96,8 @@ pub const BUILT: &[&str] = &[
     "v4l2",
     #[cfg(feature = "usb")]
     "usb",
+    #[cfg(feature = "bluetooth")]
+    "bluetooth",
     #[cfg(feature = "rpmsg")]
     "rpmsg",
     #[cfg(feature = "gpio_in")]
@@ -134,6 +138,11 @@ compile_error!(
 compile_error!(
     "the phc device type needs Linux's PTP hardware clocks, which this \
      platform does not have: build without the phc feature"
+);
+#[cfg(all(feature = "bluetooth", not(target_os = "linux")))]
+compile_error!(
+    "the bluetooth device type needs Linux's Bluetooth sockets, which this \
+     platform does not have: build without the bluetooth feature"
 );
 #[cfg(all(feature = "usb", not(target_os = "linux")))]
 compile_error!(
@@ -178,6 +187,7 @@ mod tests {
         feature = "phc",
         feature = "v4l2",
         feature = "usb",
+        feature = "bluetooth",
         feature = "rpmsg",
         feature = "gpio_in",
         feature = "gpio_out",

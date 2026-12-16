@@ -46,8 +46,9 @@ pub use crate::node::device::serial::rs485::Rs485Params;
 pub use crate::node::device::serial::{ByteLength, StopBits};
 pub use crate::node::device::spi::{BitOrder, BitsPerWord, CsActive, SpiMode};
 use crate::types::{
-    CanConfig, EndpointConfig, EvdevConfig, GpioConfig, I2cConfig, IioConfig,
-    PhcConfig, RpmsgConfig, SerialConfig, SpiConfig, UsbConfig, V4l2Config,
+    BluetoothConfig, CanConfig, EndpointConfig, EvdevConfig, GpioConfig,
+    I2cConfig, IioConfig, PhcConfig, RpmsgConfig, SerialConfig, SpiConfig,
+    UsbConfig, V4l2Config,
 };
 use crate::TcsError;
 
@@ -296,6 +297,13 @@ pub(crate) fn endpoint_of(
                 "\"{what}\" names a device file, but a usb device is found by \
                  its IDs: say vendor and product, not path"
             )),
+            // A Bluetooth sensor is found by its address, for the reason
+            // given at `EndpointLocation::Bluetooth`.
+            GroupKind::Bluetooth(_) => Err(format!(
+                "\"{what}\" names a device file, but a bluetooth device is \
+                 found by its address: say adapter, address and \
+                 address_type, not path"
+            )),
         },
         // Its USB endpoints are attributes of the node's own, read onto it
         // with its IDs: see `crate::graph::reach`.
@@ -321,6 +329,33 @@ pub(crate) fn endpoint_of(
                 kind.type_name()
             )),
         },
+        EndpointLocation::Bluetooth {
+            adapter,
+            address,
+            random,
+        } => match kind {
+            GroupKind::Bluetooth(bt) => {
+                Ok(EndpointConfig::Bluetooth(BluetoothConfig {
+                    adapter: adapter.clone(),
+                    address: *address,
+                    random: *random,
+                    service: bt.service,
+                    characteristic: bt.characteristic,
+                    notify: bt.notify,
+                    duplicates: bt.duplicates,
+                    read: false,
+                    write: false,
+                }))
+            }
+            // Only a bluetooth device is located by a device address, so
+            // this is unreachable through the parser; an error rather than
+            // a panic, for the reason the bus arm above gives.
+            _ => Err(format!(
+                "\"{what}\" is found by a Bluetooth device address, which a \
+                 {} link does not find it by",
+                kind.type_name()
+            )),
+        },
     }
 }
 
@@ -342,6 +377,8 @@ pub enum GroupKind {
     V4l2(crate::node::device::v4l2::V4l2Params),
     /// See [`crate::node::device::usb`].
     Usb(crate::node::device::usb::UsbParams),
+    /// See [`crate::node::device::bluetooth`].
+    Bluetooth(crate::node::device::bluetooth::BluetoothParams),
     /// Experimental; see [`crate::node::device::rpmsg`].
     Rpmsg(RpmsgParams),
     /// See [`crate::node::device::gpio`].
@@ -367,6 +404,7 @@ impl GroupKind {
             GroupKind::Phc(_) => "phc",
             GroupKind::V4l2(_) => "v4l2",
             GroupKind::Usb(_) => "usb",
+            GroupKind::Bluetooth(_) => "bluetooth",
             GroupKind::Rpmsg(_) => "rpmsg",
             GroupKind::Gpio(gpio) => gpio.kind.type_name(),
             GroupKind::Hdlc(_) => "hdlc",
@@ -391,6 +429,7 @@ impl GroupKind {
             | GroupKind::Phc(_)
             | GroupKind::V4l2(_)
             | GroupKind::Usb(_)
+            | GroupKind::Bluetooth(_)
             | GroupKind::Rpmsg(_)
             | GroupKind::Gpio(_)
             | GroupKind::Hdlc(_) => None,
@@ -579,6 +618,15 @@ pub enum EndpointLocation {
         product: u16,
         serial: Option<String>,
     },
+    /// A Bluetooth sensor's adapter, device address and the address's type.
+    ///
+    /// Not a path: a Bluetooth sensor has no device file, and is reached
+    /// through a socket. See [`crate::node::device::bluetooth`].
+    Bluetooth {
+        adapter: String,
+        address: [u8; 6],
+        random: bool,
+    },
 }
 
 // ---------------------------------------------------------------------------
@@ -654,9 +702,16 @@ pub(crate) struct LinkTerms {
     /// [`crate::node::device::can`].
     pub(crate) can_fd: Option<Scalar>,
     /// Which rpmsg channel a device is, and how much one message carries;
-    /// see [`crate::node::device::rpmsg`].
+    /// see [`crate::node::device::rpmsg`]. `service` is also the service a
+    /// Bluetooth sensor's value is in, by its UUID.
     pub(crate) service: Option<Scalar>,
     pub(crate) max_message_bytes: Option<Scalar>,
+    /// Which characteristic of a Bluetooth sensor a device is, whether it
+    /// is notified, and what a UUID naming two means; see
+    /// [`crate::node::device::bluetooth`].
+    pub(crate) characteristic: Option<Scalar>,
+    pub(crate) notify: Option<Scalar>,
+    pub(crate) duplicate_uuid: Option<Scalar>,
     /// Which discrete lines a node watches or drives, and how; see
     /// [`crate::node::device::gpio`].
     pub(crate) lines: Option<Scalar>,
@@ -1083,7 +1138,7 @@ fn reject_unused(
 /// # Returns
 ///
 /// Each attribute's name and whether it was given.
-fn type_specific_fields(g: &LinkTerms) -> [(&'static str, bool); 32] {
+fn type_specific_fields(g: &LinkTerms) -> [(&'static str, bool); 35] {
     [
         // Serial.
         ("datarate", g.datarate.is_some()),
@@ -1113,9 +1168,12 @@ fn type_specific_fields(g: &LinkTerms) -> [(&'static str, bool); 32] {
         // CAN, and the loopback a synchronous line shares the word with.
         ("can_fd", g.can_fd.is_some()),
         ("loopback", g.loopback.is_some()),
-        // rpmsg.
+        // rpmsg, and Bluetooth, which shares `service`.
         ("service", g.service.is_some()),
         ("max_message_bytes", g.max_message_bytes.is_some()),
+        ("characteristic", g.characteristic.is_some()),
+        ("notify", g.notify.is_some()),
+        ("duplicate_uuid", g.duplicate_uuid.is_some()),
         // GPIO.
         ("lines", g.lines.is_some()),
         ("edge", g.edge.is_some()),

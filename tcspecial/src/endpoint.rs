@@ -25,6 +25,8 @@ use tcsprotocol::{
     TcsResult,
 };
 
+#[cfg(feature = "bluetooth")]
+use crate::node::device::bluetooth::BluetoothEndpoint;
 #[cfg(feature = "can")]
 use crate::node::device::can::CanEndpoint;
 #[cfg(feature = "device-file")]
@@ -531,6 +533,15 @@ fn open_device_pair(
         #[cfg(feature = "usb")]
         EndpointConfig::Usb(usb_config) => {
             let reader = UsbEndpoint::new(what, usb_config)?;
+            let writer = reader.writer();
+            Ok((Box::new(reader), Box::new(writer)))
+        }
+        // One value of a Bluetooth LE sensor: connected to on ATT's
+        // channel, and the characteristic found by its UUIDs; the writer
+        // shares the connection. See node::device::bluetooth.
+        #[cfg(feature = "bluetooth")]
+        EndpointConfig::Bluetooth(bt_config) => {
+            let reader = BluetoothEndpoint::new(what, bt_config)?;
             let writer = reader.writer();
             Ok((Box::new(reader), Box::new(writer)))
         }

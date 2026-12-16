@@ -141,7 +141,7 @@ pub enum Problem {
     /// Nothing in the vehicle decides when such a part's data exists -- a
     /// socket, a line, a bus of peers -- so a rate there would describe
     /// something nobody controls: its data is taken as it arrives. Which types
-    /// send is `crate::graph::interface::sends`.
+    /// send is `crate::graph::interface::node_sends`.
     RateOnASender { node: String, node_type: String },
     /// A node that has to be polled, in no group, that does not say how
     /// often.
@@ -1638,7 +1638,7 @@ impl Graph {
             if said("polling_interval")
                 && !asked
                 && node.is_device()
-                && crate::graph::interface::sends(&node.node_type)
+                && crate::graph::interface::node_sends(node)
             {
                 problems.push(Problem::RateOnASender {
                     node: node.name.clone(),
@@ -2956,6 +2956,18 @@ pub(crate) fn claims_of(
         EndpointConfig::Usb(usb) => {
             Claim::Path(format!("usb {}", crate::node::device::usb::named(usb)))
         }
+        // One node to a Bluetooth sensor, through one adapter: Linux gives
+        // a sensor's ATT channel to one socket, and refuses a second with
+        // EBUSY (`l2cap_chan_connect`), whichever characteristic it wants.
+        EndpointConfig::Bluetooth(bt) => {
+            let address: Vec<String> =
+                bt.address.iter().map(|b| format!("{b:02X}")).collect();
+            Claim::Path(format!(
+                "Bluetooth sensor {} through {}",
+                address.join(":"),
+                bt.adapter
+            ))
+        }
         EndpointConfig::Rpmsg(rpmsg) => Claim::Path(rpmsg.path.clone()),
         EndpointConfig::Spi(spi) | EndpointConfig::SpiTmass(spi) => {
             Claim::Path(spi.path.clone())
@@ -3067,7 +3079,7 @@ fn polled(node: &Node) -> Option<Polled> {
     if !node.is_device() {
         return None;
     }
-    if !crate::graph::interface::sends(&node.node_type) {
+    if !crate::graph::interface::node_sends(node) {
         return Some(Polled::Quiet(node.node_type.clone()));
     }
     node.attributes
@@ -3241,6 +3253,75 @@ mod tests {
         assert!(Problem::NamelessNode.refused_aboard());
     }
 
+    /// Two nodes on one Bluetooth sensor through one adapter claim one
+    /// thing, whatever characteristic each wants: the kernel gives the
+    /// sensor's ATT channel to one socket. Through another adapter, or on
+    /// another sensor, is another claim.
+    #[test]
+    fn a_bluetooth_node_claims_its_sensor_whole() {
+        let sensor = |adapter: &str, last: u8, characteristic: u8| {
+            EndpointConfig::Bluetooth(crate::types::BluetoothConfig {
+                adapter: adapter.to_string(),
+                address: [0xc4, 0x7c, 0x8d, 0x6a, 0x3e, last],
+                random: false,
+                service: [0; 16],
+                characteristic: [characteristic; 16],
+                notify: false,
+                duplicates: crate::node::device::bluetooth::Duplicates::Refuse,
+                read: false,
+                write: false,
+            })
+        };
+        let claim =
+            |endpoint: &EndpointConfig| claims_of("n", endpoint)[0].0.clone();
+        assert_eq!(claim(&sensor("hci0", 1, 1)), claim(&sensor("hci0", 1, 2)));
+        assert_ne!(claim(&sensor("hci0", 1, 1)), claim(&sensor("hci1", 1, 1)));
+        assert_ne!(claim(&sensor("hci0", 1, 1)), claim(&sensor("hci0", 2, 1)));
+        assert_eq!(
+            claim_text(&claim(&sensor("hci0", 0x91, 1))),
+            "Bluetooth sensor C4:7C:8D:6A:3E:91 through hci0"
+        );
+    }
+
+    /// A bluetooth node that reads its value is polled, and says how
+    /// often; one that takes notifications is heard, and is refused a
+    /// rate.
+    #[test]
+    fn a_bluetooth_node_is_polled_unless_it_is_notified() {
+        let problems = |notify: Option<&str>, interval: bool| {
+            let mut sensor = node("thermometer", "bluetooth");
+            if !interval {
+                sensor.attributes.remove("polling_interval");
+            }
+            if let Some(notify) = notify {
+                sensor
+                    .attributes
+                    .insert("notify".to_string(), Scalar::of(notify));
+            }
+            let g = graph(
+                vec![sensor, node("gateway", "gateway_radio")],
+                vec![link("thermometer", &["gateway"])],
+            );
+            g.check()
+        };
+        let unpaced = |ps: &[Problem]| {
+            ps.iter()
+                .any(|p| matches!(p, Problem::NoPollingInterval { .. }))
+        };
+        let paced = |ps: &[Problem]| {
+            ps.iter()
+                .any(|p| matches!(p, Problem::RateOnASender { .. }))
+        };
+        let read = problems(None, false);
+        assert!(unpaced(&read), "{read:?}");
+        let read = problems(Some("false"), true);
+        assert!(!unpaced(&read) && !paced(&read), "{read:?}");
+        let notified = problems(Some("true"), true);
+        assert!(paced(&notified), "{notified:?}");
+        let notified = problems(Some("true"), false);
+        assert!(!unpaced(&notified) && !paced(&notified), "{notified:?}");
+    }
+
     /// Two raw nodes reading one protocol from one host claim one thing; a
     /// different protocol, or a different host, is a different claim.
     #[test]
@@ -3321,6 +3402,14 @@ mod tests {
                 ("in_endpoint", "0x81"),
                 ("out_endpoint", "0x01"),
                 ("read_size", "64"),
+            ],
+            "bluetooth" => &[
+                ("adapter", "hci0"),
+                ("address", "C4:7C:8D:6A:3E:91"),
+                ("address_type", "public"),
+                ("service", "1809"),
+                ("characteristic", "2a1c"),
+                ("polling_interval", "1 s"),
             ],
             "v4l2" => &[
                 ("path", "/dev/video0"),
@@ -4807,6 +4896,7 @@ mod tests {
             "phc",
             "v4l2",
             "usb",
+            "bluetooth",
             "rpmsg",
             "network",
             "device-file",

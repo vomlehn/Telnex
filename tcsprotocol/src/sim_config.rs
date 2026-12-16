@@ -709,6 +709,23 @@ pub fn simulable(dh: &DHConfig) -> Result<(), String> {
         }
     }
 
+    // Nor a Bluetooth sensor's, which has no dummy device yet: see
+    // "Bluetooth Devices: a Sensor's Characteristic" in
+    // docs/tcspecial-design.rst. So it is reached at its sim_address, where
+    // the simulator sends its readings, or not simulated at all.
+    if let EndpointConfig::Bluetooth(bt) = &dh.endpoint {
+        if dh.sim_address.is_none() {
+            return Err(format!(
+                "simulated device \"{}\" is a Bluetooth sensor ({}), which \
+                 has no dummy device yet: give its node a sim_address, such \
+                 as 127.0.0.1:7960, for tcs-sim to send its readings to, or \
+                 take it out of the simulator file",
+                dh.name.0,
+                crate::node::device::bluetooth::named(bt)
+            ));
+        }
+    }
+
     // Nor a PTP clock's. Its dummy device is a netdevsim device's clock,
     // which root makes, and whose time is the kernel's to keep: tcs-sim
     // could not give it a reading to report. So it is reached at its
@@ -5545,6 +5562,46 @@ simulated_devices:
         );
         let at = "127.0.0.1:7950".parse().expect("an address");
         assert_eq!(simulable(&device(Some(at))), Ok(()));
+    }
+
+    /// A Bluetooth sensor is simulated only at its sim_address: with none
+    /// it is refused, saying to give one, there being no dummy sensor.
+    #[test]
+    fn a_bluetooth_sensor_is_simulated_only_at_its_sim_address() {
+        let sensor = |sim_address: Option<std::net::SocketAddr>| DHConfig {
+            part: None,
+            role: None,
+            name: DHName::new("thermometer"),
+            endpoint: EndpointConfig::Bluetooth(
+                crate::types::BluetoothConfig {
+                    adapter: "hci0".to_string(),
+                    address: [0xc4, 0x7c, 0x8d, 0x6a, 0x3e, 0x91],
+                    random: false,
+                    service: [0; 16],
+                    characteristic: [1; 16],
+                    notify: false,
+                    duplicates:
+                        crate::node::device::bluetooth::Duplicates::Refuse,
+                    read: false,
+                    write: false,
+                },
+            ),
+            packet_size: 64,
+            oc: None,
+            ground: None,
+            mode: DHMode::Periodic,
+            stale_interval: None,
+            sends_from: None,
+            sim_address,
+            driven: false,
+        };
+        let why = simulable(&sensor(None)).expect_err("no sim_address");
+        assert!(
+            why.contains("C4:7C:8D:6A:3E:91") && why.contains("sim_address"),
+            "{why}"
+        );
+        let at = "127.0.0.1:7960".parse().expect("an address");
+        assert_eq!(simulable(&sensor(Some(at))), Ok(()));
     }
 
     /// A camera is simulated only at its sim_address: with none it is

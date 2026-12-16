@@ -22,8 +22,10 @@
 /// where a read is what produces the bytes, `evdev`, whose axes are
 /// read as they stand, a sample, the events the device queues being left
 /// unread, `phc`, a clock read when it is asked, and `v4l2`, whose newest
-/// frame is taken when it is asked, older ones given back unread. `true`
-/// for everything else a
+/// frame is taken when it is asked, older ones given back unread, and
+/// `bluetooth`, whose value is read when it is asked unless it is notified,
+/// which only the node says: see [`node_sends`]. `true` for everything
+/// else a
 /// device can be: a socket, a serial or HDLC line, a CAN bus, an rpmsg
 /// channel, an IIO buffer, GPIO lines, and a program.
 ///
@@ -49,7 +51,30 @@ pub fn sends(node_type: &str) -> bool {
             | "evdev"
             | "phc"
             | "v4l2"
+            | "bluetooth"
     )
+}
+
+/// Whether this node's device puts data on its interface by itself: as
+/// [`sends`] says of its type, but for a `bluetooth` node, whose
+/// characteristic is read when asked and sends only where the node takes
+/// its notifications, with `notify: true`.
+///
+/// The one statement of which nodes are polled and which are heard, read
+/// by the check of a configuration and aboard to pace a node.
+///
+/// # Arguments
+///
+/// * `node` - The node.
+///
+/// # Returns
+///
+/// Whether data arrives from it without the vehicle reading it.
+pub fn node_sends(node: &crate::graph::Node) -> bool {
+    match node.node_type.as_str() {
+        "bluetooth" => crate::node::device::bluetooth::notifies(node),
+        other => sends(other),
+    }
 }
 
 /// Whether a datagram device is the end that speaks first, and so the end
@@ -97,6 +122,7 @@ mod tests {
             "evdev",
             "phc",
             "v4l2",
+            "bluetooth",
         ] {
             assert!(!sends(quiet), "{quiet}");
         }

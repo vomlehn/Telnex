@@ -34,6 +34,7 @@
       <xs:enumeration value="phc"/>
       <xs:enumeration value="v4l2"/>
       <xs:enumeration value="usb"/>
+      <xs:enumeration value="bluetooth"/>
       <xs:enumeration value="rpmsg"/>
       <xs:enumeration value="gpio_in"/>
       <xs:enumeration value="gpio_out"/>

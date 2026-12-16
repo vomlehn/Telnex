@@ -1,0 +1,104 @@
+# One value of a Bluetooth Low Energy sensor: a characteristic, read,
+# notified or written through the attribute protocol.
+#
+# A device: what the vehicle carries this flight. The value leaves by
+# world-out on its way to the ground, read at polling_interval or taken as
+# the sensor notifies it, and what arrives at moc-in is written to it. Its
+# Rust is tcspecial/src/node/device/bluetooth/.
+node: bluetooth
+type: bluetooth
+about: One value of a Bluetooth Low Energy sensor, by its UUIDs.
+world-in: false
+world-out: true
+moc-in: true
+moc-out: false
+attributes:
+  - name: adapter
+    required: true
+    about: >
+      The Bluetooth adapter it is reached through, as the kernel names it
+      and `bluetoothctl list` shows it: hci0.
+  - name: address
+    required: true
+    about: >
+      The sensor's device address, six pairs of hexadecimal digits with
+      colons between, as `bluetoothctl devices` shows it:
+      C4:7C:8D:6A:3E:91.
+  - name: address_type
+    required: true
+    about: >
+      Whether the address is public, registered by the sensor's maker, or
+      random, made by the sensor itself: public or random, as `btmgmt find`
+      shows it. A connection must be told, and a wrong one is not answered.
+  - name: service
+    required: true
+    about: >
+      The UUID of the service its value is in: four hexadecimal digits for
+      one the Bluetooth SIG assigned, 1809 for Health Thermometer, or all
+      128 bits, 6e400001-b5a3-f393-e0a9-e50e24dcca9e.
+  - name: characteristic
+    required: true
+    about: >
+      The UUID of the characteristic that is its value, written as the
+      service's is: 2a1c for Temperature Measurement.
+  - name: notify
+    required: false
+    kind: boolean
+    about: >
+      Whether its value is taken as the sensor notifies it, rather than
+      read at polling_interval. A node that is notified states no
+      polling_interval. Default false.
+  - name: duplicate_uuid
+    required: false
+    about: >
+      What is done where the service's UUID names more than one service on
+      the sensor, or the characteristic's more than one in the service:
+      refuse, the default, which names the handles found, or first, which
+      takes the one with the lowest handle.
+  - name: group
+    required: false
+    about: >
+      The device group that reads it, where it is in one.
+  - name: trigger
+    required: false
+    kind: bytes
+    about: >
+      What to write to the value before each read: "READ", [55], or parts
+      of both one after another.
+  - name: polling_interval
+    required: false
+    kind: interval
+    about: >
+      How often the value is read: 1 s, 100 ms. Needed where it is not
+      notified and is in no group; refused where it is notified.
+  - name: init
+    required: false
+    kind: bytes
+    about: >
+      What to write to the value as the vehicle opens it -- at startup, and
+      whenever the ground starts it again -- written as a trigger is. A
+      write that fails stops the node from starting.
+  - name: sim_address
+    required: false
+    about: >
+      Where the sensor is reached over UDP when it is simulated, as a
+      loopback address and port: 127.0.0.1:7960. Under simulate: some or
+      all tcspecial reaches that address instead of the sensor, and
+      tcs-sim answers there; under simulate: none, the flight setting, it
+      is not used and the sensor is connected to. There is no dummy
+      Bluetooth sensor, so a simulated one needs it.
+  - name: world-out-type
+    required: false
+    about: >
+      The type it sends: a whole number such as u16, a value, or bytes,
+      which is what it sends where unstated.
+  - name: moc-in-type
+    required: false
+    about: >
+      The type it is written with: u8, a value, or bytes, which is what it
+      takes where unstated.
+  - name: format
+    required: false
+    about: >
+      How its part lays out the number it sends, where that is not the
+      type's own layout.

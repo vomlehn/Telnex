@@ -274,6 +274,8 @@ pub fn came_later(node_type: NodeType) -> u8 {
         NodeType::V4l2 => 7,
         // And the USB device, which came after that.
         NodeType::Usb => 8,
+        // And the Bluetooth sensor, which came after that.
+        NodeType::Bluetooth => 9,
         _ => 0,
     }
 }
