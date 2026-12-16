@@ -1039,6 +1039,21 @@ mod tests {
         ci_config_of(&said(&all)).and_then(|config| config.to_ci_config())
     }
 
+    /// cfe_time.scale is settled as written: a space beside the word is
+    /// refused, not trimmed away, as every other word of the section is.
+    ///
+    /// A configuration's own text reaches the section trimmed already, so
+    /// this asks the settling itself, which must not lean on that.
+    #[test]
+    fn a_time_scale_with_a_space_around_it_is_refused() {
+        let mut json = ci_config_of(&said(&on_the_bus())).expect("it reads");
+        assert!(json.to_ci_config().is_ok());
+        json.cfe_time.as_mut().expect("it is on the bus").scale =
+            " tai".to_string();
+        let why = json.to_ci_config().expect_err("a space is refused");
+        assert!(why.contains("cfe_time.scale is \" tai\""), "{why}");
+    }
+
     /// A section that answers to cFS reads as its peer, its allotment, its
     /// message IDs and its clock.
     #[test]

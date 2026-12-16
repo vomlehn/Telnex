@@ -3022,7 +3022,8 @@ build was compiled with, which the configuration states:</p>
     </span><span class="name tag">scale</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">tai</span><span class="whitespace">
     </span><span class="name tag">leap_seconds</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal string">&quot;37&quot;</span>
 </pre>
-<p><tt class="docutils literal">epoch</tt> is a UTC date and time, <tt class="docutils literal">scale</tt> is <tt class="docutils literal">tai</tt> or <tt class="docutils literal">utc</tt>, and
+<p><tt class="docutils literal">epoch</tt> is a UTC date and time, <tt class="docutils literal">scale</tt> is <tt class="docutils literal">tai</tt> or <tt class="docutils literal">utc</tt>,
+in lower case with no space around it, and
 <tt class="docutils literal">leap_seconds</tt> -- TAI less UTC -- is stated where the scale is TAI and
 refused where it is UTC. None has a default: each copies a compile-time
 setting of the far end -- <tt class="docutils literal">CFE_MISSION_TIME_EPOCH_*</tt>,
@@ -13083,7 +13084,8 @@ or the word <tt class="docutils literal">none</tt></td>
 <td>A YAML sequence, or one XML element for each entry</td>
 </tr>
 <tr><td>Flag</td>
-<td><tt class="docutils literal">true</tt> or <tt class="docutils literal">false</tt></td>
+<td><tt class="docutils literal">true</tt> or <tt class="docutils literal">false</tt>, in lower case: <tt class="docutils literal">TRUE</tt> and
+<tt class="docutils literal">False</tt> are refused</td>
 </tr>
 <tr><td>Bus address</td>
 <td>Decimal or <tt class="docutils literal">0x</tt> hexadecimal, within the width the

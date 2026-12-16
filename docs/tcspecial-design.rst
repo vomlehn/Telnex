@@ -2559,7 +2559,8 @@ Requirement
            scale: tai
            leap_seconds: "37"
 
-    ``epoch`` is a UTC date and time, ``scale`` is ``tai`` or ``utc``, and
+    ``epoch`` is a UTC date and time, ``scale`` is ``tai`` or ``utc``,
+    in lower case with no space around it, and
     ``leap_seconds`` -- TAI less UTC -- is stated where the scale is TAI and
     refused where it is UTC. None has a default: each copies a compile-time
     setting of the far end -- ``CFE_MISSION_TIME_EPOCH_*``,
@@ -12720,7 +12721,8 @@ same value may be written ``8`` or ``"8"`` without changing its meaning.
    +---------------+-----------------------------------------------------------+
    | List          | A YAML sequence, or one XML element for each entry        |
    +---------------+-----------------------------------------------------------+
-   | Flag          | ``true`` or ``false``                                     |
+   | Flag          | ``true`` or ``false``, in lower case: ``TRUE`` and        |
+   |               | ``False`` are refused                                     |
    +---------------+-----------------------------------------------------------+
    | Bus address   | Decimal or ``0x`` hexadecimal, within the width the       |
    |               | device's addressing allows, and not one the bus reserves  |

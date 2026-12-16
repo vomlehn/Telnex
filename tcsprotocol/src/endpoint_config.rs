@@ -1270,7 +1270,11 @@ pub(crate) fn parse_u32(
         .map_err(|why| bad(group, &format!("{field}: {why}")))
 }
 
-/// Parses a flag written `true` or `false`, in either case.
+/// Parses a flag written `true` or `false`, in lower case and nothing else.
+///
+/// `TRUE` and `False` are refused rather than read: a flag is spelled one
+/// way, as `restart` and every other flag in a configuration is, and a
+/// reader of the file need not wonder whether the case means something.
 ///
 /// A YAML 1.1 reader folds `yes`, `no`, `on`, and `off` to a boolean before
 /// this sees them, and [`Scalar`] puts the result back as `true` or `false`,
@@ -1296,12 +1300,30 @@ pub(crate) fn parse_flag(
     s: Option<&Scalar>,
 ) -> EndpointConfigResult<Option<bool>> {
     let Some(s) = s else { return Ok(None) };
-    match s.as_str().to_ascii_lowercase().as_str() {
+    match s.as_str() {
         "true" => Ok(Some(true)),
         "false" => Ok(Some(false)),
+        other
+            if matches!(
+                other.to_ascii_lowercase().as_str(),
+                "true" | "false"
+            ) =>
+        {
+            Err(bad(
+                group,
+                &format!(
+                    "{field}: \"{other}\" must be written in lower case, \
+                     as {}",
+                    other.to_ascii_lowercase()
+                ),
+            ))
+        }
         other => Err(bad(
             group,
-            &format!("{field}: \"{other}\" is not true or false"),
+            &format!(
+                "{field}: \"{other}\" is not true or false; write one of \
+                 the two, in lower case"
+            ),
         )),
     }
 }
@@ -1396,5 +1418,34 @@ mod a_scalar_of_nothing {
             settings.remove("jitter_ms").map(|s| s.as_str().to_string()),
             Some("20".to_string())
         );
+    }
+}
+
+#[cfg(test)]
+mod a_flag {
+    use super::{parse_flag, Scalar};
+
+    /// A flag is `true` or `false` in lower case; any other case is refused
+    /// with a message saying how to write it, and a word that is neither is
+    /// refused too.
+    #[test]
+    fn is_true_or_false_in_lower_case_only() {
+        let read = |s: &str| parse_flag("g", "can_fd", Some(&Scalar::of(s)));
+        assert_eq!(read("true").expect("it reads"), Some(true));
+        assert_eq!(read("false").expect("it reads"), Some(false));
+        assert_eq!(parse_flag("g", "can_fd", None).expect("it reads"), None);
+        for wrong in ["TRUE", "True", "False", "FALSE"] {
+            let why = read(wrong).expect_err(wrong).to_string();
+            assert!(
+                why.contains("can_fd") && why.contains("lower case"),
+                "{wrong}: {why}"
+            );
+        }
+        // " true" is not here: every attribute's text is trimmed before a
+        // rule sees it, by `Scalar::as_str`.
+        for wrong in ["", "1", "treu", "yes"] {
+            let why = read(wrong).expect_err(wrong).to_string();
+            assert!(why.contains("is not true or false"), "{wrong}: {why}");
+        }
     }
 }
