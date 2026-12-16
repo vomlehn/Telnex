@@ -23,6 +23,11 @@
 //! configuration with a transcription error in it. Decimal because the other
 //! half are not: a packet is 1024 bytes, not `0x400`.
 //!
+//! Nothing else: no space before or after, no sign, and no underscore that
+//! is not between two digits -- not `_1000`, `1000_` or `0x_3e8`. What is
+//! not exactly a number is refused rather than read as the number it holds,
+//! since what the writer meant by the rest is unclear.
+//!
 //! Underscores because a number long enough to be miscounted is a number
 //! somebody will miscount: `604800` and `60_4800` are easy to tell apart only
 //! when one of them is grouped. They are the same convention Rust and most
@@ -43,7 +48,8 @@
 /// Reads a whole number, as large as any of these files needs.
 ///
 /// The grammar is the module's: decimal or `0x` hexadecimal, underscores
-/// allowed among the digits. Everything else here is this with a range check.
+/// allowed between digits, and nothing else -- no space, no sign. Everything
+/// else here is this with a range check.
 ///
 /// # Arguments
 ///
@@ -55,26 +61,59 @@
 ///
 /// # Errors
 ///
-/// A message quoting `text` when it has no digits, is not a number in its
-/// radix or does not fit in 64 bits.
+/// A message quoting `text` when it has no digits, has anything but digits
+/// and underscores between them after its `0x`, or does not fit in 64 bits.
 pub fn whole(text: &str) -> Result<u64, String> {
-    let said = text.trim();
     let (digits, radix, how) =
-        match said.strip_prefix("0x").or_else(|| said.strip_prefix("0X")) {
+        match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
             Some(digits) => (digits, 16, "hexadecimal"),
-            None => (said, 10, "decimal"),
+            None => (text, 10, "decimal"),
         };
 
-    // The underscores come out before the parse rather than being checked
-    // where they sit: they group digits for a reader and mean nothing to the
-    // value, so `1_000` and `10_00` are one number written two ways.
-    let bare: String = digits.chars().filter(|c| *c != '_').collect();
-    if bare.is_empty() {
+    // Read a digit at a time rather than by `from_str_radix`, which takes a
+    // leading `+` the grammar does not have. An underscore groups digits
+    // for a reader and means nothing to the value, so `1_000` and `10_00`
+    // are one number written two ways; but only between two digits.
+    let mut value: u64 = 0;
+    let mut previous_was_digit = false;
+    let mut chars = digits.chars().peekable();
+    if digits.is_empty() {
         return Err(format!("\"{text}\" is not a whole number"));
     }
-
-    u64::from_str_radix(&bare, radix)
-        .map_err(|_| format!("\"{text}\" is not a whole number in {how}"))
+    while let Some(c) = chars.next() {
+        if c == '_' {
+            let next_is_digit = chars.peek().is_some_and(|d| d.is_digit(radix));
+            if !previous_was_digit || !next_is_digit {
+                return Err(format!(
+                    "\"{text}\" is not a whole number: an underscore may \
+                     only stand between two digits, as in 1_000"
+                ));
+            }
+            previous_was_digit = false;
+            continue;
+        }
+        let Some(digit) = c.to_digit(radix) else {
+            return Err(if c.is_whitespace() {
+                format!(
+                    "\"{text}\" is not a whole number: it has a space in \
+                     it or around it; take the space out"
+                )
+            } else {
+                format!("\"{text}\" is not a whole number in {how}")
+            });
+        };
+        value = value
+            .checked_mul(u64::from(radix))
+            .and_then(|v| v.checked_add(u64::from(digit)))
+            .ok_or_else(|| {
+                format!(
+                    "\"{text}\" is not a whole number in {how} that fits \
+                     in 64 bits"
+                )
+            })?;
+        previous_was_digit = true;
+    }
+    Ok(value)
 }
 
 /// The same, and it has to fit in a `u32`.
@@ -127,9 +166,7 @@ mod tests {
     /// The three spellings of one number are one number.
     #[test]
     fn decimal_hexadecimal_and_grouped_are_the_same_number() {
-        for said in [
-            "1000", "1_000", "1_0_0_0", "0x3e8", "0X3E8", "0x3_e8", " 1000 ",
-        ] {
+        for said in ["1000", "1_000", "1_0_0_0", "0x3e8", "0X3E8", "0x3_e8"] {
             assert_eq!(whole(said), Ok(1000), "{said}");
         }
         // And nought is a number here: whether it means anything is the
@@ -144,6 +181,11 @@ mod tests {
     fn what_is_not_a_number_is_refused_in_its_own_words() {
         for said in [
             "", " ", "_", "0x", "0x_", "ten", "1.5", "-1", "0b101", "48g",
+            // Exactly a number or not one: no space around it, no sign, no
+            // underscore but between two digits (refused 2026-12-16; the
+            // space was trimmed, and from_str_radix took the sign).
+            " 1000", "1000 ", " 1000 ", "1 000", "+1000", "+0x3e8", "_1000",
+            "1000_", "0x_3e8", "1__000", "123O",
         ] {
             let why = whole(said).expect_err(said);
             assert!(

@@ -2995,9 +2995,9 @@ Numbers, as a configuration writes them
 
 Every integer in every file this program reads has one grammar, in
 ``tcsprotocol::whole``: decimal, or hexadecimal with an ``0x`` prefix, with
-underscores anywhere among the digits. ``1000``, ``1_000``, ``0x3e8`` and
-``0X3E8`` are one number written four ways, and the underscores carry no
-meaning beyond grouping digits for a reader.
+underscores between digits. ``1000``, ``1_000``, ``0x3e8`` and ``0X3E8`` are
+one number written four ways, and the underscores carry no meaning beyond
+grouping digits for a reader.
 
 Hexadecimal because half of these numbers are hardware's own: an I2C address
 is ``0x48`` in every datasheet and ``72`` in none of them, and a configuration
@@ -3016,6 +3016,13 @@ Requirement
     sign nothing wanted -- which is three answers to "may I write this in
     hex", and which answer somebody got depended on which field they were
     filling in.
+
+Requirement
+    A number is exactly one, or is refused: no space before or after it,
+    no sign, and no underscore but between two digits (``_1000``,
+    ``1000_``, ``0x_3e8`` and ``1__000`` are refused). Text that holds a
+    number and something else is not read as the number, since what the
+    rest meant is unclear; the message says what to take out.
 
 Requirement
     Two different complaints, because they have two different answers: a
