@@ -8613,6 +8613,14 @@ Requirement
     ``reset_interval`` until the child ends. No other command slows the
     beacons or clears the flag.
 
+Requirement
+    A RESTART taken sends a beacon carrying the flag at once, and the
+    restart goes ahead only once that beacon has gone, or its sending has
+    failed: the old start's last word to the ground is that the restart
+    was taken. The restart waits on the thread that sends beacons, which
+    says as it finishes each one, and never on a clock; it does not wait
+    where that thread is not running or has ended.
+
 The beacon goes fast across a restart because that is when the ground most
 needs to know how the vehicle is: that the restart was taken, and that it has
 come back, with which interface. It slows on a CONNECT, and on nothing else,
