@@ -1955,6 +1955,14 @@ and its refusal says to build tcspecial with <tt class="docutils literal"><span 
 <tt class="docutils literal"><span class="pre">--no-memlock</span></tt>, not to raise the limit: a release build locks within
 8 MiB, and a debug build is a desk's and never flies (see <a class="reference internal" href="#test-code-never-flies">Test Code
 Never Flies</a>).</dd>
+<dt>Requirement</dt>
+<dd>A release build whose lock is refused is never told to raise the limit
+past the 8 MiB it is made to lock within. It is told which it met: a
+limit below 8 MiB, to be given at least that; a build that maps more
+than a limit of 8 MiB or more, a fault in tcspecial to report; or a
+refusal the figures do not explain, the system's own reason given.
+Each says <tt class="docutils literal"><span class="pre">--no-memlock</span></tt> too. <tt class="docutils literal"><span class="pre">runtime::memory::RELEASE_FITS</span></tt> is
+the figure.</dd>
 </dl>
 <p>A lock can fail at two moments, and only the second depends on the
 configuration. The call itself locks everything the process has mapped
@@ -4973,6 +4981,18 @@ done in turn: slower, and still the vehicle's work done.</p>
 it like any other, and the stage ends as it would have. A thread that died
 without saying it had finished would leave the conductor waiting for it
 for the rest of the flight.</dd>
+<dt>Requirement</dt>
+<dd><p class="first">A service thread that panics -- the commands', the beacons', the
+signals' or segsend's -- ends the child at once with the bad status,
+saying which thread it was after the panic's own message, and the
+supervisor starts another as for any failed child. The vehicle does not
+run on without it: without its beacons it cannot be heard, and without
+its commands it cannot be told to stop or restart. A node's thread that
+panics outside an operation ends alone, and its node is left without its
+thread, as one the system would not start is.</p>
+<p class="last"><strong>Built</strong> (2026-12-15): <tt class="docutils literal"><span class="pre">runtime::thread::run_or_end</span></tt>. Before, the
+thread alone ended, and the vehicle ran on without it.</p>
+</dd>
 <dt>Requirement</dt>
 <dd>A wave reads the results of the wave before it and writes its own
 somewhere else: each node has two banks of result buffers, and the waves

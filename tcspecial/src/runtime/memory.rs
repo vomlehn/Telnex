@@ -104,12 +104,23 @@ fn refusal(error: std::io::Error) -> String {
     )
 }
 
+/// What a release build is made to lock within: the 8 MiB a desktop
+/// distribution lets a user lock. A release build that maps more is a fault
+/// in tcspecial, which `make memory-check` is there to catch.
+pub const RELEASE_FITS: u64 = 8 << 20;
+
 /// Says why a lock failed, and what to do about it, from the figures.
 ///
 /// A debug build is told to be a release build or to go without the lock,
 /// rather than to have the limit raised: it maps about 1 MiB more than a
-/// release build, which locks within the 8 MiB most desks allow, and it
-/// never flies, so the limit it meets is a desk's.
+/// release build, which locks within [`RELEASE_FITS`], and it never flies,
+/// so the limit it meets is a desk's.
+///
+/// A release build is never told to raise the limit past what it is made
+/// for. It is told which of three it met: a limit below [`RELEASE_FITS`],
+/// which is to be given that much; a build that maps more than the limit
+/// though the limit is that much, which is a fault in tcspecial to report;
+/// or a refusal that the figures do not explain.
 ///
 /// # Arguments
 ///
@@ -147,10 +158,25 @@ fn refusal_with(
              --no-memlock to run without the lock"
         )
     } else {
+        let what = match (limit, mapped) {
+            (Some(limit), _) if limit < RELEASE_FITS => {
+                "The limit is below the 8192 KiB a release build is made to \
+                 lock within: give it at least that -- LimitMEMLOCK=8M in its \
+                 systemd unit, ulimit -l 8192 in the shell that starts it"
+            }
+            (Some(limit), Some(mapped)) if mapped > limit => {
+                "This release build maps more than the 8192 KiB it is made to \
+                 lock within, which is a fault in tcspecial: report it, with \
+                 this message"
+            }
+            _ => {
+                "The limit does not explain the refusal, which the system \
+                 made for a reason of its own, given in brackets above"
+            }
+        };
         format!(
-            "its memory cannot be locked into RAM ({error}){sizes}. {} -- or \
-             give --no-memlock to run without the lock",
-            tcsos::memory::RAISE_THE_LIMIT
+            "its memory cannot be locked into RAM ({error}){sizes}. {what}; \
+             or give --no-memlock to run without the lock"
         )
     }
 }
@@ -386,8 +412,9 @@ mod tests {
     use super::*;
 
     /// A debug build whose lock is refused is told to be a release build
-    /// or to go without the lock, and not to raise the limit; a release
-    /// build is told what it was. Before, both were told to raise it.
+    /// or to go without the lock, and not to raise the limit, and a release
+    /// build is not told of a debug build. Before, both were told to raise
+    /// it.
     #[test]
     fn a_refused_lock_says_what_this_build_should_do() {
         let error = std::io::Error::from(std::io::ErrorKind::OutOfMemory);
@@ -401,10 +428,6 @@ mod tests {
         assert!(!debug.contains(tcsos::memory::RAISE_THE_LIMIT), "{debug}");
 
         let release = refusal_with(&error, Some(8 * mib), Some(6 * mib), false);
-        assert!(
-            release.contains(tcsos::memory::RAISE_THE_LIMIT),
-            "{release}"
-        );
         assert!(!release.contains("debug build"), "{release}");
     }
 
@@ -459,14 +482,23 @@ mod tests {
     }
 
     /// A lock refused in a release build says what limit it was held to
-    /// and what to change.
+    /// and which of the three it met, and never asks for more than the
+    /// 8 MiB a release build is made for. Before, every refusal asked for
+    /// an unlimited limit.
     #[test]
     fn a_refused_lock_says_what_to_change() {
         let error = std::io::Error::from(std::io::ErrorKind::OutOfMemory);
-        let said = refusal_with(&error, Some(8 << 20), Some(6 << 20), false);
-        assert!(said.contains("LimitMEMLOCK"), "{said}");
-        assert!(said.contains("ulimit -l"), "{said}");
-        assert!(said.contains("--no-memlock"), "{said}");
-        assert!(said.contains("the limit on what it may lock"), "{said}");
+        for (limit, mapped, meant) in [
+            (Some(1 << 20), Some(6 << 20), "ulimit -l 8192"),
+            (Some(RELEASE_FITS), Some(9 << 20), "a fault in tcspecial"),
+            (Some(RELEASE_FITS), Some(6 << 20), "does not explain"),
+            (None, None, "does not explain"),
+        ] {
+            let said = refusal_with(&error, limit, mapped, false);
+            assert!(said.contains(meant), "{limit:?} {mapped:?}: {said}");
+            assert!(said.contains("--no-memlock"), "{said}");
+            assert!(!said.contains("infinity"), "{said}");
+            assert!(!said.contains("unlimited"), "{said}");
+        }
     }
 }

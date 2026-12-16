@@ -334,7 +334,11 @@ where
             #[cfg(test)]
             WATCHED_YET.with(|yet| yet.set(true));
             tell(&started);
-            run(f)
+            if role.has_node() {
+                run(f)
+            } else {
+                run_or_end(role, f)
+            }
         },
     )?;
     match running.recv() {
@@ -490,6 +494,69 @@ where
             crate::runtime::memory::ran_out(given)
         }
     }
+}
+
+/// Runs what a service thread was started for -- the commands', the
+/// beacons', the signals' or segsend's -- and ends the child if it panics.
+///
+/// A node's panic is caught where its operation is performed and reported
+/// against it, and the pass goes on; a service thread has nothing to go on
+/// without it. A vehicle that has lost its beacons cannot be heard, and one
+/// that has lost its commands cannot be told to stop or restart, so it is
+/// ended, as a crash is, and the supervisor starts a fresh child: one that
+/// ends with [`BAD`](crate::runtime::supervisor::BAD) has its configuration
+/// given up for the one beneath it. The panic's own message, with its file
+/// and line, has been said already by the panic hook; this says what is
+/// done about it.
+///
+/// The child ends at once, without what an orderly exit runs: the other
+/// threads are left where they are, whatever the panic left half done.
+///
+/// # Arguments
+///
+/// * `role` - What the thread is for, for the message.
+/// * `f`    - What the thread runs.
+///
+/// # Returns
+///
+/// What `f` returns, where it does not panic.
+fn run_or_end<F: FnOnce() -> T, T>(role: ThreadRole, f: F) -> T {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(f))) {
+        Ok(done) => done,
+        Err(_) => {
+            let mut said = [0u8; 256];
+            let at = panicked(role, &mut said);
+            tcsos::memory::say_and_end(
+                &said[..at],
+                crate::runtime::supervisor::BAD,
+            )
+        }
+    }
+}
+
+/// Writes what [`run_or_end`] says of a service thread that panicked,
+/// without allocating, since a panic may be memory that ran out.
+///
+/// # Arguments
+///
+/// * `role` - What the thread was for.
+/// * `said` - Where it is written; what does not fit is left out.
+///
+/// # Returns
+///
+/// How many bytes of `said` it took.
+fn panicked(role: ThreadRole, said: &mut [u8]) -> usize {
+    use std::io::Write;
+    let room = said.len();
+    let mut rest = &mut said[..];
+    // A message cut short by the buffer is still said, as far as it goes.
+    let _ = writeln!(
+        rest,
+        "tcspecial: the {role} thread panicked, as said above, and the \
+         vehicle cannot run without it: this child ends, so that the \
+         supervisor starts another"
+    );
+    room - rest.len()
 }
 
 /// Runs what a thread was started for, in a frame of its own.
@@ -855,5 +922,66 @@ mod tests {
         assert_eq!(told[0].stack as usize, BEACONS_STACK, "{told:?}");
         end.send(()).expect("sent");
         thread.join().expect("it ends");
+    }
+
+    /// Set in the environment of the copy of the test below that is to
+    /// panic, which ends the process it runs in.
+    const PANICKING: &str = "TCS_THREAD_TEST_PANICKING";
+
+    /// A service thread that panics ends the child with the bad status, so
+    /// that the supervisor starts another, rather than leaving a vehicle
+    /// running without its beacons or its commands. Before, the thread
+    /// alone ended, and the vehicle ran on without it.
+    ///
+    /// The test runs itself again as a copy, since what it checks ends a
+    /// process. The copy panics in a beacons thread and waits for it; were
+    /// the thread to end alone, the copy would exit with [`LOST`].
+    #[test]
+    fn a_service_thread_that_panics_ends_the_child() {
+        /// What the copy exits with if the panic ended only its thread.
+        const LOST: i32 = 97;
+        if tcsos::env::var_os(PANICKING).is_some() {
+            let thread = spawn(ThreadRole::Beacons, NO_NODE, "beacons", || {
+                panic!("as the test asks")
+            })
+            .expect("it starts");
+            let _ = thread.join();
+            tcsos::process::exit(LOST);
+        }
+        let name = concat!(
+            module_path!(),
+            "::a_service_thread_that_panics_ends_the_child"
+        );
+        let name = name.split_once("::").map(|(_, rest)| rest).unwrap_or(name);
+        let ran = tcsos::process::Command::new(
+            tcsos::env::current_exe().expect("this test"),
+        )
+        .args(["--exact", name, "--test-threads=1", "--nocapture"])
+        .env(PANICKING, "1")
+        .output()
+        .expect("the copy runs");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert_eq!(
+            ran.status.code(),
+            Some(crate::runtime::supervisor::BAD),
+            "the copy {}: {said}",
+            ran.status
+        );
+        assert!(
+            said.contains("the beacons thread panicked"),
+            "it says which: {said}"
+        );
+    }
+
+    /// A node's thread that panics is not a service thread: the panic is
+    /// its node's, the node is left without its thread, and the vehicle
+    /// runs on, as it does where the thread could not be started.
+    #[test]
+    fn a_node_thread_that_panics_ends_only_itself() {
+        let thread = spawn(ThreadRole::Node, NodeId(0), "node", || {
+            panic!("as the test asks")
+        })
+        .expect("it starts");
+        assert!(thread.join().is_err(), "the panic is the thread's alone");
     }
 }

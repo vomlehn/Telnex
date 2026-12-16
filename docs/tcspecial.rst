@@ -1993,6 +1993,20 @@ than tcspecial maps:
 
 and a ground station watching its beacons shows ``MEMORY NOT LOCKED``.
 
+What a release build's refusal says to do depends on the figures, since a
+release build is made to lock within 8 MiB (8192 KiB):
+
+* The limit is below 8192 KiB: give it at least that, ``LimitMEMLOCK=8M``
+  in its systemd unit or ``ulimit -l 8192`` in the shell, as the example
+  above would be told.
+* The limit is 8192 KiB or more, and the build maps more than it: that is
+  a fault in tcspecial, to be reported with the message.
+* Neither: the system refused for a reason of its own, which the message
+  gives in brackets.
+
+Each also says ``--no-memlock``. A debug build is told something else: see
+``--allow-debug-build`` below.
+
 Once the lock has succeeded, everything made later is locked as it is
 made, and memory that cannot be had -- a buffer a configuration needs, the
 stack of the beacons' or the commands' thread -- ends tcspecial at once,
@@ -2014,7 +2028,16 @@ the one that runs ``segsend`` -- is logged, and tcspecial runs on
 without it, with less to do: the node is left disabled until the ground
 enables it, which tries its thread again; without the signals thread,
 SIGINT and SIGTERM end tcspecial at once rather than in order; without
-segsend's, the filled log segments stay where they are. The beacons say
+segsend's, the filled log segments stay where they are.
+
+A thread that panics -- a fault in tcspecial, such as an arithmetic
+overflow -- is another matter. In a node's operation the panic is reported
+against the node and the pass goes on. In the commands', beacons',
+signals' or segsend's thread, the child ends at once with the bad status,
+after the panic's message, saying ``the beacons thread panicked`` or the
+like, and the supervisor gives the configuration up for the one beneath it,
+as for any child that fails: a vehicle that cannot be heard or commanded
+is not left running. The beacons say
 ``ask-status`` while any of these is missing, and QUERY_STATUS says which
 (see `The vehicle's status: QUERY_STATUS`_).
 

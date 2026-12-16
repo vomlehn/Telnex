@@ -1438,6 +1438,15 @@ Requirement
     8 MiB, and a debug build is a desk's and never flies (see `Test Code
     Never Flies`_).
 
+Requirement
+    A release build whose lock is refused is never told to raise the limit
+    past the 8 MiB it is made to lock within. It is told which it met: a
+    limit below 8 MiB, to be given at least that; a build that maps more
+    than a limit of 8 MiB or more, a fault in tcspecial to report; or a
+    refusal the figures do not explain, the system's own reason given.
+    Each says ``--no-memlock`` too. ``runtime::memory::RELEASE_FITS`` is
+    the figure.
+
 A lock can fail at two moments, and only the second depends on the
 configuration. The call itself locks everything the process has mapped
 already -- its code, its libraries, what the allocator has set aside --
@@ -4591,6 +4600,19 @@ Requirement
     it like any other, and the stage ends as it would have. A thread that died
     without saying it had finished would leave the conductor waiting for it
     for the rest of the flight.
+
+Requirement
+    A service thread that panics -- the commands', the beacons', the
+    signals' or segsend's -- ends the child at once with the bad status,
+    saying which thread it was after the panic's own message, and the
+    supervisor starts another as for any failed child. The vehicle does not
+    run on without it: without its beacons it cannot be heard, and without
+    its commands it cannot be told to stop or restart. A node's thread that
+    panics outside an operation ends alone, and its node is left without its
+    thread, as one the system would not start is.
+
+    **Built** (2026-12-15): ``runtime::thread::run_or_end``. Before, the
+    thread alone ended, and the vehicle ran on without it.
 
 Requirement
     A wave reads the results of the wave before it and writes its own

@@ -93,6 +93,14 @@ interface. Do these in order, on a copy of each configuration first:
   setting, since flight software is always a release build. Build
   tcspecial with `cargo build --release`, or, for a test on a desk, give
   `--allow-debug-build`. A debug build's beacons say `test`.
+- **A service thread that panics ends the child.** A panic in the
+  commands, beacons, signals or segsend thread ends tcspecial's child with
+  the bad status, and the supervisor starts another; the vehicle no longer
+  runs on without the thread.
+- **A refused memory lock no longer says to make the limit unlimited.** A
+  release build is told whether the limit is below the 8 MiB it needs, the
+  build maps more than it should (a fault to report), or the system refused
+  for its own reason.
 - **Release builds stop on integer overflow** rather than wrapping
   (`overflow-checks = true`). In a node's operation the overflow is
   reported against the node and the pass goes on.
