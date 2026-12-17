@@ -4232,7 +4232,7 @@ digest, and the example's sensors. In order, all four built:
    end (``consolidation.rs`` written again: offsets, the end's order, pack
    and unpack, no states, no bit packing, ``BOOLEAN_BITS`` and the one-bit
    boolean in ``types.xtce`` gone); its largest datum; the configuration's
-   own XTCE describing it as a structure with its end; the link table's
+   own XTCE describing it as an aggregate with its end; the link table's
    entry for it; and both configuration schemas.
 2. tcspecial: the port holding defaults in place of states, and packing
    the structure; the counters counting defaults where they counted none.
