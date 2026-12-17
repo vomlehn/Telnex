@@ -170,6 +170,25 @@ fn stopped(ended: Ended) -> bool {
     ended == Ended::Exited(GOOD) || ended.by_a_stop()
 }
 
+/// Says whether a child that ended so, while the supervisor was being
+/// stopped, ended as a stop should: as [`stopped`] says, or by exiting
+/// for a restart. A restart the child had already set out on when the
+/// stop came is not one to carry out, and nothing went wrong: the stop is
+/// what was asked for, and the supervisor ends as a stop ends it. Taken
+/// for a failure, it made a vehicle stopped during a restart exit with
+/// [`BAD`], which a service manager restarts.
+///
+/// # Arguments
+///
+/// * `ended` - How it ended.
+///
+/// # Returns
+///
+/// Whether the supervisor ends with [`GOOD`].
+fn stopped_while_stopping(ended: Ended) -> bool {
+    stopped(ended) || ended == Ended::Exited(RESTART)
+}
+
 /// Changes the state file at `path`, saying in the log where it cannot be.
 ///
 /// # Arguments
@@ -267,7 +286,11 @@ pub fn run(first: tcsprotocol::loaded::Loaded, mode: Mode) -> i32 {
         let ended = tcsos::child::wait_for(&pid, &mut stopping);
         if stopping {
             info!("supervisor: stopped, child {pid} {ended:?}");
-            return if stopped(ended) { GOOD } else { BAD };
+            return if stopped_while_stopping(ended) {
+                GOOD
+            } else {
+                BAD
+            };
         }
         if stopped(ended) {
             if ended != Ended::Exited(GOOD) {
@@ -405,6 +428,21 @@ mod tests {
         assert!(!stopped(Ended::Signalled(signal::KILL)));
         assert!(!stopped(Ended::Exited(RESTART)));
         assert!(!stopped(Ended::Exited(BAD)));
+    }
+
+    /// Stopped while its child exits for a restart, the supervisor ends as
+    /// a stop ends it; a child that failed is still a failure. The restart
+    /// test's stop during a restart lost this race now and then.
+    #[test]
+    fn a_restart_met_by_a_stop_is_a_stop() {
+        use tcsos::child::signal;
+
+        assert!(stopped_while_stopping(Ended::Exited(RESTART)));
+        assert!(stopped_while_stopping(Ended::Exited(GOOD)));
+        assert!(stopped_while_stopping(Ended::Signalled(signal::TERMINATE)));
+        assert!(!stopped_while_stopping(Ended::Exited(BAD)));
+        assert!(!stopped_while_stopping(Ended::Exited(FATAL)));
+        assert!(!stopped_while_stopping(Ended::Signalled(signal::KILL)));
     }
 
     /// The four statuses are four numbers.

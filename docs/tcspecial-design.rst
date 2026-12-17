@@ -5628,8 +5628,12 @@ lost with the child. The supervisor takes a child ended by SIGINT or
 SIGTERM as stopped, which it can, because the child's own thread takes
 those two at every other time. A stop sent to the supervisor itself, which
 is where a service manager sends one, is passed on to the child, and the
-supervisor stops whatever the child exits with. Either way the vehicle
-stops, wherever the stop was sent.
+supervisor stops whatever the child exits with. It ends with the good
+status where the child ended as a stop does or had already exited for the
+restart, a restart the stop now cancels (``stopped_while_stopping``), and
+with the bad one only where the child failed: a stop that met a restart
+once ended the supervisor as a failure, which a service manager would
+restart. Either way the vehicle stops, wherever the stop was sent.
 
 Requirement
     Every program tcspecial starts -- an app node's, a ``process`` node's,
