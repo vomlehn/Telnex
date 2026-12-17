@@ -90,6 +90,34 @@ use tcsprotocol::node::vehicle::compute::{
 
 slint::include_modules!();
 
+/// Refuses a value typed into a window's field with a space, a tab or a
+/// line break around it, by the readers' own rule
+/// (`tcsprotocol::graph::handler::untrimmed`): the editor must never write a
+/// file it cannot read back. What is wrong is said in the window, and the
+/// field keeps what was typed so that it can be put right; a value taken
+/// clears what was said.
+///
+/// # Arguments
+///
+/// * `$weak`  - A weak handle on the window, which has `typed-trouble`.
+/// * `$what`  - What the value is, as the message names it.
+/// * `$value` - The value as typed.
+///
+/// Returns from the enclosing callback when the value is refused.
+macro_rules! refuse_spaced {
+    ($weak:expr, $what:expr, $value:expr) => {
+        let refused =
+            tcsprotocol::graph::handler::untrimmed(&$what, &$value).err();
+        if let Some(window) = $weak.upgrade() {
+            window
+                .set_typed_trouble(refused.clone().unwrap_or_default().into());
+        }
+        if refused.is_some() {
+            return;
+        }
+    };
+}
+
 /// How far one divider may be dragged, given what is already on the canvas.
 ///
 /// Two rules, and the narrower of the two wins. No pane may be squeezed below
@@ -3469,7 +3497,9 @@ fn wire_node(
         let editor = editor.clone();
         let views = views.clone();
         let node = node.clone();
+        let weak = window.as_weak();
         window.on_attribute_set(move |attribute, value| {
+            refuse_spaced!(weak, attribute, value);
             {
                 let node = node.borrow().clone();
                 let mut editor = editor.borrow_mut();
@@ -3481,7 +3511,7 @@ fn wire_node(
                 // An empty field clears the attribute rather than setting it
                 // to nothing: absent and empty are different things to a
                 // configuration.
-                let now = (!value.trim().is_empty()).then(|| value.to_string());
+                let now = (!value.is_empty()).then(|| value.to_string());
                 if was == now {
                     return;
                 }
@@ -3503,7 +3533,9 @@ fn wire_node(
         // By the node's own name, as the simulator's file keys it, which a
         // node in a subdiagram is not held under here.
         let node = node.clone();
+        let weak = window.as_weak();
         window.on_sim_attribute_set(move |setting, value| {
+            refuse_spaced!(weak, setting, value);
             {
                 let node = sim::Simulator::key_of(&node.borrow());
                 let mut editor = editor.borrow_mut();
@@ -3514,7 +3546,7 @@ fn wire_node(
                     .as_ref()
                     .and_then(|simulator| simulator.devices.get(&node))
                     .and_then(|said| said.get(&setting).cloned());
-                let now = (!value.trim().is_empty()).then(|| value.to_string());
+                let now = (!value.is_empty()).then(|| value.to_string());
                 if was == now {
                     return;
                 }
@@ -6918,7 +6950,9 @@ fn show_parameters(editor: &Rc<RefCell<Editor>>, views: &Rc<RefCell<Views>>) {
         {
             let editor = editor.clone();
             let views = views.clone();
+            let weak = window.as_weak();
             window.on_parameter_set(move |attribute, value| {
+                refuse_spaced!(weak, attribute, value);
                 {
                     let mut editor = editor.borrow_mut();
                     let attribute = attribute.to_string();
@@ -7105,7 +7139,9 @@ fn wire_sim_groups(
     {
         let editor = editor.clone();
         let views = views.clone();
+        let weak = window.as_weak();
         window.on_setting_set(move |setting, value| {
+            refuse_spaced!(weak, setting, value);
             let group = showing.borrow().clone();
             if group.is_empty() {
                 return;
@@ -7122,7 +7158,7 @@ fn wire_sim_groups(
                 // An empty field clears the setting rather than setting it to
                 // nothing: absent is what the simulator's own reader means by
                 // "not stated".
-                let now = (!value.trim().is_empty()).then(|| value.to_string());
+                let now = (!value.is_empty()).then(|| value.to_string());
                 if was == now {
                     return;
                 }
@@ -7288,7 +7324,9 @@ fn wire_group(
         let editor = editor.clone();
         let views = views.clone();
         let showing = views.borrow().showing.clone();
+        let weak = window.as_weak();
         window.on_interval_set(move |value| {
+            refuse_spaced!(weak, "interval", value);
             let group = showing.borrow().clone();
             {
                 let mut editor = editor.borrow_mut();
@@ -7309,7 +7347,9 @@ fn wire_group(
         let editor = editor.clone();
         let views = views.clone();
         let showing = views.borrow().showing.clone();
+        let weak = window.as_weak();
         window.on_attribute_set(move |attribute, value| {
+            refuse_spaced!(weak, attribute, value);
             let group = showing.borrow().clone();
             {
                 let mut editor = editor.borrow_mut();
@@ -7332,7 +7372,7 @@ fn wire_group(
                 if was.is_empty() {
                     return;
                 }
-                let now = (!value.trim().is_empty()).then(|| value.to_string());
+                let now = (!value.is_empty()).then(|| value.to_string());
                 // Nothing to do where they all have it already.
                 if was.iter().all(|(_, had)| *had == now) {
                     return;
@@ -8877,7 +8917,9 @@ fn show_physical(editor: &Rc<RefCell<Editor>>, views: &Rc<RefCell<Views>>) {
         {
             let editor = editor.clone();
             let views = views.clone();
+            let weak = window.as_weak();
             window.on_setting_set(move |setting, value| {
+                refuse_spaced!(weak, setting, value);
                 let component = showing.borrow().clone();
                 {
                     let mut editor = editor.borrow_mut();
@@ -21180,6 +21222,21 @@ mod tests {
         assert!(asked.contains(&"path".to_string()), "{asked:?}");
         assert!(asked.contains(&"address".to_string()), "{asked:?}");
 
+        // A value with a space around it does not, and is said why.
+        window.invoke_attribute_set("function".into(), "to_kelvin ".into());
+        assert!(window.get_typed_trouble().contains("take it out"));
+        assert_eq!(
+            editor
+                .borrow()
+                .document()
+                .node("to_kelvin")
+                .unwrap()
+                .attributes
+                .get("function")
+                .map(String::as_str),
+            None
+        );
+
         // Typing in it reaches the document, and the other window is
         // untouched.
         window.invoke_attribute_set("function".into(), "to_kelvin".into());
@@ -21569,9 +21626,29 @@ mod tests {
         assert_eq!(window.get_interval(), "3 s");
         assert_eq!(window.get_members_text(), "temp_1, temp_2");
 
-        // One of the fields they both have, set once.
+        // A value typed with a space around it is refused and said in the
+        // window, and nothing is stored: the editor never writes a file it
+        // cannot read back.
+        let depth = editor.borrow().undo_depth();
+        window.invoke_attribute_set("path".into(), " /dev/i2c-1".into());
+        assert!(
+            window.get_typed_trouble().contains("take it out"),
+            "{}",
+            window.get_typed_trouble()
+        );
+        window.invoke_interval_set("5 s ".into());
+        assert!(window.get_typed_trouble().contains("interval"));
+        assert_eq!(
+            editor.borrow().undo_depth(),
+            depth,
+            "a value with a space around it should not be an edit"
+        );
+
+        // One of the fields they both have, set once; and what was said
+        // about the refused one goes.
         let depth = editor.borrow().undo_depth();
         window.invoke_attribute_set("path".into(), "/dev/i2c-1".into());
+        assert_eq!(window.get_typed_trouble(), "");
 
         for name in ["temp_1", "temp_2"] {
             assert_eq!(

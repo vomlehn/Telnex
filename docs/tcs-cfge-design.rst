@@ -2203,6 +2203,17 @@ the field and moving the field under the hand. The comment is taken the same
 way, on leaving it or closing, Enter there being a new line. A tick box is
 one press and is taken at once.
 
+Requirement
+    A value typed with a space, a tab or a line break before or after it is
+    refused when it is taken, by the rule the configuration readers refuse
+    it by (``tcsprotocol::graph::handler::untrimmed``), in every window that
+    takes typed values: a node's, a group's, the ``tcspecial`` section's and
+    the simulator's. The window says why in orange, the field keeps what
+    was typed so it can be put right, and the document is not changed. A
+    value the readers would refuse is never written, so the editor can
+    always read back a file it wrote. The comment is prose and is not held
+    to this.
+
 Groups
 ------
 

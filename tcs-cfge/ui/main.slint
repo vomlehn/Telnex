@@ -3086,6 +3086,9 @@ export component GroupWindow inherits Window {
     // What went wrong with the last write, shown here as well as in the main
     // window: somebody typing into this one should not have to look at the
     // other to find out that nothing is reaching the disk.
+    // A value typed with a space around it, refused and said here: see
+    // tcs-cfge's refuse_spaced. The field keeps what was typed.
+    in property <string> typed-trouble: "";
     in property <string> trouble: "";
 
     callback renamed(string);
@@ -3212,6 +3215,9 @@ export component GroupWindow inherits Window {
             }
         }
 
+        if root.typed-trouble != "": TroubleLine {
+            text: root.typed-trouble;
+        }
         if root.trouble != "": TroubleLine { text: root.trouble; }
 
         HorizontalLayout {
@@ -3260,6 +3266,9 @@ export component ParametersWindow inherits Window {
     // What went wrong with the last write, if anything. Shown here as well as
     // in the main window, so that somebody typing in this one is not left to
     // find out elsewhere that nothing is reaching the disk.
+    // A value typed with a space around it, refused and said here: see
+    // tcs-cfge's refuse_spaced. The field keeps what was typed.
+    in property <string> typed-trouble: "";
     in property <string> trouble: "";
     // What is wrong with what has been entered, if anything.
     //
@@ -3324,6 +3333,9 @@ export component ParametersWindow inherits Window {
             }
         }
 
+        if root.typed-trouble != "": TroubleLine {
+            text: root.typed-trouble;
+        }
         if root.trouble != "": TroubleLine { text: root.trouble; }
     }
 }
@@ -3370,6 +3382,9 @@ export component SimWindow inherits Window {
     in property <bool> can-rename: false;
     // Why the name last typed was refused, if it was.
     in property <string> name-trouble: "";
+    // A value typed with a space around it, refused and said here: see
+    // tcs-cfge's refuse_spaced. The field keeps what was typed.
+    in property <string> typed-trouble: "";
     in property <string> trouble: "";
 
     callback choose(string);
@@ -3496,6 +3511,9 @@ export component SimWindow inherits Window {
             }
         }
 
+        if root.typed-trouble != "": TroubleLine {
+            text: root.typed-trouble;
+        }
         if root.trouble != "": TroubleLine { text: root.trouble; }
     }
 }
@@ -3600,6 +3618,9 @@ export component NodeWindow inherits Window {
     // What is wrong with what this node says, if anything. The one orange text
     // here, as on the canvas.
     in property <string> fault: "";
+    // A value typed with a space around it, refused and said here: see
+    // tcs-cfge's refuse_spaced. The field keeps what was typed.
+    in property <string> typed-trouble: "";
     in property <string> trouble: "";
 
     // Which field has the focus, and what is said about it. The name as well
@@ -4114,6 +4135,9 @@ export component NodeWindow inherits Window {
             min-height: 3 * Fonts.window * 1.4;
         }
 
+        if root.typed-trouble != "": TroubleLine {
+            text: root.typed-trouble;
+        }
         if root.trouble != "": TroubleLine { text: root.trouble; }
 
         // Closing takes a press, which is the whole point of a window per
