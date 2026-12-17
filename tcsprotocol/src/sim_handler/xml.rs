@@ -714,7 +714,7 @@ fn file<H: Handler>(r: &mut Reader, h: &mut H) -> Step<H::File> {
         match name {
             "description" => {
                 section.only(&[])?;
-                parts.description = Some(r.text_of(&section)?);
+                parts.description = Some(r.prose_of(&section)?);
             }
             "simulated_device_groups" => {
                 section.only(&[])?;

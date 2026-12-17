@@ -1630,11 +1630,13 @@ mod tests {
         let one = said("0.0.0.0:4000").expect("a plain one");
         assert_eq!((one.address.as_str(), one.port), ("0.0.0.0", 4000));
         // Whatever the host is called, the port is after the last colon.
-        let named = said(" vehicle.local:4000 ").expect("a named host");
+        let named = said("vehicle.local:4000").expect("a named host");
         assert_eq!(
             (named.address.as_str(), named.port),
             ("vehicle.local", 4000)
         );
+        // Read as written: a space around it is refused, not trimmed away.
+        assert!(said(" vehicle.local:4000 ").is_err());
 
         // A base counted on by an id, which is the one arithmetic in the
         // section: a device's own port is the base plus its position.

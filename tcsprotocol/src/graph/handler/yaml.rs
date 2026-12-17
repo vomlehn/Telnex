@@ -32,7 +32,7 @@ use super::{
     article, bare_include, coordinate, destination_entry, entry_twice,
     hardware_kind, include_of, inputs_said, listed_entry, node_file,
     not_a_terminal, own_type, section_twice, sink_name, tcspecial_of,
-    type_twice, unknown_section, who, NodeSaid, NO_DESTINATION,
+    type_twice, unknown_section, untrimmed, who, NodeSaid, NO_DESTINATION,
     POSITION_ON_NODE,
 };
 use crate::endpoint_config::Scalar;
@@ -1012,7 +1012,9 @@ impl<'de> Visitor<'de> for Value<'_> {
         write!(f, "{}, a single value", self.what)
     }
 
+    /// Text, refused with a space around it: see [`untrimmed`].
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Option<String>, E> {
+        untrimmed(self.what, v).map_err(refuse)?;
         Ok(Some(v.to_string()))
     }
 
@@ -1060,6 +1062,62 @@ impl<'de> Visitor<'de> for Value<'_> {
             "{} is one value, and this is a mapping",
             self.what
         )))
+    }
+}
+
+/// A description: prose, read as text and trimmed, since a YAML block
+/// scalar ends with a line break and the words are what matter. Unlike a
+/// [`Value`], a space around it is not refused.
+pub(crate) struct Prose<'a> {
+    /// What the description is of, for the message refusing anything but
+    /// text.
+    pub(crate) what: &'a str,
+}
+
+impl<'de> DeserializeSeed<'de> for Prose<'_> {
+    type Value = Option<String>;
+
+    fn deserialize<D: Deserializer<'de>>(
+        self,
+        d: D,
+    ) -> Result<Option<String>, D::Error> {
+        d.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Prose<'_> {
+    type Value = Option<String>;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}, some text", self.what)
+    }
+
+    fn visit_str<E: de::Error>(self, v: &str) -> Result<Option<String>, E> {
+        Ok(Some(v.trim().to_string()))
+    }
+
+    fn visit_u64<E: de::Error>(self, v: u64) -> Result<Option<String>, E> {
+        Ok(Some(v.to_string()))
+    }
+
+    fn visit_i64<E: de::Error>(self, v: i64) -> Result<Option<String>, E> {
+        Ok(Some(v.to_string()))
+    }
+
+    fn visit_f64<E: de::Error>(self, v: f64) -> Result<Option<String>, E> {
+        Ok(Some(v.to_string()))
+    }
+
+    fn visit_bool<E: de::Error>(self, v: bool) -> Result<Option<String>, E> {
+        Ok(Some(v.to_string()))
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Option<String>, E> {
+        Ok(None)
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Option<String>, E> {
+        Ok(None)
     }
 }
 
@@ -1112,7 +1170,9 @@ impl<'de> Visitor<'de> for Values<'_> {
         write!(f, "{}, a value or a list of them", self.what)
     }
 
+    /// Text, refused with a space around it: see [`untrimmed`].
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Vec<String>, E> {
+        untrimmed(self.what, v).map_err(refuse)?;
         Ok(vec![v.to_string()])
     }
 
@@ -1277,7 +1337,9 @@ impl<'de> Visitor<'de> for Links {
         f.write_str("a destination, or a list of them")
     }
 
+    /// A destination, refused with a space around it: see [`untrimmed`].
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Vec<String>, E> {
+        untrimmed("a destination", v).map_err(refuse)?;
         Ok(vec![v.to_string()])
     }
 
@@ -1331,7 +1393,9 @@ impl<'de> Visitor<'de> for Link {
         f.write_str("a destination, `node.name`")
     }
 
+    /// A destination, refused with a space around it: see [`untrimmed`].
     fn visit_str<E: de::Error>(self, v: &str) -> Result<String, E> {
+        untrimmed("a destination", v).map_err(refuse)?;
         Ok(v.to_string())
     }
 
@@ -1447,11 +1511,9 @@ impl<'de, H: Handler> Visitor<'de> for FileSeed<'_, H> {
         })? {
             match key.as_str() {
                 "description" => {
-                    parts.description = map
-                        .next_value_seed(Value {
-                            what: "the description",
-                        })?
-                        .map(|text| text.trim().to_string());
+                    parts.description = map.next_value_seed(Prose {
+                        what: "the description",
+                    })?;
                 }
                 "include" => {
                     parts.include = map.next_value_seed(Includes(&mut *h))?
@@ -1733,6 +1795,7 @@ impl<'de> Visitor<'de> for SettingValue<'_> {
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Setting, E> {
+        untrimmed(self.key, v).map_err(refuse)?;
         Ok(Self::scalar(v))
     }
 

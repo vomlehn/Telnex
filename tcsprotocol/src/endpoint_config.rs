@@ -762,17 +762,20 @@ impl Scalar {
         Scalar(text.into())
     }
 
-    /// The text, trimmed.
+    /// The text, as written: not trimmed, so that a value with a space
+    /// around it is refused by the rule for its field rather than read as
+    /// though the space were not there. The configuration readers refuse
+    /// one before it gets here (`graph::handler::untrimmed`).
     ///
     /// Public because a node's attributes are these, and a node's attributes
     /// are public: a caller handed a `Graph` has to be able to read what a
     /// node says about itself.
     pub fn as_str(&self) -> &str {
-        self.0.trim()
+        &self.0
     }
 }
 
-/// Compared and written out as the text it holds, trimmed.
+/// Compared and written out as the text it holds.
 ///
 /// A device configuration carries these, and a device configuration is
 /// compared against another spelling of itself and written back out for the
@@ -918,7 +921,7 @@ pub(crate) fn validate_stream(
     //    anything.
     let terminators = match s.terminators.as_ref() {
         Some(list) => {
-            if list.as_str().trim().is_empty() {
+            if list.as_str().is_empty() {
                 return Err(EndpointConfigError::StreamEmptyTerminators(
                     group.to_string(),
                 ));
@@ -1025,21 +1028,35 @@ fn parse_length_prefix(
     group: &str,
     s: &Scalar,
 ) -> EndpointConfigResult<LengthPrefix> {
-    let said = s.as_str().trim().to_ascii_lowercase();
-    LengthPrefix::ALL
+    let said = s.as_str();
+    if let Some(p) = LengthPrefix::ALL.into_iter().find(|p| p.as_str() == said)
+    {
+        return Ok(p);
+    }
+    // The words are spelled one way, in lower case, as the rest of a
+    // configuration's words are; another case is refused, saying how.
+    if let Some(p) = LengthPrefix::ALL
         .into_iter()
-        .find(|p| p.as_str() == said)
-        .ok_or_else(|| {
-            bad(
-                group,
-                &format!(
-                    "length_prefix: \"{}\" is not one of u8, u16be, u16le, \
+        .find(|p| p.as_str().eq_ignore_ascii_case(said))
+    {
+        return Err(bad(
+            group,
+            &format!(
+                "length_prefix: \"{said}\" must be written in lower case, \
+                 as {}",
+                p.as_str()
+            ),
+        ));
+    }
+    Err(bad(
+        group,
+        &format!(
+            "length_prefix: \"{}\" is not one of u8, u16be, u16le, \
                      u32be or u32le -- one byte, or two or four with the \
                      more or the less significant first",
-                    s.as_str()
-                ),
-            )
-        })
+            s.as_str()
+        ),
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -1364,11 +1381,20 @@ pub(crate) fn parse_timeout(
     s: &Scalar,
 ) -> EndpointConfigResult<Option<Duration>> {
     let text = s.as_str();
-    if text.trim().eq_ignore_ascii_case("none") {
+    if text == "none" {
         return Ok(None);
     }
+    // One spelling, as every word in a configuration has: see `parse_flag`.
+    if text.eq_ignore_ascii_case("none") {
+        return Err(bad(
+            group,
+            &format!(
+                "timeout: \"{text}\" must be written in lower case, as none"
+            ),
+        ));
+    }
 
-    crate::graph::parse_interval(text.trim())
+    crate::graph::parse_interval(text)
         .map(Some)
         .map_err(|why| bad(group, &format!("timeout: {why}, or the word none")))
 }
@@ -1441,11 +1467,46 @@ mod a_flag {
                 "{wrong}: {why}"
             );
         }
-        // " true" is not here: every attribute's text is trimmed before a
-        // rule sees it, by `Scalar::as_str`.
-        for wrong in ["", "1", "treu", "yes"] {
+        for wrong in ["", " true", "true ", "1", "treu", "yes"] {
             let why = read(wrong).expect_err(wrong).to_string();
             assert!(why.contains("is not true or false"), "{wrong}: {why}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod a_word {
+    use super::{parse_length_prefix, parse_timeout, Scalar};
+
+    /// A length prefix's name is read in lower case only, and one in another
+    /// case is refused saying how to write it; so is a space around it.
+    #[test]
+    fn a_length_prefix_is_named_in_lower_case() {
+        let read = |s: &str| parse_length_prefix("g", &Scalar::of(s));
+        assert!(read("u16be").is_ok());
+        for wrong in ["U16BE", "u16BE"] {
+            let why = read(wrong).expect_err(wrong).to_string();
+            assert!(why.contains("lower case, as u16be"), "{wrong}: {why}");
+        }
+        for wrong in [" u16be", "u16be "] {
+            let why = read(wrong).expect_err(wrong).to_string();
+            assert!(why.contains("is not one of"), "{wrong}: {why}");
+        }
+    }
+
+    /// A timeout of `none` is that word in lower case only; a length of time
+    /// is read as written, with no space around it.
+    #[test]
+    fn a_timeout_of_none_is_in_lower_case() {
+        let read = |s: &str| parse_timeout("g", &Scalar::of(s));
+        assert_eq!(read("none").expect("it reads"), None);
+        assert!(read("5 ms").expect("it reads").is_some());
+        for wrong in ["NONE", "None"] {
+            let why = read(wrong).expect_err(wrong).to_string();
+            assert!(why.contains("lower case, as none"), "{wrong}: {why}");
+        }
+        for wrong in [" none", "none ", " 5 ms", "5 ms "] {
+            assert!(read(wrong).is_err(), "{wrong} was read");
         }
     }
 }

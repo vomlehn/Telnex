@@ -431,7 +431,7 @@ pub fn epoch_of(said: &str) -> Result<i64, String> {
              1980-01-01T00:00:00"
         )
     };
-    let b = said.trim().as_bytes();
+    let b = said.as_bytes();
     if b.len() != 19
         || b[4] != b'-'
         || b[7] != b'-'
@@ -605,6 +605,8 @@ mod tests {
             "1980-13-01T00:00:00",
             "1980-01-01 00:00:00",
             "1980-01-01T24:00:00",
+            " 1980-01-01T00:00:00",
+            "1980-01-01T00:00:00 ",
         ] {
             let why = epoch_of(wrong).expect_err(wrong);
             assert!(why.contains("YYYY-MM-DDTHH:MM:SS"), "{why}");

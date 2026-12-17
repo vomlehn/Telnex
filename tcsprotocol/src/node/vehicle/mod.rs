@@ -147,12 +147,28 @@ impl Restart {
     ///
     /// A message naming the attribute for any other value.
     pub fn of(said: Option<&str>) -> Result<Restart, String> {
-        match said.map(str::trim) {
+        match said {
             None | Some("") | Some("false") => Ok(Restart::Never),
             Some("true") => Ok(Restart::WhenItStops),
             Some(other) => Err(format!(
                 "restart: \"{other}\" is neither \"true\" nor \"false\""
             )),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Restart;
+
+    /// Whether a program comes back is `true` or `false` as written; a
+    /// space around either is refused, not trimmed away.
+    #[test]
+    fn restart_is_read_as_written() {
+        assert_eq!(Restart::of(Some("true")), Ok(Restart::WhenItStops));
+        assert_eq!(Restart::of(Some("false")), Ok(Restart::Never));
+        for wrong in [" true", "false ", "TRUE"] {
+            assert!(Restart::of(Some(wrong)).is_err(), "{wrong:?} was read");
         }
     }
 }

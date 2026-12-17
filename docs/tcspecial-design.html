@@ -13105,6 +13105,19 @@ file cannot silently mean milliseconds where seconds were intended.</dd>
 <tt class="docutils literal">&quot;0x48&quot;</tt>. Both formats accept either spelling and both mean the same
 value.</dd>
 <dt>Requirement</dt>
+<dd>A value is read exactly as written. A space, a tab or a line break
+before or after it -- <tt class="docutils literal">&quot; 1000&quot;</tt> in quotes, <tt class="docutils literal">&lt;port&gt; 1000 &lt;/port&gt;</tt>,
+<tt class="docutils literal">name=&quot; t&quot;</tt> -- is refused, naming the value and saying how to write
+it, and is never trimmed away: which of the two the writer meant cannot
+be told. A value of nothing but space is refused the same way, not read
+as an empty one. A description is prose and is trimmed instead. The
+YAML and XML readers refuse it where the value is read, so the file and
+line are given (<tt class="docutils literal"><span class="pre">graph::handler::untrimmed</span></tt>).</dd>
+<dt>Requirement</dt>
+<dd>A word a value is chosen from -- <tt class="docutils literal">true</tt> and <tt class="docutils literal">false</tt>, a length
+prefix's <tt class="docutils literal">u16be</tt>, a timeout's <tt class="docutils literal">none</tt>, a time scale's <tt class="docutils literal">tai</tt> -- is
+written in lower case. Another case is refused, saying how to write it.</dd>
+<dt>Requirement</dt>
 <dd>An attribute has one spelling. A file that writes another -- hyphens
 where the name has underscores, or underscores where it has hyphens -- is
 refused like any word nothing reads, and is told the spelling:
