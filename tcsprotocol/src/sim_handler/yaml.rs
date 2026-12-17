@@ -30,7 +30,7 @@ use super::{
 };
 use crate::graph::handler::coordinate;
 use crate::graph::handler::yaml::{
-    checked_key, once, refuse, Entries, Value, Values,
+    checked_key, once, refuse, Entries, Prose, Value, Values,
 };
 use crate::graph::Placed;
 use crate::node::chip;
@@ -1237,11 +1237,9 @@ impl<'de, H: Handler> Visitor<'de> for FileSeed<'_, H> {
             }
             match key.as_str() {
                 "description" => {
-                    parts.description = map
-                        .next_value_seed(Value {
-                            what: "the description",
-                        })?
-                        .map(|text| text.trim().to_string());
+                    parts.description = map.next_value_seed(Prose {
+                        what: "the description",
+                    })?;
                 }
                 "world" => {
                     parts.world = map.next_value_seed(WorldSeed(&mut *h))?;

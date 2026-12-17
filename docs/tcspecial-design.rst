@@ -12742,6 +12742,21 @@ Requirement
     value.
 
 Requirement
+    A value is read exactly as written. A space, a tab or a line break
+    before or after it -- ``" 1000"`` in quotes, ``<port> 1000 </port>``,
+    ``name=" t"`` -- is refused, naming the value and saying how to write
+    it, and is never trimmed away: which of the two the writer meant cannot
+    be told. A value of nothing but space is refused the same way, not read
+    as an empty one. A description is prose and is trimmed instead. The
+    YAML and XML readers refuse it where the value is read, so the file and
+    line are given (``graph::handler::untrimmed``).
+
+Requirement
+    A word a value is chosen from -- ``true`` and ``false``, a length
+    prefix's ``u16be``, a timeout's ``none``, a time scale's ``tai`` -- is
+    written in lower case. Another case is refused, saying how to write it.
+
+Requirement
     An attribute has one spelling. A file that writes another -- hyphens
     where the name has underscores, or underscores where it has hyphens -- is
     refused like any word nothing reads, and is told the spelling:

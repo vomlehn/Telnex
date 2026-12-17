@@ -1980,7 +1980,9 @@ fn host_port(
     stated: &str,
     any_port: bool,
 ) -> Result<HostPort, String> {
-    let said = stated.trim();
+    // Read as written: a space anywhere in it is refused below, by the
+    // address or the port it falls in, rather than trimmed away.
+    let said = stated;
     let (address, port) = said.rsplit_once(':').ok_or_else(|| {
         format!(
             "{attribute} \"{said}\" is not an address and a port: it is \
@@ -1988,13 +1990,25 @@ fn host_port(
         )
     })?;
 
+    if (address.trim() != address && !address.trim().is_empty())
+        || (port.trim() != port && !port.trim().is_empty())
+    {
+        return Err(format!(
+            "{attribute} \"{said}\" has a space around its address or its \
+             port; take it out, as \"{}:{}\"",
+            address.trim(),
+            port.trim()
+        ));
+    }
     if address.trim().is_empty() {
         return Err(format!(
             "{attribute} \"{said}\" states no address. Every interface is \
              0.0.0.0, which is what a vehicle usually wants"
         ));
     }
-    let port: u16 = port.trim().parse().map_err(|_| {
+    // Digits only: `str::parse` would take a leading `+` too.
+    let digits = !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit());
+    let port: u16 = port.parse().ok().filter(|_| digits).ok_or_else(|| {
         format!(
             "{attribute} \"{said}\" ends in \"{port}\", which is not a port: a \
              port is a whole number between 1 and 65535"
@@ -2009,7 +2023,7 @@ fn host_port(
     }
 
     Ok(HostPort {
-        address: address.trim().to_string(),
+        address: address.to_string(),
         port,
     })
 }
@@ -3377,6 +3391,28 @@ mod tests {
         assert!(why.contains("port 0"), "{why}");
         assert!(sender_of("tcs_cmd.send", "127.0.0.1:65536").is_err());
         assert!(sender_of("tcs_cmd.send", "127.0.0.1").is_err());
+    }
+
+    /// An address and port are read as written: a space anywhere around
+    /// either part, or a sign on the port, is refused rather than trimmed.
+    #[test]
+    fn an_address_and_port_with_a_space_are_refused() {
+        assert!(host_port_of("tcs_cmd.recv", "127.0.0.1:4000").is_ok());
+        for wrong in [
+            " 127.0.0.1:4000",
+            "127.0.0.1:4000 ",
+            "127.0.0.1 :4000",
+            "127.0.0.1: 4000",
+            "127.0.0.1:+4000",
+        ] {
+            assert!(
+                host_port_of("tcs_cmd.recv", wrong).is_err(),
+                "{wrong:?} was read"
+            );
+        }
+        let why = host_port_of("tcs_cmd.recv", " 127.0.0.1:4000 ")
+            .expect_err("a space around it");
+        assert!(why.contains("as \"127.0.0.1:4000\""), "{why}");
     }
 
     /// Every kind of endpoint makes its own kind of handler.

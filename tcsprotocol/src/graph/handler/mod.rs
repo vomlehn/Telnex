@@ -272,6 +272,41 @@ pub(crate) fn sink_name(sink: &str, name: &str) -> Result<String, String> {
     Ok(name.to_string())
 }
 
+/// Refuses a value with a space, a tab or a line break before or after it.
+///
+/// A value is read exactly as written, in YAML and in XML alike, and is not
+/// trimmed: `" 1000"` in quotes, or `<port> 1000 </port>`, says something
+/// the writer may not have meant, and which of the two readings was meant
+/// cannot be told. A description is prose and is trimmed instead; it does
+/// not come here.
+///
+/// # Arguments
+///
+/// * `what` - What the value is, for the message: an attribute's name.
+/// * `text` - The value, as written.
+///
+/// # Errors
+///
+/// A message naming the value and saying how to write it.
+pub(crate) fn untrimmed(what: &str, text: &str) -> Result<(), String> {
+    if text.trim() == text {
+        return Ok(());
+    }
+    if text.trim().is_empty() {
+        return Err(format!(
+            "{what}: \"{}\" has nothing in it but space: give it a value, \
+             or leave it empty",
+            text.escape_debug()
+        ));
+    }
+    Err(format!(
+        "{what}: \"{}\" has a space, a tab or a line break around it; \
+         take it out, as \"{}\"",
+        text.escape_debug(),
+        text.trim()
+    ))
+}
+
 /// Says what to tell a destination written as an entry with words in it, as
 /// a destination was once written: `{ target: gateway }`.
 ///

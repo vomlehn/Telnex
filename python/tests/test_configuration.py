@@ -78,10 +78,11 @@ class ConfigurationTest(unittest.TestCase):
         self.assertEqual(parse("500 ms"), 500_000_000)
         self.assertEqual(parse("1.5 s"), parse("1_500 ms"))
         self.assertEqual(parse("0.5 d"), 12 * 3_600 * 1_000_000_000)
-        self.assertEqual(parse(" 2 min "), 120_000_000_000)
+        self.assertEqual(parse("2 min"), 120_000_000_000)
         self.assertEqual(parse("1.0000004 s"), 1_000_000_000)
         for refused in ["5s", "5", "5 m", "5 mon", "-5 s", "1e3 s", "0 s",
-                        "0.0000001 s", ". s", "1.2.3 s", "5 s extra", "5 µs"]:
+                        "0.0000001 s", ". s", "1.2.3 s", "5 s extra", "5 µs",
+                        " 2 min", "2 min "]:
             with self.assertRaises(ValueError, msg=refused):
                 parse(refused)
 
@@ -341,10 +342,11 @@ class ConfigurationTest(unittest.TestCase):
                                    ("127.0.0.1", 5551)))
 
     def test_a_host_and_port_is_read_as_the_rust_reads_one(self):
-        self.assertEqual(HostPort.of("x", " 0.0.0.0:4000 "),
+        self.assertEqual(HostPort.of("x", "0.0.0.0:4000"),
                          HostPort("0.0.0.0", 4000))
         for wrong in ["0.0.0.0", ":4000", "host:", "host:port", "host:0",
-                      "host:65536"]:
+                      "host:65536", " 0.0.0.0:4000", "0.0.0.0:4000 ",
+                      "0.0.0.0: 4000", "0.0.0.0:+4000"]:
             with self.subTest(wrong=wrong):
                 with self.assertRaises(ValueError):
                     HostPort.of("x", wrong)

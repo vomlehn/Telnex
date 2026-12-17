@@ -30,7 +30,7 @@ use super::{
     article, bare_include, coordinate, destination_entry, entry_twice,
     hardware_kind, include_of, inputs_said, listed_entry, node_file,
     not_a_terminal, own_type, section_twice, sink_name, tcspecial_of,
-    type_twice, unknown_section, who, NodeSaid, NO_DESTINATION,
+    type_twice, unknown_section, untrimmed, who, NodeSaid, NO_DESTINATION,
     POSITION_ON_NODE,
 };
 use crate::endpoint_config::Scalar;
@@ -1149,6 +1149,7 @@ impl<'t> Reader<'t> {
     ///
     /// An attribute that does not parse.
     pub(crate) fn element(offset: u64, start: &BytesStart) -> Step<Element> {
+        let name = start.name().as_ref().to_string();
         let mut attributes = Vec::new();
         for attribute in start.attributes() {
             let fail = |e: &dyn std::fmt::Display| Fail {
@@ -1159,11 +1160,14 @@ impl<'t> Reader<'t> {
             let value = attribute
                 .normalized_value(XmlVersion::Implicit1_0)
                 .map_err(|e| fail(&e))?;
-            attributes
-                .push((attribute.key.as_ref().to_string(), value.into_owned()));
+            let key = attribute.key.as_ref().to_string();
+            // A value is read as written: see `untrimmed`.
+            untrimmed(&format!("<{name} {key}=...>"), &value)
+                .map_err(|e| fail(&e))?;
+            attributes.push((key, value.into_owned()));
         }
         Ok(Element {
-            name: start.name().as_ref().to_string(),
+            name,
             attributes,
             offset,
         })
@@ -1248,9 +1252,18 @@ impl<'t> Reader<'t> {
                 _ => {}
             }
         }
-        let text = text.trim();
+        // Space between elements, or all there is in an empty one, is
+        // layout; text is a value, read as written: see `untrimmed`.
+        let text = match text.trim() {
+            "" => "",
+            _ => text.as_str(),
+        };
         match (elements.is_empty(), text.is_empty()) {
-            (true, _) => Ok(Content::Text(text.to_string())),
+            (true, _) => {
+                untrimmed(&format!("<{}>", parent.name), text)
+                    .map_err(|why| parent.fail(why))?;
+                Ok(Content::Text(text.to_string()))
+            }
             (false, true) => Ok(Content::Elements(elements)),
             (false, false) => Err(parent.fail(format!(
                 "<{}> holds elements and the text \"{text}\" beside them: \
@@ -1260,7 +1273,8 @@ impl<'t> Reader<'t> {
         }
     }
 
-    /// Reads the text an element holds, refusing an element inside it.
+    /// Reads the value an element holds, refusing an element inside it,
+    /// and a space, tab or line break around the value: see `untrimmed`.
     ///
     /// # Arguments
     ///
@@ -1268,12 +1282,57 @@ impl<'t> Reader<'t> {
     ///
     /// # Returns
     ///
-    /// Its text, trimmed; empty for an element with nothing in it.
+    /// Its text, as written; empty for an element with nothing in it, or
+    /// nothing but space.
+    ///
+    /// # Errors
+    ///
+    /// An element inside it, a space around the value, and what the parser
+    /// refuses.
+    pub(crate) fn text_of(&mut self, element: &Element) -> Step<String> {
+        let text = self.raw_text_of(element)?;
+        if text.trim().is_empty() {
+            return Ok(String::new());
+        }
+        untrimmed(&format!("<{}>", element.name), &text)
+            .map_err(|why| element.fail(why))?;
+        Ok(text)
+    }
+
+    /// Reads the prose an element holds, a description, refusing an element
+    /// inside it. Prose is trimmed, not refused with a space around it: it
+    /// is laid out over lines, and the words are what matter.
+    ///
+    /// # Arguments
+    ///
+    /// * `element` - The element.
+    ///
+    /// # Returns
+    ///
+    /// Its text, trimmed.
     ///
     /// # Errors
     ///
     /// An element inside it, and what the parser refuses.
-    pub(crate) fn text_of(&mut self, element: &Element) -> Step<String> {
+    pub(crate) fn prose_of(&mut self, element: &Element) -> Step<String> {
+        Ok(self.raw_text_of(element)?.trim().to_string())
+    }
+
+    /// Reads the text an element holds, as written, refusing an element
+    /// inside it.
+    ///
+    /// # Arguments
+    ///
+    /// * `element` - The element.
+    ///
+    /// # Returns
+    ///
+    /// Its text, untrimmed.
+    ///
+    /// # Errors
+    ///
+    /// An element inside it, and what the parser refuses.
+    fn raw_text_of(&mut self, element: &Element) -> Step<String> {
         let mut text = String::new();
         loop {
             let (offset, event) = self.event()?;
@@ -1288,7 +1347,7 @@ impl<'t> Reader<'t> {
                         ),
                     })
                 }
-                Event::End(_) => return Ok(text.trim().to_string()),
+                Event::End(_) => return Ok(text),
                 Event::Text(t) => text.push_str(&t.xml10_content()),
                 Event::CData(t) => text.push_str(&t.xml10_content()),
                 Event::GeneralRef(r) => text.push(Self::entity(offset, &r)?),
@@ -1525,7 +1584,7 @@ impl<'t> Reader<'t> {
             match name {
                 "description" => {
                     section.only(&[])?;
-                    parts.description = Some(r.text_of(&section)?);
+                    parts.description = Some(r.prose_of(&section)?);
                 }
                 "include" => parts.include.push(r.include(h, &section)?),
                 "exports" => parts.exports = Some(r.exports(h, &section)?),

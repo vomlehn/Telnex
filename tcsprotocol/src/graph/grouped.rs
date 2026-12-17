@@ -505,6 +505,63 @@ mod tests {
         format!("<configuration><devices>{inside}</devices></configuration>")
     }
 
+    /// A value is read as written: a space, a tab or a line break around
+    /// it is refused, in either language, whether it is an attribute, an
+    /// XML attribute, or a destination, rather than trimmed away.
+    #[test]
+    fn a_value_with_a_space_around_it_is_refused() {
+        refused(
+            ConfigFormat::Yaml,
+            "devices:\n  - type device-file:\n      - device: t\n        \
+             address: \" /dev/x\"\n",
+            &["address", "\" /dev/x\"", "take it out, as \"/dev/x\""],
+        );
+        refused(
+            ConfigFormat::Yaml,
+            "devices:\n  - type device-file:\n      - device: \"t \"\n",
+            &["\"t \"", "take it out"],
+        );
+        refused(
+            ConfigFormat::Yaml,
+            "devices:\n  - type device-file:\n      - device: t\n        \
+             world-out: [\"g.in \"]\n",
+            &["a destination", "take it out"],
+        );
+        refused(
+            ConfigFormat::Xml,
+            &xml("<type name=\"device-file\"><device name=\"t\">\
+                  <address>/dev/x\n</address></device></type>"),
+            &["<address>", "\"/dev/x\\n\"", "take it out"],
+        );
+        refused(
+            ConfigFormat::Xml,
+            &xml("<type name=\"device-file\"><device name=\" t\"/></type>"),
+            &["<device name=...>", "take it out, as \"t\""],
+        );
+    }
+
+    /// A description is prose, laid out over lines, and is trimmed rather
+    /// than refused for the line breaks around it.
+    #[test]
+    fn a_description_is_trimmed() {
+        for (format, text) in [
+            (
+                ConfigFormat::Yaml,
+                "description: |\n  A heater.\n\
+                 devices:\n  - type device-file:\n      - device: t\n",
+            ),
+            (
+                ConfigFormat::Xml,
+                "<configuration><description>\n  A heater.\n</description>\
+                 <devices><type name=\"device-file\"><device name=\"t\"/></type>\
+                 </devices></configuration>",
+            ),
+        ] {
+            let file = read(format, text).expect("it reads");
+            assert_eq!(file.description.as_deref(), Some("A heater."));
+        }
+    }
+
     /// A file in the new shape is read in both languages, the same.
     #[test]
     fn the_new_shape_is_read_alike_in_both_languages() {
@@ -825,8 +882,15 @@ mod tests {
         );
         refused(
             ConfigFormat::Xml,
-            &xml("<type name=\"device-file\"><device name=\" \"/></type>"),
+            &xml("<type name=\"device-file\"><device name=\"\"/></type>"),
             &["empty name"],
+        );
+        // A name of nothing but space is not read as an empty one: it is
+        // refused as a value with space in it.
+        refused(
+            ConfigFormat::Xml,
+            &xml("<type name=\"device-file\"><device name=\" \"/></type>"),
+            &["<device name=...>", "nothing in it but space"],
         );
         // And named by the word for its section and nothing else.
         refused(

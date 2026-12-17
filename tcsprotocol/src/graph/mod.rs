@@ -1784,7 +1784,17 @@ pub fn parse_interval(text: &str) -> Result<Duration, String> {
         ("\u{b5}s", "say us"),
     ];
 
-    let said = text.trim();
+    // Read as written: a space around the value is refused, not trimmed
+    // away, as every value in a configuration is read.
+    let said = text;
+    if said.trim() != said {
+        return Err(format!(
+            "\"{}\" has a space, a tab or a line break around it; take it \
+             out, as \"{}\"",
+            text.escape_debug(),
+            text.trim()
+        ));
+    }
 
     // A space between the number and the unit, which is the whole of the
     // shape: `500 ms`. Written together the two run into one another -- and a
@@ -2103,7 +2113,11 @@ mod tests {
             parse_interval("250 us").unwrap(),
             Duration::from_micros(250)
         );
-        assert_eq!(parse_interval(" 3 s ").unwrap(), Duration::from_secs(3));
+        // Read as written: a space around it is refused rather than
+        // trimmed. Between the number and the unit, any is the shape.
+        for wrong in [" 3 s", "3 s ", " 3 s ", "\t3 s"] {
+            assert!(parse_interval(wrong).is_err(), "{wrong:?} was read");
+        }
 
         // The seven units, the long ones in the terms somebody would check
         // them in: a minute of seconds, an hour of minutes, a day of hours

@@ -3853,7 +3853,7 @@ mod tests {
         for (word, want) in [
             ("u8", LengthPrefix::U8),
             ("u16be", LengthPrefix::U16Be),
-            ("U16LE", LengthPrefix::U16Le),
+            ("u16le", LengthPrefix::U16Le),
             ("u32be", LengthPrefix::U32Be),
             ("u32le", LengthPrefix::U32Le),
         ] {

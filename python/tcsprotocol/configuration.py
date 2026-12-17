@@ -93,12 +93,13 @@ class HostPort:
                        binds. ``tcsprotocol::types::sender_of``.
 
         Returns:
-            The :class:`HostPort`, its address with surrounding space removed.
+            The :class:`HostPort`, as written.
 
         Raises:
-            ValueError: ``stated`` has no colon, no address, a port that is
-                        not a number, or a port outside 1 to 65535 (0 to
-                        65535 where ``any_port``).
+            ValueError: ``stated`` has no colon, no address, a space
+                        around the address or the port, a port that is not
+                        a number, or a port outside 1 to 65535 (0 to 65535
+                        where ``any_port``).
         """
         return HostPort(*_configuration.host_port(attribute, stated,
                                                   any_port))
