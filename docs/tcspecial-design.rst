@@ -2727,8 +2727,15 @@ the far end of a bridge that only listens, and fails ``SEND_DATA`` alone, saying
 why.
 
 ``RESTART_ARM`` and ``RESTART`` each take the key and the target: the
-checksum of the configuration to restart onto, as tcs-verify prints it, or
-nothing for this configuration's, a plain restart. They are plain commands
+checksum of the configuration to restart onto, as tcs-verify prints it -- 64
+hex digits of SHA-256 -- or nothing for this configuration's, a plain
+restart. F´'s command strings are at most ``FW_CMD_STRING_MAX_SIZE``
+characters, 40 by F´'s default, so the bridge's project raises it to 64 in
+its own configuration, ``fprime/config-overrides/FpConstants.fpp``, a copy of
+F´'s file that replaces it in the build, as F´'s user manual has a project
+override its configuration; F´'s checkout is not changed. 64 is also
+``DATUM_BYTES``, the most ``SEND_DATA``'s text may be, which F´ refused as
+it decoded the command above 40 before. They are plain commands
 through ``tcs_client_restart_arm`` and ``tcs_client_restart``, answered with
 what tcspecial answered -- ``NotFound`` for a configuration the vehicle does
 not hold, ``NotArmed`` for a RESTART no arm matches -- in a

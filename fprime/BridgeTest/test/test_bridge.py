@@ -29,7 +29,7 @@ ANSWERING = 15
 # The key restarts are armed with, and a checksum of no configuration the
 # vehicle holds.
 ARM_KEY = 0x5EED
-NOWHERE = "0" * 32
+NOWHERE = "0" * 64
 
 
 class Contains(predicates.predicate):

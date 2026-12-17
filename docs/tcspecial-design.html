@@ -3178,8 +3178,15 @@ that binds no address aboard has no way up; the bridge runs on one, as
 the far end of a bridge that only listens, and fails <tt class="docutils literal">SEND_DATA</tt> alone, saying
 why.</p>
 <p><tt class="docutils literal">RESTART_ARM</tt> and <tt class="docutils literal">RESTART</tt> each take the key and the target: the
-checksum of the configuration to restart onto, as tcs-verify prints it, or
-nothing for this configuration's, a plain restart. They are plain commands
+checksum of the configuration to restart onto, as tcs-verify prints it -- 64
+hex digits of SHA-256 -- or nothing for this configuration's, a plain
+restart. F´'s command strings are at most <tt class="docutils literal">FW_CMD_STRING_MAX_SIZE</tt>
+characters, 40 by F´'s default, so the bridge's project raises it to 64 in
+its own configuration, <tt class="docutils literal"><span class="pre">fprime/config-overrides/FpConstants.fpp</span></tt>, a copy of
+F´'s file that replaces it in the build, as F´'s user manual has a project
+override its configuration; F´'s checkout is not changed. 64 is also
+<tt class="docutils literal">DATUM_BYTES</tt>, the most <tt class="docutils literal">SEND_DATA</tt>'s text may be, which F´ refused as
+it decoded the command above 40 before. They are plain commands
 through <tt class="docutils literal">tcs_client_restart_arm</tt> and <tt class="docutils literal">tcs_client_restart</tt>, answered with
 what tcspecial answered -- <tt class="docutils literal">NotFound</tt> for a configuration the vehicle does
 not hold, <tt class="docutils literal">NotArmed</tt> for a RESTART no arm matches -- in a

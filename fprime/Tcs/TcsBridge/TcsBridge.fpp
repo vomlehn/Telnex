@@ -86,7 +86,7 @@ module Tcs {
     @ the RESTART that follows must name with the same key
     async command RESTART_ARM(
       key: U64 @< The key, which the RESTART must carry
-      $target: string size 32 @< The configuration's checksum, as tcs-verify prints it, or empty for this one's
+      $target: string size 64 @< The configuration's checksum, as tcs-verify prints it, or empty for this one's
     ) opcode 5
 
     @ Restart the vehicle onto the configuration the last RESTART_ARM
@@ -94,7 +94,7 @@ module Tcs {
     @ the start that comes back by itself
     async command RESTART(
       key: U64 @< The key the last RESTART_ARM carried
-      $target: string size 32 @< The checksum it carried, or empty for this configuration's
+      $target: string size 64 @< The checksum it carried, or empty for this configuration's
     ) opcode 6
 
     @ Ask how much memory the whole of tcspecial has, and how deep each

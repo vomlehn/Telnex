@@ -7660,6 +7660,13 @@ Beside the checkout means beside the main checkout, which git finds, so a
 worktree of the tree looks in the same place (``beside.mk``).
 ``make help`` in ``fprime/`` says the rest.
 
+A command's text is at most 64 characters in this deployment, not F´'s
+default of 40, so that ``RESTART_ARM`` and ``RESTART`` can carry a 64-digit
+checksum and ``SEND_DATA`` a whole datum: ``fprime/config-overrides/`` holds
+the project's copy of F´'s ``FpConstants.fpp`` with
+``FW_CMD_STRING_MAX_SIZE`` raised, which replaces F´'s own in the build. A
+deployment the bridge is put into gives the same override.
+
 Which channels the bridge has is the configuration's, and is never written by
 hand. ``fprime-build`` writes the bridge's model from ``FPRIME_CONFIG``, the
 fprime example unless told otherwise, with
@@ -7726,8 +7733,8 @@ CONNECT itself, once for each beacon heard while it is unmatched, and says
 each is answered as tcspecial answers it, with an event saying what tcspecial
 said: ``QUERY_NODE``'s, ``NodeQueried``, whether the node is running and
 what became of its thread. ``RESTART_ARM`` and ``RESTART`` take a key and a target, the checksum
-of the configuration to restart onto as tcs-verify prints it, or nothing for
-this one's; the vehicle's answer is a ``RestartAnswered`` event, and after a
+of the configuration to restart onto as tcs-verify prints it, 64 hex digits
+of SHA-256, or nothing for this one's; the vehicle's answer is a ``RestartAnswered`` event, and after a
 restart the bridge connects to the start that comes back by itself, saying
 ``Matched`` again. ``QUERY_THREADS`` asks how much memory tcspecial has and
 how deep each of its threads has been into its stack: the memory goes to the

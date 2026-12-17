@@ -7988,6 +7988,12 @@ as <tt class="docutils literal">fprime</tt> and <tt class="docutils literal">ven
 Beside the checkout means beside the main checkout, which git finds, so a
 worktree of the tree looks in the same place (<tt class="docutils literal">beside.mk</tt>).
 <tt class="docutils literal">make help</tt> in <tt class="docutils literal">fprime/</tt> says the rest.</p>
+<p>A command's text is at most 64 characters in this deployment, not F´'s
+default of 40, so that <tt class="docutils literal">RESTART_ARM</tt> and <tt class="docutils literal">RESTART</tt> can carry a 64-digit
+checksum and <tt class="docutils literal">SEND_DATA</tt> a whole datum: <tt class="docutils literal"><span class="pre">fprime/config-overrides/</span></tt> holds
+the project's copy of F´'s <tt class="docutils literal">FpConstants.fpp</tt> with
+<tt class="docutils literal">FW_CMD_STRING_MAX_SIZE</tt> raised, which replaces F´'s own in the build. A
+deployment the bridge is put into gives the same override.</p>
 <p>Which channels the bridge has is the configuration's, and is never written by
 hand. <tt class="docutils literal"><span class="pre">fprime-build</span></tt> writes the bridge's model from <tt class="docutils literal">FPRIME_CONFIG</tt>, the
 fprime example unless told otherwise, with</p>
@@ -8051,8 +8057,8 @@ CONNECT itself, once for each beacon heard while it is unmatched, and says
 each is answered as tcspecial answers it, with an event saying what tcspecial
 said: <tt class="docutils literal">QUERY_NODE</tt>'s, <tt class="docutils literal">NodeQueried</tt>, whether the node is running and
 what became of its thread. <tt class="docutils literal">RESTART_ARM</tt> and <tt class="docutils literal">RESTART</tt> take a key and a target, the checksum
-of the configuration to restart onto as tcs-verify prints it, or nothing for
-this one's; the vehicle's answer is a <tt class="docutils literal">RestartAnswered</tt> event, and after a
+of the configuration to restart onto as tcs-verify prints it, 64 hex digits
+of SHA-256, or nothing for this one's; the vehicle's answer is a <tt class="docutils literal">RestartAnswered</tt> event, and after a
 restart the bridge connects to the start that comes back by itself, saying
 <tt class="docutils literal">Matched</tt> again. <tt class="docutils literal">QUERY_THREADS</tt> asks how much memory tcspecial has and
 how deep each of its threads has been into its stack: the memory goes to the
