@@ -1383,8 +1383,6 @@ const PRINT_WINDOW: (u32, u32) = (2400, 1600);
 /// divided as they are until somebody moves them, so that a print is the
 /// same whoever makes it.
 ///
-/// # Arguments
-///
 /// The PDF records a digest of the files it was printed from: see
 /// `print::sources_digest`. Asked to print only if they have changed, a PDF
 /// that recorded the digest they have now is left as it is.
