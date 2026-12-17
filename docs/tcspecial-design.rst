@@ -2942,7 +2942,7 @@ Requirement
 Requirement
     The ground and the vehicle are held to one configuration. Both digest the
     configuration files they read with one function,
-    ``tcsprotocol::config_digest::digest_of_graph``: an MD5 over everything
+    ``tcsprotocol::config_digest::digest_of_graph``: a SHA-256 over everything
     the vehicle and the ground act on -- the ``tcspecial`` section, the device
     groups, the nodes with their attributes, the links and the command bindings
     -- across every included file, in the canonical order, the same for either
@@ -6613,7 +6613,7 @@ Requirement
 
     **Built** (2026-12-12): the status version is
     ``tcsprotocol::status_version::StatusVersion``, an enum written by
-    ``make status-version`` in ``tcsprotocol/``, from the MD5 of the
+    ``make status-version`` in ``tcsprotocol/``, from the SHA-256 of the
     answer's fields and of each of their types as tcs-xtce resolves them
     (``--size-report`` and ``--dump-types``). Each version and its digest
     is a line of ``tcsprotocol/xtce/status-versions.txt``, which only ever
@@ -6684,7 +6684,7 @@ the hand-written packer that came before wrote, byte for byte. For example:
 
 .. code-block:: text
 
-   tcspecial:1.2.3:d41d8cd98f00b204e9800998ecf8427e:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
+   tcspecial:1.2.3:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
 
 .. table:: The beacon's fields
 
@@ -6723,9 +6723,10 @@ the hand-written packer that came before wrote, byte for byte. For example:
    |           | for is wrong, and ``status-ok`` otherwise: the *status       |
    |           | flag*, ``ask_status`` in code. See `The vehicle's status`_   |
    +-----------+--------------------------------------------------------------+
-   | links     | The *link digest*: MD5 of what this tcspecial worked out of  |
-   |           | its configuration -- ports, APIDs, message IDs, the layout   |
-   |           | of each consolidation -- as 32 lower-case hex digits: see    |
+   | links     | The *link digest*: SHA-256 of what this tcspecial worked out |
+   |           | of its configuration -- ports, APIDs, message IDs, the       |
+   |           | layout of each consolidation -- as 64 lower-case hex digits: |
+   |           | see                                                          |
    |           | ``tcsprotocol::graph::link_table``                           |
    +-----------+--------------------------------------------------------------+
    | interface | The digest of the interface this tcspecial speaks, as 32     |
@@ -6778,7 +6779,7 @@ Requirement
 
 Requirement
     The MOC shows what the last beacon said as one line, each part
-    labelled: ``tcspecial v0.1.0 md5`` and the digest's sixteen bytes in
+    labelled: ``tcspecial v0.1.0 sha256`` and the digest's thirty-two bytes in
     hex with nothing between them, then ``, FLIGHT`` or ``, TEST`` for the
     flight check, then ``, RESTARTED, NOT YET MATCHED`` where the restart
     flag says ``restart``. That is the window's way of
@@ -6856,7 +6857,7 @@ is the one it follows.
    RESTART, the vehicle refusing what follows it, and the beacon watches in Rust
    and Python judge a start by the beacon's number alone. Commands and answers
    have no header, as `The link without a header`_ says: the fixed commands are
-   stated in ``tcsprotocol/xtce/fixed.xtce``, the beacon in
+   stated in ``tcsprotocol/xtce/fixed-sha256.xtce``, the beacon in
    ``tcsprotocol/xtce/beacon.xtce`` and every other command in
    ``tcsprotocol/xtce/link.xtce``, packed and unpacked by
    ``tcsprotocol::link`` without allocating; nothing on the link is JSON.
@@ -6916,7 +6917,7 @@ Requirement
     ``tcsmoc`` and through it the C/C++ library and tcs-moc, and every test
     that plays the other end. A ground station in Python sends CONNECT through
     ``tcsprotocol.fixed``, which packs it with the code tcs-xtce generates
-    from ``fixed.xtce``.
+    from ``fixed-sha256.xtce``.
 
 No packet carries a check of its own: the transport beneath it checks it,
 which is one of the things `What is assumed`_ assumes.
@@ -6942,7 +6943,7 @@ The link without a header
    XTCE`_, above, and settles what was left open in `Configurations named by
    their checksum`_: what of the link never changes. What it replaced is under
    `What the headerless link replaces`_. The fixed commands are
-   ``tcsprotocol/xtce/fixed.xtce`` and the beacon
+   ``tcsprotocol/xtce/fixed-sha256.xtce`` and the beacon
    ``tcsprotocol/xtce/beacon.xtce``, and a test in ``tcsprotocol::link``
    pins the digest of each, failing, saying it must never change, if it does.
    The vehicle counts and logs every datagram its command links do not take
@@ -7017,8 +7018,21 @@ fixed for ever: no build and no configuration changes them.
 
 Requirement
     Opcodes 0x00 to 0x0F belong to the fixed commands for ever. Five are
-    used; the rest are kept so that a fixed command could be added without
-    taking an opcode another command has had. No other command uses them.
+    used, three are retired, and the rest are kept so that a fixed command
+    could be added without taking an opcode another command has had. No
+    other command uses them.
+
+Requirement
+    Opcodes 0x02, 0x03 and 0x04 are retired, never to be used again. They
+    were RESTART_ARM, RESTART and CONNECT with a 128-bit checksum, an MD5,
+    as ``fixed.xtce`` states them. On 2026-12-17 a configuration's checksum
+    became a SHA-256, of 256 bits, which they cannot carry; since a fixed
+    command never changes, the three were replaced by new ones, with
+    opcodes of their own, in ``fixed-sha256.xtce``. A build refuses a
+    retired opcode, saying the sender was built before the change
+    (``LinkError::Retired``), and the vehicle does not answer it.
+    ``fixed.xtce`` is kept, and its digest still pinned, as the record of
+    what the retired opcodes were.
 
 Requirement
     The fixed commands and their answers are laid out as below. They carry
@@ -7030,24 +7044,24 @@ Requirement
        ====================  ======  ==========================================
        Packet                Opcode  Layout (bytes)
        ====================  ======  ==========================================
-       RESTART_ARM           0x02    opcode 1, sequence 4, arm key 8, target
-                                     checksum 16
-       its answer            0x02    opcode 1, sequence 4, status 1, time 8
-       RESTART               0x03    opcode 1, sequence 4, arm key 8, target
-                                     checksum 16
-       its answer            0x03    opcode 1, sequence 4, status 1, time 8
-       CONNECT               0x04    opcode 1, sequence 4, checksum 16 (the
-                                     ground's)
-       its answer            0x04    opcode 1, sequence 4, status 1, time 8,
-                                     running checksum 16, build version 3
-                                     (major, minor, patch), newest sequence
-                                     taken 4
        QUERY_VERSION         0x05    opcode 1, sequence 4
        its answer            0x05    opcode 1, sequence 4, status 1, time 8,
                                      build version 3 (major, minor, patch)
        QUERY_STATUS_VERSION  0x06    opcode 1, sequence 4
        its answer            0x06    opcode 1, sequence 4, status 1, time 8,
                                      status version 2
+       RESTART_ARM           0x07    opcode 1, sequence 4, arm key 8, target
+                                     checksum 32
+       its answer            0x07    opcode 1, sequence 4, status 1, time 8
+       RESTART               0x08    opcode 1, sequence 4, arm key 8, target
+                                     checksum 32
+       its answer            0x08    opcode 1, sequence 4, status 1, time 8
+       CONNECT               0x09    opcode 1, sequence 4, checksum 32 (the
+                                     ground's)
+       its answer            0x09    opcode 1, sequence 4, status 1, time 8,
+                                     running checksum 32, build version 3
+                                     (major, minor, patch), newest sequence
+                                     taken 4
        ====================  ======  ==========================================
 
 Requirement
@@ -7061,30 +7075,35 @@ Requirement
     The beacon's layout changes only deliberately: its text fields, in their
     order, as `Asynchronous Telemetry`_ gives them. It is stated in a
     document of its own, ``beacon.xtce``, because it goes on a link of its
-    own, apart from the commands and their answers. It changed once, on
+    own, apart from the commands and their answers. It changed on
     2026-11-15, to add the link digest before the interface's: nothing else
     reaches a station that only listens, and no other field could say that
     the vehicle worked its configuration out as the station did. A station
     built before then reads every later beacon as not a beacon, which is
-    what it is to that station.
+    what it is to that station. It changed again on 2026-12-17, when the
+    configuration's digest and the link digest became SHA-256s of 64 hex
+    digits each, where they had been MD5s of 32, and the longest beacon grew
+    from 166 bytes to 230; a station built before then, likewise, reads a
+    later beacon as not a beacon.
 
 Requirement
     The fixed queries are stated in a document of their own,
     ``fixed-queries.xtce``, because ``fixed.xtce`` never changes: a fixed
-    command added after it goes in a new document, as these did on
-    2026-12-12. Their answers are answered from the running build alone,
-    before a match as after it.
+    command added after it goes in a new document, as these did on 2026-12-12,
+    and as the SHA-256 RESTART_ARM, RESTART and CONNECT did, in
+    ``fixed-sha256.xtce``, on 2026-12-17. Their answers are answered from the
+    running build alone, before a match as after it.
 
 Requirement
-    The digests of ``fixed.xtce``, ``fixed-queries.xtce`` and
-    ``beacon.xtce`` are pinned by a test, which fails at any change to
-    one. ``fixed-queries.xtce``'s never changes, as ``fixed.xtce``'s does
-    not. ``fixed.xtce``'s changed,
-    deliberately, before the first release that is not a release
-    candidate, when the beacon was moved into it, and changed back when the
-    beacon was moved out again, into ``beacon.xtce``; from that release on
-    it never changes. ``beacon.xtce``'s changed once, for the link digest,
-    and the test says so beside the digest it pins now.
+    The digests of ``fixed.xtce``, ``fixed-queries.xtce``,
+    ``fixed-sha256.xtce`` and ``beacon.xtce`` are pinned by a test, which fails
+    at any change to one. ``fixed-queries.xtce``'s and ``fixed-sha256.xtce``'s
+    never change, as ``fixed.xtce``'s does not. ``fixed.xtce``'s changed,
+    deliberately, before the first release that is not a release candidate,
+    when the beacon was moved into it, and changed back when the beacon was
+    moved out again, into ``beacon.xtce``; from that release on it never
+    changes. ``beacon.xtce``'s changed once, for the link digest, and again for
+    the SHA-256 digests, and the test says so beside the digest it pins now.
 
 PING keeps opcode 0x01 for now, but is an ordinary command: it is refused
 before a match like any other, and moves out of the fixed range when the
@@ -7125,22 +7144,23 @@ none -- and every other byte of the file as it was, in YAML and XML alike;
 
 Requirement
     The fixed commands are not in that XTCE: they are in documents of their
-    own, ``fixed.xtce`` and ``fixed-queries.xtce``, and the beacon in
+    own, ``fixed-sha256.xtce`` and ``fixed-queries.xtce``, and the beacon in
     another, ``beacon.xtce``, whose digests never change, so that no change
     to the ordinary interface can touch them.
 
 Requirement
-    No digest that goes over the link covers ``fixed.xtce``,
+    No digest that goes over the link covers ``fixed-sha256.xtce``,
     ``fixed-queries.xtce`` or ``beacon.xtce``; every one of them stands for
     ``link.xtce``. The beacon's ``interface`` field is the digest of
     ``link.xtce``. Its ``digest`` field, the checksum CONNECT carries and
     its answer gives back, and the target checksum of RESTART_ARM and of
     RESTART are configuration checksums, and a configuration's checksum
     covers its ``interface``, the same digest of ``link.xtce``.
-    ``fixed.xtce``, ``fixed-queries.xtce`` and ``beacon.xtce`` need no name
-    for the two ends to agree on, because each is the same in every build:
-    what holds them so is the tests
-    ``the_fixed_commands_document_never_changes``,
+    ``fixed-sha256.xtce``, ``fixed-queries.xtce`` and ``beacon.xtce`` need
+    no name for the two ends to agree on, because each is the same in every
+    build: what holds them so is the tests
+    ``the_sha256_fixed_commands_document_never_changes``,
+    ``the_fixed_commands_document_never_changes`` (for the retired ones),
     ``the_fixed_queries_document_never_changes`` and
     ``the_beacon_document_changes_only_deliberately`` in
     ``tcsprotocol/src/link.rs``, which pin their digests and fail at any
@@ -7236,7 +7256,8 @@ stands:
   decided`_: the frozen layout of the three commands, settled here.
 - In `The Interface and the Link`_: the fallback
   interface, with a document and a link of its own, becomes the fixed
-  commands, in ``fixed.xtce`` on the command link; the beacon is in
+  commands, in ``fixed.xtce`` on the command link (``fixed-sha256.xtce``
+  since 2026-12-17); the beacon is in
   ``beacon.xtce``.
 - CONNECT no longer carries the ground station's build version: the
   vehicle acts on the checksum alone. The answer still carries the
@@ -7259,7 +7280,8 @@ Requirement
     XTCE documents, which state the commands and answers and not the beacon --
     for the interface today, the documents in ``tcsprotocol/xtce/``, which
     are ``link.xtce`` and ``types.xtce``, as ``make interface-digest`` there
-    takes them. It is the MD5 of what the documents mean, which leaves out
+    takes them. It is the MD5 of what the documents mean, as tcs-xtce takes
+    it, which leaves out
     comments, whitespace, attribute order and the order of the members of a set,
     and which tcs-xtce computes identically in Rust, C/C++ and Python. Two
     programs speak the same interface when, and only when, their digests are the
@@ -7267,7 +7289,7 @@ Requirement
 
 Requirement
     The fixed commands are CONNECT, RESTART_ARM and RESTART, stated in
-    ``fixed.xtce`` as `The fixed commands`_ says and compiled into every
+    ``fixed-sha256.xtce`` as `The fixed commands`_ says and compiled into every
     build. None of them starts, stops or sets a node, changes the beacon
     interval or changes what any device does: what they can do to the
     vehicle is match it, and restart it onto a configuration already
@@ -7430,7 +7452,7 @@ Requirement
 
 Requirement
     **Every configuration can be retrieved.** The MOC can retrieve every
-    configuration the vehicle has ever run, by the MD5 checksum that names
+    configuration the vehicle has ever run, by the SHA-256 checksum that names
     it. The checksum in a beacon identifies the configuration tcspecial is
     running, and the ground reads the vehicle's data and commands it with
     that configuration and no other.
@@ -7561,7 +7583,7 @@ Configurations named by their checksum
    for a beacon whose number went back, is gone, as `What this replaces`_
    says: nothing of the scheme it replaces is still standing.
 
-A configuration is known by its *checksum*: the MD5 ``tcs-verify``
+A configuration is known by its *checksum*: the SHA-256 ``tcs-verify``
 computes of it, the configuration digest (``tcsprotocol::config_digest``).
 The checksum is taken over what the configuration says, not over its
 bytes, so the YAML and the XML spellings of one configuration have the
@@ -10148,11 +10170,11 @@ Requirement
 
 Requirement
     The version is three bytes -- major, minor and patch, each in binary --
-    and the digest is an MD5.
+    and the digest is a SHA-256.
 
 Requirement
     The answer is shown as one line, each of the two labelled:
-    ``tcspecial v0.1.0 md5`` and the digest in hex. The same two facts a
+    ``tcspecial v0.1.0 sha256`` and the digest in hex. The same two facts a
     beacon carries, written the same way by the same function, because
     the two are read against each other.
 
@@ -10173,13 +10195,13 @@ Requirement
 
     .. code-block:: text
 
-       tcspecial v0.1.0 md5 8d908f54a3d72d0704213113b92d958b
+       tcspecial v0.1.0 sha256 0b2f4ea8bbe3cb5b8c7a8d0b21d0e2bb5a4e5e8d34c1a7f66e2d3b1c9a8f7e6d
 
     Two ends reading one configuration therefore print the same line twice,
-    which is what makes a difference in any part of it worth reading. The
-    MOC's line used to be written differently -- ``Version 0.1.0`` and a bare
-    ``md5`` -- so the two could only be compared by the one fact they spelled
-    alike.
+    which is what makes a difference in any part of it worth reading. The MOC's
+    line used to be written differently -- ``Version 0.1.0`` and a bare
+    ``md5``, from when the digest was an MD5 -- so the two could only be
+    compared by the one fact they spelled alike.
 
 Nothing else in the protocol makes the two ends prove they are talking about
 the same configuration, and when they were not, the only sign was a command
@@ -10301,7 +10323,7 @@ stops showing through -- a number is a number rather than the text that spelled
 it, a list is a list rather than XML's repeated sibling elements, and an
 attribute nobody stated is absent rather than missing. Each list is put in the
 canonical order, the tree is written to bytes with every map's keys in order,
-and those bytes are what the MD5 is of.
+and those bytes are what the SHA-256 is of.
 
 A map's keys are put in order twice over, deliberately. The document is a set
 of Rust structs, and a struct writes its fields in the order it declares them

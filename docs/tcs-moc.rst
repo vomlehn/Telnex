@@ -58,7 +58,7 @@ the beacon box
      Beacon
        Status:     (indicator)
        Last rcvd:  02:02:02
-       Last msg:   tcspecial v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
+       Last msg:   tcspecial v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
 
   The message wraps at its spaces where the window is too narrow for it on
   one line, as it is beside the command link.
@@ -118,7 +118,7 @@ the beacon box
   steadily does not bury everything else.
 
   ``Last msg`` reads ``<none>`` until a beacon arrives. ``v`` is the software
-  flying and ``md5`` the digest of the configuration file tcspecial read, so
+  flying and ``sha256`` the digest of the configuration file tcspecial read, so
   the line says what is up there without anything having to connect first.
   The answer to a ``CONNECT`` says the same two in the same words: see `What each end read`_. A datagram the MOC cannot read is shown as
   what arrived, cut short, rather than left off the line: something else
@@ -298,8 +298,8 @@ Coming up and connecting
    .. figure:: shots/tcs-moc-first-beacon.png
       :alt: The top of the window after the first beacon: a green
             indicator, the field beside it reading Restarted—connect, Last
-            rcvd a time of day, and Last msg "tcspecial v0.1.0 md5
-            9327ee80..., TEST, RESTARTED, NOT YET MATCHED". The link still says
+            rcvd a time of day, and Last msg "tcspecial v0.1.0 sha256
+            00f794c5..., TEST, RESTARTED, NOT YET MATCHED". The link still says
             Disconnected.
 
       The first beacon, with the restart flag set.
@@ -313,7 +313,7 @@ Coming up and connecting
    .. figure:: shots/tcs-moc-connected.png
       :alt: The top of the window after Connect: Status: Connected in green
             beside a Disconnect button, Last Response "tcspecial agrees:
-            v0.1.0 md5 9327ee80...", and the beacon box still reading
+            v0.1.0 sha256 00f794c5...", and the beacon box still reading
             Restarted—connect.
 
       Connected; the vehicle agrees.
@@ -511,8 +511,8 @@ thermostat example beacons every five seconds once matched.
 
    .. figure:: shots/tcs-moc-heard-again.png
       :alt: The window with a green indicator again, Status: Connected,
-            Last Response beginning "tcspecial agrees: v0.1.0 md5
-            9327ee80...; consensus_temp: Active; gpio-out-tmass1: Active",
+            Last Response beginning "tcspecial agrees: v0.1.0 sha256
+            00f794c5...; consensus_temp: Active; gpio-out-tmass1: Active",
             and every panel saying Active.
 
       Heard again: connected and asked again without a press.
@@ -538,9 +538,9 @@ Restarting the vehicle
 
    .. figure:: shots/tcs-moc-armed.png
       :alt: The top of the window after ARM Restart: the Restart target
-            field is empty, the text beside it reads "md5 9327ee80..., this
-            window's configuration", and Last Response reads "ARM Restart
-            onto md5 9327ee80..., this window's configuration: Success".
+            field is empty, the text beside it begins "sha256 00f794c5", cut
+            short at the window's edge, and Last Response reads "ARM Restart
+            onto sha256 00f794c5..., this window's configuration: Success".
 
       Armed.
 
@@ -764,7 +764,7 @@ pop-up a refused command brings comes up in the main window.
 
 What each end read
 ==================
-When a link comes up, tcs-moc sends its software version and an MD5 of the
+When a link comes up, tcs-moc sends its software version and a SHA-256 of the
 configuration it read, and tcspecial answers with its own. Each
 prints what it read on the terminal it was
 started from before it makes the socket, so they are there to read even
@@ -773,9 +773,9 @@ the answer said:
 
 .. code-block:: console
 
-   tcs-moc v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
-   tcspecial v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
-   CONNECT answer: tcspecial v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
+   tcs-moc v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
+   tcspecial v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
+   CONNECT answer: tcspecial v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
 
 The first two lines are written the same way by the two programs, each naming
 itself, so two ends reading one configuration set print the same version and
@@ -787,7 +787,7 @@ the link.
 
 .. code-block:: text
 
-   tcspecial agrees: v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
+   tcspecial agrees: v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
 
 The verdict is reached on the software version and the digest. They are the
 same configuration

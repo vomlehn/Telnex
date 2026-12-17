@@ -3374,7 +3374,7 @@ refused.</dd>
 <dt>Requirement</dt>
 <dd>The ground and the vehicle are held to one configuration. Both digest the
 configuration files they read with one function,
-<tt class="docutils literal"><span class="pre">tcsprotocol::config_digest::digest_of_graph</span></tt>: an MD5 over everything
+<tt class="docutils literal"><span class="pre">tcsprotocol::config_digest::digest_of_graph</span></tt>: a SHA-256 over everything
 the vehicle and the ground act on -- the <tt class="docutils literal">tcspecial</tt> section, the device
 groups, the nodes with their attributes, the links and the command bindings
 -- across every included file, in the canonical order, the same for either
@@ -6870,7 +6870,7 @@ the QUERY_STATUS of a station that has not seen the restart is refused
 rather than misread.</p>
 <p class="last"><strong>Built</strong> (2026-12-12): the status version is
 <tt class="docutils literal"><span class="pre">tcsprotocol::status_version::StatusVersion</span></tt>, an enum written by
-<tt class="docutils literal">make <span class="pre">status-version</span></tt> in <tt class="docutils literal">tcsprotocol/</tt>, from the MD5 of the
+<tt class="docutils literal">make <span class="pre">status-version</span></tt> in <tt class="docutils literal">tcsprotocol/</tt>, from the SHA-256 of the
 answer's fields and of each of their types as tcs-xtce resolves them
 (<tt class="docutils literal"><span class="pre">--size-report</span></tt> and <tt class="docutils literal"><span class="pre">--dump-types</span></tt>). Each version and its digest
 is a line of <tt class="docutils literal"><span class="pre">tcsprotocol/xtce/status-versions.txt</span></tt>, which only ever
@@ -6936,7 +6936,7 @@ which <tt class="docutils literal">python/tcsprotocol/beacon.py</tt> calls throu
 station in Python reads a beacon by the same code. Its tests hold it to what
 the hand-written packer that came before wrote, byte for byte. For example:</p>
 <pre class="code text literal-block">
-tcspecial:1.2.3:d41d8cd98f00b204e9800998ecf8427e:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
+tcspecial:1.2.3:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
 </pre>
 <table border="1" class="docutils">
 <caption>The beacon's fields</caption>
@@ -6991,9 +6991,10 @@ for is wrong, and <tt class="docutils literal"><span class="pre">status-ok</span
 flag</em>, <tt class="docutils literal">ask_status</tt> in code. See <a class="reference internal" href="#the-vehicle-s-status">The vehicle's status</a></td>
 </tr>
 <tr><td>links</td>
-<td>The <em>link digest</em>: MD5 of what this tcspecial worked out of
-its configuration -- ports, APIDs, message IDs, the layout
-of each consolidation -- as 32 lower-case hex digits: see
+<td>The <em>link digest</em>: SHA-256 of what this tcspecial worked out
+of its configuration -- ports, APIDs, message IDs, the
+layout of each consolidation -- as 64 lower-case hex digits:
+see
 <tt class="docutils literal"><span class="pre">tcsprotocol::graph::link_table</span></tt></td>
 </tr>
 <tr><td>interface</td>
@@ -7043,7 +7044,7 @@ digest: two builds that read the language differently announce different
 digests, which is the difference a version would have told.</dd>
 <dt>Requirement</dt>
 <dd>The MOC shows what the last beacon said as one line, each part
-labelled: <tt class="docutils literal">tcspecial v0.1.0 md5</tt> and the digest's sixteen bytes in
+labelled: <tt class="docutils literal">tcspecial v0.1.0 sha256</tt> and the digest's thirty-two bytes in
 hex with nothing between them, then <tt class="docutils literal">, FLIGHT</tt> or <tt class="docutils literal">, TEST</tt> for the
 flight check, then <tt class="docutils literal">, RESTARTED, NOT YET MATCHED</tt> where the restart
 flag says <tt class="docutils literal">restart</tt>. That is the window's way of
@@ -7120,7 +7121,7 @@ and <tt class="docutils literal"><span class="pre">tcs-verify</span> <span class
 RESTART, the vehicle refusing what follows it, and the beacon watches in Rust
 and Python judge a start by the beacon's number alone. Commands and answers
 have no header, as <a class="reference internal" href="#the-link-without-a-header">The link without a header</a> says: the fixed commands are
-stated in <tt class="docutils literal">tcsprotocol/xtce/fixed.xtce</tt>, the beacon in
+stated in <tt class="docutils literal"><span class="pre">tcsprotocol/xtce/fixed-sha256.xtce</span></tt>, the beacon in
 <tt class="docutils literal">tcsprotocol/xtce/beacon.xtce</tt> and every other command in
 <tt class="docutils literal">tcsprotocol/xtce/link.xtce</tt>, packed and unpacked by
 <tt class="docutils literal"><span class="pre">tcsprotocol::link</span></tt> without allocating; nothing on the link is JSON.
@@ -7178,7 +7179,7 @@ into a packet and back, and every program goes through it: tcspecial,
 <tt class="docutils literal">tcsmoc</tt> and through it the C/C++ library and tcs-moc, and every test
 that plays the other end. A ground station in Python sends CONNECT through
 <tt class="docutils literal">tcsprotocol.fixed</tt>, which packs it with the code tcs-xtce generates
-from <tt class="docutils literal">fixed.xtce</tt>.</dd>
+from <tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt>.</dd>
 </dl>
 <p>No packet carries a check of its own: the transport beneath it checks it,
 which is one of the things <a class="reference internal" href="#what-is-assumed">What is assumed</a> assumes.</p>
@@ -7204,7 +7205,7 @@ XTCE states, and decoding a command in the main loop touches no heap.</dd>
 XTCE</a>, above, and settles what was left open in <a class="reference internal" href="#configurations-named-by-their-checksum">Configurations named by
 their checksum</a>: what of the link never changes. What it replaced is under
 <a class="reference internal" href="#what-the-headerless-link-replaces">What the headerless link replaces</a>. The fixed commands are
-<tt class="docutils literal">tcsprotocol/xtce/fixed.xtce</tt> and the beacon
+<tt class="docutils literal"><span class="pre">tcsprotocol/xtce/fixed-sha256.xtce</span></tt> and the beacon
 <tt class="docutils literal">tcsprotocol/xtce/beacon.xtce</tt>, and a test in <tt class="docutils literal"><span class="pre">tcsprotocol::link</span></tt>
 pins the digest of each, failing, saying it must never change, if it does.
 The vehicle counts and logs every datagram its command links do not take
@@ -7275,8 +7276,20 @@ fixed for ever: no build and no configuration changes them.</p>
 <dl class="docutils">
 <dt>Requirement</dt>
 <dd>Opcodes 0x00 to 0x0F belong to the fixed commands for ever. Five are
-used; the rest are kept so that a fixed command could be added without
-taking an opcode another command has had. No other command uses them.</dd>
+used, three are retired, and the rest are kept so that a fixed command
+could be added without taking an opcode another command has had. No
+other command uses them.</dd>
+<dt>Requirement</dt>
+<dd>Opcodes 0x02, 0x03 and 0x04 are retired, never to be used again. They
+were RESTART_ARM, RESTART and CONNECT with a 128-bit checksum, an MD5,
+as <tt class="docutils literal">fixed.xtce</tt> states them. On 2026-12-17 a configuration's checksum
+became a SHA-256, of 256 bits, which they cannot carry; since a fixed
+command never changes, the three were replaced by new ones, with
+opcodes of their own, in <tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt>. A build refuses a
+retired opcode, saying the sender was built before the change
+(<tt class="docutils literal"><span class="pre">LinkError::Retired</span></tt>), and the vehicle does not answer it.
+<tt class="docutils literal">fixed.xtce</tt> is kept, and its digest still pinned, as the record of
+what the retired opcodes were.</dd>
 <dt>Requirement</dt>
 <dd><p class="first">The fixed commands and their answers are laid out as below. They carry
 nothing else, and are never given another field: a change to one is a
@@ -7295,36 +7308,6 @@ new fixed command with an opcode of its own.</p>
 </tr>
 </thead>
 <tbody valign="top">
-<tr><td>RESTART_ARM</td>
-<td>0x02</td>
-<td>opcode 1, sequence 4, arm key 8, target
-checksum 16</td>
-</tr>
-<tr><td>its answer</td>
-<td>0x02</td>
-<td>opcode 1, sequence 4, status 1, time 8</td>
-</tr>
-<tr><td>RESTART</td>
-<td>0x03</td>
-<td>opcode 1, sequence 4, arm key 8, target
-checksum 16</td>
-</tr>
-<tr><td>its answer</td>
-<td>0x03</td>
-<td>opcode 1, sequence 4, status 1, time 8</td>
-</tr>
-<tr><td>CONNECT</td>
-<td>0x04</td>
-<td>opcode 1, sequence 4, checksum 16 (the
-ground's)</td>
-</tr>
-<tr><td>its answer</td>
-<td>0x04</td>
-<td>opcode 1, sequence 4, status 1, time 8,
-running checksum 16, build version 3
-(major, minor, patch), newest sequence
-taken 4</td>
-</tr>
 <tr><td>QUERY_VERSION</td>
 <td>0x05</td>
 <td>opcode 1, sequence 4</td>
@@ -7343,6 +7326,36 @@ build version 3 (major, minor, patch)</td>
 <td>opcode 1, sequence 4, status 1, time 8,
 status version 2</td>
 </tr>
+<tr><td>RESTART_ARM</td>
+<td>0x07</td>
+<td>opcode 1, sequence 4, arm key 8, target
+checksum 32</td>
+</tr>
+<tr><td>its answer</td>
+<td>0x07</td>
+<td>opcode 1, sequence 4, status 1, time 8</td>
+</tr>
+<tr><td>RESTART</td>
+<td>0x08</td>
+<td>opcode 1, sequence 4, arm key 8, target
+checksum 32</td>
+</tr>
+<tr><td>its answer</td>
+<td>0x08</td>
+<td>opcode 1, sequence 4, status 1, time 8</td>
+</tr>
+<tr><td>CONNECT</td>
+<td>0x09</td>
+<td>opcode 1, sequence 4, checksum 32 (the
+ground's)</td>
+</tr>
+<tr><td>its answer</td>
+<td>0x09</td>
+<td>opcode 1, sequence 4, status 1, time 8,
+running checksum 32, build version 3
+(major, minor, patch), newest sequence
+taken 4</td>
+</tr>
 </tbody>
 </table>
 </dd>
@@ -7356,28 +7369,33 @@ and says so with the number.</dd>
 <dd>The beacon's layout changes only deliberately: its text fields, in their
 order, as <a class="reference internal" href="#asynchronous-telemetry">Asynchronous Telemetry</a> gives them. It is stated in a
 document of its own, <tt class="docutils literal">beacon.xtce</tt>, because it goes on a link of its
-own, apart from the commands and their answers. It changed once, on
+own, apart from the commands and their answers. It changed on
 2026-11-15, to add the link digest before the interface's: nothing else
 reaches a station that only listens, and no other field could say that
 the vehicle worked its configuration out as the station did. A station
 built before then reads every later beacon as not a beacon, which is
-what it is to that station.</dd>
+what it is to that station. It changed again on 2026-12-17, when the
+configuration's digest and the link digest became SHA-256s of 64 hex
+digits each, where they had been MD5s of 32, and the longest beacon grew
+from 166 bytes to 230; a station built before then, likewise, reads a
+later beacon as not a beacon.</dd>
 <dt>Requirement</dt>
 <dd>The fixed queries are stated in a document of their own,
 <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt>, because <tt class="docutils literal">fixed.xtce</tt> never changes: a fixed
-command added after it goes in a new document, as these did on
-2026-12-12. Their answers are answered from the running build alone,
-before a match as after it.</dd>
+command added after it goes in a new document, as these did on 2026-12-12,
+and as the SHA-256 RESTART_ARM, RESTART and CONNECT did, in
+<tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt>, on 2026-12-17. Their answers are answered from the
+running build alone, before a match as after it.</dd>
 <dt>Requirement</dt>
-<dd>The digests of <tt class="docutils literal">fixed.xtce</tt>, <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt> and
-<tt class="docutils literal">beacon.xtce</tt> are pinned by a test, which fails at any change to
-one. <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt>'s never changes, as <tt class="docutils literal">fixed.xtce</tt>'s does
-not. <tt class="docutils literal">fixed.xtce</tt>'s changed,
-deliberately, before the first release that is not a release
-candidate, when the beacon was moved into it, and changed back when the
-beacon was moved out again, into <tt class="docutils literal">beacon.xtce</tt>; from that release on
-it never changes. <tt class="docutils literal">beacon.xtce</tt>'s changed once, for the link digest,
-and the test says so beside the digest it pins now.</dd>
+<dd>The digests of <tt class="docutils literal">fixed.xtce</tt>, <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt>,
+<tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt> and <tt class="docutils literal">beacon.xtce</tt> are pinned by a test, which fails
+at any change to one. <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt>'s and <tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt>'s
+never change, as <tt class="docutils literal">fixed.xtce</tt>'s does not. <tt class="docutils literal">fixed.xtce</tt>'s changed,
+deliberately, before the first release that is not a release candidate,
+when the beacon was moved into it, and changed back when the beacon was
+moved out again, into <tt class="docutils literal">beacon.xtce</tt>; from that release on it never
+changes. <tt class="docutils literal">beacon.xtce</tt>'s changed once, for the link digest, and again for
+the SHA-256 digests, and the test says so beside the digest it pins now.</dd>
 </dl>
 <p>PING keeps opcode 0x01 for now, but is an ordinary command: it is refused
 before a match like any other, and moves out of the fixed range when the
@@ -7417,21 +7435,22 @@ none -- and every other byte of the file as it was, in YAML and XML alike;
 <dl class="docutils">
 <dt>Requirement</dt>
 <dd>The fixed commands are not in that XTCE: they are in documents of their
-own, <tt class="docutils literal">fixed.xtce</tt> and <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt>, and the beacon in
+own, <tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt> and <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt>, and the beacon in
 another, <tt class="docutils literal">beacon.xtce</tt>, whose digests never change, so that no change
 to the ordinary interface can touch them.</dd>
 <dt>Requirement</dt>
-<dd>No digest that goes over the link covers <tt class="docutils literal">fixed.xtce</tt>,
+<dd>No digest that goes over the link covers <tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt>,
 <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt> or <tt class="docutils literal">beacon.xtce</tt>; every one of them stands for
 <tt class="docutils literal">link.xtce</tt>. The beacon's <tt class="docutils literal">interface</tt> field is the digest of
 <tt class="docutils literal">link.xtce</tt>. Its <tt class="docutils literal">digest</tt> field, the checksum CONNECT carries and
 its answer gives back, and the target checksum of RESTART_ARM and of
 RESTART are configuration checksums, and a configuration's checksum
 covers its <tt class="docutils literal">interface</tt>, the same digest of <tt class="docutils literal">link.xtce</tt>.
-<tt class="docutils literal">fixed.xtce</tt>, <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt> and <tt class="docutils literal">beacon.xtce</tt> need no name
-for the two ends to agree on, because each is the same in every build:
-what holds them so is the tests
-<tt class="docutils literal">the_fixed_commands_document_never_changes</tt>,
+<tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt>, <tt class="docutils literal"><span class="pre">fixed-queries.xtce</span></tt> and <tt class="docutils literal">beacon.xtce</tt> need
+no name for the two ends to agree on, because each is the same in every
+build: what holds them so is the tests
+<tt class="docutils literal">the_sha256_fixed_commands_document_never_changes</tt>,
+<tt class="docutils literal">the_fixed_commands_document_never_changes</tt> (for the retired ones),
 <tt class="docutils literal">the_fixed_queries_document_never_changes</tt> and
 <tt class="docutils literal">the_beacon_document_changes_only_deliberately</tt> in
 <tt class="docutils literal">tcsprotocol/src/link.rs</tt>, which pin their digests and fail at any
@@ -7524,7 +7543,8 @@ and wherever an answer carried a generation: there is none.</li>
 decided</a>: the frozen layout of the three commands, settled here.</li>
 <li>In <a class="reference internal" href="#the-interface-and-the-link">The Interface and the Link</a>: the fallback
 interface, with a document and a link of its own, becomes the fixed
-commands, in <tt class="docutils literal">fixed.xtce</tt> on the command link; the beacon is in
+commands, in <tt class="docutils literal">fixed.xtce</tt> on the command link (<tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt>
+since 2026-12-17); the beacon is in
 <tt class="docutils literal">beacon.xtce</tt>.</li>
 <li>CONNECT no longer carries the ground station's build version: the
 vehicle acts on the checksum alone. The answer still carries the
@@ -7548,14 +7568,15 @@ goes on the command link, and the beacon on a link of its own.</p>
 XTCE documents, which state the commands and answers and not the beacon --
 for the interface today, the documents in <tt class="docutils literal">tcsprotocol/xtce/</tt>, which
 are <tt class="docutils literal">link.xtce</tt> and <tt class="docutils literal">types.xtce</tt>, as <tt class="docutils literal">make <span class="pre">interface-digest</span></tt> there
-takes them. It is the MD5 of what the documents mean, which leaves out
+takes them. It is the MD5 of what the documents mean, as tcs-xtce takes
+it, which leaves out
 comments, whitespace, attribute order and the order of the members of a set,
 and which tcs-xtce computes identically in Rust, C/C++ and Python. Two
 programs speak the same interface when, and only when, their digests are the
 same.</dd>
 <dt>Requirement</dt>
 <dd>The fixed commands are CONNECT, RESTART_ARM and RESTART, stated in
-<tt class="docutils literal">fixed.xtce</tt> as <a class="reference internal" href="#the-fixed-commands">The fixed commands</a> says and compiled into every
+<tt class="docutils literal"><span class="pre">fixed-sha256.xtce</span></tt> as <a class="reference internal" href="#the-fixed-commands">The fixed commands</a> says and compiled into every
 build. None of them starts, stops or sets a node, changes the beacon
 interval or changes what any device does: what they can do to the
 vehicle is match it, and restart it onto a configuration already
@@ -7707,7 +7728,7 @@ or fault can take away, so it is proved before launch rather than
 trusted in flight, and nothing in flight replaces it.</dd>
 <dt>Requirement</dt>
 <dd><strong>Every configuration can be retrieved.</strong> The MOC can retrieve every
-configuration the vehicle has ever run, by the MD5 checksum that names
+configuration the vehicle has ever run, by the SHA-256 checksum that names
 it. The checksum in a beacon identifies the configuration tcspecial is
 running, and the ground reads the vehicle's data and commands it with
 that configuration and no other.</dd>
@@ -7830,7 +7851,7 @@ before, since that is what to press. The ground's wait after a RESTART,
 for a beacon whose number went back, is gone, as <a class="reference internal" href="#what-this-replaces">What this replaces</a>
 says: nothing of the scheme it replaces is still standing.</p>
 </div>
-<p>A configuration is known by its <em>checksum</em>: the MD5 <tt class="docutils literal"><span class="pre">tcs-verify</span></tt>
+<p>A configuration is known by its <em>checksum</em>: the SHA-256 <tt class="docutils literal"><span class="pre">tcs-verify</span></tt>
 computes of it, the configuration digest (<tt class="docutils literal"><span class="pre">tcsprotocol::config_digest</span></tt>).
 The checksum is taken over what the configuration says, not over its
 bytes, so the YAML and the XML spellings of one configuration have the
@@ -10451,10 +10472,10 @@ tcsmoc and tcspecial.</p>
 configuration, and the spacecraft answers with its own.</dd>
 <dt>Requirement</dt>
 <dd>The version is three bytes -- major, minor and patch, each in binary --
-and the digest is an MD5.</dd>
+and the digest is a SHA-256.</dd>
 <dt>Requirement</dt>
 <dd>The answer is shown as one line, each of the two labelled:
-<tt class="docutils literal">tcspecial v0.1.0 md5</tt> and the digest in hex. The same two facts a
+<tt class="docutils literal">tcspecial v0.1.0 sha256</tt> and the digest in hex. The same two facts a
 beacon carries, written the same way by the same function, because
 the two are read against each other.</dd>
 <dt>Requirement</dt>
@@ -10470,13 +10491,13 @@ going to serve rather than instead of it.</dd>
 <dt>Requirement</dt>
 <dd><p class="first">The two ends write that line the same way, each naming itself:</p>
 <pre class="code text literal-block">
-tcspecial v0.1.0 md5 8d908f54a3d72d0704213113b92d958b
+tcspecial v0.1.0 sha256 0b2f4ea8bbe3cb5b8c7a8d0b21d0e2bb5a4e5e8d34c1a7f66e2d3b1c9a8f7e6d
 </pre>
 <p class="last">Two ends reading one configuration therefore print the same line twice,
-which is what makes a difference in any part of it worth reading. The
-MOC's line used to be written differently -- <tt class="docutils literal">Version 0.1.0</tt> and a bare
-<tt class="docutils literal">md5</tt> -- so the two could only be compared by the one fact they spelled
-alike.</p>
+which is what makes a difference in any part of it worth reading. The MOC's
+line used to be written differently -- <tt class="docutils literal">Version 0.1.0</tt> and a bare
+<tt class="docutils literal">md5</tt>, from when the digest was an MD5 -- so the two could only be
+compared by the one fact they spelled alike.</p>
 </dd>
 </dl>
 <p>Nothing else in the protocol makes the two ends prove they are talking about
@@ -10586,7 +10607,7 @@ stops showing through -- a number is a number rather than the text that spelled
 it, a list is a list rather than XML's repeated sibling elements, and an
 attribute nobody stated is absent rather than missing. Each list is put in the
 canonical order, the tree is written to bytes with every map's keys in order,
-and those bytes are what the MD5 is of.</p>
+and those bytes are what the SHA-256 is of.</p>
 <p>A map's keys are put in order twice over, deliberately. The document is a set
 of Rust structs, and a struct writes its fields in the order it declares them
 however the file gave them, so the order a file used is already gone; sorting
