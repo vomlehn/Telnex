@@ -103,7 +103,7 @@ start "$here/BridgeTest" "$run/fprime-gds.log" "$FPRIME_BIN/fprime-gds" \
 
 echo "The bridge's tests..."
 digest=$("$top/target/debug/tcs-verify" --digest "$configuration" |
-	sed -n 's/.*: md5 //p')
+	sed -n 's/.*: sha256 //p')
 # BridgeTest is started by the tests, once they are listening: see
 # BridgeTest/test/conftest.py.
 (cd "$here/BridgeTest" && TCS_CONFIGURATION_DIGEST=$digest \

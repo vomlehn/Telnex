@@ -87,7 +87,7 @@ def test_the_bridge_connects_and_matches(fprime_test_api):
         [
             predicates.satisfies_all(
                 [
-                    Contains(f"md5 {digest}"),
+                    Contains(f"sha256 {digest}"),
                     predicates.invert(Contains("NOT YET MATCHED")),
                 ]
             )
