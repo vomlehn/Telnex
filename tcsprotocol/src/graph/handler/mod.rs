@@ -280,6 +280,9 @@ pub(crate) fn sink_name(sink: &str, name: &str) -> Result<String, String> {
 /// cannot be told. A description is prose and is trimmed instead; it does
 /// not come here.
 ///
+/// Public so that tcs-cfge refuses a value typed with a space around it
+/// by the same rule, rather than writing a file it then cannot read.
+///
 /// # Arguments
 ///
 /// * `what` - What the value is, for the message: an attribute's name.
@@ -288,7 +291,7 @@ pub(crate) fn sink_name(sink: &str, name: &str) -> Result<String, String> {
 /// # Errors
 ///
 /// A message naming the value and saying how to write it.
-pub(crate) fn untrimmed(what: &str, text: &str) -> Result<(), String> {
+pub fn untrimmed(what: &str, text: &str) -> Result<(), String> {
     if text.trim() == text {
         return Ok(());
     }

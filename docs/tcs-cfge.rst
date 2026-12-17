@@ -597,6 +597,11 @@ on Close, or when the window is closed -- not at each keystroke. A tick box
 is taken at once. A cleared field leaves the attribute out of the file, which
 is what an empty value means to the checking anyway.
 
+A value with a space before or after it, such as ``" 5"``, is not taken: the
+window says so in orange, under the fields, and the field keeps what you
+typed. Take the space out and press Enter, and the message goes. The file
+would refuse that value too, so the editor never writes one.
+
 Going on from the example under `Drawing a line`_:
 
 #. .. figure:: shots/tcs-cfge-edit-1.png
