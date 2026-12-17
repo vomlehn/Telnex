@@ -2153,6 +2153,20 @@ built.</p>
 example.</p>
 </dd>
 <dt>Requirement</dt>
+<dd><p class="first">No program is being started while the figures are read. glibc's
+<tt class="docutils literal">posix_spawn</tt> maps a stack for the new process, 32 KiB and the
+arguments, and unmaps it once the program runs; a measurement that
+caught a start -- segsend's, say, as a segment is handed over --
+counted it as &quot;other&quot;, so that one run of a configuration said 36 KiB
+more than the next. Every start holds a gate shared, and the
+measurement holds it alone (<tt class="docutils literal"><span class="pre">tcsos::process::no_starts</span></tt>): waiting on
+the starts under way, never on a clock. The stack is real while a start
+lasts, and is locked like everything else; the contingency a baseline
+allows is what covers it.</p>
+<p class="last"><strong>Built</strong> (2026-12-16): <tt class="docutils literal"><span class="pre">tcsos::process::no_starts</span></tt>, held by
+<tt class="docutils literal"><span class="pre">tcsos::memory::figures</span></tt>.</p>
+</dd>
+<dt>Requirement</dt>
 <dd><p class="first">Every thread of the child allocates from one malloc arena, the main
 thread's, set before any thread is made. glibc otherwise gives each
 thread that allocates an arena of its own, reserving 64 MiB of address
@@ -4641,7 +4655,7 @@ type; the consolidation as a structure whose variable members go at the
 end (<tt class="docutils literal">consolidation.rs</tt> written again: offsets, the end's order, pack
 and unpack, no states, no bit packing, <tt class="docutils literal">BOOLEAN_BITS</tt> and the one-bit
 boolean in <tt class="docutils literal">types.xtce</tt> gone); its largest datum; the configuration's
-own XTCE describing it as a structure with its end; the link table's
+own XTCE describing it as an aggregate with its end; the link table's
 entry for it; and both configuration schemas.</li>
 <li>tcspecial: the port holding defaults in place of states, and packing
 the structure; the counters counting defaults where they counted none.</li>
@@ -5898,8 +5912,12 @@ lost with the child. The supervisor takes a child ended by SIGINT or
 SIGTERM as stopped, which it can, because the child's own thread takes
 those two at every other time. A stop sent to the supervisor itself, which
 is where a service manager sends one, is passed on to the child, and the
-supervisor stops whatever the child exits with. Either way the vehicle
-stops, wherever the stop was sent.</p>
+supervisor stops whatever the child exits with. It ends with the good
+status where the child ended as a stop does or had already exited for the
+restart, a restart the stop now cancels (<tt class="docutils literal">stopped_while_stopping</tt>), and
+with the bad one only where the child failed: a stop that met a restart
+once ended the supervisor as a failure, which a service manager would
+restart. Either way the vehicle stops, wherever the stop was sent.</p>
 <dl class="docutils">
 <dt>Requirement</dt>
 <dd>Every program tcspecial starts -- an app node's, a <tt class="docutils literal">process</tt> node's,
@@ -13140,7 +13158,13 @@ it, and is never trimmed away: which of the two the writer meant cannot
 be told. A value of nothing but space is refused the same way, not read
 as an empty one. A description is prose and is trimmed instead. The
 YAML and XML readers refuse it where the value is read, so the file and
-line are given (<tt class="docutils literal"><span class="pre">graph::handler::untrimmed</span></tt>).</dd>
+line are given (<tt class="docutils literal"><span class="pre">graph::handler::untrimmed</span></tt>). The rules that read a
+whole value refuse it too, for what reaches them another way -- a
+<tt class="docutils literal">SET_NODE</tt>'s value, the Python bridge, tcs-cfge's fields -- and space
+is taken only where a notation lays itself out with it: after the comma
+or colon of a list or a structure, between an interval's number and
+unit, between the parts of the bytes notation. Text the kernel or
+tcspecial itself wrote, which ends in a line break, is trimmed of it.</dd>
 <dt>Requirement</dt>
 <dd>A word a value is chosen from -- <tt class="docutils literal">true</tt> and <tt class="docutils literal">false</tt>, a length
 prefix's <tt class="docutils literal">u16be</tt>, a timeout's <tt class="docutils literal">none</tt>, a time scale's <tt class="docutils literal">tai</tt> -- is

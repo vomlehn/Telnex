@@ -219,6 +219,7 @@ fn default_of(
         out.truncate(used);
         return Ok(out);
     }
+    // Bytes and text in the trigger notation, whose space is layout.
     let said = said.trim();
     let bytes = if said == "\"\"" || said == "[]" {
         Vec::new()
@@ -997,5 +998,7 @@ mod tests {
         let bytes = LinkType::Basic(Basic::Bytes(Some(4)));
         assert_eq!(default_of("b", &bytes, 4, "[]"), Ok(vec![]));
         assert_eq!(default_of("b", &bytes, 4, "[de ad]"), Ok(vec![0xde, 0xad]));
+        // Read as written: a space around a default is refused.
+        assert!(default_of("a", &u8_, 0, " 7").is_err());
     }
 }

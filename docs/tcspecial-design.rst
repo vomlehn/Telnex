@@ -1642,6 +1642,21 @@ Requirement
     example.
 
 Requirement
+    No program is being started while the figures are read. glibc's
+    ``posix_spawn`` maps a stack for the new process, 32 KiB and the
+    arguments, and unmaps it once the program runs; a measurement that
+    caught a start -- segsend's, say, as a segment is handed over --
+    counted it as "other", so that one run of a configuration said 36 KiB
+    more than the next. Every start holds a gate shared, and the
+    measurement holds it alone (``tcsos::process::no_starts``): waiting on
+    the starts under way, never on a clock. The stack is real while a start
+    lasts, and is locked like everything else; the contingency a baseline
+    allows is what covers it.
+
+    **Built** (2026-12-16): ``tcsos::process::no_starts``, held by
+    ``tcsos::memory::figures``.
+
+Requirement
     Every thread of the child allocates from one malloc arena, the main
     thread's, set before any thread is made. glibc otherwise gives each
     thread that allocates an arena of its own, reserving 64 MiB of address
@@ -4224,7 +4239,7 @@ digest, and the example's sensors. In order, all four built:
    end (``consolidation.rs`` written again: offsets, the end's order, pack
    and unpack, no states, no bit packing, ``BOOLEAN_BITS`` and the one-bit
    boolean in ``types.xtce`` gone); its largest datum; the configuration's
-   own XTCE describing it as a structure with its end; the link table's
+   own XTCE describing it as an aggregate with its end; the link table's
    entry for it; and both configuration schemas.
 2. tcspecial: the port holding defaults in place of states, and packing
    the structure; the counters counting defaults where they counted none.
@@ -5620,8 +5635,12 @@ lost with the child. The supervisor takes a child ended by SIGINT or
 SIGTERM as stopped, which it can, because the child's own thread takes
 those two at every other time. A stop sent to the supervisor itself, which
 is where a service manager sends one, is passed on to the child, and the
-supervisor stops whatever the child exits with. Either way the vehicle
-stops, wherever the stop was sent.
+supervisor stops whatever the child exits with. It ends with the good
+status where the child ended as a stop does or had already exited for the
+restart, a restart the stop now cancels (``stopped_while_stopping``), and
+with the bad one only where the child failed: a stop that met a restart
+once ended the supervisor as a failure, which a service manager would
+restart. Either way the vehicle stops, wherever the stop was sent.
 
 Requirement
     Every program tcspecial starts -- an app node's, a ``process`` node's,
@@ -12778,7 +12797,13 @@ Requirement
     be told. A value of nothing but space is refused the same way, not read
     as an empty one. A description is prose and is trimmed instead. The
     YAML and XML readers refuse it where the value is read, so the file and
-    line are given (``graph::handler::untrimmed``).
+    line are given (``graph::handler::untrimmed``). The rules that read a
+    whole value refuse it too, for what reaches them another way -- a
+    ``SET_NODE``'s value, the Python bridge, tcs-cfge's fields -- and space
+    is taken only where a notation lays itself out with it: after the comma
+    or colon of a list or a structure, between an interval's number and
+    unit, between the parts of the bytes notation. Text the kernel or
+    tcspecial itself wrote, which ends in a line break, is trimmed of it.
 
 Requirement
     A word a value is chosen from -- ``true`` and ``false``, a length

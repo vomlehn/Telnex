@@ -81,11 +81,16 @@ impl ConfigVersion {
         let mut parts = [0u8; 3];
         let mut count = 0;
 
-        for part in text.trim().split('.') {
+        for part in text.split('.') {
             if count == parts.len() {
                 return None;
             }
-            parts[count] = part.trim().parse().ok()?;
+            // Digits only: `str::parse` would take a space-free `+1`,
+            // and a part is read as written.
+            if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            parts[count] = part.parse().ok()?;
             count += 1;
         }
 
@@ -754,7 +759,6 @@ mod tests {
             ("1.0", (1, 0, 0)),
             ("1", (1, 0, 0)),
             ("2.3.4", (2, 3, 4)),
-            (" 2.3.4 ", (2, 3, 4)),
             ("0.0.0", (0, 0, 0)),
             ("255.255.255", (255, 255, 255)),
         ] {
@@ -776,6 +780,10 @@ mod tests {
             "256",
             "1.0-draft",
             "v1.0",
+            " 1.0.0",
+            "1.0.0 ",
+            "1. 0.0",
+            "1.+0.0",
         ] {
             assert!(
                 ConfigVersion::of_text(text).is_none(),

@@ -1001,8 +1001,7 @@ impl Pace {
 /// otherwise; `None` is a node that states none, which sends on its own.
 fn pace_of(node: &tcsprotocol::graph::Node) -> Option<Pace> {
     let said = node.attributes.get("polling_interval")?;
-    let interval =
-        tcsprotocol::graph::parse_interval(said.as_str().trim()).ok()?;
+    let interval = tcsprotocol::graph::parse_interval(said.as_str()).ok()?;
     Some(if tcsprotocol::graph::interface::node_sends(node) {
         Pace::Ask(interval)
     } else {

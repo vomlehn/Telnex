@@ -68,7 +68,6 @@ pub const RELEASES: &[Release] = &[Release {
 ///
 /// A message naming the releases this build speaks, for any other.
 pub fn release_of(said: &str) -> Result<Release, String> {
-    let said = said.trim();
     RELEASES
         .iter()
         .find(|release| release.name == said)
@@ -230,7 +229,6 @@ impl Header {
 ///
 /// A message saying what to write, for anything but 40 hexadecimal digits.
 pub fn ident_of(said: &str) -> Result<[u8; IDENT_BYTES], String> {
-    let said = said.trim();
     if said.len() != 40 || !said.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(format!(
             "sbn.ident is \"{said}\", which is not the 40 hexadecimal digits \
@@ -583,7 +581,14 @@ mod tests {
         assert_eq!(&ident[45..], b" $\0");
         let mut text = [0u8; 96];
         assert_eq!(ident_text(&ident, &mut text), format!("$Id: {HASH} $"));
-        for wrong in ["", "v7.0.1", &HASH[1..], &format!("{}g", &HASH[1..])] {
+        for wrong in [
+            "",
+            "v7.0.1",
+            &HASH[1..],
+            &format!("{}g", &HASH[1..]),
+            &format!(" {HASH}"),
+            &format!("{HASH} "),
+        ] {
             let why = ident_of(wrong).expect_err(wrong);
             assert!(why.contains("40 hexadecimal digits"), "{why}");
         }
@@ -634,7 +639,9 @@ mod tests {
     /// does.
     #[test]
     fn a_release_is_one_this_build_speaks() {
-        assert_eq!(release_of(" v7.0.1 ").unwrap().protocol_version, 11);
+        assert_eq!(release_of("v7.0.1").unwrap().protocol_version, 11);
+        // Read as written: a space around it is refused, not trimmed.
+        assert!(release_of(" v7.0.1 ").is_err());
         let why = release_of("v6.4.0").unwrap_err();
         assert!(why.contains("v7.0.1") && why.contains("v6.4.0"), "{why}");
     }

@@ -83,7 +83,7 @@ fn unit_of(said: &str) -> PyResult<String> {
 /// Its unit's Rust name, or `None` for a name that is no value type.
 #[pyfunction]
 fn unit_of_type_name(said: &str) -> Option<String> {
-    Unit::of_type_name(said.trim()).map(variant)
+    Unit::of_type_name(said).map(variant)
 }
 
 /// What a node sends the ground: `Form::of`, of the configuration read by

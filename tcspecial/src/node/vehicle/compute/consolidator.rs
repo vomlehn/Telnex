@@ -229,7 +229,9 @@ impl Port for ConsolidatorPort {
         let said = std::str::from_utf8(value).map_err(|_| {
             format!("\"{}\": the interval is not text", self.what)
         })?;
-        let every = tcsprotocol::graph::parse_interval(said.trim())
+        // Read as written, as a configuration's interval is: a space
+        // around it is refused, not trimmed away.
+        let every = tcsprotocol::graph::parse_interval(said)
             .map_err(|why| format!("\"{}\": interval: {why}", self.what))?;
         self.interval = Some(every);
         self.due = Some(Instant::now() + every);
@@ -470,6 +472,9 @@ mod tests {
         assert!(pack.set("interval", b"250 ms").is_ok());
         assert!(pack.due().is_some_and(|due| due > now));
         assert!(pack.set("interval", b"soon").is_err());
+        // A space around it is refused, as it is in a configuration.
+        assert!(pack.set("interval", b" 250 ms").is_err());
+        assert!(pack.set("interval", b"250 ms\n").is_err());
         assert!(pack.set("send", b"moc").is_err());
         let mut asked = port("moc", now);
         assert!(asked.set("interval", b"1 s").is_err());
