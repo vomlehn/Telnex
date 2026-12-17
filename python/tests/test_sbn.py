@@ -56,7 +56,10 @@ class SbnTest(unittest.TestCase):
             sbn.read_subscriptions(message[:-1], ident)
 
     def test_a_release_is_one_this_library_speaks(self):
-        self.assertEqual(sbn.release_of(" v7.0.1 ").protocol_version, 11)
+        self.assertEqual(sbn.release_of("v7.0.1").protocol_version, 11)
+        # Read as written: a space around it is refused, not trimmed.
+        with self.assertRaises(ValueError):
+            sbn.release_of(" v7.0.1 ")
         with self.assertRaisesRegex(ValueError, "v7.0.1"):
             sbn.release_of("v6.4.0")
 

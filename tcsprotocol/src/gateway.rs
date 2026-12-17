@@ -179,7 +179,6 @@ impl GatewayKind {
     /// A message offering the kinds that are built, when `said` is no kind
     /// or a kind this build does not have.
     pub fn of(said: &str) -> Result<GatewayKind, String> {
-        let said = said.trim();
         let Some(kind) =
             GatewayKind::ALL.into_iter().find(|k| k.name() == said)
         else {
@@ -252,7 +251,9 @@ mod tests {
             assert!(kind.is_built(), "{kind}");
             assert_eq!(GatewayKind::of(kind.name()), Ok(kind));
         }
-        assert_eq!(GatewayKind::of(" radio "), Ok(GatewayKind::Radio));
+        assert_eq!(GatewayKind::of("radio"), Ok(GatewayKind::Radio));
+        // Read as written: a space around it is refused, not trimmed.
+        assert!(GatewayKind::of(" radio ").is_err());
         assert_eq!(GatewayKind::of("cfs"), Ok(GatewayKind::Cfs));
         assert_eq!(GatewayKind::of("yamcs"), Ok(GatewayKind::Yamcs));
     }
