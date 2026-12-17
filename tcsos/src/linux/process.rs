@@ -180,9 +180,49 @@ pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
 /// # Returns
 ///
 /// The hold, let go of when dropped.
-pub(crate) fn starting() -> std::sync::RwLockReadGuard<'static, ()> {
+pub(crate) fn starting() -> Starting {
     // A poisoned lock guards nothing: a start that panicked has ended.
-    SPAWNS.read().unwrap_or_else(|e| e.into_inner())
+    let held = SPAWNS.read().unwrap_or_else(|e| e.into_inner());
+    #[cfg(test)]
+    STARTING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Starting { _held: held }
+}
+
+/// A start of a program under way: [`SPAWNS`] held shared, let go of when
+/// this is dropped.
+pub(crate) struct Starting {
+    /// The shared hold on [`SPAWNS`].
+    _held: std::sync::RwLockReadGuard<'static, ()>,
+}
+
+impl Drop for Starting {
+    /// Counts the start as ended, for the tests, before the hold is let go
+    /// of.
+    fn drop(&mut self) {
+        #[cfg(test)]
+        STARTING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// How many starts of programs are under way, for the tests: changed only
+/// while [`SPAWNS`] is held shared, so a holder of it alone always reads
+/// nought.
+#[cfg(test)]
+pub(crate) static STARTING: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+/// Holds off every start of a program while it is held, waiting first for
+/// those under way to finish: for measuring what this process maps, which a
+/// start changes for as long as it lasts. glibc's `posix_spawn` maps a
+/// stack for the new process of 32 KiB and its arguments, and unmaps it
+/// once the program runs; a measurement made meanwhile would count it, now
+/// and then, as tcs-memory once found.
+///
+/// # Returns
+///
+/// The hold, let go of when dropped.
+pub(crate) fn no_starts() -> std::sync::RwLockWriteGuard<'static, ()> {
+    SPAWNS.write().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Starts a program through [`spawn`] and waits for it to end, as

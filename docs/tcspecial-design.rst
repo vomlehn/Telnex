@@ -1642,6 +1642,21 @@ Requirement
     example.
 
 Requirement
+    No program is being started while the figures are read. glibc's
+    ``posix_spawn`` maps a stack for the new process, 32 KiB and the
+    arguments, and unmaps it once the program runs; a measurement that
+    caught a start -- segsend's, say, as a segment is handed over --
+    counted it as "other", so that one run of a configuration said 36 KiB
+    more than the next. Every start holds a gate shared, and the
+    measurement holds it alone (``tcsos::process::no_starts``): waiting on
+    the starts under way, never on a clock. The stack is real while a start
+    lasts, and is locked like everything else; the contingency a baseline
+    allows is what covers it.
+
+    **Built** (2026-12-16): ``tcsos::process::no_starts``, held by
+    ``tcsos::memory::figures``.
+
+Requirement
     Every thread of the child allocates from one malloc arena, the main
     thread's, set before any thread is made. glibc otherwise gives each
     thread that allocates an arena of its own, reserving 64 MiB of address

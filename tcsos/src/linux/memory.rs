@@ -99,6 +99,16 @@ pub fn lock_limit() -> Option<u64> {
 ///
 /// The figures; a figure that cannot be read is nought.
 pub fn figures() -> Figures {
+    // No program is started while this is measured: a start maps a stack
+    // for the new process until the program runs, and a measurement that
+    // caught one would count it. See `crate::linux::process::no_starts`.
+    let _no_starts = crate::linux::process::no_starts();
+    #[cfg(test)]
+    OVERLAPPED.fetch_max(
+        crate::linux::process::STARTING
+            .load(std::sync::atomic::Ordering::SeqCst),
+        std::sync::atomic::Ordering::SeqCst,
+    );
     let mut buffer = [0u8; 4096];
     let status = status(&mut buffer);
     let mut figures = Figures {
@@ -116,6 +126,12 @@ pub fn figures() -> Figures {
     figures.large_blocks = heap.hblkhd as u64;
     figures
 }
+
+/// The most starts of programs a measurement has found under way, for the
+/// tests: always nought, since [`figures`] holds starts off.
+#[cfg(test)]
+static OVERLAPPED: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 
 /// What this process has locked into RAM now, in bytes, without
 /// allocating: `/proc/self/status`'s `VmLck`, the figure the kernel holds
@@ -324,6 +340,35 @@ pub fn one_arena() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A measurement never catches a program being started: a start maps a
+    /// stack for the new process until the program runs, and a measurement
+    /// made meanwhile counted it, so that tcs-memory found ping 36 KiB over
+    /// its baseline now and then. Programs are started on one thread while
+    /// the other measures.
+    #[test]
+    fn a_measurement_waits_for_a_start_of_a_program() {
+        use std::sync::atomic::Ordering;
+
+        let starter = std::thread::spawn(|| {
+            for _ in 0..200 {
+                let ended = crate::linux::child::run(c"/usr/bin/true", c"x")
+                    .expect("true starts");
+                assert_eq!(ended, 0);
+            }
+        });
+        // As many measurements as the starts take about as long to make,
+        // and then the starts are waited for.
+        for _ in 0..2_000 {
+            let _ = figures();
+        }
+        starter.join().expect("the starts");
+        assert_eq!(
+            OVERLAPPED.load(Ordering::SeqCst),
+            0,
+            "a measurement was made while a program was being started"
+        );
+    }
 
     /// Each line of the maps goes to the sum it belongs to: the program's
     /// file by its inode, whatever its path says, every other file to the
