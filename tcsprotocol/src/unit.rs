@@ -117,7 +117,6 @@ impl Unit {
     ///
     /// A message listing every unit there is, for one that is none of them.
     pub fn of(said: &str) -> Result<Unit, String> {
-        let said = said.trim();
         TABLE
             .iter()
             .find(|row| row.symbol == said)
@@ -207,5 +206,8 @@ mod tests {
         let why = Unit::of("furlong").expect_err("not a unit");
         assert!(why.contains("furlong"), "{why}");
         assert!(why.contains("m/s") && why.contains("ratio"), "{why}");
+        // And one with a space around it, which is read as written.
+        assert!(Unit::of("m/s").is_ok());
+        assert!(Unit::of(" m/s").is_err());
     }
 }

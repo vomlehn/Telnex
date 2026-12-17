@@ -77,13 +77,14 @@ impl Basic {
     /// The type, or `None` for a name that is no type's.
     pub fn of(said: &str) -> Option<Basic> {
         if let Some((name, most)) = said.split_once('(') {
-            let most = most
-                .strip_suffix(')')?
-                .trim()
-                .parse::<u32>()
-                .ok()
-                .filter(|most| *most > 0)?;
-            return match name.trim() {
+            // Read as written, `string(64)`: no space inside the
+            // parentheses or before them, and digits only.
+            let most = most.strip_suffix(')')?;
+            if most.is_empty() || !most.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            let most = most.parse::<u32>().ok().filter(|most| *most > 0)?;
+            return match name {
                 "string" => Some(Basic::String(Some(most))),
                 "bytes" => Some(Basic::Bytes(Some(most))),
                 _ => None,
@@ -259,7 +260,15 @@ impl LinkType {
     /// A message for a name that is no type's, a field with no name or a
     /// name used twice, and a structure of more than [`MOST_FIELDS`].
     pub fn of(said: &str) -> Result<LinkType, String> {
-        let said = said.trim();
+        // Read as written: a space after a comma or a colon is the
+        // notation's own, and a space around the whole is refused.
+        if said.trim() != said {
+            return Err(format!(
+                "\"{said}\" has a space, a tab or a line break around it; \
+                 take it out, as \"{}\"",
+                said.trim()
+            ));
+        }
         if !said.contains(':') {
             return Basic::of(said).map(LinkType::Basic).ok_or_else(|| {
                 format!(
@@ -656,12 +665,23 @@ mod tests {
         }
         assert_eq!(Basic::of("kelvin"), Some(Basic::Value(Unit::Kelvin)));
         assert_eq!(Basic::of("K"), None);
+        // Read as written: no space in or around a bound, and no sign.
+        assert!(Basic::of("string(64)").is_some());
+        for wrong in
+            ["string( 64)", "string(64 )", "string (64)", "string(+64)"]
+        {
+            assert_eq!(Basic::of(wrong), None, "{wrong}");
+        }
     }
 
     /// A structure is read field by field, and said back the same.
     #[test]
     fn a_structure_reads_and_says_itself() {
         let imu = LinkType::of("x: i16, y: i16,z:i16").expect("a structure");
+        // Read as written: a space around the whole is refused, while one
+        // after a comma or a colon is the format's own layout.
+        assert!(LinkType::of(" x: i16").is_err());
+        assert!(LinkType::of("x: i16 ").is_err());
         assert_eq!(imu.to_string(), "x: i16, y: i16, z: i16");
         for bad in ["x: furlong", "x: i16, x: u8", ": u8", "x y: u8"] {
             LinkType::of(bad).expect_err(bad);
@@ -700,7 +720,7 @@ mod tests {
     #[test]
     fn a_string_or_bytes_states_its_most() {
         assert_eq!(Basic::of("string(64)"), Some(Basic::String(Some(64))));
-        assert_eq!(Basic::of("bytes( 256 )"), Some(Basic::Bytes(Some(256))));
+        assert_eq!(Basic::of("bytes(256)"), Some(Basic::Bytes(Some(256))));
         assert_eq!(Basic::of("bytes"), Some(Basic::Bytes(None)));
         for bad in ["string(0)", "string(-1)", "bytes(x)", "u8(4)", "bytes(4"] {
             assert_eq!(Basic::of(bad), None, "{bad}");

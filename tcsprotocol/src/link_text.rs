@@ -91,7 +91,7 @@ pub fn read_text(
     out: &mut [u8],
 ) -> Result<usize, String> {
     match kind {
-        LinkType::Basic(basic) => read_basic(*basic, said.trim(), what, out),
+        LinkType::Basic(basic) => read_basic(*basic, said, what, out),
         LinkType::Structure(fields) => {
             let mut seen = [false; crate::link_type::MOST_FIELDS];
             for pair in said.split_whitespace() {
@@ -426,6 +426,9 @@ mod tests {
             ("x: i16, y: i16", "x=1"),
             ("x: i16, y: i16", "x=1 x=2 y=3"),
             ("x: i16, y: i16", "x=1 y=2 z=3"),
+            // Read as written: a space around a value is refused.
+            ("u8", " 7"),
+            ("u8", "7 "),
         ] {
             let kind = LinkType::of(said).expect(said);
             let why = read_text(&kind, text, "the program", &mut out)

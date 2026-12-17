@@ -13112,7 +13112,13 @@ it, and is never trimmed away: which of the two the writer meant cannot
 be told. A value of nothing but space is refused the same way, not read
 as an empty one. A description is prose and is trimmed instead. The
 YAML and XML readers refuse it where the value is read, so the file and
-line are given (<tt class="docutils literal"><span class="pre">graph::handler::untrimmed</span></tt>).</dd>
+line are given (<tt class="docutils literal"><span class="pre">graph::handler::untrimmed</span></tt>). The rules that read a
+whole value refuse it too, for what reaches them another way -- a
+<tt class="docutils literal">SET_NODE</tt>'s value, the Python bridge, tcs-cfge's fields -- and space
+is taken only where a notation lays itself out with it: after the comma
+or colon of a list or a structure, between an interval's number and
+unit, between the parts of the bytes notation. Text the kernel or
+tcspecial itself wrote, which ends in a line break, is trimmed of it.</dd>
 <dt>Requirement</dt>
 <dd>A word a value is chosen from -- <tt class="docutils literal">true</tt> and <tt class="docutils literal">false</tt>, a length
 prefix's <tt class="docutils literal">u16be</tt>, a timeout's <tt class="docutils literal">none</tt>, a time scale's <tt class="docutils literal">tai</tt> -- is

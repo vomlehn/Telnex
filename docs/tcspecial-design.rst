@@ -12749,7 +12749,13 @@ Requirement
     be told. A value of nothing but space is refused the same way, not read
     as an empty one. A description is prose and is trimmed instead. The
     YAML and XML readers refuse it where the value is read, so the file and
-    line are given (``graph::handler::untrimmed``).
+    line are given (``graph::handler::untrimmed``). The rules that read a
+    whole value refuse it too, for what reaches them another way -- a
+    ``SET_NODE``'s value, the Python bridge, tcs-cfge's fields -- and space
+    is taken only where a notation lays itself out with it: after the comma
+    or colon of a list or a structure, between an interval's number and
+    unit, between the parts of the bytes notation. Text the kernel or
+    tcspecial itself wrote, which ends in a line break, is trimmed of it.
 
 Requirement
     A word a value is chosen from -- ``true`` and ``false``, a length
