@@ -6,7 +6,7 @@ that answer by. See `make status-version` in tcsprotocol/.
 The format is what tcs-xtce resolves the answer to: each field, in order,
 with its type and its bits on the wire, and each of those types as
 tcs-xtce resolves it alone -- encoding, byte order, and an enumeration's
-values. Its MD5 is the format's digest. xtce/status-versions.txt lists the
+values. Its SHA-256 is the format's digest. xtce/status-versions.txt lists the
 digest of every format there has been, the first as version 1, and is only
 ever added to: where the answer's digest is not the last listed, the next
 version is added for it. A format that went back to an earlier one is a new
@@ -113,14 +113,14 @@ def digest(generator, documents):
         documents: The XTCE documents.
 
     Returns:
-        32 lower-case hex digits.
+        64 lower-case hex digits.
     """
     said = fields(run(generator, documents, "--size-report"))
     dump = run(generator, documents, "--dump-types")
     text = ["fields"] + [" ".join(f) for f in said]
     for key in sorted({t for _, t, _ in said}):
         text += ["type " + key] + type_block(dump, key)
-    return hashlib.md5("\n".join(text).encode("utf-8")).hexdigest()
+    return hashlib.sha256("\n".join(text).encode("utf-8")).hexdigest()
 
 
 def read_list(path):
@@ -141,10 +141,11 @@ def read_list(path):
         for n, line in enumerate(f, 1):
             if line.startswith("#") or not line.strip():
                 continue
-            m = re.fullmatch(r"(\d+) ([0-9a-f]{32})\n?", line)
+            m = re.fullmatch(r"(\d+) ([0-9a-f]{64})\n?", line)
             if m is None:
                 sys.exit(f"{path}:{n}: \"{line.rstrip()}\" is not a version "
                          "and a digest, such as 1 "
+                         "0123456789abcdef0123456789abcdef"
                          "0123456789abcdef0123456789abcdef")
             version = int(m.group(1))
             if version != len(versions) + 1:
@@ -190,7 +191,8 @@ def rust(versions):
         "pub enum StatusVersion {",
     ]
     for version, said in versions:
-        out.append(f"    /// The format whose digest is {said}.")
+        out.append("    /// The format whose digest is")
+        out.append(f"    /// {said}.")
         out.append(f"    V{version} = {version},")
     out += [
         "}",

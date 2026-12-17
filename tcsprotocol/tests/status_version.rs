@@ -24,7 +24,7 @@ fn the_status_versions_are_numbered_from_one_and_the_last_is_current() {
         "nor one after the newest"
     );
     for digest in StatusVersion::DIGESTS {
-        assert_eq!(digest.len(), 32, "{digest}");
+        assert_eq!(digest.len(), 64, "{digest}");
         assert!(digest.bytes().all(|b| b.is_ascii_hexdigit()), "{digest}");
     }
 }
