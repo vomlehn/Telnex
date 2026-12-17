@@ -11,8 +11,9 @@
 //! Python class looks like is said once, in the Python.
 //!
 //! Times cross as whole nanoseconds since the UNIX epoch, as Python's
-//! `time.time_ns` gives them; digests as sixteen bytes; versions as a
-//! tuple of three numbers. A Rust error becomes the Python exception its
+//! `time.time_ns` gives them; a configuration's and a link digest as
+//! thirty-two bytes, a SHA-256's, and an interface's as sixteen; versions
+//! as a tuple of three numbers. A Rust error becomes the Python exception its
 //! module names, or `ValueError`, carrying the Rust's own words.
 
 use pyo3::prelude::*;
@@ -31,6 +32,34 @@ mod sbn;
 mod simulation;
 mod time;
 mod watch;
+
+/// Takes a digest of `N` bytes from Python: a configuration's or a link
+/// digest, of [`tcsprotocol::config_digest::DIGEST_BYTES`], or an
+/// interface's, of [`tcsprotocol::interface::INTERFACE_DIGEST_BYTES`].
+///
+/// # Arguments
+///
+/// * `what`  - Whose digest it is, for the message if it is not one.
+/// * `bytes` - The bytes Python gave.
+///
+/// # Returns
+///
+/// The bytes.
+///
+/// # Errors
+///
+/// `ValueError` if `bytes` is not `N` bytes long.
+pub(crate) fn digest<const N: usize>(
+    what: &str,
+    bytes: &[u8],
+) -> PyResult<[u8; N]> {
+    bytes.try_into().map_err(|_| {
+        pyo3::exceptions::PyValueError::new_err(format!(
+            "{what} is {} bytes, and a digest is {N}",
+            bytes.len()
+        ))
+    })
+}
 
 /// Makes the module, with a submodule for each Rust module it bridges.
 ///

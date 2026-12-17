@@ -66,7 +66,7 @@ XTCE_DIR = Path(generated.__file__).resolve().parent / "xtce"
 
 #: The wrapper's qualified names, as Yamcs knows them.
 CONNECT = generated.qualified(generated.CONNECT)
-RUNNING = "/TcsFixed/Running"
+RUNNING = "/TcsFixedSha256/Running"
 BEACON_BODY = generated.qualified("BeaconBody")
 
 #: How long a pass of the beacon loop waits for a beacon, in seconds: often

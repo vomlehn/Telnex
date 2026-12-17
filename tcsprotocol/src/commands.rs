@@ -211,9 +211,9 @@ impl CommandType {
     /// They are also the *fixed* commands, and for the same reason: taken
     /// whatever either end is running, their layouts can never change, and
     /// they are stated apart from every other command, in
-    /// `xtce/fixed.xtce` and, for the two queries added after it,
-    /// `xtce/fixed-queries.xtce`, with opcodes from [`FIXED_OPCODES`]. See "The
-    /// fixed commands" in `docs/tcspecial-design.rst`.
+    /// `xtce/fixed-sha256.xtce` and, for the two queries,
+    /// `xtce/fixed-queries.xtce`, with opcodes from [`FIXED_OPCODES`]. See
+    /// "The fixed commands" in `docs/tcspecial-design.rst`.
     ///
     /// # Returns
     ///
@@ -239,8 +239,9 @@ impl CommandType {
     }
 
     /// Gives the opcode a command of this kind carries, which its answer
-    /// carries back. What goes on the link is stated in `xtce/fixed.xtce` for
-    /// the fixed commands and in `xtce/link.xtce` for the rest, and a
+    /// carries back. What goes on the link is stated in
+    /// `xtce/fixed-sha256.xtce` and `xtce/fixed-queries.xtce` for the fixed
+    /// commands and in `xtce/link.xtce` for the rest, and a
     /// test in [`crate::link`] holds this to them, so the two cannot come to
     /// differ.
     ///
@@ -250,11 +251,14 @@ impl CommandType {
     pub fn to_u8(&self) -> u8 {
         match self {
             CommandType::Ping => 0x01,
-            CommandType::Connect => 0x04,
-            CommandType::RestartArm => 0x02,
-            CommandType::Restart => 0x03,
+            // 0x02, 0x03 and 0x04 are not used: they were RESTART_ARM,
+            // RESTART and CONNECT with a 128-bit checksum, xtce/fixed.xtce's,
+            // until 2026-12-17. See RETIRED_OPCODES.
             CommandType::QueryVersion => 0x05,
             CommandType::QueryStatusVersion => 0x06,
+            CommandType::RestartArm => 0x07,
+            CommandType::Restart => 0x08,
+            CommandType::Connect => 0x09,
             // 0x20 is not used: it was CONFIG, which set the beacon
             // interval. The interval is the configuration's alone.
             CommandType::StartNode => 0x30,
@@ -281,11 +285,11 @@ impl CommandType {
     pub fn from_u8(value: u8) -> Option<Self> {
         match value {
             0x01 => Some(CommandType::Ping),
-            0x04 => Some(CommandType::Connect),
-            0x02 => Some(CommandType::RestartArm),
-            0x03 => Some(CommandType::Restart),
             0x05 => Some(CommandType::QueryVersion),
             0x06 => Some(CommandType::QueryStatusVersion),
+            0x07 => Some(CommandType::RestartArm),
+            0x08 => Some(CommandType::Restart),
+            0x09 => Some(CommandType::Connect),
             0x30 => Some(CommandType::StartNode),
             0x31 => Some(CommandType::StopNode),
             0x32 => Some(CommandType::SetNode),
@@ -300,13 +304,22 @@ impl CommandType {
 }
 
 /// The opcodes that belong to the fixed commands for ever: see
-/// [`CommandType::taken_unmatched`]. Five are used -- RESTART_ARM 0x02,
-/// RESTART 0x03, CONNECT 0x04, QUERY_VERSION 0x05 and QUERY_STATUS_VERSION
-/// 0x06 -- and the rest are kept so that a fixed
-/// command could be added without taking an opcode another command has had.
-/// No other command takes one of them but PING, which had 0x01 before there
-/// were fixed commands, and is an ordinary command all the same.
+/// [`CommandType::taken_unmatched`]. Five are used -- QUERY_VERSION 0x05,
+/// QUERY_STATUS_VERSION 0x06, RESTART_ARM 0x07, RESTART 0x08 and CONNECT
+/// 0x09 -- three were used and are never used again, the
+/// [`RETIRED_OPCODES`], and the rest are kept so that a fixed command could
+/// be added without taking an opcode another command has had. No other
+/// command takes one of them but PING, which had 0x01 before there were
+/// fixed commands, and is an ordinary command all the same.
 pub const FIXED_OPCODES: std::ops::RangeInclusive<u8> = 0x00..=0x0F;
+
+/// The opcodes of the fixed commands that were replaced, which no command
+/// takes again: RESTART_ARM 0x02, RESTART 0x03 and CONNECT 0x04, which
+/// carried a configuration's checksum in 128 bits, as `xtce/fixed.xtce`
+/// states, until it became a SHA-256 of 256 bits on 2026-12-17. RESTART_ARM
+/// 0x07, RESTART 0x08 and CONNECT 0x09 replaced them. This build reads none
+/// of them, and says why: see [`crate::link::LinkError::Retired`].
+pub const RETIRED_OPCODES: [u8; 3] = [0x02, 0x03, 0x04];
 
 /// PING command - verify TCSpecial is able to process commands
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1197,11 +1210,11 @@ mod tests {
         assert_eq!(
             taken,
             vec![
+                CommandType::QueryVersion,
+                CommandType::QueryStatusVersion,
                 CommandType::RestartArm,
                 CommandType::Restart,
                 CommandType::Connect,
-                CommandType::QueryVersion,
-                CommandType::QueryStatusVersion,
             ]
         );
     }
@@ -1220,15 +1233,20 @@ mod tests {
 
     /// The fixed commands take opcodes from the fixed range, and no other
     /// command does but PING, which had 0x01 before there were fixed
-    /// commands: RESTART_ARM 0x02, RESTART 0x03, CONNECT 0x04,
-    /// QUERY_VERSION 0x05 and QUERY_STATUS_VERSION 0x06.
+    /// commands: QUERY_VERSION 0x05, QUERY_STATUS_VERSION 0x06,
+    /// RESTART_ARM 0x07, RESTART 0x08 and CONNECT 0x09. The retired ones,
+    /// 0x02 to 0x04, are fixed opcodes no command has.
     #[test]
     fn the_fixed_opcodes_are_the_fixed_commands() {
-        assert_eq!(CommandType::RestartArm.to_u8(), 0x02);
-        assert_eq!(CommandType::Restart.to_u8(), 0x03);
-        assert_eq!(CommandType::Connect.to_u8(), 0x04);
         assert_eq!(CommandType::QueryVersion.to_u8(), 0x05);
         assert_eq!(CommandType::QueryStatusVersion.to_u8(), 0x06);
+        assert_eq!(CommandType::RestartArm.to_u8(), 0x07);
+        assert_eq!(CommandType::Restart.to_u8(), 0x08);
+        assert_eq!(CommandType::Connect.to_u8(), 0x09);
+        for retired in RETIRED_OPCODES {
+            assert!(FIXED_OPCODES.contains(&retired), "{retired:#04x}");
+            assert_eq!(CommandType::from_u8(retired), None, "{retired:#04x}");
+        }
         for kind in (0u8..=255).filter_map(CommandType::from_u8) {
             let fixed = FIXED_OPCODES.contains(&kind.to_u8());
             assert_eq!(

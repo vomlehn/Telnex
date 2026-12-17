@@ -4,8 +4,8 @@
 //! `tcsprotocol::ready` says it on tcs-sim's readiness socket and
 //! `tcsmoc::simulator` waits for it.
 //!
-//! A mode crosses as its name, `none`, `some` or `all`; a digest as sixteen
-//! bytes; a length of time as seconds.
+//! A mode crosses as its name, `none`, `some` or `all`; a digest as
+//! thirty-two bytes; a length of time as seconds.
 
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::time::Duration;
@@ -55,29 +55,6 @@ fn mode(name: &str) -> PyResult<Mode> {
     })
 }
 
-/// A digest from Python.
-///
-/// # Arguments
-///
-/// * `what`  - Whose it is, for the message.
-/// * `bytes` - The sixteen bytes.
-///
-/// # Returns
-///
-/// The digest.
-///
-/// # Errors
-///
-/// `ValueError` if there are not sixteen.
-fn digest(what: &str, bytes: &[u8]) -> PyResult<ConfigDigest> {
-    bytes.try_into().map(ConfigDigest).map_err(|_| {
-        PyValueError::new_err(format!(
-            "{what} is {} bytes, and a digest is sixteen",
-            bytes.len()
-        ))
-    })
-}
-
 /// A run set up for, from Python.
 ///
 /// # Arguments
@@ -99,8 +76,14 @@ fn set_up(
     mode: &str,
 ) -> PyResult<SetUpFor> {
     Ok(SetUpFor {
-        configuration: digest("the configuration's digest", configuration)?,
-        simulator: digest("the simulator file's digest", simulator)?,
+        configuration: ConfigDigest(crate::digest(
+            "the configuration's digest",
+            configuration,
+        )?),
+        simulator: ConfigDigest(crate::digest(
+            "the simulator file's digest",
+            simulator,
+        )?),
         mode: self::mode(mode)?,
     })
 }

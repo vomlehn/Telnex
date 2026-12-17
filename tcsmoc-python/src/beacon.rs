@@ -44,29 +44,6 @@ type Fields<'py> = (
     bool,
 );
 
-/// Takes a sixteen-byte digest from Python.
-///
-/// # Arguments
-///
-/// * `what`  - What the digest is, for the message if it is not one.
-/// * `bytes` - The bytes Python gave.
-///
-/// # Returns
-///
-/// The digest.
-///
-/// # Errors
-///
-/// `ValueError` if `bytes` is not sixteen bytes long.
-fn digest(what: &str, bytes: &[u8]) -> PyResult<[u8; 16]> {
-    bytes.try_into().map_err(|_| {
-        PyValueError::new_err(format!(
-            "{what} is {} bytes, and a digest is sixteen",
-            bytes.len()
-        ))
-    })
-}
-
 /// Reads the beacon a datagram holds, by `tcsprotocol::Beacon::read`.
 ///
 /// # Arguments
@@ -107,10 +84,10 @@ fn read<'py>(py: Python<'py>, datagram: &[u8]) -> PyResult<Fields<'py>> {
 /// * `py`           - The interpreter.
 /// * `sequence`     - Which beacon this is, counted from one.
 /// * `version`      - The sender's version: major, minor and patch.
-/// * `digest`       - The configuration's digest, sixteen bytes.
+/// * `digest`       - The configuration's digest, thirty-two bytes.
 /// * `restart_flag` - Whether the restart flag is set.
 /// * `interface`    - The interface's digest, sixteen bytes.
-/// * `links`        - The link digest, sixteen bytes.
+/// * `links`        - The link digest, thirty-two bytes.
 /// * `flight`       - Whether the flight check found no test code.
 /// * `locked`       - Whether the sender's memory is locked.
 /// * `ask_status`   - Whether the ground should send QUERY_STATUS.
@@ -121,7 +98,8 @@ fn read<'py>(py: Python<'py>, datagram: &[u8]) -> PyResult<Fields<'py>> {
 ///
 /// # Errors
 ///
-/// `ValueError` if a digest is not sixteen bytes.
+/// `ValueError` if a digest is not its length: thirty-two bytes, or
+/// sixteen for the interface's.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 fn to_bytes<'py>(
@@ -144,7 +122,7 @@ fn to_bytes<'py>(
             minor,
             patch,
         },
-        digest: ConfigDigest(self::digest("the digest", digest)?),
+        digest: ConfigDigest(crate::digest("the digest", digest)?),
         restart_flag,
         flight_check: if flight {
             FlightCheck::Flight
@@ -153,8 +131,8 @@ fn to_bytes<'py>(
         },
         memory_locked: locked,
         ask_status,
-        links: LinkDigest(self::digest("the link digest", links)?),
-        interface: InterfaceDigest(self::digest(
+        links: LinkDigest(crate::digest("the link digest", links)?),
+        interface: InterfaceDigest(crate::digest(
             "the interface digest",
             interface,
         )?),

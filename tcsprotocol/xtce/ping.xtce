@@ -4,8 +4,8 @@
      answer comes back down through it.
 
      The ping node's own interface, and no part of tcspecial's: the commands and
-     answers of the link are in fixed.xtce and link.xtce, and the beacon in
-     beacon.xtce. What a ping and its answer say is
+     answers of the link are in fixed-sha256.xtce, fixed-queries.xtce and
+     link.xtce, and the beacon in beacon.xtce. What a ping and its answer say is
      tcsprotocol/src/node/vehicle/ping/mod.rs's and
      python/tcsprotocol/ping.py's, which write and read them; this states
      the same layout in XTCE, so that a ground station that reads XTCE (Yamcs,

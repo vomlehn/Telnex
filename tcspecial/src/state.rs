@@ -513,8 +513,8 @@ fn beside(path: &Path) -> PathBuf {
 mod tests {
     use super::*;
 
-    const ONE: ConfigDigest = ConfigDigest([0x11; 16]);
-    const TWO: ConfigDigest = ConfigDigest([0x22; 16]);
+    const ONE: ConfigDigest = ConfigDigest([0x11; 32]);
+    const TWO: ConfigDigest = ConfigDigest([0x22; 32]);
 
     /// A file that is not there names nothing, and is no damage.
     #[test]
@@ -600,7 +600,7 @@ mod tests {
             }
         );
 
-        let three = ConfigDigest([0x33; 16]);
+        let three = ConfigDigest([0x33; 32]);
         confirmed(&path, three).expect("confirmed");
         assert_eq!(read(&path).state.stack, vec![ONE, TWO, three]);
     }
@@ -656,7 +656,7 @@ mod tests {
                 let path = path.clone();
                 tcsos::thread::spawn(move || {
                     update(&path, |state| {
-                        state.stack.push(ConfigDigest([at; 16]))
+                        state.stack.push(ConfigDigest([at; 32]))
                     })
                     .expect("changed")
                 })

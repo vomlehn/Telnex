@@ -352,8 +352,8 @@ mod tests {
     use super::*;
     use tcsprotocol::ConfigDigest;
 
-    const ONE: ConfigDigest = ConfigDigest([0x11; 16]);
-    const TWO: ConfigDigest = ConfigDigest([0x22; 16]);
+    const ONE: ConfigDigest = ConfigDigest([0x11; 32]);
+    const TWO: ConfigDigest = ConfigDigest([0x22; 32]);
 
     /// Each child on a stacked top is counted, and a top whose attempts
     /// have reached load_trials is popped, the one beneath counted in its

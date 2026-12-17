@@ -641,12 +641,12 @@ pub fn received_at(at: Option<SystemTime>) -> String {
 /// digest is what says which one it is.
 ///
 /// ```text
-/// tcspecial v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
+/// tcspecial v0.1.0 sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 /// ```
 ///
 /// The version is three decimal parts, as it goes on the link -- a byte each
-/// -- and the digest is the hex of its sixteen bytes with nothing between
-/// them.
+/// -- and the digest is the hex of its thirty-two bytes, a SHA-256's, with
+/// nothing between them.
 ///
 /// One function because two messages carry these facts: a beacon, which
 /// arrives on its own, and the answer to a CONNECT, which is asked for. They
@@ -666,7 +666,7 @@ fn write_what_it_read(
     digest: ConfigDigest,
     out: &mut String,
 ) {
-    let _ = write!(out, "tcspecial v{version} md5 {digest}");
+    let _ = write!(out, "tcspecial v{version} sha256 {digest}");
 }
 
 /// The room a pass keeps for what a beacon said, which is what any of them
@@ -945,8 +945,8 @@ pub fn differs(theirs: ConfigDigest, ours: ConfigDigest) -> Option<String> {
 fn write_differs(theirs: ConfigDigest, ours: ConfigDigest, out: &mut String) {
     let _ = write!(
         out,
-        "CONFIGURATION DIFFERS: tcspecial is serving md5 {theirs}, and this \
-         MOC read md5 {ours}"
+        "CONFIGURATION DIFFERS: tcspecial is serving sha256 {theirs}, and this \
+         MOC read sha256 {ours}"
     );
 }
 
@@ -2052,7 +2052,7 @@ mod tests {
     /// flight hears neither as one.
     #[test]
     fn a_flight_station_hearing_test_code_says_so() {
-        let digest = ConfigDigest([0xab; 16]);
+        let digest = ConfigDigest([0xab; 32]);
         let version = ConfigVersion::of_this_build();
         let test = Beacon::new(1, version, digest, links());
         let flight = test.flight_check(FlightCheck::Flight);
@@ -2069,7 +2069,7 @@ mod tests {
         // A configuration that differs is said before test code: it is
         // the likelier reason for the rest.
         let elsewhere = Beacon {
-            digest: ConfigDigest([0xcd; 16]),
+            digest: ConfigDigest([0xcd; 32]),
             ..test
         };
         assert!(matches!(
@@ -2080,7 +2080,7 @@ mod tests {
 
     /// The link digest the tests' beacons carry.
     fn links() -> LinkDigest {
-        LinkDigest([0x6b; 16])
+        LinkDigest([0x6b; 32])
     }
 
     /// A beacon whose link digest is not the station's says so, naming
@@ -2088,9 +2088,9 @@ mod tests {
     /// that hears either is not matched, whatever the checksum says.
     #[test]
     fn a_beacon_that_worked_its_links_out_otherwise_says_so() {
-        let digest = ConfigDigest([0xab; 16]);
+        let digest = ConfigDigest([0xab; 32]);
         let ours = links();
-        let theirs = LinkDigest([0x7c; 16]);
+        let theirs = LinkDigest([0x7c; 32]);
         let version = ConfigVersion::of_this_build();
         let beacon = Beacon::new(1, version, digest, theirs);
 
@@ -2125,7 +2125,7 @@ mod tests {
         // A configuration that differs is said first: it is the likelier
         // reason for the rest.
         let elsewhere = Beacon {
-            digest: ConfigDigest([0xcd; 16]),
+            digest: ConfigDigest([0xcd; 32]),
             ..speaks
         };
         assert!(matches!(
@@ -2138,8 +2138,8 @@ mod tests {
     /// computed: the same says nothing, and a different one says both.
     #[test]
     fn a_beacon_announcing_another_configuration_says_so() {
-        let ours = ConfigDigest([0xab; 16]);
-        let theirs = ConfigDigest([0xcd; 16]);
+        let ours = ConfigDigest([0xab; 32]);
+        let theirs = ConfigDigest([0xcd; 32]);
         assert_eq!(differs(ours, ours), None);
         let said = differs(theirs, ours).expect("they differ");
         assert!(said.contains(&theirs.to_string()), "{said}");
@@ -2173,7 +2173,7 @@ mod tests {
             minor: 2,
             patch: 3,
         };
-        let digest = ConfigDigest([0xab; 16]);
+        let digest = ConfigDigest([0xab; 32]);
         let datagram = Beacon::new(3, version, digest, links())
             .memory_locked(true)
             .to_bytes();
@@ -2181,7 +2181,7 @@ mod tests {
         // Each labelled, the version three decimal parts, and the digest hex
         // with nothing between the bytes. No configuration version: a
         // configuration states none.
-        let read = format!("tcspecial v1.2.3 md5 {}", "ab".repeat(16));
+        let read = format!("tcspecial v1.2.3 sha256 {}", "ab".repeat(32));
         assert_eq!(message_of(&datagram), format!("{read}, TEST"));
 
         // And the answer to a CONNECT is written by the same function, so the
@@ -2370,14 +2370,14 @@ mod tests {
             .hearing
             .last
             .said
-            .push_str("tcspecial v9.9.9 md5 abc");
+            .push_str("tcspecial v9.9.9 sha256 abc");
         let heard = beacons
             .hearing
             .after(Arrived::Beacon, SystemTime::now())
             .clone();
         let arrival =
             heard.at.expect("a pass that received a beacon says when");
-        assert_eq!(heard.said, "tcspecial v9.9.9 md5 abc");
+        assert_eq!(heard.said, "tcspecial v9.9.9 sha256 abc");
         assert_eq!(heard.showing.stage, Stage::Heard);
         assert_eq!(
             heard.contact,
@@ -2398,7 +2398,7 @@ mod tests {
             "the time of the last beacon was lost"
         );
         assert_eq!(
-            quiet.said, "tcspecial v9.9.9 md5 abc",
+            quiet.said, "tcspecial v9.9.9 sha256 abc",
             "the last message was lost"
         );
 
@@ -2411,7 +2411,7 @@ mod tests {
             .after(Arrived::Broken, SystemTime::now())
             .clone();
         assert_eq!(broken.at, Some(arrival));
-        assert_eq!(broken.said, "tcspecial v9.9.9 md5 abc");
+        assert_eq!(broken.said, "tcspecial v9.9.9 sha256 abc");
         assert_eq!(broken.showing.stage, Stage::Unheard);
         assert_eq!(
             broken.contact,
@@ -2480,7 +2480,7 @@ mod tests {
                 port: recv.port(),
             },
         };
-        let digest = ConfigDigest([0xab; 16]);
+        let digest = ConfigDigest([0xab; 32]);
         let Ok(beacons) =
             Beacons::listening(link, Schedule::standard(), Some(digest))
         else {
@@ -2491,7 +2491,7 @@ mod tests {
         let matched = crate::matched::Matched::for_configuration(digest);
         let version = ConfigVersion::of_this_build();
 
-        let otherwise = LinkDigest([0x7c; 16]);
+        let otherwise = LinkDigest([0x7c; 32]);
         vehicle
             .send_to(
                 &Beacon::new(1, version, digest, otherwise).to_bytes(),
@@ -2551,7 +2551,7 @@ mod tests {
             UdpSocket::bind("127.0.0.1:0").expect("a socket for the stranger");
         let version = ConfigVersion::of_this_build();
         let datagram =
-            Beacon::new(1, version, ConfigDigest([0; 16]), links()).to_bytes();
+            Beacon::new(1, version, ConfigDigest([0; 32]), links()).to_bytes();
         stranger
             .send_to(&datagram, recv)
             .expect("the stranger sends");

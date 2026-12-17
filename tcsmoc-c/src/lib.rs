@@ -74,6 +74,11 @@ pub const ERROR_BYTES: usize = 512;
 /// each remark and warning -- its NUL included: `TCS_TEXT_BYTES`.
 pub const TEXT_BYTES: usize = 256;
 
+/// The size of a configuration's digest as text handed to C: sixty-four
+/// lower-case hex digits, a SHA-256's, and a NUL: `TCS_DIGEST_TEXT_BYTES`.
+pub const DIGEST_TEXT_BYTES: usize =
+    2 * tcsprotocol::config_digest::DIGEST_BYTES + 1;
+
 /// How many remarks, and how many warnings, one pass keeps:
 /// `TCS_MAX_REMARKS`.
 pub const MAX_REMARKS: usize = 8;
@@ -352,8 +357,8 @@ pub struct tcs_configuration {
     path: PathBuf,
     graph: Graph,
     digest: ConfigDigest,
-    /// Thirty-two hex digits and a NUL.
-    digest_text: Text<33>,
+    /// Sixty-four hex digits and a NUL.
+    digest_text: Text<DIGEST_TEXT_BYTES>,
     /// Whether the station using this configuration is matched with the
     /// vehicle, and what it has received: kept by every beacon watch made
     /// from this configuration, and read by every client and gateway node made
@@ -427,7 +432,7 @@ pub unsafe extern "C" fn tcs_configuration_close(
     }
 }
 
-/// Gives the configuration's digest, as thirty-two hex digits.
+/// Gives the configuration's digest, as sixty-four hex digits.
 ///
 /// # Arguments
 ///
@@ -495,12 +500,12 @@ pub unsafe extern "C" fn tcs_links_of_file(
 
 /// Writes the digest of the configuration at `path` -- what the vehicle
 /// flying it announces in every beacon, as `tcs-verify --digest` gives it
-/// -- into `out`, as thirty-two hex digits and a NUL.
+/// -- into `out`, as sixty-four hex digits and a NUL.
 ///
 /// # Arguments
 ///
 /// * `path` - The configuration file, YAML or XML by its extension.
-/// * `out`  - Where the digest is written: 33 bytes.
+/// * `out`  - Where the digest is written: [`DIGEST_TEXT_BYTES`] bytes.
 ///
 /// # Returns
 ///
@@ -508,8 +513,8 @@ pub unsafe extern "C" fn tcs_links_of_file(
 ///
 /// # Safety
 ///
-/// `path` NULL or a NUL-terminated string; `out` NULL or writable for 33
-/// bytes.
+/// `path` NULL or a NUL-terminated string; `out` NULL or writable for
+/// [`DIGEST_TEXT_BYTES`] bytes.
 #[no_mangle]
 pub unsafe extern "C" fn tcs_digest_of_file(
     path: *const c_char,
@@ -522,7 +527,7 @@ pub unsafe extern "C" fn tcs_digest_of_file(
         if out.is_null() {
             return Err(fail("where the digest is written is NULL"));
         }
-        written(digest.to_string().as_bytes(), out, 33);
+        written(digest.to_string().as_bytes(), out, DIGEST_TEXT_BYTES);
         Ok(0)
     })
 }
@@ -2385,7 +2390,7 @@ pub unsafe extern "C" fn tcs_client_close(client: *mut tcs_client) {
 ///
 /// * `client` - The client.
 /// * `key`    - The key, which the RESTART that follows must carry.
-/// * `target` - The checksum of the configuration to restart onto, as 32
+/// * `target` - The checksum of the configuration to restart onto, as 64
 ///              lower-case hex digits, or NULL for this configuration's.
 /// * `status` - Where what the vehicle answered is written.
 ///
@@ -2423,7 +2428,7 @@ pub unsafe extern "C" fn tcs_client_restart_arm(
 ///
 /// * `client` - The client.
 /// * `key`    - The key the last RESTART_ARM armed the restart with.
-/// * `target` - The checksum the last RESTART_ARM carried, as 32 lower-case
+/// * `target` - The checksum the last RESTART_ARM carried, as 64 lower-case
 ///              hex digits, or NULL for this configuration's.
 /// * `status` - Where what the vehicle answered is written.
 ///
@@ -2458,7 +2463,7 @@ pub unsafe extern "C" fn tcs_client_restart(
 ///
 /// # Arguments
 ///
-/// * `target` - 32 lower-case hex digits, or NULL.
+/// * `target` - 64 lower-case hex digits, or NULL.
 /// * `ours`   - This configuration's checksum, which NULL means: a plain
 ///              restart, onto what the vehicle is running.
 ///
@@ -2485,7 +2490,7 @@ unsafe fn target_of(
     ConfigDigest::of_hex(said).ok_or_else(|| {
         fail(format_args!(
             "the target checksum is \"{said}\", which is not one: give the \
-             32 lower-case hex digits tcs-verify prints for the configuration \
+             64 lower-case hex digits tcs-verify prints for the configuration \
              to restart onto, or NULL for this configuration's"
         ))
     })
@@ -3780,21 +3785,22 @@ mod tests {
         unsafe { tcs_configuration_close(configuration) };
     }
 
-    /// A restart's target from C: NULL is this configuration's checksum, 32
+    /// A restart's target from C: NULL is this configuration's checksum, 64
     /// lower-case hex digits are that checksum, and anything else is refused
     /// with a reason saying what to give.
     #[test]
     fn a_target_from_c_is_null_or_a_checksum() {
         use super::*;
 
-        let ours = ConfigDigest([0x5a; 16]);
+        let ours = ConfigDigest([0x5a; 32]);
         // SAFETY: NULL, and NUL-terminated literals.
         unsafe {
             assert_eq!(target_of(std::ptr::null(), ours).ok(), Some(ours));
-            let other = c"0123456789abcdef0123456789abcdef";
+            let other = c"0123456789abcdef0123456789abcdef\
+                0123456789abcdef0123456789abcdef";
             assert_eq!(
                 target_of(other.as_ptr(), ours).ok().map(|d| d.to_string()),
-                Some("0123456789abcdef0123456789abcdef".to_string())
+                Some("0123456789abcdef".repeat(4))
             );
             assert!(target_of(c"ping.ytcs".as_ptr(), ours).is_err());
             assert!(target_of(
@@ -3803,7 +3809,7 @@ mod tests {
             )
             .is_err());
             let why = CStr::from_ptr(tcs_last_error()).to_string_lossy();
-            assert!(why.contains("32 lower-case hex digits"), "{why}");
+            assert!(why.contains("64 lower-case hex digits"), "{why}");
         }
     }
     use super::*;
@@ -3951,6 +3957,7 @@ mod tests {
         for (name, size) in [
             ("TCS_ERROR_BYTES", ERROR_BYTES),
             ("TCS_TEXT_BYTES", TEXT_BYTES),
+            ("TCS_DIGEST_TEXT_BYTES", DIGEST_TEXT_BYTES),
             ("TCS_MAX_REMARKS", MAX_REMARKS),
             ("TCS_SAMPLE_BYTES", DH_SAMPLE_BYTES),
             ("TCS_ATTRIBUTE_BYTES", tcsprotocol::ATTRIBUTE_BYTES),

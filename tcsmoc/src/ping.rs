@@ -703,7 +703,7 @@ mod tests {
         )
         .expect("written");
         let graph = Graph::load(&path).expect("it reads");
-        let ours = tcsprotocol::ConfigDigest([0x5a; 16]);
+        let ours = tcsprotocol::ConfigDigest([0x5a; 32]);
         let matched = Matched::for_configuration(ours);
         let mut uplink = Uplink::open(&graph, "gateway").expect("it binds");
         uplink.gated_by(matched.clone());

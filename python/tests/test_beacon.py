@@ -31,7 +31,7 @@ AT = 1_000_000 * SECOND
 
 
 #: The link digest the tests' beacons carry: the Rust's tests' too.
-LINKS = bytes([0x5A] * 16)
+LINKS = bytes([0x5A] * 32)
 
 
 def a_beacon(sequence=2, digest=None, version=(0, 1, 0), flagged=False,
@@ -45,13 +45,13 @@ def a_beacon(sequence=2, digest=None, version=(0, 1, 0), flagged=False,
 
     Args:
         sequence:         The beacon's number.
-        digest:           The configuration's digest, sixteen byte values;
+        digest:           The configuration's digest, thirty-two byte values;
                           ``None`` for a fixed one.
         version:          The version, major, minor and patch.
         flagged:          Whether the restart flag is set.
         interface_digest: The interface's digest, sixteen bytes; ``None`` for
                           this tree's.
-        links:            The link digest, sixteen bytes.
+        links:            The link digest, thirty-two bytes.
         flight:           Whether the flight check says ``flight`` rather
                           than ``test``.
         locked:           Whether the memory flag says ``locked`` rather
@@ -64,6 +64,8 @@ def a_beacon(sequence=2, digest=None, version=(0, 1, 0), flagged=False,
         The beacon's bytes.
     """
     digest = digest or [36, 195, 155, 114, 7, 4, 241, 185,
+                        121, 87, 153, 67, 108, 53, 167, 176,
+                        36, 195, 155, 114, 7, 4, 241, 185,
                         121, 87, 153, 67, 108, 53, 167, 176]
     interface_digest = interface_digest or interface.of_this_tree()
     major, minor, patch = version
@@ -215,8 +217,10 @@ class LayoutTest(unittest.TestCase):
     example."""
 
     def test_a_beacon_is_its_fields_as_text_a_colon_between_each(self):
-        digest = bytes([0xD4, 0x1D, 0x8C, 0xD9, 0x8F, 0x00, 0xB2, 0x04,
-                        0xE9, 0x80, 0x09, 0x98, 0xEC, 0xF8, 0x42, 0x7E])
+        # The SHA-256 of nothing, as the Rust's test's.
+        digest = bytes.fromhex(
+            "e3b0c44298fc1c149afbf4c8996fb924"
+            "27ae41e4649b934ca495991b7852b855")
         packed = Beacon(sequence=0x01020304, version=(1, 2, 3),
                         digest=digest, restart_flag=True,
                         links=LINKS).to_bytes()
@@ -226,26 +230,28 @@ class LayoutTest(unittest.TestCase):
                                           flagged=True, locked=False))
         self.assertEqual(
             packed,
-            b"tcspecial:1.2.3:d41d8cd98f00b204e9800998ecf8427e:16909060:"
+            b"tcspecial:1.2.3:e3b0c44298fc1c149afbf4c8996fb924"
+            b"27ae41e4649b934ca495991b7852b855:16909060:"
             b"restart:test:unlocked:status-ok:"
+            b"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
             b"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a:"
             + interface.of_this_tree().hex().encode())
         longest = Beacon(sequence=2 ** 32 - 1, version=(255, 255, 255),
                          digest=digest, restart_flag=True,
                          flight=True, ask_status=True).to_bytes()
         self.assertEqual(len(longest), BEACON_BYTES)
-        self.assertEqual(BEACON_BYTES, 166)
+        self.assertEqual(BEACON_BYTES, 230)
         self.assertEqual(Beacon.read(longest).flight, True)
 
     def test_a_beacon_says_test_unless_its_sender_says_flight(self):
         # As the Rust's test of the same name says it: a beacon made without
         # saying claims the less, and each reads back as itself.
-        made = Beacon(sequence=7, version=(1, 2, 3), digest=bytes(16),
+        made = Beacon(sequence=7, version=(1, 2, 3), digest=bytes(32),
                       links=LINKS)
         self.assertFalse(made.flight)
         self.assertIn(b":7:normal:test:unlocked:status-ok:", made.to_bytes())
         self.assertEqual(Beacon.read(made.to_bytes()), made)
-        flight = Beacon(sequence=7, version=(1, 2, 3), digest=bytes(16),
+        flight = Beacon(sequence=7, version=(1, 2, 3), digest=bytes(32),
                         links=LINKS, flight=True)
         text = flight.to_bytes()
         self.assertIn(b":7:normal:flight:", text)
@@ -258,7 +264,7 @@ class LayoutTest(unittest.TestCase):
         for locked in (False, True):
             for asking in (False, True):
                 made = Beacon(sequence=7, version=(1, 2, 3),
-                              digest=bytes(16), links=LINKS,
+                              digest=bytes(32), links=LINKS,
                               memory_locked=locked, ask_status=asking)
                 text = made.to_bytes()
                 memory = b"locked" if locked else b"unlocked"
@@ -267,15 +273,15 @@ class LayoutTest(unittest.TestCase):
                               text)
                 self.assertEqual(Beacon.read(text), made)
                 self.assertEqual(text, a_beacon(
-                    sequence=7, digest=[0] * 16, version=(1, 2, 3),
+                    sequence=7, digest=[0] * 32, version=(1, 2, 3),
                     locked=locked, asking=asking))
 
     def test_a_flight_check_out_of_its_form_is_refused_as_the_rust_does(
             self):
-        md5, face = "d4" * 16, interface.of_this_tree().hex()
+        sha256, face = "d4" * 32, interface.of_this_tree().hex()
         links = LINKS.hex()
         for check in ("Flight", "tests", "", "FLIGHT", "flight "):
-            bad = (f"tcspecial:1.2.3:{md5}:1:normal:{check}:locked:"
+            bad = (f"tcspecial:1.2.3:{sha256}:1:normal:{check}:locked:"
                    f"status-ok:{links}:{face}")
             with self.assertRaises(BeaconError) as caught:
                 Beacon.read(bad.encode())
@@ -284,8 +290,9 @@ class LayoutTest(unittest.TestCase):
                 str(caught.exception), bad)
         # A beacon of the layout before the flight check: seven fields; and
         # one of the layout before the memory and status flags: eight.
-        for old in (f"tcspecial:1.2.3:{md5}:1:normal:{links}:{face}",
-                    f"tcspecial:1.2.3:{md5}:1:normal:flight:{links}:{face}"):
+        for old in (f"tcspecial:1.2.3:{sha256}:1:normal:{links}:{face}",
+                    f"tcspecial:1.2.3:{sha256}:1:normal:flight:{links}:"
+                    f"{face}"):
             with self.assertRaises(BeaconError):
                 Beacon.read(old.encode())
 
@@ -305,37 +312,46 @@ class LayoutTest(unittest.TestCase):
         # carried since 2026-11-15 before the interface's and the flight
         # check it has carried since 2026-11-18 after the restart flag,
         # and the memory and status flags it has carried since 2026-12-07
-        # after the flight check, which tcsprotocol/src/beacon.rs holds the
-        # Rust to as well.
-        digest = bytes.fromhex("d41d8cd98f00b204e9800998ecf8427e")
+        # after the flight check, and the configuration's and the link
+        # digests at a SHA-256's sixty-four hex digits since 2026-12-17,
+        # which tcsprotocol/src/beacon.rs holds the Rust to as well.
+        digest = bytes.fromhex(
+            "e3b0c44298fc1c149afbf4c8996fb924"
+            "27ae41e4649b934ca495991b7852b855")
         face = bytes([0xAB] * 16)
         for beacon, written in [
             (Beacon(0x01020304, (1, 2, 3), digest, True, face, LINKS),
-             b"tcspecial:1.2.3:d41d8cd98f00b204e9800998ecf8427e:16909060:"
+             b"tcspecial:1.2.3:e3b0c44298fc1c149afbf4c8996fb924"
+             b"27ae41e4649b934ca495991b7852b855:16909060:"
              b"restart:test:unlocked:status-ok:"
+             b"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
              b"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a:"
              b"abababababababababababababababab"),
             (Beacon(1, (0, 1, 0), digest, False, face, LINKS, flight=True,
                     memory_locked=True, ask_status=True),
-             b"tcspecial:0.1.0:d41d8cd98f00b204e9800998ecf8427e:1:normal:"
-             b"flight:locked:ask-status:5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a:"
+             b"tcspecial:0.1.0:e3b0c44298fc1c149afbf4c8996fb924"
+             b"27ae41e4649b934ca495991b7852b855:1:normal:"
+             b"flight:locked:ask-status:5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+             b"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a:"
              b"abababababababababababababababab"),
-            (Beacon(2 ** 32 - 1, (255, 255, 255), bytes(16), True, face,
-                    bytes([0xFF] * 16)),
-             b"tcspecial:255.255.255:00000000000000000000000000000000:"
+            (Beacon(2 ** 32 - 1, (255, 255, 255), bytes(32), True, face,
+                    bytes([0xFF] * 32)),
+             b"tcspecial:255.255.255:00000000000000000000000000000000"
+             b"00000000000000000000000000000000:"
              b"4294967295:restart:test:unlocked:status-ok:"
+             b"ffffffffffffffffffffffffffffffff"
              b"ffffffffffffffffffffffffffffffff:"
              b"abababababababababababababababab"),
         ]:
             self.assertEqual(beacon.to_bytes(), written)
             self.assertEqual(Beacon.read(written), beacon)
         self.assertEqual(len(
-            Beacon(2 ** 32 - 1, (255, 255, 255), bytes(16), True, face,
+            Beacon(2 ** 32 - 1, (255, 255, 255), bytes(32), True, face,
                    flight=True, ask_status=True)
             .to_bytes()), BEACON_BYTES)
 
     def test_a_beacon_reads_back_as_itself(self):
-        sent = Beacon(sequence=7, version=(1, 2, 3), digest=bytes(range(16)),
+        sent = Beacon(sequence=7, version=(1, 2, 3), digest=bytes(range(32)),
                       restart_flag=True)
         self.assertEqual(Beacon.read(sent.to_bytes()), sent)
         with self.assertRaises(BeaconError):
@@ -369,8 +385,8 @@ class HearingTest(unittest.TestCase):
     the Python is handed it in, with the Rust tests' examples."""
 
     def test_a_beacon_announcing_another_configuration_says_so(self):
-        ours, theirs = "ab" * 16, "cd" * 16
-        datagram = a_beacon(digest=[0xCD] * 16)
+        ours, theirs = "ab" * 32, "cd" * 32
+        datagram = a_beacon(digest=[0xCD] * 32)
         heard = heard_of(datagram, ours)
         self.assertTrue(heard.said.startswith("CONFIGURATION DIFFERS"),
                         heard.said)
@@ -382,25 +398,25 @@ class HearingTest(unittest.TestCase):
         self.assertNotIn("DIFFERS", heard_of(datagram).said)
 
     def test_a_beacon_is_shown_by_what_it_said(self):
-        datagram = a_beacon(sequence=3, digest=[0xAB] * 16, version=(1, 2, 3))
-        want = f"tcspecial v1.2.3 md5 {'ab' * 16}, TEST"
+        datagram = a_beacon(sequence=3, digest=[0xAB] * 32, version=(1, 2, 3))
+        want = f"tcspecial v1.2.3 sha256 {'ab' * 32}, TEST"
         self.assertEqual(beacon.message_of(datagram), want)
         self.assertEqual(heard_of(datagram).said, want)
-        flagged = a_beacon(sequence=3, digest=[0xAB] * 16,
+        flagged = a_beacon(sequence=3, digest=[0xAB] * 32,
                            version=(1, 2, 3), flagged=True)
         self.assertEqual(
             beacon.message_of(flagged),
-            f"tcspecial v1.2.3 md5 {'ab' * 16}, TEST, RESTARTED, NOT YET "
+            f"tcspecial v1.2.3 sha256 {'ab' * 32}, TEST, RESTARTED, NOT YET "
             "MATCHED")
-        flight = a_beacon(sequence=3, digest=[0xAB] * 16, version=(1, 2, 3),
+        flight = a_beacon(sequence=3, digest=[0xAB] * 32, version=(1, 2, 3),
                           flight=True)
         self.assertEqual(beacon.message_of(flight),
-                         f"tcspecial v1.2.3 md5 {'ab' * 16}, FLIGHT")
-        unlocked = a_beacon(sequence=3, digest=[0xAB] * 16,
+                         f"tcspecial v1.2.3 sha256 {'ab' * 32}, FLIGHT")
+        unlocked = a_beacon(sequence=3, digest=[0xAB] * 32,
                             version=(1, 2, 3), locked=False, asking=True)
         self.assertEqual(
             beacon.message_of(unlocked),
-            f"tcspecial v1.2.3 md5 {'ab' * 16}, TEST, MEMORY NOT LOCKED, "
+            f"tcspecial v1.2.3 sha256 {'ab' * 32}, TEST, MEMORY NOT LOCKED, "
             "ASK STATUS")
 
         shown = beacon.message_of(b"hello")
@@ -425,13 +441,13 @@ class HearingTest(unittest.TestCase):
 
     def test_a_beacon_that_worked_its_links_out_otherwise_says_so(self):
         # As tcsmoc::beacon's test of the same says it.
-        ours = "6b" * 16
-        datagram = a_beacon(links=bytes([0x7C] * 16))
+        ours = "6b" * 32
+        datagram = a_beacon(links=bytes([0x7C] * 32))
         heard = heard_of(datagram, None, ours)
         self.assertTrue(heard.said.startswith("LINKS DIFFER"), heard.said)
-        self.assertIn("7c" * 16, heard.said)
+        self.assertIn("7c" * 32, heard.said)
         self.assertIn(ours, heard.said)
-        self.assertNotIn("DIFFER", heard_of(datagram, None, "7c" * 16).said)
+        self.assertNotIn("DIFFER", heard_of(datagram, None, "7c" * 32).said)
         self.assertNotIn("DIFFER", heard_of(datagram).said)
 
         # Another interface is said whatever the station has to compare.
@@ -469,7 +485,7 @@ class LoopTest(unittest.TestCase):
         self.now = AT
         link = beacon_link()
         self.beacons = beacon.Beacons(link, Schedule.standard(),
-                                      "24c39b72" + "0" * 24,
+                                      "24c39b72" + "0" * 56,
                                       clock=lambda: self.now)
 
     def test_every_pass_says_when_the_last_beacon_arrived(self):

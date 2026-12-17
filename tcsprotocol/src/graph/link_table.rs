@@ -17,7 +17,8 @@
 //! where it arrives, its APID and how it is counted;
 //! every APID and every message ID used, and what each carries; and every
 //! consolidation's layout. It is written as YAML, in one order and one
-//! spelling, by [`LinkTable::body`], and the digest is the MD5 of that text:
+//! spelling, by [`LinkTable::body`], and the digest is the SHA-256 of that
+//! text:
 //! the same table is the same text and the same digest, on any machine. What
 //! a complaint would say of a use -- its wording -- is left out, so that
 //! rewording a message changes no digest.
@@ -37,12 +38,12 @@ use super::Graph;
 use crate::consolidation::{Layout, Shape};
 use crate::link_type::Count;
 
-/// The MD5 of a configuration's [`LinkTable`], as a beacon carries it.
+/// The SHA-256 of a configuration's [`LinkTable`], as a beacon carries it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LinkDigest(pub [u8; 16]);
+pub struct LinkDigest(pub [u8; crate::config_digest::DIGEST_BYTES]);
 
 impl LinkDigest {
-    /// Reads a link digest as a beacon and `tcs-verify --links` give it: 32
+    /// Reads a link digest as a beacon and `tcs-verify --links` give it: 64
     /// lower-case hex digits.
     ///
     /// # Arguments
@@ -51,16 +52,15 @@ impl LinkDigest {
     ///
     /// # Returns
     ///
-    /// The digest, or `None` for anything that is not 32 lower-case hex
+    /// The digest, or `None` for anything that is not 64 lower-case hex
     /// digits.
     pub fn of_hex(said: &str) -> Option<LinkDigest> {
-        crate::interface::InterfaceDigest::of_hex(said)
-            .map(|digest| LinkDigest(digest.0))
+        crate::config_digest::bytes_of_hex(said).map(LinkDigest)
     }
 }
 
 impl std::fmt::Display for LinkDigest {
-    /// Writes it as 32 lower-case hex digits.
+    /// Writes it as 64 lower-case hex digits.
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         for byte in self.0 {
             write!(f, "{byte:02x}")?;
@@ -278,9 +278,9 @@ impl LinkTable {
         out
     }
 
-    /// The table's digest: the MD5 of [`LinkTable::body`].
+    /// The table's digest: the SHA-256 of [`LinkTable::body`].
     pub fn digest(&self) -> LinkDigest {
-        LinkDigest(md5::compute(self.body()).0)
+        LinkDigest(crate::config_digest::sha256(self.body().as_bytes()))
     }
 
     /// The table as `tcs-verify --links` prints it: comments saying what
@@ -308,11 +308,12 @@ impl LinkTable {
              # layout. Written by tcs-verify --links, to be read and not\n\
              # worked out again.\n\
              #\n\
-             # link_digest is the MD5 of everything after its line, which\n\
-             # tcspecial puts in every beacon: a ground station whose own\n\
-             # differs was built to work these out otherwise than the vehicle.\n\
+             # link_digest is the SHA-256 of everything after its line,\n\
+             # which tcspecial puts in every beacon: a ground station whose\n\
+             # own differs was built to work these out otherwise than the\n\
+             # vehicle.\n\
              link_digest: \"{}\"\n{body}",
-            LinkDigest(md5::compute(&body).0)
+            LinkDigest(crate::config_digest::sha256(body.as_bytes()))
         )
     }
 }

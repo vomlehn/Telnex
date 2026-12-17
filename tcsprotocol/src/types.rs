@@ -3241,7 +3241,7 @@ impl CommandStatus {
     /// Gives the status's number on the link.
     ///
     /// The one table of them, read by the link's packing, by the C/C++
-    /// library and by whatever shows a status: `xtce/fixed.xtce` and
+    /// library and by whatever shows a status: `xtce/fixed-sha256.xtce` and
     /// `xtce/link.xtce` give the same numbers, and a test in [`crate::link`]
     /// holds the three to each other.
     ///

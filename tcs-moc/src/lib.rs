@@ -1585,7 +1585,7 @@ mod tests {
             // have room for it, and not only for the `<none>` the window
             // opens with.
             ui.set_beacon_last_msg(SharedString::from(format!(
-                "tcspecial v0.1.0 md5 {}",
+                "tcspecial v0.1.0 sha256 {}",
                 "e".repeat(32)
             )));
 
@@ -1937,7 +1937,9 @@ mod tests {
         ui.set_differs_heading(
             "tcspecial is serving a different configuration".into(),
         );
-        ui.set_differs_message("tcspecial md5 aaaa, this MOC md5 bbbb".into());
+        ui.set_differs_message(
+            "tcspecial sha256 aaaa, this MOC sha256 bbbb".into(),
+        );
         ui.set_inert(true);
         ui.on_differs_continue_anyway(|| {
             if let Some(ui) = main_window() {
@@ -2168,7 +2170,7 @@ mod tests {
             &tcs_ui::Shown::at(
                 &tcsmoc::beacon::Schedule::standard().at(Duration::ZERO),
                 Some(tcsos::time::UNIX_EPOCH + Duration::from_secs(7322)),
-                "tcspecial v0.1.0 md5 0123456789abcdef",
+                "tcspecial v0.1.0 sha256 0123456789abcdef",
             ),
         );
         let shown = on_screen(&ui);
@@ -2179,7 +2181,7 @@ mod tests {
         assert!(
             shown
                 .iter()
-                .any(|line| line == "tcspecial v0.1.0 md5 0123456789abcdef"),
+                .any(|line| line == "tcspecial v0.1.0 sha256 0123456789abcdef"),
             "what the beacon said is not on screen: {shown:?}"
         );
         assert!(

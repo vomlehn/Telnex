@@ -3661,8 +3661,8 @@ vehicle:
         let beacon = Beacon::new(
             7,
             ConfigVersion::of_this_build(),
-            ConfigDigest([0x5a; 16]),
-            tcsprotocol::graph::link_table::LinkDigest([0x6b; 16]),
+            ConfigDigest([0x5a; 32]),
+            tcsprotocol::graph::link_table::LinkDigest([0x6b; 32]),
         );
         let answer =
             Telemetry::Ping(PingTelemetry::new(3, CommandStatus::Success));

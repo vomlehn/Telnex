@@ -113,12 +113,12 @@ fn a_free_port() -> u16 {
 #[test]
 fn packing_and_reading_a_beacon_allocate_nothing() {
     let mut packer = tcsprotocol::BeaconPacker::new();
-    let digest = ConfigDigest([7; 16]);
+    let digest = ConfigDigest([7; 32]);
     let beacon = Beacon::new(
         1,
         ConfigVersion::of_this_build(),
         digest,
-        tcsprotocol::graph::link_table::LinkDigest([8; 16]),
+        tcsprotocol::graph::link_table::LinkDigest([8; 32]),
     );
     let mut read = None;
     let made = allocations_in(|| {
@@ -157,7 +157,7 @@ fn a_beacon_pass_allocates_nothing() {
             port,
         },
     };
-    let digest = ConfigDigest([7; 16]);
+    let digest = ConfigDigest([7; 32]);
     let Ok(mut beacons) =
         Beacons::listening(link, Schedule::standard(), Some(digest))
     else {
@@ -169,7 +169,7 @@ fn a_beacon_pass_allocates_nothing() {
             sequence,
             ConfigVersion::of_this_build(),
             digest,
-            tcsprotocol::graph::link_table::LinkDigest([8; 16]),
+            tcsprotocol::graph::link_table::LinkDigest([8; 32]),
         )
         .to_bytes()
     };

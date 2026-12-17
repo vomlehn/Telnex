@@ -33,12 +33,12 @@ pub mod display;
 pub mod encoding;
 pub mod endpoint_config;
 pub mod error;
-/// The fixed commands' and answers' packing code, which tcs-xtce generated
-/// from `xtce/fixed.xtce`: used through [`link`].
-mod fixed_packet;
 /// QUERY_VERSION's and QUERY_STATUS_VERSION's packing code, which tcs-xtce
 /// generated from `xtce/fixed-queries.xtce`: used through [`link`].
 mod fixed_queries_packet;
+/// The fixed commands' and answers' packing code, which tcs-xtce generated
+/// from `xtce/fixed-sha256.xtce`: used through [`link`].
+mod fixed_sha256_packet;
 pub mod format;
 /// What the vehicle answers to: the ground by radio, cFS, or F´.
 pub mod gateway;

@@ -7,7 +7,7 @@
 //! test can give the time. A time crosses as nanoseconds since the UNIX
 //! epoch, a length of time as nanoseconds, and a step or a stage that
 //! never ends as `None`; a stage as its label in lower case, `heard`; a
-//! digest as sixteen bytes.
+//! digest as thirty-two bytes.
 
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -208,29 +208,6 @@ fn pass(pass: &Pass) -> PassTuple {
     )
 }
 
-/// A digest from Python.
-///
-/// # Arguments
-///
-/// * `what`  - Whose digest it is, for the message.
-/// * `bytes` - The sixteen bytes.
-///
-/// # Returns
-///
-/// The bytes.
-///
-/// # Errors
-///
-/// `ValueError` if there are not sixteen.
-fn digest(what: &str, bytes: &[u8]) -> PyResult<[u8; 16]> {
-    bytes.try_into().map_err(|_| {
-        PyValueError::new_err(format!(
-            "{what} is {} bytes, and a digest is sixteen",
-            bytes.len()
-        ))
-    })
-}
-
 /// The stages the last beacon's age passes through: `tcsmoc::beacon`'s
 /// `Schedule`.
 #[pyclass(frozen)]
@@ -420,7 +397,7 @@ impl Hearing {
     ///
     /// # Errors
     ///
-    /// `ValueError` for a digest that is not sixteen bytes.
+    /// `ValueError` for a digest that is not thirty-two bytes.
     #[new]
     #[pyo3(signature = (send, recv, schedule, expected=None, links=None, flying=false))]
     fn new(
@@ -434,7 +411,7 @@ impl Hearing {
         let at = |(address, port): (String, u16)| HostPort { address, port };
         let expected = expected
             .map(|bytes| {
-                digest("this station's digest", bytes).map(ConfigDigest)
+                crate::digest("this station's digest", bytes).map(ConfigDigest)
             })
             .transpose()?;
         let mut hearing = beacon::Hearing::new(
@@ -446,8 +423,10 @@ impl Hearing {
             expected,
         );
         if let Some(links) = links {
-            hearing = hearing
-                .with_links(LinkDigest(digest("this station's links", links)?));
+            hearing = hearing.with_links(LinkDigest(crate::digest(
+                "this station's links",
+                links,
+            )?));
         }
         if flying {
             hearing = hearing.flying();
@@ -604,7 +583,7 @@ fn label(stage: &str) -> PyResult<&'static str> {
 ///
 /// # Arguments
 ///
-/// * `ours`    - This station's checksum, sixteen bytes.
+/// * `ours`    - This station's checksum, thirty-two bytes.
 /// * `matched` - Whether the vehicle answered with it.
 /// * `running` - The checksum the vehicle answered with, or `None` where no
 ///               answer came.
@@ -616,7 +595,7 @@ fn label(stage: &str) -> PyResult<&'static str> {
 ///
 /// # Errors
 ///
-/// `ValueError` for a checksum that is not sixteen bytes.
+/// `ValueError` for a checksum that is not thirty-two bytes.
 #[pyfunction]
 #[pyo3(signature = (ours, matched, running=None, version=None))]
 fn connect_said(
@@ -626,7 +605,7 @@ fn connect_said(
     version: Option<&str>,
 ) -> PyResult<String> {
     use tcsmoc::listening::Heard;
-    let ours = ConfigDigest(digest("this station's checksum", ours)?);
+    let ours = ConfigDigest(crate::digest("this station's checksum", ours)?);
     let heard = match (matched, running) {
         (true, _) => Heard::Matched(
             version
@@ -637,7 +616,7 @@ fn connect_said(
                     patch: 0,
                 }),
         ),
-        (false, Some(running)) => Heard::Other(ConfigDigest(digest(
+        (false, Some(running)) => Heard::Other(ConfigDigest(crate::digest(
             "the vehicle's checksum",
             running,
         )?)),

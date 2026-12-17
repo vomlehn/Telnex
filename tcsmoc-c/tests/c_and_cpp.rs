@@ -485,7 +485,7 @@ vehicle:
     // What it printed, with the digest taken out: it is the temporary
     // configuration's, which differs between the two runs.
     let expected = [
-        format!("configuration: md5 {digest}"),
+        format!("configuration: sha256 {digest}"),
         "ping before a match: refused, unsent".to_string(),
         "send before a match: refused, unsent".to_string(),
         format!("version before a match: Success, {version}"),
@@ -497,7 +497,7 @@ vehicle:
         // The flight check, `test`: the run simulates; and the status
         // flag, set.
         format!(
-            "beacon: Heard, tcspecial v{version} md5 {digest}, TEST, ASK STATUS"
+            "beacon: Heard, tcspecial v{version} sha256 {digest}, TEST, ASK STATUS"
         ),
         "matched: listening yes, commanding no".to_string(),
         "connect: agrees".to_string(),

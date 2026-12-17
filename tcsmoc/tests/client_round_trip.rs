@@ -293,13 +293,13 @@ fn client_to(addr: &str) -> TcsClient {
     client.set_timeout(Duration::from_secs(10));
     // A station that has connected, so that it is matched for commanding,
     // and its node commands are sent rather than refused unsent.
-    client.connect(ConfigDigest([0x5A; 16])).expect("connected");
+    client.connect(ConfigDigest([0x5A; 32])).expect("connected");
     client
 }
 
 /// The checksum of the configuration these stations use, which the simulated
 /// spacecraft answers a CONNECT with.
-const DIGEST: ConfigDigest = ConfigDigest([0x5A; 16]);
+const DIGEST: ConfigDigest = ConfigDigest([0x5A; 32]);
 
 /// A station matched for listening: it has heard a clear beacon carrying
 /// its checksum, as it would from a vehicle another station has matched. A
@@ -636,7 +636,7 @@ fn every_operation_reaches_the_spacecraft_and_comes_back() {
     // back, so that the caller can tell a version difference from a
     // configuration difference rather than being handed a verdict.
     let version = ConfigVersion::of_this_build();
-    let digest = ConfigDigest([0x5A; 16]);
+    let digest = ConfigDigest([0x5A; 32]);
     assert_eq!(client.connect(digest).unwrap(), (version, digest));
     assert_eq!(
         client.restart_arm(ArmKey(0x1234), digest).unwrap(),

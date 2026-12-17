@@ -10,8 +10,9 @@ use slint::ComponentHandle;
 use beacon_example::WatchWindow;
 
 /// What a beacon says, at the length tcspecial says it: the build, the
-/// configuration's version and a sixteen-byte digest.
-const A_BEACON: &str = "tcspecial v0.1.0 md5 e2dd2b9ec2b0b8b0a8607777639ceac1";
+/// configuration's version and a thirty-two-byte digest.
+const A_BEACON: &str = "tcspecial v0.1.0 sha256 \
+    e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 /// The window's contents reach to within one border of its right and bottom
 /// edges: no less, which would cut them off, and no more, which would be a
@@ -107,9 +108,9 @@ fn the_widest_messages_are_the_widest_a_beacon_says() {
     assert_eq!(messages.len(), 17);
     assert!(messages.contains(&NO_BEACON_MESSAGE.to_string()));
     for digit in "0123456789abcdef".chars() {
-        let digest: String = std::iter::repeat_n(digit, 32).collect();
+        let digest: String = std::iter::repeat_n(digit, 64).collect();
         let message = format!(
-            "tcspecial v255.255.255 md5 {digest}, FLIGHT{UNLOCKED_SAID}\
+            "tcspecial v255.255.255 sha256 {digest}, FLIGHT{UNLOCKED_SAID}\
                  {ASK_STATUS_SAID}{RESTART_FLAG_SAID}"
         );
         assert!(messages.contains(&message), "no {message:?}");

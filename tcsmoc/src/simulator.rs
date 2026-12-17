@@ -246,8 +246,8 @@ mod tests {
     /// The run, with fixed digests that differ from each other.
     fn set_up(mode: Mode) -> SetUpFor {
         SetUpFor {
-            configuration: ConfigDigest([3; 16]),
-            simulator: ConfigDigest([4; 16]),
+            configuration: ConfigDigest([3; 32]),
+            simulator: ConfigDigest([4; 32]),
             mode,
         }
     }

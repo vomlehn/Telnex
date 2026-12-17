@@ -51,7 +51,7 @@ pub struct Beacon {
     /// `/TcsBeacon/BeaconVersion` (/TcsBeacon/BeaconVersionType)
     pub beacon_version: pk::FixedString<11>,
     /// `/TcsBeacon/BeaconDigest` (/TcsBeacon/BeaconDigestType)
-    pub beacon_digest: pk::FixedString<32>,
+    pub beacon_digest: pk::FixedString<64>,
     /// `/TcsBeacon/BeaconNumber` (/TcsBeacon/BeaconNumberType)
     pub beacon_number: pk::FixedString<10>,
     /// `/TcsBeacon/BeaconFlag` (/TcsBeacon/BeaconFlagType)
@@ -63,7 +63,7 @@ pub struct Beacon {
     /// `/TcsBeacon/BeaconStatus` (/TcsBeacon/BeaconStatusType)
     pub beacon_status: pk::FixedString<10>,
     /// `/TcsBeacon/BeaconLinks` (/TcsBeacon/BeaconLinksType)
-    pub beacon_links: pk::FixedString<32>,
+    pub beacon_links: pk::FixedString<64>,
     /// `/TcsBeacon/BeaconInterface` (/TcsBeacon/BeaconInterfaceType)
     pub beacon_interface: pk::FixedString<32>,
 }
@@ -145,7 +145,7 @@ impl Beacon {
 
 impl Packet for Beacon {
     const NAME: &'static str = "/TcsBeacon/Beacon";
-    const MAX_BYTES: usize = 166;
+    const MAX_BYTES: usize = 230;
 
     fn decode_prefix(data: &[u8]) -> Result<(Self, usize)> {
         let mut r = BitReader::new(data);
@@ -171,11 +171,11 @@ impl Packet for Beacon {
             },
             "BeaconVersion",
         )?;
-        let v3 = pk::read_fixed_string::<32, 33>(
+        let v3 = pk::read_fixed_string::<64, 65>(
             &mut r,
             &StringSpec {
                 fixed_bits: None,
-                max_bits: 264,
+                max_bits: 520,
                 terminator: Some(&[0x3a]),
                 size_tag_bits: 0,
                 charset: pk::Charset::Utf8,
@@ -237,11 +237,11 @@ impl Packet for Beacon {
             },
             "BeaconStatus",
         )?;
-        let v9 = pk::read_fixed_string::<32, 33>(
+        let v9 = pk::read_fixed_string::<64, 65>(
             &mut r,
             &StringSpec {
                 fixed_bits: None,
-                max_bits: 264,
+                max_bits: 520,
                 terminator: Some(&[0x3a]),
                 size_tag_bits: 0,
                 charset: pk::Charset::Utf8,
@@ -305,7 +305,7 @@ impl Packet for Beacon {
             w,
             &StringSpec {
                 fixed_bits: None,
-                max_bits: 264,
+                max_bits: 520,
                 terminator: Some(&[0x3a]),
                 size_tag_bits: 0,
                 charset: pk::Charset::Utf8,
@@ -377,7 +377,7 @@ impl Packet for Beacon {
             w,
             &StringSpec {
                 fixed_bits: None,
-                max_bits: 264,
+                max_bits: 520,
                 terminator: Some(&[0x3a]),
                 size_tag_bits: 0,
                 charset: pk::Charset::Utf8,

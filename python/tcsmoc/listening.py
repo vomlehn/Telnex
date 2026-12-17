@@ -58,8 +58,8 @@ class Heard:
 
     Args:
         matched: Whether the vehicle answered with this station's checksum.
-        running: The checksum the vehicle answered with, sixteen bytes, or
-                 ``None`` where no answer came.
+        running: The checksum the vehicle answered with, thirty-two bytes,
+                 or ``None`` where no answer came.
         version: The vehicle's build, as ``major.minor.patch``, or ``None``.
     """
 
@@ -73,7 +73,7 @@ class Heard:
         ``tcsmoc::listening::Heard::said``.
 
         Args:
-            ours: The station's checksum, sixteen bytes.
+            ours: The station's checksum, thirty-two bytes.
 
         Returns:
             The sentence, in the Rust's words.
@@ -90,8 +90,8 @@ class Listening:
     Args:
         link: The configuration's command link: ``send``, where this station
               binds, and ``recv``, where the vehicle takes commands.
-        ours: The checksum of the configuration this station read, sixteen
-              bytes.
+        ours: The checksum of the configuration this station read,
+              thirty-two bytes.
 
     Raises:
         OSError: ``tcs_cmd.send`` cannot be bound: something else holds it.

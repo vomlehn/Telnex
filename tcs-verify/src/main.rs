@@ -68,7 +68,7 @@ configuration.
                      a device simulator file has none. The digest is of
                      what a file says and not of its bytes, so the two
                      spellings of one configuration have the same digest
-                     and `md5sum` of the file does not. It is the digest
+                     and `sha256sum` of the file does not. It is the digest
                      tcspecial prints as it starts and puts in every
                      beacon, which the MOC compares with its own to know
                      the vehicle is flying the configuration on the desk
@@ -422,7 +422,7 @@ fn main() -> ExitCode {
             match tcsprotocol::config_digest::digest_of_file(path) {
                 Ok(said) => {
                     if let Err(e) =
-                        writeln!(out, "{}: md5 {said}", path.display())
+                        writeln!(out, "{}: sha256 {said}", path.display())
                     {
                         eprintln!("tcs-verify: cannot write the digest: {e}");
                         return ExitCode::from(2);
@@ -515,7 +515,7 @@ fn main() -> ExitCode {
                 };
                 if let Err(e) = writeln!(
                     out,
-                    "{}: md5 {checksum}, {how} {}",
+                    "{}: sha256 {checksum}, {how} {}",
                     device.display(),
                     kept.path().display()
                 ) {

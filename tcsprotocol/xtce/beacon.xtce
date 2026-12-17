@@ -3,21 +3,23 @@
 
      The vehicle sends it every beacon interval, whatever else it is doing,
      on a link of its own, apart from the commands and their answers, which
-     are in fixed.xtce and link.xtce. No build and no configuration changes
-     its layout. It was changed on 2026-11-15, to add the link digest,
-     which nothing else could carry to a station that only listens, and on
-     2026-11-18, to add the flight check, which a station must hear again
-     and again because any one beacon can be lost, and on 2026-12-07, to
-     add whether the vehicle's memory is locked and whether the ground
-     should ask its status, for the same reason; it is changed again only
-     as deliberately. A test in tcsprotocol/src/link.rs
-     pins the digest of this document, and fails, saying so, if it is
-     changed.
+     are in fixed-sha256.xtce, fixed-queries.xtce and link.xtce. No build
+     and no configuration changes its layout. It was changed on 2026-11-15,
+     to add the link digest, which nothing else could carry to a station
+     that only listens, and on 2026-11-18, to add the flight check, which a
+     station must hear again and again because any one beacon can be lost,
+     and on 2026-12-07, to add whether the vehicle's memory is locked and
+     whether the ground should ask its status, for the same reason, and on
+     2026-12-17, to carry the configuration's digest and the link digest as
+     SHA-256s, sixty-four hex digits each, where they had been MD5s of
+     thirty-two; it is changed again only as deliberately. A test in
+     tcsprotocol/src/link.rs pins the digest of this document, and fails,
+     saying so, if it is changed.
 
      The beacon is text, and only text, so that a person can read it as it
      is, in a capture or a log, with no decoder:
 
-       tcspecial:1.2.3:d41d8cd98f00b204e9800998ecf8427e:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
+       tcspecial:1.2.3:e3b0c442...7852b855:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
 
      ten fields of UTF-8: the name, the version, the configuration's digest,
      the beacon's number, the restart flag, the flight check (flight, or test
@@ -32,7 +34,7 @@
      Numbers are decimal digits and digests lower-case hex: what the text must
      say, and turning it into numbers and digests and back, is
      tcsprotocol/src/beacon.rs's and python/tcsprotocol/beacon.py's. At
-     most 166 bytes.
+     most 230 bytes.
 
      The Rust in tcsprotocol/src/beacon_packet.rs and the Python in
      python/tcsprotocol/beacon_packet.py are generated from this file by
@@ -59,7 +61,7 @@
       </StringParameterType>
       <StringParameterType name="BeaconDigestType">
         <StringDataEncoding encoding="UTF-8">
-          <Variable maxSizeInBits="264">
+          <Variable maxSizeInBits="520">
             <TerminationChar>3A</TerminationChar>
           </Variable>
         </StringDataEncoding>
@@ -101,7 +103,7 @@
       </StringParameterType>
       <StringParameterType name="BeaconLinksType">
         <StringDataEncoding encoding="UTF-8">
-          <Variable maxSizeInBits="264">
+          <Variable maxSizeInBits="520">
             <TerminationChar>3A</TerminationChar>
           </Variable>
         </StringDataEncoding>

@@ -77,7 +77,7 @@ fn asked(args: Vec<String>) -> Result<(Request, Option<Vec<String>>), String> {
         (true, [store, digest]) if !verify => Request::Kept {
             store: PathBuf::from(store),
             digest: ConfigDigest::of_hex(digest).ok_or_else(|| {
-                format!("{digest} is not a checksum: 32 lower-case hex digits")
+                format!("{digest} is not a checksum: 64 lower-case hex digits")
             })?,
         },
         (true, [_, _]) => {
@@ -151,7 +151,8 @@ mod tests {
                 Some(Vec::new())
             ))
         );
-        let digest = "0123456789abcdef0123456789abcdef";
+        let digest = "0123456789abcdef".repeat(4);
+        let digest = digest.as_str();
         assert!(matches!(
             asked(args(&["--kept", "/store", digest])),
             Ok((Request::Kept { .. }, None))

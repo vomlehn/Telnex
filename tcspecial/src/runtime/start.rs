@@ -203,7 +203,7 @@ pub fn run_graph(
     // which is how it knows the vehicle is running the configuration it is
     // reading -- the same ports, the same node ids, the same nodes.
     summary(format!(
-        "tcspecial v{} md5 {digest}",
+        "tcspecial v{} sha256 {digest}",
         ConfigVersion::of_this_build()
     ));
 

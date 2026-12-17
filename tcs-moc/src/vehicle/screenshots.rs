@@ -1041,7 +1041,7 @@ impl Station {
             number,
             ConfigVersion::of_this_build(),
             self.digest,
-            tcsprotocol::graph::link_table::LinkDigest([0; 16]),
+            tcsprotocol::graph::link_table::LinkDigest([0; 32]),
         )
         .restart_flag(restart)
         .memory_locked(true);

@@ -169,7 +169,7 @@ class ConnectTest(unittest.TestCase):
         self.assertEqual(said, ["CONNECT 1 sent", "CONNECT 2 sent"])
 
     def test_a_vehicle_running_another_is_not_connected(self):
-        yamcs = ConnectYamcs("ff" * 16)
+        yamcs = ConnectYamcs("ff" * 32)
         self.assertFalse(yamcs_ground.connect(yamcs, DIGEST, attempts=2))
 
 
@@ -348,7 +348,7 @@ class YamcsValueTest(unittest.TestCase):
 INTERVAL = 5_000_000_000
 
 #: A checksum, as the configuration's would be.
-DIGEST = "00112233445566778899aabbccddeeff"
+DIGEST = "00112233445566778899aabbccddeeff" * 2
 
 
 def beacon(sequence, digest=DIGEST):
@@ -416,7 +416,7 @@ class YamcsBeaconsTest(unittest.TestCase):
 
     def test_a_beacon_for_another_configuration_is_said_to_differ(self):
         beacons = self.beacons()
-        self.yamcs.body = (beacon(1, "ff" * 16), self.now)
+        self.yamcs.body = (beacon(1, "ff" * 32), self.now)
         heard = beacons.next_pass()
         self.assertTrue(heard.remarks, "a differing checksum is remarked on")
 

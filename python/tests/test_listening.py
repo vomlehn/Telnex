@@ -36,13 +36,13 @@ class ListeningTest(unittest.TestCase):
             send=HostPort("127.0.0.1", station_port),
             recv=HostPort("127.0.0.1", vehicle.getsockname()[1]),
         )
-        ours = bytes(range(16))
+        ours = bytes(range(32))
         asked = []
 
         def answer():
             """Be the vehicle: take three CONNECTs, answering the second
             with another checksum and the third with ours."""
-            for running in (None, bytes(16), ours):
+            for running in (None, bytes(32), ours):
                 datagram, sender = vehicle.recvfrom(256)
                 sequence, checksum = fixed.read_connect(datagram)
                 asked.append(checksum)
@@ -66,7 +66,7 @@ class ListeningTest(unittest.TestCase):
         self.assertEqual(asked, [ours, ours, ours], "it carries ours")
         self.assertEqual([h.matched for h in heard], [False, False, True])
         self.assertIsNone(heard[0].running, "no answer")
-        self.assertEqual(heard[1].running, bytes(16), "another checksum")
+        self.assertEqual(heard[1].running, bytes(32), "another checksum")
         self.assertIn("goes again", heard[1].said(ours))
         self.assertIn("matched", heard[2].said(ours))
 
