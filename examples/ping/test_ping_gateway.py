@@ -56,7 +56,7 @@ class ConnectTest(unittest.TestCase):
     def test_no_command_link_sends_nothing(self):
         import types
 
-        setup = types.SimpleNamespace(command=None, digest="00" * 16)
+        setup = types.SimpleNamespace(command=None, digest="00" * 32)
         self.assertIsNone(ping_gateway.connecting(setup))
 
 

@@ -2,7 +2,8 @@
 <!-- Every ordinary command the MOC sends tcspecial and every answer
      tcspecial sends back, as they go on the link: the whole of each
      datagram. CONNECT, RESTART_ARM and RESTART are not here: they are the
-     fixed commands, whose layouts never change, and are in xtce/fixed.xtce.
+     fixed commands, whose layouts never change, and are in
+     xtce/fixed-sha256.xtce.
 
      A command is
 
@@ -498,7 +499,9 @@
         </CommandContainer>
       </MetaCommand>
       <!-- Opcodes 0x00 to 0x0F belong to the fixed commands, in
-           fixed.xtce, and no command here takes another of them. PING keeps
+           fixed-sha256.xtce and fixed-queries.xtce, and to those
+           fixed.xtce held until 2026-12-17, and no command here takes
+           another of them. PING keeps
            0x01, which it had before there were fixed commands, and is an
            ordinary command all the same. -->
       <!-- Opcode 32, and answer kind 160, are not used: they were CONFIG,

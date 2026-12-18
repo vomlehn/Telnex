@@ -4,11 +4,13 @@
 //! a command is its opcode, its sequence and what it carries, and an answer the
 //! opcode and sequence of the command it answers, a status, a time and what it
 //! carries. The layouts are stated once, in XTCE: the fixed commands --
-//! CONNECT, RESTART_ARM and RESTART -- in `tcsprotocol/xtce/fixed.xtce`,
-//! whose layouts never change, and every other command in
+//! CONNECT, RESTART_ARM and RESTART -- in
+//! `tcsprotocol/xtce/fixed-sha256.xtce`, and QUERY_VERSION and
+//! QUERY_STATUS_VERSION in `tcsprotocol/xtce/fixed-queries.xtce`, whose
+//! layouts never change, and every other command in
 //! `tcsprotocol/xtce/link.xtce`. Each is packed and unpacked by the code
-//! tcs-xtce generates from it, `fixed_packet.rs` and `link_packet.rs`, which
-//! allocates nothing. This module is the one place that turns those packets
+//! tcs-xtce generates from it, `fixed_sha256_packet.rs`,
+//! `fixed_queries_packet.rs` and `link_packet.rs`, which allocates nothing. This module is the one place that turns those packets
 //! into the [`Command`] and [`Telemetry`] the rest of the software works with,
 //! and back:
 //!
@@ -40,12 +42,12 @@ use crate::commands::{
     RestartArmCommand, RestartCommand, SetNodeCommand, StatusCommand,
     ThreadsCommand, Value,
 };
-use crate::config_digest::{ConfigDigest, ConfigVersion};
+use crate::config_digest::{ConfigDigest, ConfigVersion, DIGEST_BYTES};
 use crate::consolidation::{
     ConsolidatorCounts, InputCounts, INPUTS_PER_ANSWER,
 };
-use crate::fixed_packet as fixed;
 use crate::fixed_queries_packet as queries;
+use crate::fixed_sha256_packet as fixed;
 use crate::link_packet as packet;
 use crate::status::{ErrorNumber, VehicleStatus};
 use crate::telemetry::{
@@ -108,6 +110,11 @@ pub enum LinkError {
     Empty,
     /// Its first byte is an opcode no command has.
     Opcode(u8),
+    /// Its first byte is the opcode of a fixed command that was replaced,
+    /// one of [`crate::commands::RETIRED_OPCODES`]: a CONNECT, RESTART_ARM
+    /// or RESTART carrying a 128-bit checksum, from a build older than
+    /// 2026-12-17.
+    Retired(u8),
     /// It holds one packet of its opcode's layout and then more bytes, which
     /// no sender of these writes.
     Trailing { length: usize, packet: usize },
@@ -134,6 +141,15 @@ impl fmt::Display for LinkError {
                  has: something other than tcspecial or its ground, or one \
                  built from another interface, is sending here"
             ),
+            LinkError::Retired(opcode) => write!(
+                f,
+                "opcode {opcode:#04x}, a {} with a 128-bit checksum, which \
+                 this build no longer reads: the sender was built before \
+                 configurations were checksummed with SHA-256, on \
+                 2026-12-17. Build the ground station, or the vehicle, from \
+                 the same release as the other end",
+                retired_name(*opcode)
+            ),
             LinkError::Trailing { length, packet } => write!(
                 f,
                 "{length} bytes, where its opcode's layout is {packet}: \
@@ -153,9 +169,27 @@ impl fmt::Display for LinkError {
 
 impl std::error::Error for LinkError {}
 
+/// Names the fixed command a retired opcode was.
+///
+/// # Arguments
+///
+/// * `opcode` - One of [`crate::commands::RETIRED_OPCODES`].
+///
+/// # Returns
+///
+/// The command's name, or "command" for any other opcode.
+fn retired_name(opcode: u8) -> &'static str {
+    match opcode {
+        0x02 => "RESTART_ARM",
+        0x03 => "RESTART",
+        0x04 => "CONNECT",
+        _ => "command",
+    }
+}
+
 /// Says whether a kind is one of the two fixed queries, which
 /// `xtce/fixed-queries.xtce` states, rather than one of the fixed commands
-/// `xtce/fixed.xtce` states.
+/// `xtce/fixed-sha256.xtce` states.
 ///
 /// # Arguments
 ///
@@ -173,8 +207,8 @@ fn is_fixed_query(kind: CommandType) -> bool {
 
 /// Reads which command a datagram is, or answers, by its opcode. The kinds
 /// [`CommandType::taken_unmatched`] names are the fixed commands, which
-/// `xtce/fixed.xtce` states; every other opcode is read by `xtce/link.xtce`'s
-/// layouts.
+/// `xtce/fixed-sha256.xtce` and `xtce/fixed-queries.xtce` state; every other
+/// opcode is read by `xtce/link.xtce`'s layouts.
 ///
 /// # Arguments
 ///
@@ -187,10 +221,14 @@ fn is_fixed_query(kind: CommandType) -> bool {
 ///
 /// # Errors
 ///
-/// [`LinkError::Empty`] for an empty datagram, and [`LinkError::Opcode`]
-/// for an opcode no command has.
+/// [`LinkError::Empty`] for an empty datagram, [`LinkError::Retired`] for
+/// the opcode of a fixed command that was replaced, and
+/// [`LinkError::Opcode`] for any other opcode no command has.
 fn opcode_of(datagram: &[u8]) -> Result<CommandType, LinkError> {
     let opcode = *datagram.first().ok_or(LinkError::Empty)?;
+    if crate::commands::RETIRED_OPCODES.contains(&opcode) {
+        return Err(LinkError::Retired(opcode));
+    }
     CommandType::from_u8(opcode).ok_or(LinkError::Opcode(opcode))
 }
 
@@ -233,13 +271,23 @@ fn header(sequence: u32, cmd_type: CommandType) -> CommandHeader {
     CommandHeader { sequence, cmd_type }
 }
 
+/// Reads a configuration's checksum from the field a fixed command or its
+/// answer carries it in, which is exactly [`DIGEST_BYTES`] long.
+///
+/// # Arguments
+///
+/// * `bytes` - The field.
+///
+/// # Returns
+///
+/// The checksum.
 fn digest_of(bytes: &[u8]) -> ConfigDigest {
-    let mut digest = [0u8; 16];
+    let mut digest = [0u8; DIGEST_BYTES];
     digest.copy_from_slice(bytes);
     ConfigDigest(digest)
 }
 
-/// Sixteen bytes into a buffer of sixteen, which cannot fail.
+/// Bytes into a buffer at least as long, which cannot fail.
 fn fixed_bytes<const N: usize>(bytes: &[u8]) -> FixedBytes<N> {
     let mut out = FixedBytes::new();
     let _ = out.extend_from_slice(&bytes[..bytes.len().min(N)]);
@@ -1083,8 +1131,16 @@ mod tests {
     /// release candidate, when the beacon's layout was moved into it, to
     /// `47fa3ffd...`, and changed back when the beacon was moved out again,
     /// into `beacon.xtce`: it is what it was before either. From that
-    /// release on it never changes.
+    /// release on it never changes. Its commands were replaced on 2026-12-17
+    /// by [`FIXED_SHA256_DIGEST`]'s, and nothing is generated from it now,
+    /// but it is kept as it was: it is where their opcodes are said to have
+    /// been taken.
     const FIXED_DIGEST: &str = "87aa3a5da4546803bba49afe56c66ba8";
+
+    /// The tcs-xtce digest of `xtce/fixed-sha256.xtce`, CONNECT's,
+    /// RESTART_ARM's and RESTART's with a SHA-256 checksum since 2026-12-17,
+    /// which must never change, for the reason [`FIXED_DIGEST`] must not.
+    const FIXED_SHA256_DIGEST: &str = "a3493bc42253e43300148fb8ba733c77";
 
     /// The tcs-xtce digest of `xtce/fixed-queries.xtce`, QUERY_VERSION's
     /// and QUERY_STATUS_VERSION's, which must never change, for the reason
@@ -1108,9 +1164,12 @@ mod tests {
     /// status flag were added after the flight check: a vehicle that could
     /// not lock its memory runs on, and one with something wrong in its
     /// status asks the ground to ask, and each must be said in every beacon
-    /// for the same reason. A test that fails here is a change to undo
-    /// unless it is as deliberate, and says so here.
-    const BEACON_DIGEST: &str = "e1b495288f193e376631a702427c285f";
+    /// for the same reason. It changed again, as deliberately, on
+    /// 2026-12-17, from `e1b49528...`, when the configuration's digest and
+    /// the link digest became SHA-256s of sixty-four hex digits, where they
+    /// had been MD5s of thirty-two. A test that fails here is a change to
+    /// undo unless it is as deliberate, and says so here.
+    const BEACON_DIGEST: &str = "1dea2221c1b1c6a02c7a8c2fc515eec6";
 
     /// Makes one command of every kind, and a SET_NODE as long as one can be.
     ///
@@ -1120,18 +1179,21 @@ mod tests {
     fn every_command() -> Vec<Command> {
         vec![
             Command::Ping(PingCommand::new(1)),
-            Command::Connect(ConnectCommand::new(2, ConfigDigest([0x5a; 16]))),
+            Command::Connect(ConnectCommand::new(
+                2,
+                ConfigDigest([0x5a; DIGEST_BYTES]),
+            )),
             Command::QueryVersion(FixedQueryCommand::version(21)),
             Command::QueryStatusVersion(FixedQueryCommand::status_version(22)),
             Command::RestartArm(RestartArmCommand::new(
                 3,
                 ArmKey(0x1234),
-                ConfigDigest([0x11; 16]),
+                ConfigDigest([0x11; DIGEST_BYTES]),
             )),
             Command::Restart(RestartCommand::new(
                 4,
                 ArmKey(0x1234),
-                ConfigDigest([0x22; 16]),
+                ConfigDigest([0x22; DIGEST_BYTES]),
             )),
             Command::StartNode(NodeCommand::start(6, NodeId(7))),
             Command::StopNode(NodeCommand::stop(7, NodeId(7))),
@@ -1187,7 +1249,7 @@ mod tests {
             Telemetry::Connect(ConnectTelemetry::new(
                 2,
                 ConfigVersion::of_this_build(),
-                ConfigDigest([0xa5; 16]),
+                ConfigDigest([0xa5; DIGEST_BYTES]),
                 0x0102_0304,
             )),
             Telemetry::QueryVersion(QueryVersionTelemetry::new(
@@ -1497,6 +1559,21 @@ mod tests {
         );
     }
 
+    /// The fixed commands' document of 2026-12-17 is the one their layouts
+    /// are pinned by: see [`FIXED_SHA256_DIGEST`].
+    #[test]
+    fn the_sha256_fixed_commands_document_never_changes() {
+        assert_eq!(
+            digest_of_document("fixed-sha256.xtce"),
+            FIXED_SHA256_DIGEST,
+            "tcsprotocol/xtce/fixed-sha256.xtce has changed, and it must \
+             never change: the layouts of CONNECT, RESTART_ARM and RESTART \
+             are what two ends that agree on nothing else still agree on. \
+             Undo the change, and make a new fixed command, with an opcode \
+             of its own from 0x00 to 0x0F, in a document of its own"
+        );
+    }
+
     /// The beacon's document is the one its layout is pinned by: see
     /// [`BEACON_DIGEST`].
     #[test]
@@ -1522,11 +1599,11 @@ mod tests {
             target,
         ))
         .to_bytes();
-        let mut want = vec![0x02, 0x01, 0x02, 0x03, 0x04];
+        let mut want = vec![0x07, 0x01, 0x02, 0x03, 0x04];
         want.extend([0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]);
         want.extend(target.0);
         assert_eq!(arm, want, "RESTART_ARM: opcode, sequence, key, target");
-        assert_eq!(arm.len(), 29);
+        assert_eq!(arm.len(), 45);
 
         let restart = Command::Restart(RestartCommand::new(
             0x0102_0304,
@@ -1534,15 +1611,15 @@ mod tests {
             target,
         ))
         .to_bytes();
-        want[0] = 0x03;
-        assert_eq!(restart, want, "RESTART: as RESTART_ARM, opcode 0x03");
+        want[0] = 0x08;
+        assert_eq!(restart, want, "RESTART: as RESTART_ARM, opcode 0x08");
 
         let connect =
             Command::Connect(ConnectCommand::new(7, target)).to_bytes();
-        let mut want = vec![0x04, 0, 0, 0, 7];
+        let mut want = vec![0x09, 0, 0, 0, 7];
         want.extend(target.0);
         assert_eq!(connect, want, "CONNECT: opcode, sequence, checksum");
-        assert_eq!(connect.len(), 21);
+        assert_eq!(connect.len(), 37);
 
         let mut answer = ConnectTelemetry::new(
             7,
@@ -1556,7 +1633,7 @@ mod tests {
         );
         answer.header.timestamp = Timestamp { micros: 0x0102 };
         let packed = Telemetry::Connect(answer).to_bytes();
-        let mut want = vec![0x04, 0, 0, 0, 7, 0];
+        let mut want = vec![0x09, 0, 0, 0, 7, 0];
         want.extend([0, 0, 0, 0, 0, 0, 0x01, 0x02]);
         want.extend(target.0);
         want.extend([1, 2, 3, 0x0a, 0x0b, 0x0c, 0x0d]);
@@ -1565,7 +1642,7 @@ mod tests {
             "CONNECT's answer: opcode, sequence, status, time, running \
              checksum, build version, newest sequence taken"
         );
-        assert_eq!(packed.len(), 37);
+        assert_eq!(packed.len(), 53);
 
         for (answer, opcode) in [
             (
@@ -1573,14 +1650,14 @@ mod tests {
                     9,
                     CommandStatus::NotFound,
                 )),
-                0x02,
+                0x07,
             ),
             (
                 Telemetry::Restart(RestartTelemetry::new(
                     9,
                     CommandStatus::NotFound,
                 )),
-                0x03,
+                0x08,
             ),
         ] {
             let packed = answer.to_bytes();
@@ -1636,13 +1713,47 @@ mod tests {
         }
         assert_eq!(Command::read(b""), Err(LinkError::Empty));
         assert_eq!(Telemetry::read(b""), Err(LinkError::Empty));
-        for opcode in [0x00, 0x07, 0x0f, 0x20, 0x81, 0x84, 0xff] {
+        for opcode in [0x00, 0x0a, 0x0f, 0x20, 0x81, 0x84, 0xff] {
             let datagram = [opcode, 0, 0, 0, 1];
             assert_eq!(
                 Command::read(&datagram),
                 Err(LinkError::Opcode(opcode)),
                 "{opcode:#04x}"
             );
+        }
+    }
+
+    /// A fixed command that was replaced is refused by its opcode, as a
+    /// command and as an answer, with a refusal that says what it was and
+    /// what to do: the CONNECT, RESTART_ARM and RESTART of `fixed.xtce`, as
+    /// a build from before 2026-12-17 sends them, whole.
+    #[test]
+    fn a_retired_fixed_command_is_refused_saying_so() {
+        // RESTART_ARM and RESTART: opcode, sequence, key, a 16-byte target.
+        let mut arm = vec![0x02, 0, 0, 0, 1];
+        arm.extend([0x11; 8]);
+        arm.extend([0x22; 16]);
+        let mut restart = arm.clone();
+        restart[0] = 0x03;
+        // CONNECT: opcode, sequence, a 16-byte checksum.
+        let mut connect = vec![0x04, 0, 0, 0, 1];
+        connect.extend([0x33; 16]);
+        for (datagram, name) in [
+            (arm, "RESTART_ARM"),
+            (restart, "RESTART"),
+            (connect, "CONNECT"),
+        ] {
+            let opcode = datagram[0];
+            let refused = Command::read(&datagram);
+            assert_eq!(refused, Err(LinkError::Retired(opcode)), "{name}");
+            assert_eq!(
+                Telemetry::read(&datagram),
+                Err(LinkError::Retired(opcode)),
+                "{name}"
+            );
+            let said = refused.unwrap_err().to_string();
+            assert!(said.contains(name), "{said}");
+            assert!(said.contains("SHA-256"), "{said}");
         }
     }
 
@@ -1656,7 +1767,7 @@ mod tests {
             Telemetry::Connect(ConnectTelemetry::new(
                 3,
                 ConfigVersion::of_this_build(),
-                ConfigDigest([1; 16]),
+                ConfigDigest([1; DIGEST_BYTES]),
                 3,
             )),
         ] {

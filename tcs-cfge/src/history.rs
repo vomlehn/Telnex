@@ -107,9 +107,9 @@ pub struct OnDisk {
     /// How far into the journal the files reflect: the cursor as it was when
     /// they were last written.
     pub saved: usize,
-    /// Each file the configuration is written as, with an MD5 digest of what
-    /// it held when last written or read, in hexadecimal; none for a file
-    /// that was not there.
+    /// Each file the configuration is written as, with a SHA-256 digest of
+    /// what it held when last written or read, in hexadecimal; none for a
+    /// file that was not there.
     pub files: Vec<(PathBuf, Option<String>)>,
 }
 
@@ -146,7 +146,8 @@ impl OnDisk {
     }
 }
 
-/// An MD5 digest of what a file holds, as [`OnDisk`] keeps it.
+/// A SHA-256 digest of what a file holds, as [`OnDisk`] keeps it: the
+/// digest tcsprotocol takes every digest with.
 ///
 /// # Arguments
 ///
@@ -156,7 +157,10 @@ impl OnDisk {
 ///
 /// The digest, in lower-case hexadecimal.
 pub fn digest_of(bytes: &[u8]) -> String {
-    format!("{:x}", md5::compute(bytes))
+    tcsprotocol::config_digest::sha256(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// Where tcs-cfge keeps what it remembers between sessions.

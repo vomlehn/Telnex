@@ -82,7 +82,7 @@ pub enum Outcome {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Read {
     /// Its checksum, computed from what its files say: the signature of the
-    /// input files, as 32 lower-case hex digits. A reader checks it against
+    /// input files, as 64 lower-case hex digits. A reader checks it against
     /// [`Read::graph`] with [`crate::config_digest::digest_of_graph`], so
     /// that the configuration it runs is the one whose checksum it reports.
     #[serde(with = "hex_digest")]
@@ -178,7 +178,7 @@ mod hex_digest {
 
     use crate::config_digest::ConfigDigest;
 
-    /// Writes the checksum as 32 lower-case hex digits.
+    /// Writes the checksum as 64 lower-case hex digits.
     ///
     /// # Arguments
     ///
@@ -199,7 +199,7 @@ mod hex_digest {
         to.collect_str(digest)
     }
 
-    /// Reads a checksum written as 32 lower-case hex digits.
+    /// Reads a checksum written as 64 lower-case hex digits.
     ///
     /// # Arguments
     ///
@@ -211,14 +211,14 @@ mod hex_digest {
     ///
     /// # Errors
     ///
-    /// Where it is not 32 lower-case hex digits.
+    /// Where it is not 64 lower-case hex digits.
     pub fn deserialize<'de, D: Deserializer<'de>>(
         from: D,
     ) -> Result<ConfigDigest, D::Error> {
         let said = String::deserialize(from)?;
         ConfigDigest::of_hex(&said).ok_or_else(|| {
             de::Error::custom(format!(
-                "{said:?} is not a checksum: 32 lower-case hex digits"
+                "{said:?} is not a checksum: 64 lower-case hex digits"
             ))
         })
     }

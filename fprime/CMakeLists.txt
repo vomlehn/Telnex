@@ -16,5 +16,8 @@ find_package(FPrime REQUIRED PATHS "${FPRIME_FRAMEWORK_PATH}")
 # This project's code is held to the warnings F´ validates its own against.
 fprime_add_validation_flags()
 add_subdirectory("${FPRIME_FRAMEWORK_PATH}" "F-Prime")
+# The project's own configuration, after the framework's so that its files
+# replace F´'s defaults of the same name: see config-overrides/.
+add_fprime_subdirectory("${CMAKE_CURRENT_LIST_DIR}/config-overrides/")
 add_fprime_subdirectory("${CMAKE_CURRENT_LIST_DIR}/Tcs/TcsBridge/")
 add_fprime_subdirectory("${CMAKE_CURRENT_LIST_DIR}/BridgeTest/")

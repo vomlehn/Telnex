@@ -7,7 +7,8 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u16)]
 pub enum StatusVersion {
-    /// The format whose digest is e6b081bd73a80f3aa023d2eb842ea22d.
+    /// The format whose digest is
+    /// 6cf36bad858803669f017b5ced4c9cad7c6101ef898f2d95c9c8bf47af2d8555.
     V1 = 1,
 }
 
@@ -21,7 +22,7 @@ impl StatusVersion {
     /// The digest of each format, as `make status-version` made it,
     /// in the order of [`StatusVersion::ALL`].
     pub const DIGESTS: &'static [&'static str] =
-        &["e6b081bd73a80f3aa023d2eb842ea22d"];
+        &["6cf36bad858803669f017b5ced4c9cad7c6101ef898f2d95c9c8bf47af2d8555"];
 
     /// Finds the format a QUERY_STATUS_VERSION answer names.
     ///

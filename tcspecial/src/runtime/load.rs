@@ -369,7 +369,7 @@ mod tests {
             run: None,
             verified: Vec::new(),
             outcome: Outcome::Read(Box::new(Read {
-                digest: ConfigDigest([0; 16]),
+                digest: ConfigDigest([0; 32]),
                 ..*read
             })),
         };

@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HASH = "3b339a5e0f686cef822a5d6ea95004222ab7af33"
 
 #: A beacon, as the vehicle sends one.
-BEACON = Beacon(sequence=1, version=(0, 1, 0), digest=bytes(16),
+BEACON = Beacon(sequence=1, version=(0, 1, 0), digest=bytes(32),
                 restart_flag=True).to_bytes()
 
 
@@ -167,7 +167,7 @@ class GroundTest(unittest.TestCase):
 
                 # A CONNECT, published under tcs_cmd.cmd_msgid with its
                 # opcode as its function code, and its answer back.
-                ours = bytes(range(16))
+                ours = bytes(range(32))
                 link = configuration.CommandLink(
                     send=configuration.HostPort("127.0.0.1", 0),
                     recv=configuration.HostPort(*ground.spacecraft()))
@@ -195,7 +195,7 @@ class GroundTest(unittest.TestCase):
         """
         packet = far.until(sbn.APPLICATION)
         msgid, code, data = command_of(packet)
-        assert (msgid, code) == (0x4280, 0x04), (hex(msgid), code)
+        assert (msgid, code) == (0x4280, 0x09), (hex(msgid), code)
         sequence, _ = fixed.read_connect(data)
         far.say(sbn.APPLICATION,
                 telemetry(0x4200, fixed.connect_answer(sequence, ours)))

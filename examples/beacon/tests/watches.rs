@@ -110,8 +110,8 @@ fn a_beacon_from_the_configured_address_is_heard() {
     let beacon = Beacon::new(
         7,
         version,
-        ConfigDigest([0x5a; 16]),
-        tcsprotocol::graph::link_table::LinkDigest([0x6b; 16]),
+        ConfigDigest([0x5a; 32]),
+        tcsprotocol::graph::link_table::LinkDigest([0x6b; 32]),
     )
     .to_bytes();
     vehicle.send_to(&beacon, at).expect("the vehicle beacons");

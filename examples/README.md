@@ -125,7 +125,7 @@ nothing in it is its own:
   That is all of it, but for a button.
 
 A beacon is a line of text, ten fields with a colon between each: the name
-`tcspecial`, the version as `major.minor.patch`, the configuration's MD5
+`tcspecial`, the version as `major.minor.patch`, the configuration's SHA-256
 digest in lower-case hex, the beacon's number in decimal, `restart` while a
 restart the ground commanded is under way and the MOC has not connected
 since or `normal` otherwise, `flight` or `test` for whether tcspecial found
@@ -136,13 +136,13 @@ worked out of its configuration, as `tcs-verify --links` prints it -- and the
 interface's digest, both in hex:
 
 ```
-tcspecial:0.1.0:36999e46a4bf436854442d8f97a2248d:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
+tcspecial:0.1.0:00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
 ```
 
 It is text so that it can be read as it is, in a packet capture or with any UDP
 listener. tcspecial writes every beacon and `tcsmoc::beacon` reads it with
 `tcsprotocol::Beacon`, and this example's test writes the beacon it sends
-the same way. The window shows it differently, as `tcspecial v0.1.0 md5
+the same way. The window shows it differently, as `tcspecial v0.1.0 sha256
 <digest>`.
 
 After the indicator, on its `Status:` row, is the stage the indicator is at,

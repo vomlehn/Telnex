@@ -801,7 +801,7 @@ mod tests {
         assert!(why.contains("not the"), "{why}");
         assert!(why.contains(&digest.to_string()), "{why}");
 
-        let missing = ConfigDigest([7; 16]);
+        let missing = ConfigDigest([7; 32]);
         let why = store.load(missing).expect_err("nothing of that name");
         assert!(why.contains(&missing.to_string()), "{why}");
     }
@@ -1124,7 +1124,7 @@ mod tests {
     #[test]
     fn an_include_kept_where_another_file_is_is_refused() {
         let path = Path::new("top.ytcs");
-        let digest = ConfigDigest([3; 16]);
+        let digest = ConfigDigest([3; 32]);
         let names = |names: &[&str]| -> Vec<String> {
             names.iter().map(|name| name.to_string()).collect()
         };

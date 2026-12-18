@@ -113,14 +113,15 @@ def digest_of_file(path):
         path: The configuration file.
 
     Returns:
-        The digest, as thirty-two hex digits.
+        The digest, as sixty-four hex digits.
 
     Raises:
         OSError: The library is not built or installed.
         ValueError: The configuration does not read, saying why.
     """
     lib = library()
-    out = ctypes.create_string_buffer(33)
+    # TCS_DIGEST_TEXT_BYTES: sixty-four hex digits and a NUL.
+    out = ctypes.create_string_buffer(65)
     if lib.tcs_digest_of_file(str(path).encode(), out) != 0:
         raise ValueError(last_error(lib))
     return out.value.decode()

@@ -247,7 +247,7 @@ mod tests {
         let answering = tcsos::thread::spawn(move || {
             let mut buffer = [0u8; 256];
             let mut asked = 0;
-            for answer in [None, Some(ConfigDigest([1; 16])), Some(ours)] {
+            for answer in [None, Some(ConfigDigest([1; 32])), Some(ours)] {
                 let (size, from) = vehicle.recv_from(&mut buffer).unwrap();
                 let Ok(Command::Connect(cmd)) = Command::read(&buffer[..size])
                 else {
@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(version, ConfigVersion::of_this_build());
         assert_eq!(answering.join().unwrap(), 3, "sent until matched");
         assert!(matches!(heard[0], Heard::Nothing(_)), "{heard:?}");
-        assert_eq!(heard[1], Heard::Other(ConfigDigest([1; 16])));
+        assert_eq!(heard[1], Heard::Other(ConfigDigest([1; 32])));
         assert!(matches!(heard[2], Heard::Matched(_)), "{heard:?}");
         assert!(heard[2].said(ours).contains("matched"));
         assert!(heard[1].said(ours).contains("goes again"));

@@ -1275,8 +1275,8 @@ set to an absolute path, ``~/.local/state/tcs-cfge`` otherwise. Each
 configuration's history is a YAML file named for the configuration's stem and
 a digest of its absolute path, such as ``graph-3f91c2d4e5f60718.yaml``, and it
 says inside which configuration it belongs to. With it is kept how far into
-the history the files go, and an MD5 digest of each file as tcs-cfge last wrote
-or read it.
+the history the files go, and a SHA-256 digest of each file as tcs-cfge last
+wrote or read it.
 
 It is written after every edit, and deleted when tcs-cfge exits cleanly having
 written everything. It is kept after a crash, a kill or a machine going down,

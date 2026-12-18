@@ -1,5 +1,7 @@
 # The layouts QUERY_STATUS's answer has had, by status version: a version
-# and the MD5 of its layout a line, from 1. Written by make status-version
-# in tcsprotocol/, which adds a version whenever the layout changes; never
-# edited by hand, and nothing is ever taken out.
-1 e6b081bd73a80f3aa023d2eb842ea22d
+# and the SHA-256 of its layout a line, from 1. Written by make
+# status-version in tcsprotocol/, which adds a version whenever the layout
+# changes; never edited by hand, and nothing is ever taken out. (Each digest
+# was an MD5 until 2026-12-17, when every one was taken again as a SHA-256
+# of the same layout.)
+1 6cf36bad858803669f017b5ced4c9cad7c6101ef898f2d95c9c8bf47af2d8555

@@ -1768,7 +1768,7 @@ vehicle:
     /// This build's version and a made-up digest, which is the one
     /// configuration it holds.
     fn flying() -> Flying {
-        let digest = ConfigDigest([0x5Au8; 16]);
+        let digest = ConfigDigest([0x5Au8; 32]);
         Flying {
             version: ConfigVersion::of_this_build(),
             digest,
@@ -2052,7 +2052,7 @@ vehicle:
 
         // Another configuration: answered, with this one's checksum, and
         // nothing else changes.
-        match ask(&ground, at, &connect(3, ConfigDigest([0x11; 16]))) {
+        match ask(&ground, at, &connect(3, ConfigDigest([0x11; 32]))) {
             Some(Telemetry::Connect(tm)) => {
                 assert_eq!(tm.header.status, CommandStatus::Success);
                 assert_eq!(tm.digest, flying().digest, "the running one's");
@@ -2142,14 +2142,14 @@ vehicle:
 
         let connect = Command::Connect(tcsprotocol::ConnectCommand::new(
             8,
-            ConfigDigest([0x5Au8; 16]),
+            ConfigDigest([0x5Au8; 32]),
         ));
         match ask(&ground, at, &connect) {
             Some(Telemetry::Connect(tm)) => {
                 assert_eq!(tm.header.status, CommandStatus::Success);
                 assert_eq!(
                     tm.digest,
-                    ConfigDigest([0x5Au8; 16]),
+                    ConfigDigest([0x5Au8; 32]),
                     "the file it read"
                 );
                 assert_eq!(
@@ -2209,7 +2209,7 @@ vehicle:
         assert_eq!(status(ask(&ground, at, &ping)), CommandStatus::Success);
         let connect = Command::Connect(tcsprotocol::ConnectCommand::new(
             2,
-            ConfigDigest([0x5Au8; 16]),
+            ConfigDigest([0x5Au8; 32]),
         ));
         match ask(&ground, at, &connect) {
             Some(Telemetry::Connect(tm)) => {
@@ -2828,7 +2828,7 @@ vehicle:
         .expect("both links bind");
         let at = commands.spacecraft_address();
         let running = flying().digest;
-        let elsewhere = ConfigDigest([0x77; 16]);
+        let elsewhere = ConfigDigest([0x77; 32]);
         let restart = |sequence, key, target| match ask(
             &ground,
             at,

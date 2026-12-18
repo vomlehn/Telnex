@@ -41,7 +41,7 @@ dual licensed as above, without any additional terms or conditions.
       supplied.
     - `tcsprotocol`, `tcsverify`, `tcs-diagram` and `tcsos`: this repository;
       Cargo builds them from it.
-    - `slint`, `rfd`, `serde`, `serde_norway`, `quick-xml`, `md5`,
+    - `slint`, `rfd`, `serde`, `serde_norway`, `quick-xml`,
       `miniz_oxide`, `path-clean` and `similar`: crates.io; Cargo fetches them.
     - to build and run its windows, the system's display libraries
       (fontconfig, xkbcommon, X11 or Wayland, EGL, OpenGL): the

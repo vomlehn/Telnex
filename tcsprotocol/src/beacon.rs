@@ -16,7 +16,7 @@
 //! as it is, with no decoder. Numbers are decimal and digests hexadecimal:
 //!
 //! ```text
-//! tcspecial:1.2.3:d41d8cd98f00b204e9800998ecf8427e:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
+//! tcspecial:1.2.3:e3b0c442...7852b855:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
 //! ```
 //!
 //! which is the name, the version, the configuration's digest, the beacon's
@@ -45,9 +45,11 @@ use tcsxtce::packet::{Codec, FixedString, Packet, PacketError};
 
 use crate::beacon_packet as packet;
 
-use crate::config_digest::{ConfigDigest, ConfigVersion};
+use crate::config_digest::{
+    bytes_of_hex, ConfigDigest, ConfigVersion, DIGEST_BYTES,
+};
 use crate::graph::link_table::LinkDigest;
-use crate::interface::InterfaceDigest;
+use crate::interface::{InterfaceDigest, INTERFACE_DIGEST_BYTES};
 
 /// The name every beacon starts with.
 pub const BEACON_NAME: &str = "tcspecial";
@@ -116,11 +118,23 @@ impl fmt::Display for FlightCheck {
 }
 
 /// The longest a beacon is: the name, a version of three parts of up to
-/// three digits, three digests of thirty-two hex digits, a number of up to
-/// ten digits, the longer restart flag, the longer flight check, the longer
-/// memory flag and the longer status flag, with the nine colons between
-/// them.
-pub const BEACON_BYTES: usize = 9 + 11 + 32 + 10 + 7 + 6 + 8 + 10 + 32 + 32 + 9;
+/// three digits, the configuration's digest, a number of up to ten digits,
+/// the longer restart flag, the longer flight check, the longer memory flag,
+/// the longer status flag, the link digest and the interface's digest, with
+/// the nine colons between them: 230 bytes. Each digest is two hex digits a
+/// byte, sixty-four for a configuration's or a link digest, a SHA-256, and
+/// thirty-two for the interface's, which is tcs-xtce's.
+pub const BEACON_BYTES: usize = 9
+    + 11
+    + 2 * DIGEST_BYTES
+    + 10
+    + 7
+    + 6
+    + 8
+    + 10
+    + 2 * DIGEST_BYTES
+    + 2 * INTERFACE_DIGEST_BYTES
+    + 9;
 
 /// What a beacon says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -310,8 +324,8 @@ impl Beacon {
         }
         let version = version_of(&fields.beacon_version)
             .ok_or(BeaconError::Field("the version is not three numbers"))?;
-        let digest = hex_of(&fields.beacon_digest).ok_or(
-            BeaconError::Field("the configuration digest is not 32 hex digits"),
+        let digest = bytes_of_hex(&fields.beacon_digest).ok_or(
+            BeaconError::Field("the configuration digest is not 64 hex digits"),
         )?;
         let sequence = decimal_of(&fields.beacon_number)
             .ok_or(BeaconError::Field("the number is not a number"))?;
@@ -350,10 +364,10 @@ impl Beacon {
                 ))
             }
         };
-        let links = hex_of(&fields.beacon_links).ok_or(BeaconError::Field(
-            "the link digest is not 32 hex digits",
-        ))?;
-        let interface = hex_of(&fields.beacon_interface).ok_or(
+        let links = bytes_of_hex(&fields.beacon_links).ok_or(
+            BeaconError::Field("the link digest is not 64 hex digits"),
+        )?;
+        let interface = bytes_of_hex(&fields.beacon_interface).ok_or(
             BeaconError::Field("the interface digest is not 32 hex digits"),
         )?;
         Ok(Beacon {
@@ -403,7 +417,7 @@ fn missing(why: &PacketError) -> &'static str {
         ("BeaconVersion", true) => "the version is not three numbers",
         ("BeaconVersion", false) => "it has no configuration digest",
         ("BeaconDigest", true) => {
-            "the configuration digest is not 32 hex digits"
+            "the configuration digest is not 64 hex digits"
         }
         ("BeaconDigest", false) => "it has no number",
         ("BeaconNumber", true) => "the number is not a number",
@@ -424,7 +438,7 @@ fn missing(why: &PacketError) -> &'static str {
             "the status flag is neither \"status-ok\" nor \"ask-status\""
         }
         ("BeaconStatus", false) => "it has no link digest",
-        ("BeaconLinks", true) => "the link digest is not 32 hex digits",
+        ("BeaconLinks", true) => "the link digest is not 64 hex digits",
         ("BeaconLinks", false) => "it has no interface digest",
         _ => "the interface digest is not 32 hex digits",
     }
@@ -469,33 +483,6 @@ fn decimal_of(text: &str) -> Option<u32> {
         return None;
     }
     text.parse().ok()
-}
-
-/// Reads sixteen bytes written as thirty-two lower-case hex digits, as the
-/// digests' own `Display` writes them.
-///
-/// # Arguments
-///
-/// * `text` - The digits.
-///
-/// # Returns
-///
-/// The bytes, or `None` where the text is not that.
-fn hex_of(text: &str) -> Option<[u8; 16]> {
-    let text = text.as_bytes();
-    if text.len() != 32 {
-        return None;
-    }
-    let digit = |b: u8| match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        _ => None,
-    };
-    let mut out = [0u8; 16];
-    for (i, pair) in text.chunks(2).enumerate() {
-        out[i] = (digit(pair[0])? << 4) | digit(pair[1])?;
-    }
-    Some(out)
 }
 
 /// Packs beacons into a buffer it keeps, for a loop that sends them.
@@ -618,10 +605,12 @@ mod tests {
     ///
     /// A fixed, recognizable digest.
     fn digest() -> ConfigDigest {
-        ConfigDigest([
-            0xd4, 0x1d, 0x8c, 0xd9, 0x8f, 0x00, 0xb2, 0x04, 0xe9, 0x80, 0x09,
-            0x98, 0xec, 0xf8, 0x42, 0x7e,
-        ])
+        // The SHA-256 of nothing.
+        ConfigDigest::of_hex(
+            "e3b0c44298fc1c149afbf4c8996fb924\
+             27ae41e4649b934ca495991b7852b855",
+        )
+        .expect("64 lower-case hex digits")
     }
 
     /// Gives the link digest the tests' beacons carry.
@@ -630,11 +619,12 @@ mod tests {
     ///
     /// A fixed, recognizable digest, unlike the configuration's.
     fn links() -> LinkDigest {
-        LinkDigest([0x5a; 16])
+        LinkDigest([0x5a; DIGEST_BYTES])
     }
 
     /// The link digest's text.
-    const LINKS: &str = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
+    const LINKS: &str = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\
+                         5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
 
     /// The fields in order, as text, a colon between each.
     #[test]
@@ -642,7 +632,8 @@ mod tests {
         let beacon = Beacon::new(0x01020304, version(), digest(), links())
             .restart_flag(true);
         let want = format!(
-            "tcspecial:1.2.3:d41d8cd98f00b204e9800998ecf8427e:16909060:\
+            "tcspecial:1.2.3:e3b0c44298fc1c149afbf4c8996fb924\
+             27ae41e4649b934ca495991b7852b855:16909060:\
              restart:test:unlocked:status-ok:{LINKS}:{}",
             InterfaceDigest::of_this_build()
         );
@@ -699,18 +690,21 @@ mod tests {
     /// hand-written packer that came before it wrote, for the same beacons,
     /// with the link digest the beacon has carried since 2026-11-15 before
     /// the interface's, the flight check it has carried since 2026-11-18
-    /// after the restart flag, and the memory and status flags it has
-    /// carried since 2026-12-07 after that: these are what it wrote, with
-    /// those.
+    /// after the restart flag, the memory and status flags it has carried
+    /// since 2026-12-07 after that, and the configuration's and the link
+    /// digests at a SHA-256's sixty-four hex digits since 2026-12-16: these
+    /// are what it wrote, with those.
     #[test]
     fn the_beacon_is_what_the_hand_written_packer_wrote() {
-        let interface = InterfaceDigest([0xab; 16]);
+        let interface = InterfaceDigest([0xab; INTERFACE_DIGEST_BYTES]);
         for (beacon, written) in [
             (
                 Beacon::new(0x01020304, version(), digest(), links())
                     .restart_flag(true),
-                "tcspecial:1.2.3:d41d8cd98f00b204e9800998ecf8427e:16909060:\
+                "tcspecial:1.2.3:e3b0c44298fc1c149afbf4c8996fb924\
+                 27ae41e4649b934ca495991b7852b855:16909060:\
                  restart:test:unlocked:status-ok:\
+                 5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\
                  5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a:\
                  abababababababababababababababab",
             ),
@@ -723,8 +717,10 @@ mod tests {
                 )
                 .flight_check(FlightCheck::Flight)
                 .memory_locked(true),
-                "tcspecial:0.1.0:d41d8cd98f00b204e9800998ecf8427e:1:normal:\
-                 flight:locked:status-ok:5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a:\
+                "tcspecial:0.1.0:e3b0c44298fc1c149afbf4c8996fb924\
+                 27ae41e4649b934ca495991b7852b855:1:normal:\
+                 flight:locked:status-ok:5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\
+                 5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a:\
                  abababababababababababababababab",
             ),
             (
@@ -735,13 +731,15 @@ mod tests {
                         minor: 255,
                         patch: 255,
                     },
-                    ConfigDigest([0; 16]),
-                    LinkDigest([0xff; 16]),
+                    ConfigDigest([0; DIGEST_BYTES]),
+                    LinkDigest([0xff; DIGEST_BYTES]),
                 )
                 .restart_flag(true)
                 .ask_status(true),
-                "tcspecial:255.255.255:00000000000000000000000000000000:\
+                "tcspecial:255.255.255:00000000000000000000000000000000\
+                 00000000000000000000000000000000:\
                  4294967295:restart:test:unlocked:ask-status:\
+                 ffffffffffffffffffffffffffffffff\
                  ffffffffffffffffffffffffffffffff:\
                  abababababababababababababababab",
             ),
@@ -778,8 +776,8 @@ mod tests {
         let other = Beacon::new(
             2,
             ConfigVersion::of_this_build(),
-            ConfigDigest([9; 16]),
-            LinkDigest([8; 16]),
+            ConfigDigest([9; DIGEST_BYTES]),
+            LinkDigest([8; DIGEST_BYTES]),
         );
         let second = packer.pack(&other);
         assert_eq!(second.as_ptr(), first);
@@ -796,36 +794,46 @@ mod tests {
         .unwrap();
         assert!(Beacon::read(good.as_bytes()).is_ok());
         let interface = InterfaceDigest::of_this_build().to_string();
-        let md5 = digest().to_string();
-        let upper = md5.to_uppercase();
+        let sha256 = digest().to_string();
+        let upper = sha256.to_uppercase();
         let l = LINKS;
         let f = "flight";
         let m = "locked:status-ok";
         // Everything before the memory flag, as it is in a beacon.
-        let h = format!("tcspecial:1.2.3:{md5}:1:normal:{f}");
+        let h = format!("tcspecial:1.2.3:{sha256}:1:normal:{f}");
         for bad in [
-            format!("Tcspecial:1.2.3:{md5}:1:normal:{f}:{m}:{l}:{interface}"),
-            format!("tcspecial:1.2:{md5}:1:normal:{f}:{m}:{l}:{interface}"),
-            format!("tcspecial:1.2.256:{md5}:1:normal:{f}:{m}:{l}:{interface}"),
+            format!(
+                "Tcspecial:1.2.3:{sha256}:1:normal:{f}:{m}:{l}:{interface}"
+            ),
+            format!("tcspecial:1.2:{sha256}:1:normal:{f}:{m}:{l}:{interface}"),
+            format!(
+                "tcspecial:1.2.256:{sha256}:1:normal:{f}:{m}:{l}:{interface}"
+            ),
             format!(
                 "tcspecial:1.2.3:{}:1:normal:{f}:{m}:{l}:{interface}",
-                &md5[1..]
+                &sha256[1..]
             ),
             format!("tcspecial:1.2.3:{upper}:1:normal:{f}:{m}:{l}:{interface}"),
-            format!("tcspecial:1.2.3:{md5}:+1:normal:{f}:{m}:{l}:{interface}"),
-            format!("tcspecial:1.2.3:{md5}: 1:normal:{f}:{m}:{l}:{interface}"),
             format!(
-                "tcspecial:1.2.3:{md5}:4294967296:normal:{f}:{m}:{l}:\
+                "tcspecial:1.2.3:{sha256}:+1:normal:{f}:{m}:{l}:{interface}"
+            ),
+            format!(
+                "tcspecial:1.2.3:{sha256}: 1:normal:{f}:{m}:{l}:{interface}"
+            ),
+            format!(
+                "tcspecial:1.2.3:{sha256}:4294967296:normal:{f}:{m}:{l}:\
                  {interface}"
             ),
-            format!("tcspecial:1.2.3:{md5}:1:yes:{f}:{m}:{l}:{interface}"),
+            format!("tcspecial:1.2.3:{sha256}:1:yes:{f}:{m}:{l}:{interface}"),
             format!(
-                "tcspecial:1.2.3:{md5}:1:normal:Flight:{m}:{l}:{interface}"
+                "tcspecial:1.2.3:{sha256}:1:normal:Flight:{m}:{l}:{interface}"
             ),
-            format!("tcspecial:1.2.3:{md5}:1:normal:tests:{m}:{l}:{interface}"),
-            format!("tcspecial:1.2.3:{md5}:1:normal::{m}:{l}:{interface}"),
             format!(
-                "tcspecial:1.2.3:{md5}:1:normal:{f}:{m}:{}:{interface}",
+                "tcspecial:1.2.3:{sha256}:1:normal:tests:{m}:{l}:{interface}"
+            ),
+            format!("tcspecial:1.2.3:{sha256}:1:normal::{m}:{l}:{interface}"),
+            format!(
+                "tcspecial:1.2.3:{sha256}:1:normal:{f}:{m}:{}:{interface}",
                 &l[1..]
             ),
             format!("{h}:{m}:{upper}:{interface}"),
@@ -838,8 +846,8 @@ mod tests {
             // flags, of the seven before the flight check, and of the six
             // before the link digest.
             format!("{h}:{l}:{interface}"),
-            format!("tcspecial:1.2.3:{md5}:1:normal:{l}:{interface}"),
-            format!("tcspecial:1.2.3:{md5}:1:normal:{interface}"),
+            format!("tcspecial:1.2.3:{sha256}:1:normal:{l}:{interface}"),
+            format!("tcspecial:1.2.3:{sha256}:1:normal:{interface}"),
             format!("{h}:{m}:{l}"),
             format!("{h}:{m}:{l}:{interface}:"),
             format!("{good}\n"),

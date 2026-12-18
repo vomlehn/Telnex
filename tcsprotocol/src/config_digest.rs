@@ -112,12 +112,64 @@ impl std::fmt::Display for ConfigVersion {
     }
 }
 
-/// An MD5 digest of a configuration.
+/// How many bytes a configuration's digest and a link digest are: a
+/// SHA-256's, said as twice as many hex digits.
+pub const DIGEST_BYTES: usize = 32;
+
+/// The SHA-256 of some bytes, which is what every digest tcsprotocol takes
+/// itself is: a configuration's and a link digest.
+///
+/// Allocates nothing, so it may be called anywhere.
+///
+/// # Arguments
+///
+/// * `bytes` - What to digest.
+///
+/// # Returns
+///
+/// The digest.
+pub fn sha256(bytes: &[u8]) -> [u8; DIGEST_BYTES] {
+    use sha2::Digest as _;
+    sha2::Sha256::digest(bytes).into()
+}
+
+/// Reads a digest of `N` bytes written as `2 * N` lower-case hex digits,
+/// which is how tcs-verify prints every digest and a beacon carries it.
+///
+/// Lower-case only, so that one digest has one spelling and a search of the
+/// files for it finds every one.
+///
+/// # Arguments
+///
+/// * `said` - The digits.
+///
+/// # Returns
+///
+/// The bytes, or `None` for anything that is not exactly `2 * N` lower-case
+/// hex digits.
+pub(crate) fn bytes_of_hex<const N: usize>(said: &str) -> Option<[u8; N]> {
+    let bytes = said.as_bytes();
+    if bytes.len() != 2 * N
+        || !bytes
+            .iter()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
+    {
+        return None;
+    }
+    let mut digest = [0u8; N];
+    for (i, pair) in bytes.chunks(2).enumerate() {
+        let pair = std::str::from_utf8(pair).ok()?;
+        digest[i] = u8::from_str_radix(pair, 16).ok()?;
+    }
+    Some(digest)
+}
+
+/// The SHA-256 digest of a configuration.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub struct ConfigDigest(pub [u8; 16]);
+pub struct ConfigDigest(pub [u8; DIGEST_BYTES]);
 
 impl ConfigDigest {
-    /// Reads a checksum as tcs-verify prints it and a beacon carries it: 32
+    /// Reads a checksum as tcs-verify prints it and a beacon carries it: 64
     /// lower-case hex digits.
     ///
     /// # Arguments
@@ -126,11 +178,10 @@ impl ConfigDigest {
     ///
     /// # Returns
     ///
-    /// The checksum, or `None` for anything that is not 32 lower-case hex
+    /// The checksum, or `None` for anything that is not 64 lower-case hex
     /// digits.
     pub fn of_hex(said: &str) -> Option<ConfigDigest> {
-        crate::interface::InterfaceDigest::of_hex(said)
-            .map(|digest| ConfigDigest(digest.0))
+        bytes_of_hex(said).map(ConfigDigest)
     }
 }
 
@@ -200,11 +251,11 @@ pub fn digest_of_files<P: AsRef<Path>>(paths: &[P]) -> TcsResult<ConfigDigest> {
         )),
         [one] => digest_of_file(one),
         several => {
-            let mut digests = Vec::with_capacity(16 * several.len());
+            let mut digests = Vec::with_capacity(DIGEST_BYTES * several.len());
             for path in several {
                 digests.extend_from_slice(&digest_of_file(path)?.0);
             }
-            Ok(ConfigDigest(md5::compute(&digests).0))
+            Ok(ConfigDigest(sha256(&digests)))
         }
     }
 }
@@ -603,7 +654,7 @@ pub fn unordered(
 ///
 /// # Returns
 ///
-/// The MD5 digest of its canonical bytes.
+/// The SHA-256 digest of its canonical bytes.
 ///
 /// # Errors
 ///
@@ -615,7 +666,7 @@ fn digest_of_value<T: Serialize>(document: &T) -> TcsResult<ConfigDigest> {
 
     let mut canonical = Vec::new();
     write_canonical(&value, &mut canonical);
-    Ok(ConfigDigest(md5::compute(&canonical).0))
+    Ok(ConfigDigest(sha256(&canonical)))
 }
 
 /// Writes the bytes a value contributes to the digest.
@@ -1098,15 +1149,15 @@ mod tests {
         );
     }
 
-    /// A digest is sixteen bytes, said as hex.
+    /// A digest is thirty-two bytes, said as hex.
     #[test]
-    fn a_digest_is_sixteen_bytes_of_hex() {
+    fn a_digest_is_thirty_two_bytes_of_hex() {
         let said = format!(
             "{}",
             digest_of_graph(&example_graph("minimal", "ytcs"))
                 .expect("it digests")
         );
-        assert_eq!(said.len(), 32, "{said}");
+        assert_eq!(said.len(), 64, "{said}");
         assert!(said.chars().all(|c| c.is_ascii_hexdigit()), "{said}");
     }
 

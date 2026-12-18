@@ -3,8 +3,9 @@
      every packet, around tcspecial's own XTCE, for Yamcs: what of the
      mission database does not depend on the configuration.
 
-     tcspecial's link has no header: tcsprotocol/xtce/link.xtce, fixed.xtce
-     and beacon.xtce describe each packet whole, and their digests are pinned.
+     tcspecial's link has no header: tcsprotocol/xtce/link.xtce,
+     fixed-sha256.xtce, fixed-queries.xtce and beacon.xtce describe each
+     packet whole, and their digests are pinned.
      With a yamcs gateway every packet to and from the ground gains a six-octet
      CCSDS primary header, with no secondary header, so this file describes the
      header and what follows it, reaching into those files for the rest rather
@@ -111,7 +112,7 @@
       </SequenceContainer>
       <!-- An answer to a command, on tcs_cmd.apid, which
            tcsprotocol/yamcs.py restricts it to: a fixed command's
-           (RESTART_ARM 2, RESTART 3, CONNECT 4), a fixed query's
+           (RESTART_ARM 7, RESTART 8, CONNECT 9), a fixed query's
            (QUERY_VERSION 5, QUERY_STATUS_VERSION 6) or another's. -->
       <SequenceContainer name="AnswerPacket">
         <EntryList>
@@ -121,7 +122,7 @@
       </SequenceContainer>
       <SequenceContainer name="FixedAnswerPacket">
         <EntryList>
-          <ContainerRefEntry containerRef="/TcsFixed/FixedAnswer">
+          <ContainerRefEntry containerRef="/TcsFixedSha256/FixedAnswer">
             <LocationInContainerInBits referenceLocation="containerStart">
               <FixedValue>48</FixedValue>
             </LocationInContainerInBits>
@@ -130,9 +131,9 @@
         <BaseContainer containerRef="AnswerPacket">
           <RestrictionCriteria>
             <ComparisonList>
-              <Comparison parameterRef="AnswerOpcode" value="2"
+              <Comparison parameterRef="AnswerOpcode" value="7"
                           comparisonOperator="&gt;="/>
-              <Comparison parameterRef="AnswerOpcode" value="4"
+              <Comparison parameterRef="AnswerOpcode" value="9"
                           comparisonOperator="&lt;="/>
             </ComparisonList>
           </RestrictionCriteria>
@@ -157,6 +158,9 @@
           </RestrictionCriteria>
         </BaseContainer>
       </SequenceContainer>
+      <!-- Every other answer: PING's, opcode 1, and those of the ordinary
+           commands, above the fixed range of 0 to 15, which the fixed
+           commands and queries, used and retired, keep for ever. -->
       <SequenceContainer name="LinkAnswerPacket">
         <EntryList>
           <ContainerRefEntry containerRef="/TcsLink/AnswerLayout">
@@ -177,7 +181,7 @@
                 <Condition>
                   <ParameterInstanceRef parameterRef="AnswerOpcode"/>
                   <ComparisonOperator>&gt;</ComparisonOperator>
-                  <Value>6</Value>
+                  <Value>15</Value>
                 </Condition>
               </ORedConditions>
             </BooleanExpression>
@@ -214,7 +218,7 @@
       </IntegerArgumentType>
       <BinaryArgumentType name="ChecksumArg">
         <BinaryDataEncoding>
-          <SizeInBits><FixedValue>128</FixedValue></SizeInBits>
+          <SizeInBits><FixedValue>256</FixedValue></SizeInBits>
         </BinaryDataEncoding>
       </BinaryArgumentType>
       <!-- SET_NODE's attribute and value, each as many octets as the
@@ -289,14 +293,15 @@
         </CommandContainer>
       </MetaCommand>
       <!-- CONNECT, on tcs_cmd.apid, which tcsprotocol/yamcs.py assigns: the
-           fixed command of tcsprotocol/xtce/fixed.xtce, opcode 4, behind
-           the header. Stated again here because a command cannot be put behind
-           another's header from outside, and safe to be: the fixed commands'
-           layouts never change, and tcsprotocol pins their digest. -->
+           fixed command of tcsprotocol/xtce/fixed-sha256.xtce, opcode 9,
+           behind the header. Stated again here because a command cannot be
+           put behind another's header from outside, and safe to be: the
+           fixed commands' layouts never change, and tcsprotocol pins their
+           digest. -->
       <MetaCommand name="Connect">
         <BaseMetaCommand metaCommandRef="CcsdsTc"/>
         <ArgumentList>
-          <Argument name="Opcode" argumentTypeRef="U8Arg" initialValue="4"/>
+          <Argument name="Opcode" argumentTypeRef="U8Arg" initialValue="9"/>
           <Argument name="Sequence" argumentTypeRef="U32Arg"/>
           <Argument name="Checksum" argumentTypeRef="ChecksumArg"/>
         </ArgumentList>

@@ -17,7 +17,7 @@
 //! answering is no allocation in tcs-sim's running loop. Big-endian, as the
 //! rest of the link is.
 
-use crate::config_digest::ConfigDigest;
+use crate::config_digest::{ConfigDigest, DIGEST_BYTES};
 use crate::simulate::Mode;
 
 /// What a request begins with: `TSRQ`.
@@ -34,7 +34,17 @@ pub const REASON_BYTES: usize = 240;
 
 /// How long an answer is: the magic, the sequence number, the state, the
 /// mode, the two digests, the reason's length and the reason.
-pub const ANSWER_BYTES: usize = 4 + 4 + 1 + 1 + 16 + 16 + 2 + REASON_BYTES;
+pub const ANSWER_BYTES: usize = REASON_AT + REASON_BYTES;
+
+/// Where an answer's configuration digest starts: after the magic, the
+/// sequence number, the state and the mode.
+const CONFIGURATION_AT: usize = 4 + 4 + 1 + 1;
+/// Where its simulator file's digest starts.
+const SIMULATOR_AT: usize = CONFIGURATION_AT + DIGEST_BYTES;
+/// Where the reason's length starts.
+const REASON_LENGTH_AT: usize = SIMULATOR_AT + DIGEST_BYTES;
+/// Where the reason starts.
+const REASON_AT: usize = REASON_LENGTH_AT + 2;
 
 /// A harness asking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -249,13 +259,15 @@ impl SetUpFor {
         let mut differ = Vec::new();
         if self.configuration != theirs.configuration {
             differ.push(format!(
-                "the configuration: md5 {} here, md5 {} in the simulator",
+                "the configuration: sha256 {} here, sha256 {} in the \
+                 simulator",
                 self.configuration, theirs.configuration
             ));
         }
         if self.simulator != theirs.simulator {
             differ.push(format!(
-                "the simulator file: md5 {} here, md5 {} in the simulator",
+                "the simulator file: sha256 {} here, sha256 {} in the \
+                 simulator",
                 self.simulator, theirs.simulator
             ));
         }
@@ -292,10 +304,13 @@ impl Answer {
         out[4..8].copy_from_slice(&self.sequence.to_be_bytes());
         out[8] = self.state.code();
         out[9] = mode_code(self.set_up_for.mode);
-        out[10..26].copy_from_slice(&self.set_up_for.configuration.0);
-        out[26..42].copy_from_slice(&self.set_up_for.simulator.0);
-        out[42..44].copy_from_slice(&(self.reason.len as u16).to_be_bytes());
-        out[44..44 + self.reason.len]
+        out[CONFIGURATION_AT..SIMULATOR_AT]
+            .copy_from_slice(&self.set_up_for.configuration.0);
+        out[SIMULATOR_AT..REASON_LENGTH_AT]
+            .copy_from_slice(&self.set_up_for.simulator.0);
+        out[REASON_LENGTH_AT..REASON_AT]
+            .copy_from_slice(&(self.reason.len as u16).to_be_bytes());
+        out[REASON_AT..REASON_AT + self.reason.len]
             .copy_from_slice(&self.reason.bytes[..self.reason.len]);
     }
 
@@ -313,23 +328,27 @@ impl Answer {
             return None;
         }
         let digest = |at: usize| {
-            let mut digest = [0u8; 16];
-            digest.copy_from_slice(&bytes[at..at + 16]);
+            let mut digest = [0u8; DIGEST_BYTES];
+            digest.copy_from_slice(&bytes[at..at + DIGEST_BYTES]);
             ConfigDigest(digest)
         };
-        let len = u16::from_be_bytes([bytes[42], bytes[43]]) as usize;
+        let len = u16::from_be_bytes([
+            bytes[REASON_LENGTH_AT],
+            bytes[REASON_LENGTH_AT + 1],
+        ]) as usize;
         if len > REASON_BYTES {
             return None;
         }
-        let text = std::str::from_utf8(&bytes[44..44 + len]).ok()?;
+        let text =
+            std::str::from_utf8(&bytes[REASON_AT..REASON_AT + len]).ok()?;
         Some(Answer {
             sequence: u32::from_be_bytes([
                 bytes[4], bytes[5], bytes[6], bytes[7],
             ]),
             state: State::of(bytes[8])?,
             set_up_for: SetUpFor {
-                configuration: digest(10),
-                simulator: digest(26),
+                configuration: digest(CONFIGURATION_AT),
+                simulator: digest(SIMULATOR_AT),
                 mode: mode_of(bytes[9])?,
             },
             reason: Reason::of(text),
@@ -356,8 +375,8 @@ mod tests {
             sequence: 0xdead_beef,
             state,
             set_up_for: SetUpFor {
-                configuration: ConfigDigest([1; 16]),
-                simulator: ConfigDigest([2; 16]),
+                configuration: ConfigDigest([1; DIGEST_BYTES]),
+                simulator: ConfigDigest([2; DIGEST_BYTES]),
                 mode: Mode::All,
             },
             reason: Reason::of(reason),

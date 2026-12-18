@@ -2,8 +2,8 @@
 
 CONNECT, RESTART_ARM and RESTART are taken at any time, whatever either end is
 running, and their layouts never change: they are stated in
-``tcsprotocol/xtce/fixed.xtce``, apart from every other command, and packed
-and unpacked by the Rust generated from it, ``tcsprotocol::Command`` and
+``tcsprotocol/xtce/fixed-sha256.xtce``, apart from every other command, and
+packed and unpacked by the Rust generated from it, ``tcsprotocol::Command`` and
 ``Telemetry``, called through ``tcsprotocol._rust``: a datagram is taken as
 an answer only if its length is exactly what its opcode's layout gives.
 
@@ -42,8 +42,8 @@ class Answer:
     #: Its status, :data:`SUCCESS` where the command was taken.
     status: int
     #: CONNECT's answer only, ``None`` in the others: the checksum of the
-    #: configuration the vehicle runs, sixteen bytes; its version, as major,
-    #: minor and patch; and the newest sequence number it has taken.
+    #: configuration the vehicle runs, thirty-two bytes; its version, as
+    #: major, minor and patch; and the newest sequence number it has taken.
     running: bytes = None
     version: tuple = None
     newest_taken: int = None
@@ -55,7 +55,7 @@ def connect(sequence, checksum):
     Args:
         sequence: The command's sequence number, 0 to 2**32 - 1.
         checksum: The checksum of the configuration this station read: the
-                  sixteen bytes, as ``bytes.fromhex`` gives them from what
+                  thirty-two bytes, as ``bytes.fromhex`` gives them from what
                   tcs-verify prints.
 
     Returns:

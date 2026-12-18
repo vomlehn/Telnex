@@ -803,19 +803,20 @@ does not understand is left alone: it is not the prune's place to decide that
 somebody else's file is rubbish.</p>
 <div class="section" id="crash-recovery">
 <h2><a class="toc-backref" href="#toc-entry-12">Crash recovery</a></h2>
-<p>The undo history is written after every edit, Autosave on or off, to the
-user's state directory (<tt class="docutils literal"><span class="pre">tcs_cfge::history</span></tt>), and with it how far into it the
-files go and an MD5 digest of each file of the session -- the configuration's
+<p>The undo history is written after every edit, Autosave on or off, to the user's
+state directory (<tt class="docutils literal"><span class="pre">tcs_cfge::history</span></tt>), and with it how far into it the files
+go and a SHA-256 digest of each file of the session -- the configuration's
 files and the simulator's -- as the editor last wrote or read it. That is crash
-recovery. When the editor opens a configuration whose history is there --
-which it is only when a session stopped without exiting, or exited after a
-save that failed, the history being deleted on a clean exit -- it holds the
-history to the files: the digest of each as it is now must be the digest the
-history holds. One changed by anything else since is a file the history no
-longer describes, so the history is set aside -- deleted -- and the window
-says so; the file is as somebody left it, and what is lost is the undo. A
-history that holds no digests at all cannot be held to the files, and is set
-aside the same way. Held to them, the history is the session's again, so undo
+recovery. When the editor opens a configuration whose history is there -- which
+it is only when a session stopped without exiting, or exited after a save that
+failed, the history being deleted on a clean exit -- it holds the history to
+the files: the digest of each as it is now must be the digest the history
+holds. One changed by anything else since is a file the history no longer
+describes, so the history is set aside -- deleted -- and the window says so;
+the file is as somebody left it, and what is lost is the undo. A history that
+holds no digests at all cannot be held to the files, and is set aside the same
+way, and so is one written before 2026-12-17, whose digests are MD5s, which no
+SHA-256 equals. Held to them, the history is the session's again, so undo
 reaches back past the crash, and every edit it holds that the files do not --
 made with Autosave off, or whose write failed, before the editor stopped -- is
 put back at once, without asking, and written where Autosave is on. The window

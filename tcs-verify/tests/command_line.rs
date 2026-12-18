@@ -185,7 +185,7 @@ fn a_checked_configuration_is_kept_under_its_checksum() {
     assert_eq!(
         lines,
         vec![format!(
-            "{example}: md5 {checksum}, kept as {}",
+            "{example}: sha256 {checksum}, kept as {}",
             kept.display()
         )]
     );
@@ -382,7 +382,7 @@ fn the_digest_is_printed_for_the_configurations() {
         example("thermostat.xtcs"),
         example("thermostat-sim.yaml"),
     );
-    let digest = |line: &str| line.split("md5 ").nth(1).map(str::to_string);
+    let digest = |line: &str| line.split("sha256 ").nth(1).map(str::to_string);
 
     // One configuration: its digest, and the flag was not taken for a file.
     let (lines, status) = run(&["--digest", &yaml]);
@@ -390,7 +390,11 @@ fn the_digest_is_printed_for_the_configurations() {
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].starts_with(&yaml), "{lines:?}");
     let said = digest(&lines[0]).unwrap_or_else(|| panic!("{lines:?}"));
-    assert_eq!(said.len(), 32, "a digest is sixteen bytes of hex: {said}");
+    assert_eq!(
+        said.len(),
+        64,
+        "a digest is thirty-two bytes of hex: {said}"
+    );
     assert!(said.chars().all(|c| c.is_ascii_hexdigit()), "{said}");
 
     // A configuration and its simulator file: the first of the two.
@@ -435,7 +439,7 @@ fn a_digest_that_cannot_be_taken_is_a_failed_run() {
     assert_eq!(status, 1, "{lines:?}");
     assert_eq!(lines.len(), 13, "the digest and the twelve: {lines:?}");
     assert!(
-        lines[0].contains(": md5 "),
+        lines[0].contains(": sha256 "),
         "the digest comes first: {lines:?}"
     );
 
@@ -448,7 +452,7 @@ fn a_digest_that_cannot_be_taken_is_a_failed_run() {
     let (lines, status) = run(&["--digest", unreadable]);
     assert_eq!(status, 1, "{lines:?}");
     assert!(
-        !lines.iter().any(|line| line.contains("md5")),
+        !lines.iter().any(|line| line.contains("sha256")),
         "there is no digest to print: {lines:?}"
     );
 

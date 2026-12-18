@@ -35,7 +35,7 @@ mdb:
       file: $xtce_dir/link.xtce
   - type: xtce
     args:
-      file: $xtce_dir/fixed.xtce
+      file: $xtce_dir/fixed-sha256.xtce
   - type: xtce
     args:
       file: $xtce_dir/fixed-queries.xtce

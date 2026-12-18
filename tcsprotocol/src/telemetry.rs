@@ -3,9 +3,9 @@
 //! Telemetry is sent from space to ground.
 //!
 //! These are the answers to commands, which go on the link as the packets
-//! `xtce/fixed.xtce` and `xtce/link.xtce` state: see [`crate::link`]. The
-//! beacon, which answers nothing and has a layout of its own, in
-//! `xtce/beacon.xtce`, is in [`crate::beacon`].
+//! `xtce/fixed-sha256.xtce`, `xtce/fixed-queries.xtce` and `xtce/link.xtce`
+//! state: see [`crate::link`]. The beacon, which answers nothing and has a
+//! layout of its own, in `xtce/beacon.xtce`, is in [`crate::beacon`].
 
 use crate::config_digest::{ConfigDigest, ConfigVersion};
 use crate::consolidation::{
@@ -961,7 +961,7 @@ pub fn answer_to(
             ConnectTelemetry::new(
                 sequence,
                 ConfigVersion::of_this_build(),
-                ConfigDigest([0u8; 16]),
+                ConfigDigest([0u8; crate::config_digest::DIGEST_BYTES]),
                 0,
             )
             .refused(status),
@@ -1238,7 +1238,7 @@ mod tests {
     #[test]
     fn every_response_says_when_it_was_made() {
         let version = ConfigVersion::of_this_build();
-        let digest = ConfigDigest([0u8; 16]);
+        let digest = ConfigDigest([0u8; crate::config_digest::DIGEST_BYTES]);
         let before = Timestamp::now();
 
         let answers = [

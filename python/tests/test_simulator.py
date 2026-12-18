@@ -19,7 +19,7 @@ from tcsprotocol import ready  # noqa: E402
 
 
 def set_up(mode):
-    return ready.SetUpFor(bytes([3] * 16), bytes([4] * 16), mode)
+    return ready.SetUpFor(bytes([3] * 32), bytes([4] * 32), mode)
 
 
 def playing(mode, state):

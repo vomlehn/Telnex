@@ -253,7 +253,7 @@ fn an_armed_restart_runs_tcspecial_again_keeping_what_it_was_given() {
         ask(
             &commands,
             take_at,
-            &connect(1, tcsprotocol::ConfigDigest([0; 16]))
+            &connect(1, tcsprotocol::ConfigDigest([0; 32]))
         ),
         CommandStatus::Success
     );
@@ -290,7 +290,7 @@ fn an_armed_restart_runs_tcspecial_again_keeping_what_it_was_given() {
     // NotFound, and nothing restarts; onto the running one, it is a plain
     // restart.
     let key = ArmKey(0x5eed);
-    let elsewhere = tcsprotocol::ConfigDigest([0x77; 16]);
+    let elsewhere = tcsprotocol::ConfigDigest([0x77; 32]);
     assert_eq!(
         ask(
             &commands,
@@ -540,7 +540,7 @@ fn a_restart_runs_the_configuration_it_names() {
         ask(&commands, take_at, &connect(1, ours)),
         CommandStatus::Success
     );
-    let elsewhere = tcsprotocol::ConfigDigest([0x77; 16]);
+    let elsewhere = tcsprotocol::ConfigDigest([0x77; 32]);
     assert_eq!(
         ask(&commands, take_at, &arm(2, elsewhere)),
         CommandStatus::NotFound,

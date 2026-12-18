@@ -29,7 +29,7 @@ ANSWERING = 15
 # The key restarts are armed with, and a checksum of no configuration the
 # vehicle holds.
 ARM_KEY = 0x5EED
-NOWHERE = "0" * 32
+NOWHERE = "0" * 64
 
 
 class Contains(predicates.predicate):
@@ -87,7 +87,7 @@ def test_the_bridge_connects_and_matches(fprime_test_api):
         [
             predicates.satisfies_all(
                 [
-                    Contains(f"md5 {digest}"),
+                    Contains(f"sha256 {digest}"),
                     predicates.invert(Contains("NOT YET MATCHED")),
                 ]
             )

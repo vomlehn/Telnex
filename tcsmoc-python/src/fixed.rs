@@ -32,7 +32,7 @@ type Answer<'py> = (
 ///
 /// # Arguments
 ///
-/// * `bytes` - The sixteen bytes.
+/// * `bytes` - The thirty-two bytes.
 ///
 /// # Returns
 ///
@@ -40,14 +40,9 @@ type Answer<'py> = (
 ///
 /// # Errors
 ///
-/// `ValueError` if it is not sixteen bytes.
+/// `ValueError` if it is not thirty-two bytes.
 fn checksum(bytes: &[u8]) -> PyResult<ConfigDigest> {
-    bytes.try_into().map(ConfigDigest).map_err(|_| {
-        pyo3::exceptions::PyValueError::new_err(format!(
-            "a configuration's checksum is sixteen bytes, and this is {}",
-            bytes.len()
-        ))
-    })
+    crate::digest("a configuration's checksum", bytes).map(ConfigDigest)
 }
 
 /// A CONNECT, as it goes on the link.
@@ -64,7 +59,7 @@ fn checksum(bytes: &[u8]) -> PyResult<ConfigDigest> {
 ///
 /// # Errors
 ///
-/// `ValueError` if the checksum is not sixteen bytes.
+/// `ValueError` if the checksum is not thirty-two bytes.
 #[pyfunction]
 fn connect<'py>(
     py: Python<'py>,
@@ -155,7 +150,7 @@ fn read_connect<'py>(
 ///
 /// # Errors
 ///
-/// `ValueError` if the checksum is not sixteen bytes.
+/// `ValueError` if the checksum is not thirty-two bytes.
 #[pyfunction]
 fn connect_answer<'py>(
     py: Python<'py>,

@@ -1,11 +1,11 @@
-// @generated automatically by tcs-xtce from tcsprotocol/xtce/fixed.xtce
-// (SpaceSystem 'TcsFixed').
+// @generated automatically by tcs-xtce from tcsprotocol/xtce/fixed-sha256.xtce
+// (SpaceSystem 'TcsFixedSha256').
 // Any changes made to this file will be lost when it is regenerated;
 // change the XTCE document instead and rerun `tcs-xtce`.
 // tcs-xtce: https://github.com/vomlehn/tcs-xtce
 // Runtime crate: https://crates.io/crates/tcsxtce
 // Open XTCE issues resolved with --resolve-open=unlisted-enum:accept
-//! Packet codecs for the `TcsFixed` mission.
+//! Packet codecs for the `TcsFixedSha256` mission.
 //!
 //! Generated with `--dynamic-allocations false`: arrays, strings and binary
 //! fields have fixed capacities, and decoding, encoding and describing a
@@ -27,7 +27,7 @@ use tcsxtce::packet::{
     StringSpec,
 };
 
-/// Enumeration `/TcsFixed/StatusType`; holds the raw value, which only
+/// Enumeration `/TcsFixedSha256/StatusType`; holds the raw value, which only
 /// `--resolve-open unlisted-enum:accept` lets be one no label lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct StatusType(pub i64);
@@ -42,7 +42,7 @@ impl StatusType {
     pub const STALE: Self = Self(9);
     pub const UNMATCHED: Self = Self(10);
 
-    /// Names this value of enumeration `/TcsFixed/StatusType`.
+    /// Names this value of enumeration `/TcsFixedSha256/StatusType`.
     ///
     /// # Returns
     ///
@@ -88,16 +88,16 @@ impl Default for AlarmMonitor {
     }
 }
 
-/// Sequence container `/TcsFixed/RestartArmAnswer`.
+/// Sequence container `/TcsFixedSha256/RestartArmAnswer`.
 ///
-/// Fixed by its inheritance: `Opcode` = 2.
+/// Fixed by its inheritance: `Opcode` = 7.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RestartArmAnswer {
-    /// `/TcsFixed/Sequence` (/TcsFixed/U32Type)
+    /// `/TcsFixedSha256/Sequence` (/TcsFixedSha256/U32Type)
     pub sequence: u32,
-    /// `/TcsFixed/Status` (/TcsFixed/StatusType)
+    /// `/TcsFixedSha256/Status` (/TcsFixedSha256/StatusType)
     pub status: StatusType,
-    /// `/TcsFixed/Timestamp` (/TcsFixed/U64Type)
+    /// `/TcsFixedSha256/Timestamp` (/TcsFixedSha256/U64Type)
     pub timestamp: u64,
 }
 
@@ -107,7 +107,7 @@ impl RestartArmAnswer {
     /// elements with one.
     pub const ALARMS: usize = 0;
 
-    /// Evaluates the alarms of this `/TcsFixed/RestartArmAnswer` packet's
+    /// Evaluates the alarms of this `/TcsFixedSha256/RestartArmAnswer` packet's
     /// values. Alarms that depend on earlier samples count only this one (see
     /// `monitor`). Each value with an alarm, a field or a member or element of
     /// one, gives one: a value in no array always one, with no level when it is
@@ -124,7 +124,7 @@ impl RestartArmAnswer {
         out.clear();
     }
 
-    /// Evaluates the alarms of this `/TcsFixed/RestartArmAnswer` packet's
+    /// Evaluates the alarms of this `/TcsFixedSha256/RestartArmAnswer` packet's
     /// values like `alarms()`, counting the earlier samples for change ranges,
     /// minViolations and minConformance.
     ///
@@ -148,8 +148,8 @@ impl RestartArmAnswer {
     /// The number of MathAlgorithms this packet triggers.
     pub const ALGORITHMS: usize = 0;
 
-    /// Evaluates the MathAlgorithms that a `/TcsFixed/RestartArmAnswer` packet
-    /// triggers, from this one's values.
+    /// Evaluates the MathAlgorithms that a `/TcsFixedSha256/RestartArmAnswer`
+    /// packet triggers, from this one's values.
     ///
     /// # Returns
     ///
@@ -164,7 +164,7 @@ impl RestartArmAnswer {
     pub const VALIDITY: usize = 0;
 
     /// Evaluates the ValidityCondition of each of this
-    /// `/TcsFixed/RestartArmAnswer` packet's fields that has one.
+    /// `/TcsFixedSha256/RestartArmAnswer` packet's fields that has one.
     ///
     /// # Returns
     ///
@@ -177,7 +177,7 @@ impl RestartArmAnswer {
 }
 
 impl Packet for RestartArmAnswer {
-    const NAME: &'static str = "/TcsFixed/RestartArmAnswer";
+    const NAME: &'static str = "/TcsFixedSha256/RestartArmAnswer";
     const MAX_BYTES: usize = 14;
 
     fn decode_prefix(data: &[u8]) -> Result<(Self, usize)> {
@@ -186,10 +186,10 @@ impl Packet for RestartArmAnswer {
         let v2 = r.be(32, "Sequence")? as u32;
         let v3 = StatusType(r.be(8, "Status")? as i64);
         let v4 = r.be(64, "Timestamp")? as u64;
-        if !((v1 as i128) == 2) {
+        if !((v1 as i128) == 7) {
             return Err(PacketError::Mismatch {
-                container: "/TcsFixed/RestartArmAnswer",
-                criterion: "/TcsFixed/Opcode == 2",
+                container: "/TcsFixedSha256/RestartArmAnswer",
+                criterion: "/TcsFixedSha256/Opcode == 7",
             });
         }
         Ok((
@@ -203,7 +203,7 @@ impl Packet for RestartArmAnswer {
     }
 
     fn encode_into(&self, w: &mut BitWriter<'_>) -> Result<()> {
-        w.be(8, pk::from_unsigned(2 as u64, 8, "Opcode")?)?;
+        w.be(8, pk::from_unsigned(7 as u64, 8, "Opcode")?)?;
         w.be(32, pk::from_unsigned(self.sequence as u64, 32, "Sequence")?)?;
         w.be(
             8,
@@ -230,16 +230,16 @@ impl fmt::Display for RestartArmAnswer {
     }
 }
 
-/// Sequence container `/TcsFixed/RestartAnswer`.
+/// Sequence container `/TcsFixedSha256/RestartAnswer`.
 ///
-/// Fixed by its inheritance: `Opcode` = 3.
+/// Fixed by its inheritance: `Opcode` = 8.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RestartAnswer {
-    /// `/TcsFixed/Sequence` (/TcsFixed/U32Type)
+    /// `/TcsFixedSha256/Sequence` (/TcsFixedSha256/U32Type)
     pub sequence: u32,
-    /// `/TcsFixed/Status` (/TcsFixed/StatusType)
+    /// `/TcsFixedSha256/Status` (/TcsFixedSha256/StatusType)
     pub status: StatusType,
-    /// `/TcsFixed/Timestamp` (/TcsFixed/U64Type)
+    /// `/TcsFixedSha256/Timestamp` (/TcsFixedSha256/U64Type)
     pub timestamp: u64,
 }
 
@@ -249,8 +249,8 @@ impl RestartAnswer {
     /// elements with one.
     pub const ALARMS: usize = 0;
 
-    /// Evaluates the alarms of this `/TcsFixed/RestartAnswer` packet's values.
-    /// Alarms that depend on earlier samples count only this one (see
+    /// Evaluates the alarms of this `/TcsFixedSha256/RestartAnswer` packet's
+    /// values. Alarms that depend on earlier samples count only this one (see
     /// `monitor`). Each value with an alarm, a field or a member or element of
     /// one, gives one: a value in no array always one, with no level when it is
     /// absent; an array's elements one each for those decoded, none when the
@@ -266,8 +266,8 @@ impl RestartAnswer {
         out.clear();
     }
 
-    /// Evaluates the alarms of this `/TcsFixed/RestartAnswer` packet's values
-    /// like `alarms()`, counting the earlier samples for change ranges,
+    /// Evaluates the alarms of this `/TcsFixedSha256/RestartAnswer` packet's
+    /// values like `alarms()`, counting the earlier samples for change ranges,
     /// minViolations and minConformance.
     ///
     /// # Arguments
@@ -290,8 +290,8 @@ impl RestartAnswer {
     /// The number of MathAlgorithms this packet triggers.
     pub const ALGORITHMS: usize = 0;
 
-    /// Evaluates the MathAlgorithms that a `/TcsFixed/RestartAnswer` packet
-    /// triggers, from this one's values.
+    /// Evaluates the MathAlgorithms that a `/TcsFixedSha256/RestartAnswer`
+    /// packet triggers, from this one's values.
     ///
     /// # Returns
     ///
@@ -306,7 +306,7 @@ impl RestartAnswer {
     pub const VALIDITY: usize = 0;
 
     /// Evaluates the ValidityCondition of each of this
-    /// `/TcsFixed/RestartAnswer` packet's fields that has one.
+    /// `/TcsFixedSha256/RestartAnswer` packet's fields that has one.
     ///
     /// # Returns
     ///
@@ -319,7 +319,7 @@ impl RestartAnswer {
 }
 
 impl Packet for RestartAnswer {
-    const NAME: &'static str = "/TcsFixed/RestartAnswer";
+    const NAME: &'static str = "/TcsFixedSha256/RestartAnswer";
     const MAX_BYTES: usize = 14;
 
     fn decode_prefix(data: &[u8]) -> Result<(Self, usize)> {
@@ -328,10 +328,10 @@ impl Packet for RestartAnswer {
         let v2 = r.be(32, "Sequence")? as u32;
         let v3 = StatusType(r.be(8, "Status")? as i64);
         let v4 = r.be(64, "Timestamp")? as u64;
-        if !((v1 as i128) == 3) {
+        if !((v1 as i128) == 8) {
             return Err(PacketError::Mismatch {
-                container: "/TcsFixed/RestartAnswer",
-                criterion: "/TcsFixed/Opcode == 3",
+                container: "/TcsFixedSha256/RestartAnswer",
+                criterion: "/TcsFixedSha256/Opcode == 8",
             });
         }
         Ok((
@@ -345,7 +345,7 @@ impl Packet for RestartAnswer {
     }
 
     fn encode_into(&self, w: &mut BitWriter<'_>) -> Result<()> {
-        w.be(8, pk::from_unsigned(3 as u64, 8, "Opcode")?)?;
+        w.be(8, pk::from_unsigned(8 as u64, 8, "Opcode")?)?;
         w.be(32, pk::from_unsigned(self.sequence as u64, 32, "Sequence")?)?;
         w.be(
             8,
@@ -372,26 +372,26 @@ impl fmt::Display for RestartAnswer {
     }
 }
 
-/// Sequence container `/TcsFixed/ConnectAnswer`.
+/// Sequence container `/TcsFixedSha256/ConnectAnswer`.
 ///
-/// Fixed by its inheritance: `Opcode` = 4.
+/// Fixed by its inheritance: `Opcode` = 9.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ConnectAnswer {
-    /// `/TcsFixed/Sequence` (/TcsFixed/U32Type)
+    /// `/TcsFixedSha256/Sequence` (/TcsFixedSha256/U32Type)
     pub sequence: u32,
-    /// `/TcsFixed/Status` (/TcsFixed/StatusType)
+    /// `/TcsFixedSha256/Status` (/TcsFixedSha256/StatusType)
     pub status: StatusType,
-    /// `/TcsFixed/Timestamp` (/TcsFixed/U64Type)
+    /// `/TcsFixedSha256/Timestamp` (/TcsFixedSha256/U64Type)
     pub timestamp: u64,
-    /// `/TcsFixed/Running` (/TcsFixed/ChecksumType)
-    pub running: pk::FixedBytes<16>,
-    /// `/TcsFixed/Major` (/TcsFixed/U8Type)
+    /// `/TcsFixedSha256/Running` (/TcsFixedSha256/ChecksumType)
+    pub running: pk::FixedBytes<32>,
+    /// `/TcsFixedSha256/Major` (/TcsFixedSha256/U8Type)
     pub major: u8,
-    /// `/TcsFixed/Minor` (/TcsFixed/U8Type)
+    /// `/TcsFixedSha256/Minor` (/TcsFixedSha256/U8Type)
     pub minor: u8,
-    /// `/TcsFixed/Patch` (/TcsFixed/U8Type)
+    /// `/TcsFixedSha256/Patch` (/TcsFixedSha256/U8Type)
     pub patch: u8,
-    /// `/TcsFixed/NewestTaken` (/TcsFixed/U32Type)
+    /// `/TcsFixedSha256/NewestTaken` (/TcsFixedSha256/U32Type)
     pub newest_taken: u32,
 }
 
@@ -401,8 +401,8 @@ impl ConnectAnswer {
     /// elements with one.
     pub const ALARMS: usize = 0;
 
-    /// Evaluates the alarms of this `/TcsFixed/ConnectAnswer` packet's values.
-    /// Alarms that depend on earlier samples count only this one (see
+    /// Evaluates the alarms of this `/TcsFixedSha256/ConnectAnswer` packet's
+    /// values. Alarms that depend on earlier samples count only this one (see
     /// `monitor`). Each value with an alarm, a field or a member or element of
     /// one, gives one: a value in no array always one, with no level when it is
     /// absent; an array's elements one each for those decoded, none when the
@@ -418,8 +418,8 @@ impl ConnectAnswer {
         out.clear();
     }
 
-    /// Evaluates the alarms of this `/TcsFixed/ConnectAnswer` packet's values
-    /// like `alarms()`, counting the earlier samples for change ranges,
+    /// Evaluates the alarms of this `/TcsFixedSha256/ConnectAnswer` packet's
+    /// values like `alarms()`, counting the earlier samples for change ranges,
     /// minViolations and minConformance.
     ///
     /// # Arguments
@@ -442,8 +442,8 @@ impl ConnectAnswer {
     /// The number of MathAlgorithms this packet triggers.
     pub const ALGORITHMS: usize = 0;
 
-    /// Evaluates the MathAlgorithms that a `/TcsFixed/ConnectAnswer` packet
-    /// triggers, from this one's values.
+    /// Evaluates the MathAlgorithms that a `/TcsFixedSha256/ConnectAnswer`
+    /// packet triggers, from this one's values.
     ///
     /// # Returns
     ///
@@ -458,7 +458,7 @@ impl ConnectAnswer {
     pub const VALIDITY: usize = 0;
 
     /// Evaluates the ValidityCondition of each of this
-    /// `/TcsFixed/ConnectAnswer` packet's fields that has one.
+    /// `/TcsFixedSha256/ConnectAnswer` packet's fields that has one.
     ///
     /// # Returns
     ///
@@ -471,8 +471,8 @@ impl ConnectAnswer {
 }
 
 impl Packet for ConnectAnswer {
-    const NAME: &'static str = "/TcsFixed/ConnectAnswer";
-    const MAX_BYTES: usize = 37;
+    const NAME: &'static str = "/TcsFixedSha256/ConnectAnswer";
+    const MAX_BYTES: usize = 53;
 
     fn decode_prefix(data: &[u8]) -> Result<(Self, usize)> {
         let mut r = BitReader::new(data);
@@ -480,13 +480,13 @@ impl Packet for ConnectAnswer {
         let v2 = r.be(32, "Sequence")? as u32;
         let v3 = StatusType(r.be(8, "Status")? as i64);
         let v4 = r.be(64, "Timestamp")? as u64;
-        if !((v1 as i128) == 4) {
+        if !((v1 as i128) == 9) {
             return Err(PacketError::Mismatch {
-                container: "/TcsFixed/ConnectAnswer",
-                criterion: "/TcsFixed/Opcode == 4",
+                container: "/TcsFixedSha256/ConnectAnswer",
+                criterion: "/TcsFixedSha256/Opcode == 9",
             });
         }
-        let v5 = r.fixed_bytes::<16>(16, "Running")?;
+        let v5 = r.fixed_bytes::<32>(32, "Running")?;
         let v6 = r.be(8, "Major")? as u8;
         let v7 = r.be(8, "Minor")? as u8;
         let v8 = r.be(8, "Patch")? as u8;
@@ -507,7 +507,7 @@ impl Packet for ConnectAnswer {
     }
 
     fn encode_into(&self, w: &mut BitWriter<'_>) -> Result<()> {
-        w.be(8, pk::from_unsigned(4 as u64, 8, "Opcode")?)?;
+        w.be(8, pk::from_unsigned(9 as u64, 8, "Opcode")?)?;
         w.be(32, pk::from_unsigned(self.sequence as u64, 32, "Sequence")?)?;
         w.be(
             8,
@@ -517,7 +517,7 @@ impl Packet for ConnectAnswer {
             64,
             pk::from_unsigned(self.timestamp as u64, 64, "Timestamp")?,
         )?;
-        pk::write_binary(w, &self.running, 16, "Running")?;
+        pk::write_binary(w, &self.running, 32, "Running")?;
         w.be(8, pk::from_unsigned(self.major as u64, 8, "Major")?)?;
         w.be(8, pk::from_unsigned(self.minor as u64, 8, "Minor")?)?;
         w.be(8, pk::from_unsigned(self.patch as u64, 8, "Patch")?)?;
@@ -552,17 +552,17 @@ impl fmt::Display for ConnectAnswer {
     }
 }
 
-/// Meta-command `/TcsFixed/RestartArm`.
+/// Meta-command `/TcsFixedSha256/RestartArm`.
 ///
-/// Fixed by its inheritance: `Opcode` = 2.
+/// Fixed by its inheritance: `Opcode` = 7.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RestartArm {
-    /// `/TcsFixed/FixedCommand#Sequence` (/TcsFixed/U32Arg)
+    /// `/TcsFixedSha256/FixedCommand#Sequence` (/TcsFixedSha256/U32Arg)
     pub sequence: u32,
-    /// `/TcsFixed/RestartArm#ArmKey` (/TcsFixed/U64Arg)
+    /// `/TcsFixedSha256/RestartArm#ArmKey` (/TcsFixedSha256/U64Arg)
     pub arm_key: u64,
-    /// `/TcsFixed/RestartArm#Target` (/TcsFixed/ChecksumArg)
-    pub target: pk::FixedBytes<16>,
+    /// `/TcsFixedSha256/RestartArm#Target` (/TcsFixedSha256/ChecksumArg)
+    pub target: pk::FixedBytes<32>,
 }
 
 impl RestartArm {
@@ -571,8 +571,8 @@ impl RestartArm {
     /// elements with one.
     pub const ALARMS: usize = 0;
 
-    /// Evaluates the alarms of this `/TcsFixed/RestartArm` packet's values.
-    /// Alarms that depend on earlier samples count only this one (see
+    /// Evaluates the alarms of this `/TcsFixedSha256/RestartArm` packet's
+    /// values. Alarms that depend on earlier samples count only this one (see
     /// `monitor`). Each value with an alarm, a field or a member or element of
     /// one, gives one: a value in no array always one, with no level when it is
     /// absent; an array's elements one each for those decoded, none when the
@@ -588,8 +588,8 @@ impl RestartArm {
         out.clear();
     }
 
-    /// Evaluates the alarms of this `/TcsFixed/RestartArm` packet's values like
-    /// `alarms()`, counting the earlier samples for change ranges,
+    /// Evaluates the alarms of this `/TcsFixedSha256/RestartArm` packet's
+    /// values like `alarms()`, counting the earlier samples for change ranges,
     /// minViolations and minConformance.
     ///
     /// # Arguments
@@ -612,7 +612,7 @@ impl RestartArm {
     /// The number of MathAlgorithms this packet triggers.
     pub const ALGORITHMS: usize = 0;
 
-    /// Evaluates the MathAlgorithms that a `/TcsFixed/RestartArm` packet
+    /// Evaluates the MathAlgorithms that a `/TcsFixedSha256/RestartArm` packet
     /// triggers, from this one's values.
     ///
     /// # Returns
@@ -627,8 +627,8 @@ impl RestartArm {
     /// The number of fields with a ValidityCondition.
     pub const VALIDITY: usize = 0;
 
-    /// Evaluates the ValidityCondition of each of this `/TcsFixed/RestartArm`
-    /// packet's fields that has one.
+    /// Evaluates the ValidityCondition of each of this
+    /// `/TcsFixedSha256/RestartArm` packet's fields that has one.
     ///
     /// # Returns
     ///
@@ -641,21 +641,21 @@ impl RestartArm {
 }
 
 impl Packet for RestartArm {
-    const NAME: &'static str = "/TcsFixed/RestartArm";
-    const MAX_BYTES: usize = 29;
+    const NAME: &'static str = "/TcsFixedSha256/RestartArm";
+    const MAX_BYTES: usize = 45;
 
     fn decode_prefix(data: &[u8]) -> Result<(Self, usize)> {
         let mut r = BitReader::new(data);
         let v10 = r.be(8, "Opcode")? as u8;
         let v11 = r.be(32, "Sequence")? as u32;
-        if !((v10 as i128) == 2) {
+        if !((v10 as i128) == 7) {
             return Err(PacketError::Mismatch {
-                container: "/TcsFixed/RestartArm",
-                criterion: "Opcode = 2",
+                container: "/TcsFixedSha256/RestartArm",
+                criterion: "Opcode = 7",
             });
         }
         let v12 = r.be(64, "ArmKey")? as u64;
-        let v13 = r.fixed_bytes::<16>(16, "Target")?;
+        let v13 = r.fixed_bytes::<32>(32, "Target")?;
         Ok((
             RestartArm {
                 sequence: v11,
@@ -667,10 +667,10 @@ impl Packet for RestartArm {
     }
 
     fn encode_into(&self, w: &mut BitWriter<'_>) -> Result<()> {
-        w.be(8, pk::from_unsigned(2 as u64, 8, "Opcode")?)?;
+        w.be(8, pk::from_unsigned(7 as u64, 8, "Opcode")?)?;
         w.be(32, pk::from_unsigned(self.sequence as u64, 32, "Sequence")?)?;
         w.be(64, pk::from_unsigned(self.arm_key as u64, 64, "ArmKey")?)?;
-        pk::write_binary(w, &self.target, 16, "Target")?;
+        pk::write_binary(w, &self.target, 32, "Target")?;
         Ok(())
     }
 }
@@ -688,17 +688,17 @@ impl fmt::Display for RestartArm {
     }
 }
 
-/// Meta-command `/TcsFixed/Restart`.
+/// Meta-command `/TcsFixedSha256/Restart`.
 ///
-/// Fixed by its inheritance: `Opcode` = 3.
+/// Fixed by its inheritance: `Opcode` = 8.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Restart {
-    /// `/TcsFixed/FixedCommand#Sequence` (/TcsFixed/U32Arg)
+    /// `/TcsFixedSha256/FixedCommand#Sequence` (/TcsFixedSha256/U32Arg)
     pub sequence: u32,
-    /// `/TcsFixed/Restart#ArmKey` (/TcsFixed/U64Arg)
+    /// `/TcsFixedSha256/Restart#ArmKey` (/TcsFixedSha256/U64Arg)
     pub arm_key: u64,
-    /// `/TcsFixed/Restart#Target` (/TcsFixed/ChecksumArg)
-    pub target: pk::FixedBytes<16>,
+    /// `/TcsFixedSha256/Restart#Target` (/TcsFixedSha256/ChecksumArg)
+    pub target: pk::FixedBytes<32>,
 }
 
 impl Restart {
@@ -707,13 +707,13 @@ impl Restart {
     /// elements with one.
     pub const ALARMS: usize = 0;
 
-    /// Evaluates the alarms of this `/TcsFixed/Restart` packet's values. Alarms
-    /// that depend on earlier samples count only this one (see `monitor`). Each
-    /// value with an alarm, a field or a member or element of one, gives one: a
-    /// value in no array always one, with no level when it is absent; an
-    /// array's elements one each for those decoded, none when the array is
-    /// absent. A value whose parameter's ValidityCondition doesn't hold has no
-    /// level, and the monitor neither counts nor records it.
+    /// Evaluates the alarms of this `/TcsFixedSha256/Restart` packet's values.
+    /// Alarms that depend on earlier samples count only this one (see
+    /// `monitor`). Each value with an alarm, a field or a member or element of
+    /// one, gives one: a value in no array always one, with no level when it is
+    /// absent; an array's elements one each for those decoded, none when the
+    /// array is absent. A value whose parameter's ValidityCondition doesn't
+    /// hold has no level, and the monitor neither counts nor records it.
     ///
     /// # Arguments
     ///
@@ -724,8 +724,8 @@ impl Restart {
         out.clear();
     }
 
-    /// Evaluates the alarms of this `/TcsFixed/Restart` packet's values like
-    /// `alarms()`, counting the earlier samples for change ranges,
+    /// Evaluates the alarms of this `/TcsFixedSha256/Restart` packet's values
+    /// like `alarms()`, counting the earlier samples for change ranges,
     /// minViolations and minConformance.
     ///
     /// # Arguments
@@ -748,8 +748,8 @@ impl Restart {
     /// The number of MathAlgorithms this packet triggers.
     pub const ALGORITHMS: usize = 0;
 
-    /// Evaluates the MathAlgorithms that a `/TcsFixed/Restart` packet triggers,
-    /// from this one's values.
+    /// Evaluates the MathAlgorithms that a `/TcsFixedSha256/Restart` packet
+    /// triggers, from this one's values.
     ///
     /// # Returns
     ///
@@ -763,8 +763,8 @@ impl Restart {
     /// The number of fields with a ValidityCondition.
     pub const VALIDITY: usize = 0;
 
-    /// Evaluates the ValidityCondition of each of this `/TcsFixed/Restart`
-    /// packet's fields that has one.
+    /// Evaluates the ValidityCondition of each of this
+    /// `/TcsFixedSha256/Restart` packet's fields that has one.
     ///
     /// # Returns
     ///
@@ -777,21 +777,21 @@ impl Restart {
 }
 
 impl Packet for Restart {
-    const NAME: &'static str = "/TcsFixed/Restart";
-    const MAX_BYTES: usize = 29;
+    const NAME: &'static str = "/TcsFixedSha256/Restart";
+    const MAX_BYTES: usize = 45;
 
     fn decode_prefix(data: &[u8]) -> Result<(Self, usize)> {
         let mut r = BitReader::new(data);
         let v10 = r.be(8, "Opcode")? as u8;
         let v11 = r.be(32, "Sequence")? as u32;
-        if !((v10 as i128) == 3) {
+        if !((v10 as i128) == 8) {
             return Err(PacketError::Mismatch {
-                container: "/TcsFixed/Restart",
-                criterion: "Opcode = 3",
+                container: "/TcsFixedSha256/Restart",
+                criterion: "Opcode = 8",
             });
         }
         let v14 = r.be(64, "ArmKey")? as u64;
-        let v15 = r.fixed_bytes::<16>(16, "Target")?;
+        let v15 = r.fixed_bytes::<32>(32, "Target")?;
         Ok((
             Restart {
                 sequence: v11,
@@ -803,10 +803,10 @@ impl Packet for Restart {
     }
 
     fn encode_into(&self, w: &mut BitWriter<'_>) -> Result<()> {
-        w.be(8, pk::from_unsigned(3 as u64, 8, "Opcode")?)?;
+        w.be(8, pk::from_unsigned(8 as u64, 8, "Opcode")?)?;
         w.be(32, pk::from_unsigned(self.sequence as u64, 32, "Sequence")?)?;
         w.be(64, pk::from_unsigned(self.arm_key as u64, 64, "ArmKey")?)?;
-        pk::write_binary(w, &self.target, 16, "Target")?;
+        pk::write_binary(w, &self.target, 32, "Target")?;
         Ok(())
     }
 }
@@ -824,15 +824,15 @@ impl fmt::Display for Restart {
     }
 }
 
-/// Meta-command `/TcsFixed/Connect`.
+/// Meta-command `/TcsFixedSha256/Connect`.
 ///
-/// Fixed by its inheritance: `Opcode` = 4.
+/// Fixed by its inheritance: `Opcode` = 9.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Connect {
-    /// `/TcsFixed/FixedCommand#Sequence` (/TcsFixed/U32Arg)
+    /// `/TcsFixedSha256/FixedCommand#Sequence` (/TcsFixedSha256/U32Arg)
     pub sequence: u32,
-    /// `/TcsFixed/Connect#Checksum` (/TcsFixed/ChecksumArg)
-    pub checksum: pk::FixedBytes<16>,
+    /// `/TcsFixedSha256/Connect#Checksum` (/TcsFixedSha256/ChecksumArg)
+    pub checksum: pk::FixedBytes<32>,
 }
 
 impl Connect {
@@ -841,13 +841,13 @@ impl Connect {
     /// elements with one.
     pub const ALARMS: usize = 0;
 
-    /// Evaluates the alarms of this `/TcsFixed/Connect` packet's values. Alarms
-    /// that depend on earlier samples count only this one (see `monitor`). Each
-    /// value with an alarm, a field or a member or element of one, gives one: a
-    /// value in no array always one, with no level when it is absent; an
-    /// array's elements one each for those decoded, none when the array is
-    /// absent. A value whose parameter's ValidityCondition doesn't hold has no
-    /// level, and the monitor neither counts nor records it.
+    /// Evaluates the alarms of this `/TcsFixedSha256/Connect` packet's values.
+    /// Alarms that depend on earlier samples count only this one (see
+    /// `monitor`). Each value with an alarm, a field or a member or element of
+    /// one, gives one: a value in no array always one, with no level when it is
+    /// absent; an array's elements one each for those decoded, none when the
+    /// array is absent. A value whose parameter's ValidityCondition doesn't
+    /// hold has no level, and the monitor neither counts nor records it.
     ///
     /// # Arguments
     ///
@@ -858,8 +858,8 @@ impl Connect {
         out.clear();
     }
 
-    /// Evaluates the alarms of this `/TcsFixed/Connect` packet's values like
-    /// `alarms()`, counting the earlier samples for change ranges,
+    /// Evaluates the alarms of this `/TcsFixedSha256/Connect` packet's values
+    /// like `alarms()`, counting the earlier samples for change ranges,
     /// minViolations and minConformance.
     ///
     /// # Arguments
@@ -882,8 +882,8 @@ impl Connect {
     /// The number of MathAlgorithms this packet triggers.
     pub const ALGORITHMS: usize = 0;
 
-    /// Evaluates the MathAlgorithms that a `/TcsFixed/Connect` packet triggers,
-    /// from this one's values.
+    /// Evaluates the MathAlgorithms that a `/TcsFixedSha256/Connect` packet
+    /// triggers, from this one's values.
     ///
     /// # Returns
     ///
@@ -897,8 +897,8 @@ impl Connect {
     /// The number of fields with a ValidityCondition.
     pub const VALIDITY: usize = 0;
 
-    /// Evaluates the ValidityCondition of each of this `/TcsFixed/Connect`
-    /// packet's fields that has one.
+    /// Evaluates the ValidityCondition of each of this
+    /// `/TcsFixedSha256/Connect` packet's fields that has one.
     ///
     /// # Returns
     ///
@@ -911,20 +911,20 @@ impl Connect {
 }
 
 impl Packet for Connect {
-    const NAME: &'static str = "/TcsFixed/Connect";
-    const MAX_BYTES: usize = 21;
+    const NAME: &'static str = "/TcsFixedSha256/Connect";
+    const MAX_BYTES: usize = 37;
 
     fn decode_prefix(data: &[u8]) -> Result<(Self, usize)> {
         let mut r = BitReader::new(data);
         let v10 = r.be(8, "Opcode")? as u8;
         let v11 = r.be(32, "Sequence")? as u32;
-        if !((v10 as i128) == 4) {
+        if !((v10 as i128) == 9) {
             return Err(PacketError::Mismatch {
-                container: "/TcsFixed/Connect",
-                criterion: "Opcode = 4",
+                container: "/TcsFixedSha256/Connect",
+                criterion: "Opcode = 9",
             });
         }
-        let v16 = r.fixed_bytes::<16>(16, "Checksum")?;
+        let v16 = r.fixed_bytes::<32>(32, "Checksum")?;
         Ok((
             Connect {
                 sequence: v11,
@@ -935,9 +935,9 @@ impl Packet for Connect {
     }
 
     fn encode_into(&self, w: &mut BitWriter<'_>) -> Result<()> {
-        w.be(8, pk::from_unsigned(4 as u64, 8, "Opcode")?)?;
+        w.be(8, pk::from_unsigned(9 as u64, 8, "Opcode")?)?;
         w.be(32, pk::from_unsigned(self.sequence as u64, 32, "Sequence")?)?;
-        pk::write_binary(w, &self.checksum, 16, "Checksum")?;
+        pk::write_binary(w, &self.checksum, 32, "Checksum")?;
         Ok(())
     }
 }
@@ -953,7 +953,7 @@ impl fmt::Display for Connect {
     }
 }
 
-/// Every concrete packet derived from `/TcsFixed/FixedAnswer`.
+/// Every concrete packet derived from `/TcsFixedSha256/FixedAnswer`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FixedAnswerKind {
     RestartArmAnswer(RestartArmAnswer),
@@ -962,8 +962,8 @@ pub enum FixedAnswerKind {
 }
 
 impl Packet for FixedAnswerKind {
-    const NAME: &'static str = "/TcsFixed/FixedAnswer";
-    const MAX_BYTES: usize = 37;
+    const NAME: &'static str = "/TcsFixedSha256/FixedAnswer";
+    const MAX_BYTES: usize = 53;
 
     /// Decodes the root's entries, then picks the first child (in
     /// document order) whose criteria match, recursively.
@@ -973,7 +973,7 @@ impl Packet for FixedAnswerKind {
         let v2 = r.be(32, "Sequence")? as u32;
         let v3 = StatusType(r.be(8, "Status")? as i64);
         let v4 = r.be(64, "Timestamp")? as u64;
-        if (v1 as i128) == 2 {
+        if (v1 as i128) == 7 {
             return Ok((
                 Self::RestartArmAnswer(RestartArmAnswer {
                     sequence: v2,
@@ -983,7 +983,7 @@ impl Packet for FixedAnswerKind {
                 r.used(),
             ));
         }
-        if (v1 as i128) == 3 {
+        if (v1 as i128) == 8 {
             return Ok((
                 Self::RestartAnswer(RestartAnswer {
                     sequence: v2,
@@ -993,8 +993,8 @@ impl Packet for FixedAnswerKind {
                 r.used(),
             ));
         }
-        if (v1 as i128) == 4 {
-            let v5 = r.fixed_bytes::<16>(16, "Running")?;
+        if (v1 as i128) == 9 {
+            let v5 = r.fixed_bytes::<32>(32, "Running")?;
             let v6 = r.be(8, "Major")? as u8;
             let v7 = r.be(8, "Minor")? as u8;
             let v8 = r.be(8, "Patch")? as u8;
@@ -1014,7 +1014,7 @@ impl Packet for FixedAnswerKind {
             ));
         }
         return Err(PacketError::NoMatch {
-            container: "/TcsFixed/FixedAnswer",
+            container: "/TcsFixedSha256/FixedAnswer",
         });
     }
 
@@ -1042,7 +1042,7 @@ impl FixedAnswerKind {
     pub const ALARMS: usize = 0;
 
     /// Evaluates the alarms of the values of this packet derived from
-    /// `/TcsFixed/FixedAnswer`, as its own `alarms()` does.
+    /// `/TcsFixedSha256/FixedAnswer`, as its own `alarms()` does.
     ///
     /// # Arguments
     ///
@@ -1061,7 +1061,7 @@ impl FixedAnswerKind {
     pub const ALGORITHMS: usize = 0;
 
     /// Evaluates the MathAlgorithms that this packet derived from
-    /// `/TcsFixed/FixedAnswer` triggers, as its own `algorithms()` does.
+    /// `/TcsFixedSha256/FixedAnswer` triggers, as its own `algorithms()` does.
     ///
     /// # Returns
     ///
@@ -1092,7 +1092,7 @@ impl FixedAnswerKind {
     pub const VALIDITY: usize = 0;
 
     /// Evaluates the ValidityConditions of the fields of this packet derived
-    /// from `/TcsFixed/FixedAnswer`, as its own `validity()` does.
+    /// from `/TcsFixedSha256/FixedAnswer`, as its own `validity()` does.
     ///
     /// # Returns
     ///
@@ -1121,7 +1121,7 @@ impl FixedAnswerKind {
     }
 
     /// Evaluates the alarms of the values of this packet derived from
-    /// `/TcsFixed/FixedAnswer`, as its own `monitor()` does.
+    /// `/TcsFixedSha256/FixedAnswer`, as its own `monitor()` does.
     ///
     /// # Arguments
     ///
@@ -1163,7 +1163,7 @@ impl From<ConnectAnswer> for FixedAnswerKind {
     }
 }
 
-/// Every concrete packet derived from `/TcsFixed/FixedCommand`.
+/// Every concrete packet derived from `/TcsFixedSha256/FixedCommand`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FixedCommandKind {
     RestartArm(RestartArm),
@@ -1172,8 +1172,8 @@ pub enum FixedCommandKind {
 }
 
 impl Packet for FixedCommandKind {
-    const NAME: &'static str = "/TcsFixed/FixedCommand";
-    const MAX_BYTES: usize = 29;
+    const NAME: &'static str = "/TcsFixedSha256/FixedCommand";
+    const MAX_BYTES: usize = 45;
 
     /// Decodes the root's entries, then picks the first child (in
     /// document order) whose criteria match, recursively.
@@ -1181,9 +1181,9 @@ impl Packet for FixedCommandKind {
         let mut r = BitReader::new(data);
         let v10 = r.be(8, "Opcode")? as u8;
         let v11 = r.be(32, "Sequence")? as u32;
-        if (v10 as i128) == 2 {
+        if (v10 as i128) == 7 {
             let v12 = r.be(64, "ArmKey")? as u64;
-            let v13 = r.fixed_bytes::<16>(16, "Target")?;
+            let v13 = r.fixed_bytes::<32>(32, "Target")?;
             return Ok((
                 Self::RestartArm(RestartArm {
                     sequence: v11,
@@ -1193,9 +1193,9 @@ impl Packet for FixedCommandKind {
                 r.used(),
             ));
         }
-        if (v10 as i128) == 3 {
+        if (v10 as i128) == 8 {
             let v14 = r.be(64, "ArmKey")? as u64;
-            let v15 = r.fixed_bytes::<16>(16, "Target")?;
+            let v15 = r.fixed_bytes::<32>(32, "Target")?;
             return Ok((
                 Self::Restart(Restart {
                     sequence: v11,
@@ -1205,8 +1205,8 @@ impl Packet for FixedCommandKind {
                 r.used(),
             ));
         }
-        if (v10 as i128) == 4 {
-            let v16 = r.fixed_bytes::<16>(16, "Checksum")?;
+        if (v10 as i128) == 9 {
+            let v16 = r.fixed_bytes::<32>(32, "Checksum")?;
             return Ok((
                 Self::Connect(Connect {
                     sequence: v11,
@@ -1216,7 +1216,7 @@ impl Packet for FixedCommandKind {
             ));
         }
         return Err(PacketError::NoMatch {
-            container: "/TcsFixed/FixedCommand",
+            container: "/TcsFixedSha256/FixedCommand",
         });
     }
 
@@ -1244,7 +1244,7 @@ impl FixedCommandKind {
     pub const ALARMS: usize = 0;
 
     /// Evaluates the alarms of the values of this packet derived from
-    /// `/TcsFixed/FixedCommand`, as its own `alarms()` does.
+    /// `/TcsFixedSha256/FixedCommand`, as its own `alarms()` does.
     ///
     /// # Arguments
     ///
@@ -1263,7 +1263,7 @@ impl FixedCommandKind {
     pub const ALGORITHMS: usize = 0;
 
     /// Evaluates the MathAlgorithms that this packet derived from
-    /// `/TcsFixed/FixedCommand` triggers, as its own `algorithms()` does.
+    /// `/TcsFixedSha256/FixedCommand` triggers, as its own `algorithms()` does.
     ///
     /// # Returns
     ///
@@ -1294,7 +1294,7 @@ impl FixedCommandKind {
     pub const VALIDITY: usize = 0;
 
     /// Evaluates the ValidityConditions of the fields of this packet derived
-    /// from `/TcsFixed/FixedCommand`, as its own `validity()` does.
+    /// from `/TcsFixedSha256/FixedCommand`, as its own `validity()` does.
     ///
     /// # Returns
     ///
@@ -1323,7 +1323,7 @@ impl FixedCommandKind {
     }
 
     /// Evaluates the alarms of the values of this packet derived from
-    /// `/TcsFixed/FixedCommand`, as its own `monitor()` does.
+    /// `/TcsFixedSha256/FixedCommand`, as its own `monitor()` does.
     ///
     /// # Arguments
     ///

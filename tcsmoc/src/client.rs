@@ -1312,7 +1312,7 @@ mod tests {
     use crate::beacon::Stage;
 
     /// The checksum of the configuration the stations in these tests use.
-    const OURS: ConfigDigest = ConfigDigest([0x5A; 16]);
+    const OURS: ConfigDigest = ConfigDigest([0x5A; 32]);
 
     /// A station matched for listening only: its last beacon was clear,
     /// carried its checksum and is recent, and no CONNECT of its own has
@@ -1403,7 +1403,7 @@ mod tests {
         let theirs = Telemetry::Connect(tcsprotocol::ConnectTelemetry::new(
             1,
             a_version(1),
-            ConfigDigest([0x11; 16]),
+            ConfigDigest([0x11; 32]),
             40,
         ));
         let mut client =
@@ -1490,7 +1490,7 @@ mod tests {
     /// not be the station's own configuration.
     #[test]
     fn the_arm_and_the_restart_carry_their_target() {
-        let other = ConfigDigest([0x77; 16]);
+        let other = ConfigDigest([0x77; 32]);
         let (connection, asked) = Canned::recording(Telemetry::RestartArm(
             tcsprotocol::RestartArmTelemetry::new(1, CommandStatus::Success),
         ));
@@ -1713,7 +1713,7 @@ mod tests {
         Telemetry::Connect(tcsprotocol::ConnectTelemetry::new(
             1,
             version,
-            ConfigDigest([0x5A; 16]),
+            ConfigDigest([0x5A; 32]),
             40,
         ))
     }
@@ -1785,7 +1785,7 @@ mod tests {
         );
 
         let (version, _) = client
-            .connect(ConfigDigest([0x5A; 16]))
+            .connect(ConfigDigest([0x5A; 32]))
             .expect("the spacecraft's link is the one that answers it");
         assert_eq!(version, a_version(1));
     }
@@ -1839,7 +1839,7 @@ mod tests {
     fn the_count_goes_on_from_past_the_newest_the_vehicle_took() {
         let (connection, asked) = Canned::recording(an_answer(a_version(1)));
         let mut client = TcsClient::spacecraft_only(connection, commanding());
-        client.connect(ConfigDigest([0x5A; 16])).expect("connected");
+        client.connect(ConfigDigest([0x5A; 32])).expect("connected");
         // Answered with the canned CONNECT, which a PING takes for an
         // answer of the wrong kind: what is asked here is what was sent.
         let _ = client.ping();
@@ -1850,7 +1850,7 @@ mod tests {
         );
 
         client.sequence.store(100, Ordering::SeqCst);
-        client.connect(ConfigDigest([0x5A; 16])).expect("connected");
+        client.connect(ConfigDigest([0x5A; 32])).expect("connected");
         let _ = client.ping();
         assert_eq!(asked.lock().unwrap()[3].sequence(), 101, "not back");
     }

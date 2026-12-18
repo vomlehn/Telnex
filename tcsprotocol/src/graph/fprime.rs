@@ -1048,7 +1048,7 @@ impl Model {
 fn generated_by(comment: &str, from: &str, digest: &str) -> String {
     format!(
         "{comment} The F´ model of a TcsBridge, written by tcs-verify \
-         --fprime-model from\n{comment} {from}, md5 {digest}.\n{comment} Not \
+         --fprime-model from\n{comment} {from}, sha256 {digest}.\n{comment} Not \
          to be edited: change the configuration and write it again."
     )
 }
