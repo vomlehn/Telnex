@@ -442,6 +442,7 @@ mod tests {
             polling_interval: None,
             triggered: false,
             evdev: None,
+            usb: None,
         })
     }
 
@@ -577,6 +578,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             evdev: None,
+            usb: None,
         });
         device.start_and_wait();
 
@@ -657,6 +659,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             evdev: None,
+            usb: None,
         });
         device.start_and_wait();
 

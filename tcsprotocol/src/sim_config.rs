@@ -676,24 +676,9 @@ pub fn simulable(dh: &DHConfig) -> Result<(), String> {
     // device, an event device tcs-sim makes through uinput: see
     // "Evdev Devices: a Joystick" in docs/tcs-sim-design.rst.
 
-    // Nor, yet, a USB device's. Its dummy device is one played through
-    // raw-gadget on dummy_hcd, which lives only while the program playing
-    // it holds it, and tcs-sim does not play one yet: see "Usb Devices: a
-    // Vendor-Specific Device" in docs/tcspecial-design.rst. So it is reached
-    // at its sim_address, where the simulator sends its readings, or not
-    // simulated at all.
-    if let EndpointConfig::Usb(usb) = &dh.endpoint {
-        if dh.sim_address.is_none() {
-            return Err(format!(
-                "simulated device \"{}\" is a USB device ({}), whose dummy \
-                 device tcs-sim does not play yet: give its node a \
-                 sim_address, such as 127.0.0.1:7950, for tcs-sim to send \
-                 its readings to, or take it out of the simulator file",
-                dh.name.0,
-                crate::node::device::usb::named(usb)
-            ));
-        }
-    }
+    // A USB device with no sim_address is simulated by its dummy device,
+    // one tcs-sim plays through raw-gadget on dummy_hcd, one in a run: see
+    // `crate::node::device::usb::one_played`.
 
     // Nor a Bluetooth sensor's, which has no dummy device yet: see
     // "Bluetooth Devices: a Sensor's Characteristic" in
@@ -5654,11 +5639,10 @@ simulated_devices:
         assert_eq!(simulable(&stick(Some(at))), Ok(()));
     }
 
-    /// A USB device is simulated only at its sim_address: with none it is
-    /// refused, saying to give one, tcs-sim not playing its dummy device
-    /// yet.
+    /// A USB device is simulated with or without a sim_address: with none,
+    /// tcs-sim plays its dummy device on dummy_hcd.
     #[test]
-    fn a_usb_device_is_simulated_only_at_its_sim_address() {
+    fn a_usb_device_is_simulated_with_or_without_a_sim_address() {
         let device = |sim_address: Option<std::net::SocketAddr>| DHConfig {
             part: None,
             role: None,
@@ -5680,11 +5664,7 @@ simulated_devices:
             sim_address,
             driven: false,
         };
-        let why = simulable(&device(None)).expect_err("no sim_address");
-        assert!(
-            why.contains("1209:0001") && why.contains("sim_address"),
-            "{why}"
-        );
+        assert_eq!(simulable(&device(None)), Ok(()));
         let at = "127.0.0.1:7950".parse().expect("an address");
         assert_eq!(simulable(&device(Some(at))), Ok(()));
     }

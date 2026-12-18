@@ -150,6 +150,10 @@ pub struct DeviceConfig {
     /// plan of event devices is made: see
     /// [`crate::node::device::evdev`].
     pub evdev: Option<crate::node::device::evdev::Plays>,
+    /// What a USB device with no `sim_address` is played as: its IDs,
+    /// serial number and endpoints. `None` for every other device. See
+    /// [`crate::node::device::usb`].
+    pub usb: Option<tcsprotocol::UsbConfig>,
 }
 
 /// Runs the thread of a device of its configuration's kind, which makes
@@ -200,6 +204,9 @@ fn run_kind(
         }
         DeviceProtocol::Evdev => {
             crate::node::device::evdev::run_evdev_node(config, running, stats)
+        }
+        DeviceProtocol::Usb => {
+            crate::node::device::usb::run_usb_node(config, running, stats)
         }
         DeviceProtocol::GpioUdp => {
             crate::node::device::gpio::run_gpio_udp_node(config, running, stats)
@@ -268,6 +275,9 @@ pub enum DeviceProtocol {
     /// device it makes through the kernel's uinput: see
     /// [`crate::node::device::evdev`].
     Evdev,
+    /// A vendor-specific USB device, which the simulator plays through the
+    /// kernel's raw-gadget on dummy_hcd: see [`crate::node::device::usb`].
+    Usb,
 }
 
 /// Statistics for a device
@@ -1162,6 +1172,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             evdev: None,
+            usb: None,
         }
     }
 
@@ -1579,6 +1590,7 @@ mod tests {
             polling_interval: None,
             triggered: false,
             evdev: None,
+            usb: None,
         };
 
         assert_eq!(config.address, "127.0.0.1");

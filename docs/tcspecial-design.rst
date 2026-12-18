@@ -12224,7 +12224,9 @@ Usb Devices: a Vendor-Specific Device
 **Built** (2026-12-13), experimental: run against a device played through
 ``raw_gadget`` on ``dummy_hcd`` by ``tcspecial/tests/kernel-dummies.rs``,
 and against a simulated device at a ``sim_address`` by
-``tcspecial/tests/simulated-devices.rs``. No example has one yet.
+``tcspecial/tests/simulated-devices.rs``; (2026-12-17) tcs-sim plays its
+dummy device, and its test runs in the same virtual machine. No example
+has one yet.
 
 Many instruments speak USB with a protocol of their own, which no class
 driver in the kernel knows: a spectrometer, a data logger, a motor
@@ -12336,13 +12338,12 @@ Requirement
 How its simulated and dummy devices are told apart is in `How a Simulated
 or Dummy Device Is Recognised`_: its dummy device is one on ``dummy_hcd``,
 the kernel's dummy host controller, whose device controller is joined to
-it in the one kernel, under its platform device. A test plays the device
-through ``raw_gadget``, which hands the device's side to a program;
-tcs-helpers' ``bin/mkusb`` loads both and gives the user
-``/dev/raw-gadget`` and the devices on that bus. tcs-sim does not play one
-yet, so a simulator file that simulates a usb device must give it a
-``sim_address``, where tcs-sim sends its readings and takes what is sent
-to its OUT endpoint.
+it in the one kernel, under its platform device. tcs-sim, or a test,
+plays the device through ``raw_gadget``, which hands the device's side to
+a program; tcs-helpers' ``bin/mkusb`` loads both and gives the user
+``/dev/raw-gadget`` and the devices on that bus. One with a
+``sim_address`` is reached over UDP there instead, where tcs-sim sends its
+readings and takes what is sent to its OUT endpoint.
 
 Bluetooth Devices: a Sensor's Characteristic
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -13490,10 +13491,12 @@ device:
 ``dummy``
     A dummy device: the kernel's, at ``path``, which tcspecial opens as it would
     the hardware. A script in tcs-helpers' ``bin/`` makes it, except for an
-    ``evdev`` device, which only lives while the program that made it holds
-    it open: tcs-sim makes that, through ``uinput``, once ``bin/mkuinput``
-    has let it, and links ``path`` to an input device, as it links a
-    pseudo-terminal.
+    ``evdev`` device and a ``usb`` device, which only live while the
+    program that made them holds them: tcs-sim makes the first through
+    ``uinput``, once ``bin/mkuinput`` has let it, and links ``path`` to
+    an input device, as it links a pseudo-terminal; and plays the second
+    through ``raw_gadget``, once ``bin/mkusb`` has let it, which tcspecial
+    finds on the bus by its IDs.
 
 Which ways a type has, with the scripts in tcs-helpers' ``bin/`` that make
 each dummy device:
@@ -13520,7 +13523,7 @@ each dummy device:
    | ``v4l2``                    | ``simulated``,  | a ``vivid`` camera, from  |
    |                             | ``dummy``       | ``bin/mkv4l2``            |
    +-----------------------------+-----------------+---------------------------+
-   | ``usb``                     | ``simulated``,  | a device a test plays on  |
+   | ``usb``                     | ``simulated``,  | a device tcs-sim plays on |
    |                             | ``dummy``       | ``dummy_hcd``, once       |
    |                             |                 | ``bin/mkusb`` lets it     |
    +-----------------------------+-----------------+---------------------------+

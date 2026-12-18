@@ -396,6 +396,73 @@ impl Gadget {
     }
 }
 
+/// Plays a device and waits until it can be used: the host has configured
+/// it, and udev has given its usbfs node to the user who runs this, as the
+/// rule tcs-helpers' `bin/mkusb` adds does a moment after the kernel makes
+/// it root's. The bus directories are watched with inotify before the
+/// device is plugged in, so that udev's change is not missed, and the node
+/// is opened after each change: no pause, and no wait once it opens.
+///
+/// # Arguments
+///
+/// * `device`   - What the device is; its serial number tells it apart
+///                from any other device of its IDs.
+/// * `buses`    - The usbfs directories of dummy_hcd's buses,
+///                `/dev/bus/usb/BBB`, where it will appear: see
+///                `tcsprotocol::node::device::usb::dummy_buses`.
+/// * `patience` - How long udev is given.
+///
+/// # Returns
+///
+/// The device, played until this process ends, and its usbfs node.
+///
+/// # Errors
+///
+/// What failed, in words: playing it, which needs raw_gadget loaded and
+/// `/dev/raw-gadget` the user's; the host's configuring it; finding it; or
+/// opening its node, which needs it the user's.
+pub fn played(
+    device: MadeDevice,
+    buses: &[&std::path::Path],
+    patience: std::time::Duration,
+) -> Result<(Gadget, std::path::PathBuf), String> {
+    use crate::linux::fs::{Changes, DirWatch};
+    use crate::linux::usbfs::{find, Wanted};
+    let wanted = Wanted {
+        vendor: device.vendor,
+        product: device.product,
+        serial: Some(device.serial.clone()),
+    };
+    // Watched before the device is plugged in: see `DirWatch::until`.
+    let watch = DirWatch::new(buses, Changes::Attributes)
+        .map_err(|e| format!("cannot watch {buses:?}: {e}"))?;
+    let gadget = Gadget::plug_in(device).map_err(|e| {
+        format!("cannot play a USB device through /dev/raw-gadget: {e}")
+    })?;
+    gadget.configured()?;
+    let found = find(std::path::Path::new("/sys"), &wanted)
+        .map_err(|e| format!("the device played was not found: {e:?}"))?;
+    let mut refused = None;
+    let opened = watch
+        .until(patience, || {
+            match OpenOptions::new().read(true).write(true).open(&found.path) {
+                Ok(_) => Some(()),
+                Err(e) => {
+                    refused = Some(e);
+                    None
+                }
+            }
+        })
+        .map_err(|e| format!("cannot wait for udev: {e}"))?;
+    if opened.is_none() {
+        return Err(format!(
+            "{} was plugged in, and is not this user's to open: {refused:?}",
+            found.path.display()
+        ));
+    }
+    Ok((gadget, found.path))
+}
+
 /// Answers the host's control requests for as long as the device is
 /// played.
 ///

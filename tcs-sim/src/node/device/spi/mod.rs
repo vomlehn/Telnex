@@ -125,6 +125,7 @@ mod tests {
             polling_interval: None,
             triggered: false,
             evdev: None,
+            usb: None,
         });
         simulated.start_and_wait();
         assert!(

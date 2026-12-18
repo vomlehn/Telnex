@@ -199,6 +199,7 @@ mod tests {
             polling_interval: None,
             triggered: false,
             evdev: None,
+            usb: None,
         })
     }
 

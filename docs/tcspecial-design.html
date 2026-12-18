@@ -12497,7 +12497,9 @@ one yet, so a simulator file that simulates a v4l2 device must give it a
 <p><strong>Built</strong> (2026-12-13), experimental: run against a device played through
 <tt class="docutils literal">raw_gadget</tt> on <tt class="docutils literal">dummy_hcd</tt> by <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt>,
 and against a simulated device at a <tt class="docutils literal">sim_address</tt> by
-<tt class="docutils literal"><span class="pre">tcspecial/tests/simulated-devices.rs</span></tt>. No example has one yet.</p>
+<tt class="docutils literal"><span class="pre">tcspecial/tests/simulated-devices.rs</span></tt>; (2026-12-17) tcs-sim plays its
+dummy device, and its test runs in the same virtual machine. No example
+has one yet.</p>
 <p>Many instruments speak USB with a protocol of their own, which no class
 driver in the kernel knows: a spectrometer, a data logger, a motor
 controller. A <tt class="docutils literal">usb</tt> node reaches one through usbfs, the kernel's raw
@@ -12621,13 +12623,12 @@ is checked.</dd>
 <p>How its simulated and dummy devices are told apart is in <a class="reference internal" href="#how-a-simulated-or-dummy-device-is-recognised">How a Simulated
 or Dummy Device Is Recognised</a>: its dummy device is one on <tt class="docutils literal">dummy_hcd</tt>,
 the kernel's dummy host controller, whose device controller is joined to
-it in the one kernel, under its platform device. A test plays the device
-through <tt class="docutils literal">raw_gadget</tt>, which hands the device's side to a program;
-tcs-helpers' <tt class="docutils literal">bin/mkusb</tt> loads both and gives the user
-<tt class="docutils literal"><span class="pre">/dev/raw-gadget</span></tt> and the devices on that bus. tcs-sim does not play one
-yet, so a simulator file that simulates a usb device must give it a
-<tt class="docutils literal">sim_address</tt>, where tcs-sim sends its readings and takes what is sent
-to its OUT endpoint.</p>
+it in the one kernel, under its platform device. tcs-sim, or a test,
+plays the device through <tt class="docutils literal">raw_gadget</tt>, which hands the device's side to
+a program; tcs-helpers' <tt class="docutils literal">bin/mkusb</tt> loads both and gives the user
+<tt class="docutils literal"><span class="pre">/dev/raw-gadget</span></tt> and the devices on that bus. One with a
+<tt class="docutils literal">sim_address</tt> is reached over UDP there instead, where tcs-sim sends its
+readings and takes what is sent to its OUT endpoint.</p>
 </div>
 <div class="section" id="bluetooth-devices-a-sensor-s-characteristic">
 <h3><a class="toc-backref" href="#toc-entry-141">Bluetooth Devices: a Sensor's Characteristic</a></h3>
@@ -13829,10 +13830,12 @@ at <tt class="docutils literal">path</tt>, which tcspecial opens.</dd>
 <dt><tt class="docutils literal">dummy</tt></dt>
 <dd>A dummy device: the kernel's, at <tt class="docutils literal">path</tt>, which tcspecial opens as it would
 the hardware. A script in tcs-helpers' <tt class="docutils literal">bin/</tt> makes it, except for an
-<tt class="docutils literal">evdev</tt> device, which only lives while the program that made it holds
-it open: tcs-sim makes that, through <tt class="docutils literal">uinput</tt>, once <tt class="docutils literal">bin/mkuinput</tt>
-has let it, and links <tt class="docutils literal">path</tt> to an input device, as it links a
-pseudo-terminal.</dd>
+<tt class="docutils literal">evdev</tt> device and a <tt class="docutils literal">usb</tt> device, which only live while the
+program that made them holds them: tcs-sim makes the first through
+<tt class="docutils literal">uinput</tt>, once <tt class="docutils literal">bin/mkuinput</tt> has let it, and links <tt class="docutils literal">path</tt> to
+an input device, as it links a pseudo-terminal; and plays the second
+through <tt class="docutils literal">raw_gadget</tt>, once <tt class="docutils literal">bin/mkusb</tt> has let it, which tcspecial
+finds on the bus by its IDs.</dd>
 </dl>
 <p>Which ways a type has, with the scripts in tcs-helpers' <tt class="docutils literal">bin/</tt> that make
 each dummy device:</p>
@@ -13887,7 +13890,7 @@ clock, from
 <tr><td><tt class="docutils literal">usb</tt></td>
 <td><tt class="docutils literal">simulated</tt>,
 <tt class="docutils literal">dummy</tt></td>
-<td>a device a test plays on
+<td>a device tcs-sim plays on
 <tt class="docutils literal">dummy_hcd</tt>, once
 <tt class="docutils literal">bin/mkusb</tt> lets it</td>
 </tr>

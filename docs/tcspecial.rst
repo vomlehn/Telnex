@@ -2880,8 +2880,8 @@ The types with a choice, and their ways:
      - yes
      - --
      - yes
-   * - ``usb``, a vendor-specific USB device (its dummy device is one a
-       test plays on ``dummy_hcd``, the kernel's dummy USB host
+   * - ``usb``, a vendor-specific USB device (its dummy device is one
+       tcs-sim plays on ``dummy_hcd``, the kernel's dummy USB host
        controller, once tcs-helpers' ``bin/mkusb`` lets it)
      - yes
      - --
@@ -4759,16 +4759,20 @@ What to expect:
 5. Only one tcspecial can use a device: usbfs gives an interface to the
    first that claims it, and the second's node fails to open.
 
-On a desk, give the node a ``sim_address``, and tcs-sim sends its
-readings there, each as one datagram, and takes what tcspecial sends.
-Its dummy device is one played on ``dummy_hcd``, the kernel's dummy USB
-host controller, through ``raw_gadget``, which ``sudo
-../tcs-helpers/bin/mk-kernel-dummies --on-this-host usb`` loads and gives
-you (see `Making the Kernel's Dummy Devices`_), and which
-``tcspecial/tests/kernel-dummies.rs`` plays a device on and flies it
-against. tcs-sim does not play one yet, so a simulator file that
-simulates a usb device with no ``sim_address`` is refused, saying to give
-one.
+On a desk, tcs-sim plays the device in one of two ways:
+
+1. With no ``sim_address``, tcs-sim plays it on ``dummy_hcd``, the
+   kernel's dummy USB host controller, through ``raw_gadget``, with the
+   node's IDs, serial number and endpoints, so that tcspecial finds it on
+   the bus as it would the hardware. Run ``sudo
+   ../tcs-helpers/bin/mk-kernel-dummies --on-this-host usb`` once after
+   each boot first (see `Making the Kernel's Dummy Devices`_); without it,
+   tcs-sim says the device cannot be played and names the script. A run
+   plays one such device: ``dummy_hcd`` has one device controller, so a
+   second with no ``sim_address`` is refused, naming both. A device played
+   stays on the bus until tcs-sim ends.
+2. With a ``sim_address``, tcs-sim sends its readings there, each as one
+   datagram, and takes what tcspecial sends.
 
 A Bluetooth Device
 ------------------

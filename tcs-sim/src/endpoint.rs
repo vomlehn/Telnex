@@ -225,9 +225,6 @@ pub fn device_config_attached(
                     dh.name.0, phc.path
                 ))
             }
-            // A USB device with no sim_address, whose dummy device tcs-sim
-            // does not play yet. Refused by `simulable` above, as an event
-            // device is. See node::device::usb.
             // A Bluetooth sensor with no sim_address, which has no dummy
             // device. Refused by `simulable` above, as a USB device is. See
             // node::device::bluetooth.
@@ -239,14 +236,16 @@ pub fn device_config_attached(
                     tcsprotocol::node::device::bluetooth::named(bt)
                 ))
             }
-            (EndpointConfig::Usb(usb), None) => {
-                return Err(format!(
-                    "simulated device \"{}\" is a USB device ({}), whose \
-                     dummy device tcs-sim does not play yet",
-                    dh.name.0,
-                    tcsprotocol::node::device::usb::named(usb)
-                ))
-            }
+            // A vendor-specific USB device the simulator can play: through
+            // the kernel's raw-gadget, on dummy_hcd's device controller, so
+            // that tcspecial finds it on the bus by its IDs as it would the
+            // hardware. One in a run; see node::device::usb.
+            (EndpointConfig::Usb(usb), None) => (
+                DeviceProtocol::Usb,
+                tcsprotocol::node::device::usb::named(usb),
+                0,
+                0,
+            ),
             // A camera with no sim_address, which tcs-sim cannot make.
             // Refused by `simulable` above, as a PTP clock is. See
             // node::device::v4l2.
@@ -324,6 +323,10 @@ pub fn device_config_attached(
         driven: dh.driven,
         polling_interval: sim.polling_interval,
         evdev: None,
+        usb: match (&dh.endpoint, dh.sim_address) {
+            (EndpointConfig::Usb(usb), None) => Some(usb.clone()),
+            _ => None,
+        },
     })
 }
 

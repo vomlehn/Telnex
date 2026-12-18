@@ -2725,9 +2725,37 @@ can be filled, worn or made to fail, <tt class="docutils literal">nandsim</tt> w
 a USB serial sensor then appears as <tt class="docutils literal">/dev/ttyACM0</tt> through the
 kernel's real driver, which a <tt class="docutils literal">serial</tt> device opens as it would the
 hardware. A vendor-specific device played on it is a <tt class="docutils literal">usb</tt> node's
-dummy device, which <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> plays; tcs-sim
-does not play one yet (see <a class="reference external" href="tcspecial-design.html#usb-devices-a-vendor-specific-device">Usb Devices: a Vendor-Specific Device</a>).</li>
+dummy device, which <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> plays, and
+tcs-sim plays one for a <tt class="docutils literal">usb</tt> device with no <tt class="docutils literal">sim_address</tt> (see
+<a class="reference external" href="tcspecial-design.html#usb-devices-a-vendor-specific-device">Usb Devices: a Vendor-Specific Device</a>, and
+the requirement below).</li>
 </ul>
+<dl class="docutils">
+<dt>Requirement</dt>
+<dd><p class="first">A <tt class="docutils literal">usb</tt> device with no <tt class="docutils literal">sim_address</tt> is played through
+<tt class="docutils literal">raw_gadget</tt> on <tt class="docutils literal">dummy_hcd</tt>, with the node's vendor and product
+IDs, its serial number, <tt class="docutils literal"><span class="pre">tcs-sim</span></tt> where it gives none, the device's
+name for its product string, and a bulk endpoint of 512 bytes a packet
+for each of its <tt class="docutils literal">in_endpoint</tt> and <tt class="docutils literal">out_endpoint</tt>, on one
+vendor-specific interface. tcs-sim waits until the host has configured
+it and udev has given its usbfs node to the user, by watching the
+bus's directory, before it says the device is made. Its readings go
+out on the IN endpoint, each a transfer of its own, the latest
+replacing one the vehicle has not taken yet, as a sensor's sample is;
+what the vehicle writes to the OUT endpoint reaches the world as over
+UDP. <tt class="docutils literal">dummy_hcd</tt> has one device controller, and <tt class="docutils literal">raw_gadget</tt> lets
+a program play one device, which stays plugged in until the program
+ends: so a run plays one, and a second with no <tt class="docutils literal">sim_address</tt> is
+refused, naming both (<tt class="docutils literal"><span class="pre">tcsprotocol::node::device::usb::one_played</span></tt>);
+a device stopped stays on the bus, sending nothing. Where tcs-helpers'
+<tt class="docutils literal">bin/mkusb</tt> has not been run, tcs-sim refuses the device, naming the
+script.</p>
+<p class="last"><strong>Built</strong> (2026-12-17): <tt class="docutils literal"><span class="pre">tcs_sim::node::device::usb</span></tt>, with
+<tt class="docutils literal"><span class="pre">tcsos::linux::raw_gadget::played</span></tt>, which
+<tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> plays its device with too; run in
+a virtual machine by <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt>.</p>
+</dd>
+</dl>
 </div>
 <div class="section" id="simulated-chips">
 <h1><a class="toc-backref" href="#toc-entry-13">Simulated Chips</a></h1>

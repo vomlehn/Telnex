@@ -256,6 +256,7 @@ mod tests {
             polling_interval: None,
             triggered: false,
             evdev: None,
+            usb: None,
         });
         let started = Instant::now();
         device.start().expect("the device starts");
@@ -343,6 +344,7 @@ mod tests {
             polling_interval: None,
             triggered: true,
             evdev: None,
+            usb: None,
         });
         device.start_and_wait();
 
@@ -408,6 +410,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             evdev: None,
+            usb: None,
         })
     }
 
@@ -476,6 +479,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             evdev: None,
+            usb: None,
         };
 
         // The name reaches the thread that does the talking, which is the
@@ -767,6 +771,7 @@ mod tests {
             polling_interval: None,
             triggered: false,
             evdev: None,
+            usb: None,
         });
         device.start().expect("the device starts");
 
