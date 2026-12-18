@@ -246,8 +246,8 @@ mod tests {
         Readiness {
             devices: (0..n).map(|_| Arc::new(Standing::default())).collect(),
             set_up_for: SetUpFor {
-                configuration: ConfigDigest([0; 16]),
-                simulator: ConfigDigest([0; 16]),
+                configuration: ConfigDigest([0; 32]),
+                simulator: ConfigDigest([0; 32]),
                 mode: Mode::All,
             },
         }

@@ -839,7 +839,7 @@ class Configuration:
         every beacon: see :meth:`links`.
 
         Returns:
-            The digest, as thirty-two hex digits.
+            The digest, as sixty-four hex digits.
 
         Raises:
             ValueError: As :meth:`links`.
@@ -1078,7 +1078,7 @@ def digest(path):
         path: The configuration file.
 
     Returns:
-        A pair: the digest, as thirty-two hex digits, and ``None``; or
+        A pair: the digest, as sixty-four hex digits, and ``None``; or
         ``None`` and the reason it cannot be had.
     """
     from tcsprotocol import library

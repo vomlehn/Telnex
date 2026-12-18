@@ -29,31 +29,34 @@ the editor is the one the vehicle would have refused the file with.
 - `commands`, `telemetry`, `protocol`: the command and telemetry protocol.
 - `link`: the commands and their answers, with no header: an opcode, a
   sequence and what each carries. The fixed commands -- CONNECT,
-  RESTART_ARM and RESTART -- are described in XTCE in `xtce/fixed.xtce`,
-  which never changes, and every other command in `xtce/link.xtce`. The
-  code that packs and unpacks them, `src/fixed_packet.rs` and
-  `src/link_packet.rs`, is generated from those files: run `make
-  link-packet` here after changing `link.xtce`, and `make interface-digest`.
-  A test pins `fixed.xtce`'s digest, and fails, saying it must never change,
-  if it does. The fixed queries -- QUERY_VERSION and QUERY_STATUS_VERSION --
-  came after it, so they are in a document of their own,
+  RESTART_ARM and RESTART -- are described in XTCE in
+  `xtce/fixed-sha256.xtce`, which never changes, and every other command in
+  `xtce/link.xtce`. The code that packs and unpacks them,
+  `src/fixed_sha256_packet.rs` and `src/link_packet.rs`, is generated from
+  those files: run `make link-packet` here after changing `link.xtce`, and
+  `make interface-digest`. A test pins `fixed-sha256.xtce`'s digest, and
+  fails, saying it must never change, if it does. The fixed queries --
+  QUERY_VERSION and QUERY_STATUS_VERSION -- are in a document of their own,
   `xtce/fixed-queries.xtce`, pinned the same way, and packed and unpacked
   by `src/fixed_queries_packet.rs` (`make fixed-queries-packet`).
+  `xtce/fixed.xtce` holds the fixed commands as they were until 2026-12-17,
+  with a 128-bit checksum; it is kept, and pinned, so that their opcodes,
+  2 to 4, are never given to another command, and nothing reads them now.
 - `status_version`: the status version, the number of the layout of
   QUERY_STATUS's answer, which QUERY_STATUS_VERSION answers with. `make
   status-version` writes it from `xtce/status-versions.txt`, adding a
   version when, and only when, that layout's digest is not on the list;
   `make generated-check` fails while either is stale.
-- `beacon`: the beacon, a line of text with seven fields between colons,
-  `tcspecial:1.2.3:<md5>:42:normal:<links>:<interface>`, at most 139 bytes,
-  the link digest being of what was worked out of the configuration
-  (`graph::link_table`), so that a
-  person can read it in a capture or a log with no decoder. Its layout is in
-  `xtce/beacon.xtce`, as text fields, packed and unpacked by the code generated
-  from it, `src/beacon_packet.rs` (`make beacon-packet`), and a test pins
-  its digest as it does `fixed.xtce`'s; what each field says is checked
-  here, and `../python/tcsprotocol/beacon.py` reads and packs a beacon by
-  calling this, through tcsmoc-python.
+- `beacon`: the beacon, a line of text with ten fields between colons,
+  `tcspecial:1.2.3:<sha256>:42:normal:flight:locked:status-ok:<links>:<interface>`,
+  at most 230 bytes, the link digest being of what was worked out of the
+  configuration (`graph::link_table`), so that a person can read it in a
+  capture or a log with no decoder. Its layout is in `xtce/beacon.xtce`, as
+  text fields, packed and unpacked by the code generated from it,
+  `src/beacon_packet.rs` (`make beacon-packet`), and a test pins its digest as
+  it does `fixed-sha256.xtce`'s; what each field says is checked here, and
+  `../python/tcsprotocol/beacon.py` reads and packs a beacon by calling this,
+  through tcsmoc-python.
 - `node::vehicle::ping`: what a ping and its answer say. The ping node's
   interface document, `xtce/ping.xtce`, states the same field by field for
   the ground stations that read XTCE; its tests pack and unpack pings with
@@ -141,7 +144,7 @@ dual licensed as above, without any additional terms or conditions.
     - a Rust toolchain: [rustup](https://rustup.rs) or the system; not
       supplied.
     - `tcsos`, `tcsxtce`, `serde`, `serde_json`, `serde_norway`,
-      `quick-xml`, `encoding_rs`, `md5`, `leb128` and `thiserror`:
+      `quick-xml`, `encoding_rs`, `sha2`, `leb128` and `thiserror`:
       crates.io; Cargo fetches them.
 
 ## See also

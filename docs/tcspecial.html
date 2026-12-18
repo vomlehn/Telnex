@@ -1077,7 +1077,7 @@ lost, repeated or delivered out of order. Only the radio loses or
 repeats a packet.</dd>
 <dt>Every configuration can be retrieved</dt>
 <dd>The MOC can retrieve every configuration the vehicle has ever run, by
-the MD5 checksum that names it. The checksum a beacon carries
+the SHA-256 checksum that names it. The checksum a beacon carries
 identifies the configuration tcspecial is running, and a ground station
 reads the vehicle's data and commands it with that configuration, so a
 station that hears a checksum it does not have at hand fetches the
@@ -1920,8 +1920,8 @@ its tree as its includes climb, which would read a file from outside it.</p>
 with tcs-verify:</p>
 <pre class="code text literal-block">
 $ tcs-verify --keep=/var/lib/tcspecial/configurations vehicle.ytcs
-vehicle.ytcs: md5 0123456789abcdef0123456789abcdef, kept as
-/var/lib/tcspecial/configurations/0123456789abcdef0123456789abcdef/0123456789abcdef0123456789abcdef.ytcs
+vehicle.ytcs: sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef, kept as
+/var/lib/tcspecial/configurations/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.ytcs
 </pre>
 <p>It keeps nothing that has an error, writes nothing for a checksum already
 kept, and makes the files it writes read-only. Making the directory
@@ -7373,9 +7373,9 @@ it.</li>
 find where the beacons are, starts the loop on a thread of its own, and puts
 each pass in the window.</li>
 </ul>
-<p>A beacon is a line of text, at most 166 bytes and with no newline at the
+<p>A beacon is a line of text, at most 230 bytes and with no newline at the
 end: ten fields with a colon between each -- the name <tt class="docutils literal">tcspecial</tt>, the
-version as <tt class="docutils literal">major.minor.patch</tt>, the configuration's MD5 digest as 32
+version as <tt class="docutils literal">major.minor.patch</tt>, the configuration's SHA-256 digest as 64
 lower-case hex digits, the beacon's number in decimal, the restart flag,
 written <tt class="docutils literal">restart</tt> from every start of tcspecial -- the first included --
 and from its taking a restart, until it takes a <tt class="docutils literal">CONNECT</tt> carrying its
@@ -7387,18 +7387,18 @@ memory flag -- <tt class="docutils literal">locked</tt> where tcspecial's memory
 status flag -- <tt class="docutils literal"><span class="pre">ask-status</span></tt> where something QUERY_STATUS answers for is
 wrong, <tt class="docutils literal"><span class="pre">status-ok</span></tt> otherwise, see <a class="reference internal" href="#the-vehicle-s-status-query-status">The vehicle's status: QUERY_STATUS</a> --
 the link digest -- the
-MD5 of what tcspecial worked out of its configuration, its ports, APIDs and
-consolidations, as <tt class="docutils literal"><span class="pre">tcs-verify</span> <span class="pre">--links</span></tt> prints them -- and the interface's
-digest, each also as 32 hex digits:</p>
+SHA-256 of what tcspecial worked out of its configuration, its ports, APIDs and
+consolidations, as <tt class="docutils literal"><span class="pre">tcs-verify</span> <span class="pre">--links</span></tt> prints them, as 64 hex digits --
+and the interface's digest, as 32 hex digits:</p>
 <pre class="code text literal-block">
-tcspecial:0.1.0:36999e46a4bf436854442d8f97a2248d:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
+tcspecial:0.1.0:00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
 </pre>
 <p>It is text so that it can be read as it is, in a packet capture, a log or with
 any UDP listener, with nothing to decode it. Its layout is stated in XTCE, in
 <tt class="docutils literal">tcsprotocol/xtce/beacon.xtce</tt>, as ten text fields -- each but the last
 ended by its colon -- and nothing else, so a ground system that reads XTCE can
 read it too. That is what goes on the wire; what the window shows on its <tt class="docutils literal">Last
-msg:</tt> line is written for the window, as <tt class="docutils literal">tcspecial v0.1.0 md5</tt>, the
+msg:</tt> line is written for the window, as <tt class="docutils literal">tcspecial v0.1.0 sha256</tt>, the
 digest, <tt class="docutils literal">FLIGHT</tt> or <tt class="docutils literal">TEST</tt>, and <tt class="docutils literal">MEMORY NOT LOCKED</tt> and <tt class="docutils literal">ASK
 STATUS</tt> where the flags say so. tcspecial writes each beacon, and
 <tt class="docutils literal"><span class="pre">tcsmoc::beacon</span></tt> reads it, with
@@ -7594,7 +7594,7 @@ its socket. With <tt class="docutils literal"><span class="pre">--pings</span></
 beacon and each exchange:</p>
 <pre class="code text literal-block">
 connected: the vehicle is running this configuration
-beacon: tcspecial v0.1.0 md5 c817df0eb691fac23192c493493b5827
+beacon: tcspecial v0.1.0 sha256 3b009aad8da5e8b95e5532729baefbcdd32ff19bfa3aa7155ce42680db179501
 sent: ping #1 1793562467.079578927
 received: ping #1 1793562467.079578927 1793562467.091478556
 times: round trip 11.421073 ms, up 11.899629 ms, down -0.478556 ms
@@ -7988,6 +7988,12 @@ as <tt class="docutils literal">fprime</tt> and <tt class="docutils literal">ven
 Beside the checkout means beside the main checkout, which git finds, so a
 worktree of the tree looks in the same place (<tt class="docutils literal">beside.mk</tt>).
 <tt class="docutils literal">make help</tt> in <tt class="docutils literal">fprime/</tt> says the rest.</p>
+<p>A command's text is at most 64 characters in this deployment, not F´'s
+default of 40, so that <tt class="docutils literal">RESTART_ARM</tt> and <tt class="docutils literal">RESTART</tt> can carry a 64-digit
+checksum and <tt class="docutils literal">SEND_DATA</tt> a whole datum: <tt class="docutils literal"><span class="pre">fprime/config-overrides/</span></tt> holds
+the project's copy of F´'s <tt class="docutils literal">FpConstants.fpp</tt> with
+<tt class="docutils literal">FW_CMD_STRING_MAX_SIZE</tt> raised, which replaces F´'s own in the build. A
+deployment the bridge is put into gives the same override.</p>
 <p>Which channels the bridge has is the configuration's, and is never written by
 hand. <tt class="docutils literal"><span class="pre">fprime-build</span></tt> writes the bridge's model from <tt class="docutils literal">FPRIME_CONFIG</tt>, the
 fprime example unless told otherwise, with</p>
@@ -8051,8 +8057,8 @@ CONNECT itself, once for each beacon heard while it is unmatched, and says
 each is answered as tcspecial answers it, with an event saying what tcspecial
 said: <tt class="docutils literal">QUERY_NODE</tt>'s, <tt class="docutils literal">NodeQueried</tt>, whether the node is running and
 what became of its thread. <tt class="docutils literal">RESTART_ARM</tt> and <tt class="docutils literal">RESTART</tt> take a key and a target, the checksum
-of the configuration to restart onto as tcs-verify prints it, or nothing for
-this one's; the vehicle's answer is a <tt class="docutils literal">RestartAnswered</tt> event, and after a
+of the configuration to restart onto as tcs-verify prints it, 64 hex digits
+of SHA-256, or nothing for this one's; the vehicle's answer is a <tt class="docutils literal">RestartAnswered</tt> event, and after a
 restart the bridge connects to the start that comes back by itself, saying
 <tt class="docutils literal">Matched</tt> again. <tt class="docutils literal">QUERY_THREADS</tt> asks how much memory tcspecial has and
 how deep each of its threads has been into its stack: the memory goes to the
@@ -8852,13 +8858,6 @@ row names one they do not, or a row's <em>asked</em> or <em>locked</em> is out o
 <td>The logging calls tcspecial makes, which <tt class="docutils literal">env_logger</tt> prints.</td>
 <td><a class="reference external" href="https://github.com/rust-lang/log">repository</a></td>
 </tr>
-<tr><td><a class="reference external" href="https://crates.io/crates/md5">md5</a></td>
-<td>0.8</td>
-<td><a class="reference external" href="https://docs.rs/md5/0.8.1">0.8.1</a></td>
-<td>tcsprotocol</td>
-<td>The digest of a configuration, which both ends compare.</td>
-<td><a class="reference external" href="https://github.com/stainless-steel/md5">repository</a></td>
-</tr>
 <tr><td><a class="reference external" href="https://crates.io/crates/miniz_oxide">miniz_oxide</a></td>
 <td>0.8</td>
 <td><a class="reference external" href="https://docs.rs/miniz_oxide/0.8.9">0.8.9</a></td>
@@ -8936,6 +8935,15 @@ row names one they do not, or a row's <em>asked</em> or <em>locked</em> is out o
 <td>Reads configuration files written in YAML, and the editor's undo
 history, which it keeps on disk.</td>
 <td><a class="reference external" href="https://github.com/cafkafk/serde-yaml">repository</a></td>
+</tr>
+<tr><td><a class="reference external" href="https://crates.io/crates/sha2">sha2</a></td>
+<td>0.10</td>
+<td><a class="reference external" href="https://docs.rs/sha2/0.10.9">0.10.9</a></td>
+<td>tcsprotocol</td>
+<td>The SHA-256 digest of a configuration, which both ends compare, and
+the link digest; and, through tcsprotocol, of each file tcs-cfge's
+undo history is held to.</td>
+<td><a class="reference external" href="https://github.com/RustCrypto/hashes">repository</a></td>
 </tr>
 <tr><td><a class="reference external" href="https://crates.io/crates/signal-hook">signal-hook</a></td>
 <td>0.4</td>

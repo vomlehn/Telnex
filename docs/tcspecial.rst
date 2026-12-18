@@ -582,7 +582,7 @@ Reliable datagrams
 
 Every configuration can be retrieved
    The MOC can retrieve every configuration the vehicle has ever run, by
-   the MD5 checksum that names it. The checksum a beacon carries
+   the SHA-256 checksum that names it. The checksum a beacon carries
    identifies the configuration tcspecial is running, and a ground station
    reads the vehicle's data and commands it with that configuration, so a
    station that hears a checksum it does not have at hand fetches the
@@ -1519,8 +1519,8 @@ with tcs-verify:
 .. code-block:: text
 
    $ tcs-verify --keep=/var/lib/tcspecial/configurations vehicle.ytcs
-   vehicle.ytcs: md5 0123456789abcdef0123456789abcdef, kept as
-   /var/lib/tcspecial/configurations/0123456789abcdef0123456789abcdef/0123456789abcdef0123456789abcdef.ytcs
+   vehicle.ytcs: sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef, kept as
+   /var/lib/tcspecial/configurations/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.ytcs
 
 It keeps nothing that has an error, writes nothing for a checksum already
 kept, and makes the files it writes read-only. Making the directory
@@ -6968,9 +6968,9 @@ none of it is the program's own:
   find where the beacons are, starts the loop on a thread of its own, and puts
   each pass in the window.
 
-A beacon is a line of text, at most 166 bytes and with no newline at the
+A beacon is a line of text, at most 230 bytes and with no newline at the
 end: ten fields with a colon between each -- the name ``tcspecial``, the
-version as ``major.minor.patch``, the configuration's MD5 digest as 32
+version as ``major.minor.patch``, the configuration's SHA-256 digest as 64
 lower-case hex digits, the beacon's number in decimal, the restart flag,
 written ``restart`` from every start of tcspecial -- the first included --
 and from its taking a restart, until it takes a ``CONNECT`` carrying its
@@ -6982,20 +6982,20 @@ memory flag -- ``locked`` where tcspecial's memory is locked into RAM,
 status flag -- ``ask-status`` where something QUERY_STATUS answers for is
 wrong, ``status-ok`` otherwise, see `The vehicle's status: QUERY_STATUS`_ --
 the link digest -- the
-MD5 of what tcspecial worked out of its configuration, its ports, APIDs and
-consolidations, as ``tcs-verify --links`` prints them -- and the interface's
-digest, each also as 32 hex digits:
+SHA-256 of what tcspecial worked out of its configuration, its ports, APIDs and
+consolidations, as ``tcs-verify --links`` prints them, as 64 hex digits --
+and the interface's digest, as 32 hex digits:
 
 .. code-block:: text
 
-   tcspecial:0.1.0:36999e46a4bf436854442d8f97a2248d:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
+   tcspecial:0.1.0:00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
 
 It is text so that it can be read as it is, in a packet capture, a log or with
 any UDP listener, with nothing to decode it. Its layout is stated in XTCE, in
 ``tcsprotocol/xtce/beacon.xtce``, as ten text fields -- each but the last
 ended by its colon -- and nothing else, so a ground system that reads XTCE can
 read it too. That is what goes on the wire; what the window shows on its ``Last
-msg:`` line is written for the window, as ``tcspecial v0.1.0 md5``, the
+msg:`` line is written for the window, as ``tcspecial v0.1.0 sha256``, the
 digest, ``FLIGHT`` or ``TEST``, and ``MEMORY NOT LOCKED`` and ``ASK
 STATUS`` where the flags say so. tcspecial writes each beacon, and
 ``tcsmoc::beacon`` reads it, with
@@ -7215,7 +7215,7 @@ beacon and each exchange:
 .. code-block:: text
 
    connected: the vehicle is running this configuration
-   beacon: tcspecial v0.1.0 md5 c817df0eb691fac23192c493493b5827
+   beacon: tcspecial v0.1.0 sha256 3b009aad8da5e8b95e5532729baefbcdd32ff19bfa3aa7155ce42680db179501
    sent: ping #1 1793562467.079578927
    received: ping #1 1793562467.079578927 1793562467.091478556
    times: round trip 11.421073 ms, up 11.899629 ms, down -0.478556 ms
@@ -7660,6 +7660,13 @@ Beside the checkout means beside the main checkout, which git finds, so a
 worktree of the tree looks in the same place (``beside.mk``).
 ``make help`` in ``fprime/`` says the rest.
 
+A command's text is at most 64 characters in this deployment, not F´'s
+default of 40, so that ``RESTART_ARM`` and ``RESTART`` can carry a 64-digit
+checksum and ``SEND_DATA`` a whole datum: ``fprime/config-overrides/`` holds
+the project's copy of F´'s ``FpConstants.fpp`` with
+``FW_CMD_STRING_MAX_SIZE`` raised, which replaces F´'s own in the build. A
+deployment the bridge is put into gives the same override.
+
 Which channels the bridge has is the configuration's, and is never written by
 hand. ``fprime-build`` writes the bridge's model from ``FPRIME_CONFIG``, the
 fprime example unless told otherwise, with
@@ -7726,8 +7733,8 @@ CONNECT itself, once for each beacon heard while it is unmatched, and says
 each is answered as tcspecial answers it, with an event saying what tcspecial
 said: ``QUERY_NODE``'s, ``NodeQueried``, whether the node is running and
 what became of its thread. ``RESTART_ARM`` and ``RESTART`` take a key and a target, the checksum
-of the configuration to restart onto as tcs-verify prints it, or nothing for
-this one's; the vehicle's answer is a ``RestartAnswered`` event, and after a
+of the configuration to restart onto as tcs-verify prints it, 64 hex digits
+of SHA-256, or nothing for this one's; the vehicle's answer is a ``RestartAnswered`` event, and after a
 restart the bridge connects to the start that comes back by itself, saying
 ``Matched`` again. ``QUERY_THREADS`` asks how much memory tcspecial has and
 how deep each of its threads has been into its stack: the memory goes to the
@@ -8566,12 +8573,6 @@ row names one they do not, or a row's *asked* or *locked* is out of date.
      - tcspecial
      - The logging calls tcspecial makes, which ``env_logger`` prints.
      - `repository <https://github.com/rust-lang/log>`__
-   * - `md5 <https://crates.io/crates/md5>`__
-     - 0.8
-     - `0.8.1 <https://docs.rs/md5/0.8.1>`__
-     - tcsprotocol
-     - The digest of a configuration, which both ends compare.
-     - `repository <https://github.com/stainless-steel/md5>`__
    * - `miniz_oxide <https://crates.io/crates/miniz_oxide>`__
      - 0.8
      - `0.8.9 <https://docs.rs/miniz_oxide/0.8.9>`__
@@ -8639,6 +8640,14 @@ row names one they do not, or a row's *asked* or *locked* is out of date.
      - Reads configuration files written in YAML, and the editor's undo
        history, which it keeps on disk.
      - `repository <https://github.com/cafkafk/serde-yaml>`__
+   * - `sha2 <https://crates.io/crates/sha2>`__
+     - 0.10
+     - `0.10.9 <https://docs.rs/sha2/0.10.9>`__
+     - tcsprotocol
+     - The SHA-256 digest of a configuration, which both ends compare, and
+       the link digest; and, through tcsprotocol, of each file tcs-cfge's
+       undo history is held to.
+     - `repository <https://github.com/RustCrypto/hashes>`__
    * - `signal-hook <https://crates.io/crates/signal-hook>`__
      - 0.4
      - `0.4.6 <https://docs.rs/signal-hook/0.4.6>`__

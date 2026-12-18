@@ -11,29 +11,6 @@ use pyo3::types::PyBytes;
 
 use tcsprotocol::interface::InterfaceDigest;
 
-/// Takes an interface digest from Python.
-///
-/// # Arguments
-///
-/// * `what`  - Whose digest it is, for the message if it is not one.
-/// * `bytes` - The bytes Python gave.
-///
-/// # Returns
-///
-/// The digest.
-///
-/// # Errors
-///
-/// `ValueError` if `bytes` is not sixteen bytes long.
-fn digest(what: &str, bytes: &[u8]) -> PyResult<InterfaceDigest> {
-    bytes.try_into().map(InterfaceDigest).map_err(|_| {
-        PyValueError::new_err(format!(
-            "{what} interface is {} bytes, and a digest is sixteen",
-            bytes.len()
-        ))
-    })
-}
-
 /// The interface this build speaks: `InterfaceDigest::of_this_build`.
 ///
 /// # Arguments
@@ -107,8 +84,8 @@ fn of_hex<'py>(py: Python<'py>, said: &str) -> Option<Bound<'py, PyBytes>> {
 #[pyfunction]
 fn differs(theirs: &[u8], ours: &[u8]) -> PyResult<Option<String>> {
     Ok(InterfaceDigest::differs(
-        digest("the vehicle's", theirs)?,
-        digest("this station's", ours)?,
+        InterfaceDigest(crate::digest("the vehicle's interface", theirs)?),
+        InterfaceDigest(crate::digest("this station's interface", ours)?),
     ))
 }
 

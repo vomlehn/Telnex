@@ -344,8 +344,8 @@ impl Matched {
 mod tests {
     use super::*;
 
-    const OURS: ConfigDigest = ConfigDigest([0x5A; 16]);
-    const THEIRS: ConfigDigest = ConfigDigest([0x11; 16]);
+    const OURS: ConfigDigest = ConfigDigest([0x5A; 32]);
+    const THEIRS: ConfigDigest = ConfigDigest([0x11; 32]);
 
     /// Through every transition: a flagged beacon, a clear one, a CONNECT
     /// answered, a beacon overdue, one of another configuration, a start of

@@ -431,7 +431,7 @@ last beacon arrived, and what it said:</p>
 Beacon
   Status:     (indicator)
   Last rcvd:  02:02:02
-  Last msg:   tcspecial v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
+  Last msg:   tcspecial v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
 </pre>
 <p>The message wraps at its spaces where the window is too narrow for it on
 one line, as it is beside the command link.</p>
@@ -483,7 +483,7 @@ beaconing:</p>
 the last one warned of, not for every datagram, so that something sending
 steadily does not bury everything else.</p>
 <p class="last"><tt class="docutils literal">Last msg</tt> reads <tt class="docutils literal">&lt;none&gt;</tt> until a beacon arrives. <tt class="docutils literal">v</tt> is the software
-flying and <tt class="docutils literal">md5</tt> the digest of the configuration file tcspecial read, so
+flying and <tt class="docutils literal">sha256</tt> the digest of the configuration file tcspecial read, so
 the line says what is up there without anything having to connect first.
 The answer to a <tt class="docutils literal">CONNECT</tt> says the same two in the same words: see <a class="reference internal" href="#what-each-end-read">What each end read</a>. A datagram the MOC cannot read is shown as
 what arrived, cut short, rather than left off the line: something else
@@ -644,7 +644,7 @@ MATCHED</tt>. The indicator is green: the vehicle is being heard from. The
 window is not matched yet, and nothing but beacons and answers comes
 down.</p>
 <div class="figure">
-<img alt="The top of the window after the first beacon: a green indicator, the field beside it reading Restarted—connect, Last rcvd a time of day, and Last msg &quot;tcspecial v0.1.0 md5 9327ee80..., TEST, RESTARTED, NOT YET MATCHED&quot;. The link still says Disconnected." src="shots/tcs-moc-first-beacon.png" />
+<img alt="The top of the window after the first beacon: a green indicator, the field beside it reading Restarted—connect, Last rcvd a time of day, and Last msg &quot;tcspecial v0.1.0 sha256 00f794c5..., TEST, RESTARTED, NOT YET MATCHED&quot;. The link still says Disconnected." src="shots/tcs-moc-first-beacon.png" />
 <p class="caption">The first beacon, with the restart flag set.</p>
 </div>
 </li>
@@ -654,7 +654,7 @@ window's checksum. The vehicle answers with what it is running, and
 <tt class="docutils literal">Disconnect</tt>. The beacon box still says <tt class="docutils literal">Restarted—connect</tt>: it
 shows the last beacon, which was sent before the <tt class="docutils literal">CONNECT</tt> arrived.</p>
 <div class="figure">
-<img alt="The top of the window after Connect: Status: Connected in green beside a Disconnect button, Last Response &quot;tcspecial agrees: v0.1.0 md5 9327ee80...&quot;, and the beacon box still reading Restarted—connect." src="shots/tcs-moc-connected.png" />
+<img alt="The top of the window after Connect: Status: Connected in green beside a Disconnect button, Last Response &quot;tcspecial agrees: v0.1.0 sha256 00f794c5...&quot;, and the beacon box still reading Restarted—connect." src="shots/tcs-moc-connected.png" />
 <p class="caption">Connected; the vehicle agrees.</p>
 </div>
 </li>
@@ -804,7 +804,7 @@ the asking found, and the panels say what the vehicle answered. Where a
 new start was heard instead, nothing is sent unpressed, and <tt class="docutils literal">Connect</tt>
 is the operator's.</p>
 <div class="figure">
-<img alt="The window with a green indicator again, Status: Connected, Last Response beginning &quot;tcspecial agrees: v0.1.0 md5 9327ee80...; consensus_temp: Active; gpio-out-tmass1: Active&quot;, and every panel saying Active." src="shots/tcs-moc-heard-again.png" />
+<img alt="The window with a green indicator again, Status: Connected, Last Response beginning &quot;tcspecial agrees: v0.1.0 sha256 00f794c5...; consensus_temp: Active; gpio-out-tmass1: Active&quot;, and every panel saying Active." src="shots/tcs-moc-heard-again.png" />
 <p class="caption">Heard again: connected and asked again without a press.</p>
 </div>
 </li>
@@ -828,7 +828,7 @@ it: see <a class="reference external" href="tcspecial-design.html#the-restart-an
 whose checksum is beside the field -- <tt class="docutils literal">ARM Restart</tt> from the
 <tt class="docutils literal">Command</tt> menu arms the vehicle, and <tt class="docutils literal">Last Response</tt> says onto what.</p>
 <div class="figure">
-<img alt="The top of the window after ARM Restart: the Restart target field is empty, the text beside it reads &quot;md5 9327ee80..., this window's configuration&quot;, and Last Response reads &quot;ARM Restart onto md5 9327ee80..., this window's configuration: Success&quot;." src="shots/tcs-moc-armed.png" />
+<img alt="The top of the window after ARM Restart: the Restart target field is empty, the text beside it begins &quot;sha256 00f794c5&quot;, cut short at the window's edge, and Last Response reads &quot;ARM Restart onto sha256 00f794c5..., this window's configuration: Success&quot;." src="shots/tcs-moc-armed.png" />
 <p class="caption">Armed.</p>
 </div>
 </li>
@@ -1014,16 +1014,16 @@ pop-up a refused command brings comes up in the main window.</p>
 </div>
 <div class="section" id="what-each-end-read">
 <h1><a class="toc-backref" href="#toc-entry-11">What each end read</a></h1>
-<p>When a link comes up, tcs-moc sends its software version and an MD5 of the
+<p>When a link comes up, tcs-moc sends its software version and a SHA-256 of the
 configuration it read, and tcspecial answers with its own. Each
 prints what it read on the terminal it was
 started from before it makes the socket, so they are there to read even
 when the link never comes up -- the MOC's first, then tcspecial's, then what
 the answer said:</p>
 <pre class="code console literal-block">
-<span class="generic output">tcs-moc v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
-tcspecial v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
-CONNECT answer: tcspecial v0.1.0 md5 36999e46a4bf436854442d8f97a2248d</span>
+<span class="generic output">tcs-moc v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
+tcspecial v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
+CONNECT answer: tcspecial v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed</span>
 </pre>
 <p>The first two lines are written the same way by the two programs, each naming
 itself, so two ends reading one configuration set print the same version and
@@ -1032,7 +1032,7 @@ part of it worth reading. The third says what came back over
 the link.</p>
 <p><tt class="docutils literal">Last Response</tt> says whether the two agree:</p>
 <pre class="code text literal-block">
-tcspecial agrees: v0.1.0 md5 36999e46a4bf436854442d8f97a2248d
+tcspecial agrees: v0.1.0 sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
 </pre>
 <p>The verdict is reached on the software version and the digest. They are the
 same configuration

@@ -265,7 +265,7 @@ mod tests {
     ///
     /// The window's state.
     fn matched() -> Matched {
-        let ours = tcsprotocol::ConfigDigest([0x5A; 16]);
+        let ours = tcsprotocol::ConfigDigest([0x5A; 32]);
         let matched = Matched::for_configuration(ours);
         matched.beacon(false, Some(ours), tcsmoc::beacon::Stage::Heard, false);
         let mark = matched.before_connect();

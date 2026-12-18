@@ -28,6 +28,9 @@ use std::path::Path;
 use crate::error::{TcsError, TcsResult};
 use crate::interface_digest::INTERFACE_DIGEST;
 
+/// How many bytes an interface digest is: what tcs-xtce's digest gives.
+pub const INTERFACE_DIGEST_BYTES: usize = 16;
+
 /// The tcs-xtce digest of a set of XTCE documents.
 #[derive(
     Debug,
@@ -39,7 +42,7 @@ use crate::interface_digest::INTERFACE_DIGEST;
     serde::Serialize,
     serde::Deserialize,
 )]
-pub struct InterfaceDigest(pub [u8; 16]);
+pub struct InterfaceDigest(pub [u8; INTERFACE_DIGEST_BYTES]);
 
 impl InterfaceDigest {
     /// The interface this build was generated from, and so the one it speaks.
@@ -115,8 +118,8 @@ impl InterfaceDigest {
 
 impl InterfaceDigest {
     /// Reads an interface digest as a configuration writes it: 32 lower-case
-    /// hex digits. A configuration's checksum is read by the same rule, in
-    /// [`crate::ConfigDigest::of_hex`].
+    /// hex digits, by the rule every digest is read by, as
+    /// [`crate::ConfigDigest::of_hex`] reads a configuration's checksum.
     ///
     /// Lower-case only, as tcs-verify prints it and the beacon carries it, so
     /// that one interface has one spelling and a search of the files for it
@@ -131,20 +134,7 @@ impl InterfaceDigest {
     /// The digest, or `None` for anything that is not 32 lower-case hex
     /// digits.
     pub fn of_hex(said: &str) -> Option<InterfaceDigest> {
-        let bytes = said.as_bytes();
-        if bytes.len() != 32
-            || !bytes
-                .iter()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
-        {
-            return None;
-        }
-        let mut digest = [0u8; 16];
-        for (i, pair) in bytes.chunks(2).enumerate() {
-            let pair = std::str::from_utf8(pair).ok()?;
-            digest[i] = u8::from_str_radix(pair, 16).ok()?;
-        }
-        Some(InterfaceDigest(digest))
+        crate::config_digest::bytes_of_hex(said).map(InterfaceDigest)
     }
 }
 
@@ -163,8 +153,9 @@ mod tests {
 
     /// Lists the documents this build's interface is stated in:
     /// `tcsprotocol/xtce/link.xtce` and `tcsprotocol/xtce/types.xtce`,
-    /// as `make interface-digest` takes them. Not `fixed.xtce` or
-    /// `beacon.xtce`, which no change to the interface may touch.
+    /// as `make interface-digest` takes them. Not the fixed commands'
+    /// documents or `beacon.xtce`, which no change to the interface may
+    /// touch.
     ///
     /// # Returns
     ///

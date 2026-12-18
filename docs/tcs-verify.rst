@@ -104,7 +104,7 @@ that::
 and before the problems::
 
    $ cargo run --bin tcs-verify -- --digest examples/thermostat/thermostat.ytcs
-   examples/thermostat/thermostat.ytcs: md5 ca5faf1a3648ae1105c64ab4c51db669
+   examples/thermostat/thermostat.ytcs: sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
 
 That is the digest tcspecial prints as it starts and puts in every beacon, and
 the MOC compares with its own: two ends whose digests agree have read one
@@ -129,7 +129,7 @@ prints, so a configuration can be held to the binary that will fly::
 Without it, every type is taken to be built. See `Building tcspecial for a
 vehicle <tcspecial.html#building-tcspecial-for-a-vehicle>`__.
 
-The digest is of what a file **says** and not of its bytes, so ``md5sum`` of
+The digest is of what a file **says** and not of its bytes, so ``sha256sum`` of
 the same file answers something else. Comments, indentation, the order of the
 sections and the order of a node's attributes are spelling; the two spellings
 of one configuration -- the YAML and the XML -- have the same digest, which is
@@ -347,7 +347,7 @@ Links
 vehicle and the ground work out of it rather than read in it, as YAML, for
 a ground station to read rather than work out again:
 
-* ``link_digest``, the MD5 of everything after its line, which tcspecial
+* ``link_digest``, the SHA-256 of everything after its line, which tcspecial
   puts in every beacon: a ground station whose own differs was built to
   work these out otherwise than the vehicle;
 * ``ids``, every node's node id;

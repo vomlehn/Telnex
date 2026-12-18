@@ -911,7 +911,7 @@ devices:
         use crate::beacon::Stage;
         use tcsprotocol::ConfigDigest;
 
-        let ours = ConfigDigest([0x5A; 16]);
+        let ours = ConfigDigest([0x5A; 32]);
         let port = a_free_port();
         let mut gateway =
             GatewayReceiver::open(&graph(port), "ground").expect("it opens");

@@ -146,7 +146,7 @@ int main(int argc, char **argv)
 	if (configuration == NULL) {
 		return fail("configuration");
 	}
-	printf("configuration: md5 %s\n",
+	printf("configuration: sha256 %s\n",
 	       tcs_configuration_digest(configuration));
 
 	/* Bound before anything is asked, so that nothing the vehicle sends in

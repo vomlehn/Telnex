@@ -85,11 +85,11 @@ class InterfaceTest(unittest.TestCase):
 
 class FixedCommandsTest(unittest.TestCase):
     def test_connect_and_its_answer_are_the_tables_layouts(self):
-        checksum = bytes(range(16))
+        checksum = bytes(range(32))
         packed = fixed.connect(7, checksum)
-        self.assertEqual(packed, bytes([4, 0, 0, 0, 7]) + checksum)
+        self.assertEqual(packed, bytes([9, 0, 0, 0, 7]) + checksum)
 
-        answer = (bytes([4, 0, 0, 0, 7, 0]) + bytes(6) + bytes([1, 2])
+        answer = (bytes([9, 0, 0, 0, 7, 0]) + bytes(6) + bytes([1, 2])
                   + checksum + bytes([1, 2, 3, 0, 0, 0, 40]))
         read = fixed.answer(answer)
         self.assertEqual(read.kind, "connect")
@@ -104,7 +104,7 @@ class FixedCommandsTest(unittest.TestCase):
             7, checksum, (1, 2, 3), 40)), read)
 
     def test_an_answer_of_the_wrong_length_is_refused(self):
-        answer = (bytes([4, 0, 0, 0, 7, 0]) + bytes(8) + bytes(16)
+        answer = (bytes([9, 0, 0, 0, 7, 0]) + bytes(8) + bytes(32)
                   + bytes([1, 2, 3, 0, 0, 0, 40]))
         self.assertIsNotNone(fixed.answer(answer))
         for wrong in (answer[:-1], answer + b"\0", b"", b"\x30" + answer[1:]):

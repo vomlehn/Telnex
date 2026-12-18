@@ -54,6 +54,10 @@ extern "C" {
  * said, each remark and warning -- its NUL included. */
 #define TCS_TEXT_BYTES 256
 
+/* The size of a configuration's digest as text: sixty-four lower-case hex
+ * digits, a SHA-256's, and a NUL. */
+#define TCS_DIGEST_TEXT_BYTES 65
+
 /* How many remarks, and how many warnings, one beacon pass keeps. A pass that
  * has more to say keeps the first TCS_MAX_REMARKS - 1, and its last says how
  * many more there were: "... and 3 more". */
@@ -92,7 +96,7 @@ void tcs_configuration_close(tcs_configuration *configuration);
  * beacon and the answer to a CONNECT.
  *
  * @param configuration  The configuration.
- * @return               The digest, as thirty-two hex digits, or NULL on an
+ * @return               The digest, as sixty-four hex digits, or NULL on an
  *                       error. */
 const char *tcs_configuration_digest(const tcs_configuration *configuration);
 
@@ -113,8 +117,8 @@ int64_t tcs_links_of_file(const char *path, char *out, size_t size);
  * station: a configuration with problems still has a digest.
  *
  * @param path  The configuration file, YAML or XML by its extension.
- * @param out   Where the digest is written: 33 bytes, thirty-two hex digits
- *              and a NUL.
+ * @param out   Where the digest is written: TCS_DIGEST_TEXT_BYTES bytes,
+ *              sixty-four hex digits and a NUL.
  * @return      0, or -1 on an error. */
 int tcs_digest_of_file(const char *path, char *out);
 
@@ -1052,7 +1056,7 @@ int tcs_beacons_pass(tcs_beacons *beacons, tcs_pass *pass);
 /** Says what the last beacon said.
  *
  * @param beacons  The beacon watch.
- * @return         "tcspecial v0.1.0 md5 ..." and ", FLIGHT" or ", TEST",
+ * @return         "tcspecial v0.1.0 sha256 ..." and ", FLIGHT" or ", TEST",
  *                 the beacon's flight check, with ", MEMORY NOT LOCKED"
  *                 after it while its memory flag says so, ", ASK STATUS"
  *                 while its status flag does, and ", RESTARTED, NOT YET
@@ -1535,7 +1539,7 @@ int tcs_client_query_node(tcs_client *client, uint32_t node, tcs_status *status,
  *
  * @param client  The client.
  * @param key     The key, which the RESTART that follows must carry.
- * @param target  The checksum of the configuration to restart onto, as 32
+ * @param target  The checksum of the configuration to restart onto, as 64
  *                lower-case hex digits, as tcs-verify prints it; or NULL for
  *                this configuration's, which is a plain restart.
  * @param status  Where what the vehicle answered is written.
@@ -1562,7 +1566,7 @@ int tcs_client_restart_arm(tcs_client *client, uint64_t key, const char *target,
  *
  * @param client  The client.
  * @param key     The key the last RESTART_ARM armed the restart with.
- * @param target  The checksum the last RESTART_ARM carried, as 32
+ * @param target  The checksum the last RESTART_ARM carried, as 64
  *                lower-case hex digits, or NULL for this configuration's.
  * @param status  Where what the vehicle answered is written.
  * @return        0, or -1 on an error. */

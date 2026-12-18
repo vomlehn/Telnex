@@ -329,7 +329,7 @@ mod tests {
         let loaded = load(
             &Request::Kept {
                 store: dir.path().to_path_buf(),
-                digest: ConfigDigest([7; 16]),
+                digest: ConfigDigest([7; 32]),
             },
             &[],
         );

@@ -287,7 +287,7 @@ brings back very fond memories even after 30 years.
     - a Rust toolchain: [rustup](https://rustup.rs) or the system; not
       supplied.
     - `tcsos`, `tcsxtce`, `serde`, `serde_json`, `serde_norway`,
-      `quick-xml`, `encoding_rs`, `md5`, `leb128` and `thiserror`:
+      `quick-xml`, `encoding_rs`, `sha2`, `leb128` and `thiserror`:
       crates.io; Cargo fetches them.
     - `tcscrc`, every CRC and simple checksum by name, which a framing
       node's `checksum` names: [tcscrc](https://github.com/vomlehn/tcscrc),
@@ -343,7 +343,7 @@ brings back very fond memories even after 30 years.
       supplied.
     - `tcsprotocol`, `tcsverify`, `tcs-diagram` and `tcsos`: this repository;
       Cargo builds them from it.
-    - `slint`, `rfd`, `serde`, `serde_norway`, `quick-xml`, `md5`,
+    - `slint`, `rfd`, `serde`, `serde_norway`, `quick-xml`,
       `miniz_oxide`, `path-clean` and `similar`: crates.io; Cargo fetches them.
     - to build and run its windows, the system's display libraries
       (fontconfig, xkbcommon, X11 or Wayland, EGL, OpenGL): the

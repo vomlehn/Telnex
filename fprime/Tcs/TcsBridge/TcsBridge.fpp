@@ -86,7 +86,7 @@ module Tcs {
     @ the RESTART that follows must name with the same key
     async command RESTART_ARM(
       key: U64 @< The key, which the RESTART must carry
-      $target: string size 32 @< The configuration's checksum, as tcs-verify prints it, or empty for this one's
+      $target: string size 64 @< The configuration's checksum, as tcs-verify prints it, or empty for this one's
     ) opcode 5
 
     @ Restart the vehicle onto the configuration the last RESTART_ARM
@@ -94,7 +94,7 @@ module Tcs {
     @ the start that comes back by itself
     async command RESTART(
       key: U64 @< The key the last RESTART_ARM carried
-      $target: string size 32 @< The checksum it carried, or empty for this configuration's
+      $target: string size 64 @< The checksum it carried, or empty for this configuration's
     ) opcode 6
 
     @ Ask how much memory the whole of tcspecial has, and how deep each
@@ -143,10 +143,10 @@ module Tcs {
     @ write the model again with tcs-verify --fprime-model and rebuild, or
     @ open the configuration it was written from
     event ModelDiffers(
-      opened: string size 40 @< The digest of the configuration opened
-      model: string size 40 @< The digest the model was written from
+      opened: string size 64 @< The digest of the configuration opened
+      model: string size 64 @< The digest the model was written from
     ) severity warning high id 1 \
-      format "Opened md5 {}, model of md5 {}: run tcs-verify --fprime-model"
+      format "Opened sha256 {}, model sha256 {}: run tcs-verify --fprime-model"
 
     @ The base ID the deployment gave the bridge is not the gateway node's
     @ fprime_id_base: give the instance base id Tcs.TcsBridge.ID_BASE
@@ -166,7 +166,7 @@ module Tcs {
     @ What the vehicle's beacons say has changed. A channel's text is
     @ shorter than a beacon's, so it is said here, each time it changes
     event BeaconSaid(
-      said: string size 128 @< What the last beacon said
+      said: string size 192 @< What the last beacon said
     ) severity activity high id 15 \
       format "The vehicle's beacon says: {}"
 
@@ -177,7 +177,7 @@ module Tcs {
     @ A CONNECT was answered with another configuration's checksum.
     @ Nothing but CONNECT goes until the two agree
     event ConfigurationDiffers(
-      said: string size 128 @< What the vehicle's last beacon said
+      said: string size 192 @< What the vehicle's last beacon said
     ) severity warning high id 5 \
       format "tcspecial flies another configuration: its beacon says {}"
 

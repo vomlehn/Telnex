@@ -524,7 +524,7 @@ pass in the window. That is all of it, but for a button.</li>
 </ul>
 <p>A beacon is a line of text, ten fields with a colon between each: the
 name <code>tcspecial</code>, the version as
-<code>major.minor.patch</code>, the configuration’s MD5 digest in
+<code>major.minor.patch</code>, the configuration’s SHA-256 digest in
 lower-case hex, the beacon’s number in decimal, <code>restart</code>
 while a restart the ground commanded is under way and the MOC has not
 connected since or <code>normal</code> otherwise, <code>flight</code> or
@@ -535,13 +535,13 @@ memory is locked into RAM, <code>ask-status</code> or
 the link digest – of what tcspecial worked out of its configuration, as
 <code>tcs-verify --links</code> prints it – and the interface’s digest,
 both in hex:</p>
-<pre><code>tcspecial:0.1.0:36999e46a4bf436854442d8f97a2248d:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef</code></pre>
+<pre><code>tcspecial:0.1.0:00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef</code></pre>
 <p>It is text so that it can be read as it is, in a packet capture or
 with any UDP listener. tcspecial writes every beacon and
 <code>tcsmoc::beacon</code> reads it with
 <code>tcsprotocol::Beacon</code>, and this example’s test writes the
 beacon it sends the same way. The window shows it differently, as
-<code>tcspecial v0.1.0 md5 &lt;digest&gt;</code>.</p>
+<code>tcspecial v0.1.0 sha256 &lt;digest&gt;</code>.</p>
 <p>After the indicator, on its <code>Status:</code> row, is the stage
 the indicator is at, in a word: <code>Unheard</code> before any beacon
 has arrived, <code>Heard</code> while beacons are arriving,

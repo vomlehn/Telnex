@@ -75,8 +75,8 @@ fn a_beacon_decodes_as_the_vehicle_framed_it() {
     let body = Beacon::new(
         5,
         ConfigVersion::of_this_build(),
-        ConfigDigest([0x5a; 16]),
-        tcsprotocol::graph::link_table::LinkDigest([0x6b; 16]),
+        ConfigDigest([0x5a; 32]),
+        tcsprotocol::graph::link_table::LinkDigest([0x6b; 32]),
     )
     .to_bytes();
     let packet = framed(apid("beacon_apid"), &body);
@@ -169,7 +169,7 @@ fn answers_decode_by_their_opcode() {
     let connect = Telemetry::Connect(ConnectTelemetry::new(
         7,
         ConfigVersion::of_this_build(),
-        ConfigDigest([1; 16]),
+        ConfigDigest([1; 32]),
         7,
     ))
     .to_bytes();
@@ -178,7 +178,7 @@ fn answers_decode_by_their_opcode() {
     assert_eq!(decoded.integers["AnswerOpcode"], u64::from(connect[0]));
     assert_eq!(
         decoded.refers,
-        vec![("/TcsFixed/FixedAnswer".to_string(), HEADER_BYTES * 8)]
+        vec![("/TcsFixedSha256/FixedAnswer".to_string(), HEADER_BYTES * 8)]
     );
 
     let other = Telemetry::Ping(PingTelemetry::new(3, CommandStatus::Success))
@@ -198,7 +198,8 @@ fn connect_encodes_as_the_vehicle_reads_it() {
     let xtce = wrapper();
     let checksum = [
         0x27, 0xbf, 0x79, 0xb2, 0x37, 0x06, 0x9f, 0xc4, 0xc5, 0xd1, 0x33, 0x25,
-        0xe1, 0xac, 0x0b, 0xb6,
+        0xe1, 0xac, 0x0b, 0xb6, 0x5a, 0x10, 0x88, 0x3e, 0xd4, 0x01, 0x6c, 0xf2,
+        0x93, 0x4b, 0x7d, 0x20, 0xee, 0x58, 0x0f, 0xa1,
     ];
     let packet = encode(
         &xtce,

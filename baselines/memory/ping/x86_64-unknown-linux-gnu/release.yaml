@@ -8,18 +8,18 @@ profile: release
 rustflags: ""
 features: "default"
 rustc: "rustc 1.100.1 (20ddd0171 2026-11-25)"
-mapped: 5685248
+mapped: 5730304
 parts:
-  code: 2084864
+  code: 2129920
   libraries: 2621440
   main-stack: 159744
   thread-stacks: 327680
-  heap-in-use: 238976
-  heap-free: 31360
+  heap-in-use: 240048
+  heap-free: 30288
   large-blocks: 0
   other: 221184
 built:
   "node gateway": 3604
   "node ping": 2323
-deepest-node: 6200
+deepest-node: 6472
 node-stack: 65536

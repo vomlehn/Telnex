@@ -21,9 +21,9 @@ help:
 	@echo "  make link-packet     - Regenerate the commands' and answers'" \
 		"Rust codec"
 	@echo "                         from xtce/link.xtce"
-	@echo "  make fixed-packet    - Regenerate the fixed commands' Rust" \
-		"and Python codecs"
-	@echo "                         from xtce/fixed.xtce"
+	@echo "  make fixed-sha256-packet - Regenerate the fixed commands'" \
+		"Rust codec"
+	@echo "                         from xtce/fixed-sha256.xtce"
 	@echo "  make fixed-queries-packet - Regenerate the fixed queries'" \
 		"Rust codec"
 	@echo "                         from xtce/fixed-queries.xtce"
@@ -154,14 +154,17 @@ $(CODEC_ROOT)/$(LINK_RS): $(LINK_XML) | tcs-xtce
 	$(call codec,$(LINK_XML),$@,$(LINK_OPEN))
 
 # The fixed commands -- CONNECT, RESTART_ARM and RESTART -- and their
-# answers are stated in xtce/fixed.xtce, which never changes, and packed and
-# unpacked by the Rust tcs-xtce generates from it, which a ground station in
-# Python calls through tcsmoc-python.
-FIXED_XML := xtce/fixed.xtce
-FIXED_RS := src/fixed_packet.rs
+# answers are stated in xtce/fixed-sha256.xtce, which never changes, and
+# packed and unpacked by the Rust tcs-xtce generates from it, which a ground
+# station in Python calls through tcsmoc-python. xtce/fixed.xtce, which
+# stated them with a 128-bit checksum until 2026-12-17, is kept as it was,
+# so that its opcodes are never given to another command, but nothing is
+# generated from it.
+FIXED_XML := xtce/fixed-sha256.xtce
+FIXED_RS := src/fixed_sha256_packet.rs
 
-.PHONY: fixed-packet
-fixed-packet: $(CODEC_ROOT)/$(FIXED_RS)
+.PHONY: fixed-sha256-packet
+fixed-sha256-packet: $(CODEC_ROOT)/$(FIXED_RS)
 
 $(CODEC_ROOT)/$(FIXED_RS): $(FIXED_XML) | tcs-xtce
 	$(call codec,$(FIXED_XML),$@,$(LINK_OPEN))

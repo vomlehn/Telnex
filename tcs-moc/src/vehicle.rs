@@ -105,19 +105,19 @@ impl RestartTarget {
     pub(crate) fn said(&self) -> String {
         match (&self.file, self.own) {
             (_, true) => {
-                format!("md5 {}, this window's configuration", self.digest)
+                format!("sha256 {}, this window's configuration", self.digest)
             }
             (Some(file), false) => {
-                format!("md5 {}, {}", self.digest, file.display())
+                format!("sha256 {}, {}", self.digest, file.display())
             }
-            (None, false) => format!("md5 {}", self.digest),
+            (None, false) => format!("sha256 {}", self.digest),
         }
     }
 }
 
 /// Reads the restart target the operator typed.
 ///
-/// Nothing is this window's own configuration. 32 lower-case hex digits are
+/// Nothing is this window's own configuration. 64 lower-case hex digits are
 /// a checksum, taken as it is: the vehicle refuses one it does not hold.
 /// Anything else is a configuration file, checked as tcs-verify checks one --
 /// the checks tcspecial runs as it loads it -- and refused with the problems
@@ -161,7 +161,7 @@ pub(crate) fn restart_target_of(
     let path = std::path::Path::new(said);
     if !tcsos::fs::is_file(path) {
         return Err(format!(
-            "{said} is neither a configuration file nor a checksum of 32 \
+            "{said} is neither a configuration file nor a checksum of 64 \
              lower-case hex digits"
         ));
     }
@@ -416,7 +416,7 @@ fn unmatched_refusal(
     let response =
         format!("{kind:?} not sent: {why}. The checksums agree, so {then}");
     let message = format!(
-        "{response}. The vehicle's beacon carries md5 {}, which is this \
+        "{response}. The vehicle's beacon carries sha256 {}, which is this \
          station's configuration's.",
         seen.theirs
     );
@@ -469,16 +469,16 @@ fn checksums_of(
 ) -> String {
     match (theirs.is_empty(), ours) {
         (false, Some(ours)) => format!(
-            " The vehicle's beacon carries md5 {theirs}; this station's \
-             configuration is md5 {ours}."
+            " The vehicle's beacon carries sha256 {theirs}; this station's \
+             configuration is sha256 {ours}."
         ),
         (false, None) => format!(
-            " The vehicle's beacon carries md5 {theirs}; this station's \
+            " The vehicle's beacon carries sha256 {theirs}; this station's \
              configuration has no checksum."
         ),
         (true, Some(ours)) => format!(
             " No beacon has been heard yet; this station's configuration is \
-             md5 {ours}."
+             sha256 {ours}."
         ),
         (true, None) => String::new(),
     }
@@ -1204,7 +1204,7 @@ fn connect_said(
             }
             let said = if !same {
                 format!(
-                    "tcspecial is flying a different configuration: md5 \
+                    "tcspecial is flying a different configuration: sha256 \
                      {their_digest}, not {digest} -- so a node id would name a \
                      node of a graph this window has not read, and Enable and \
                      Disable will not send one"
@@ -1212,10 +1212,10 @@ fn connect_said(
             } else if theirs != version {
                 format!(
                     "tcspecial is version {theirs}, this is {version}; it is \
-                     flying the configuration this window read, md5 {digest}"
+                     flying the configuration this window read, sha256 {digest}"
                 )
             } else {
-                format!("tcspecial agrees: v{version} md5 {digest}")
+                format!("tcspecial agrees: v{version} sha256 {digest}")
             };
             if !same || theirs != version {
                 eprintln!("{said}");
@@ -2598,7 +2598,7 @@ pub(crate) fn command_buttons(
                         "waiting for a beacon of the next start".to_string()
                     } else {
                         format!(
-                            "the vehicle will run configuration md5 {}, which \
+                            "the vehicle will run configuration sha256 {}, which \
                              is not this window's: run tcs-moc with that \
                              configuration{} to Connect to it",
                             target.digest,
@@ -3369,7 +3369,7 @@ pub fn run(
     let digest = match tcsprotocol::config_digest::digest_of_graph(&graph) {
         Ok(digest) => {
             eprintln!(
-                "tcs-moc v{} md5 {digest}",
+                "tcs-moc v{} sha256 {digest}",
                 tcsprotocol::config_digest::ConfigVersion::of_this_build()
             );
             Some(digest)
@@ -4044,14 +4044,14 @@ pub(crate) mod tests {
     }
 
     /// A restart target is this window's configuration where nothing is
-    /// typed, a checksum where 32 lower-case hex digits are, and otherwise a
+    /// typed, a checksum where 64 lower-case hex digits are, and otherwise a
     /// configuration file, checked first: one with problems is refused with
     /// them, and one without is its checksum and its file.
     #[test]
     fn a_restart_target_is_a_file_or_a_checksum_or_this_windows() {
         use tcsprotocol::ConfigDigest;
 
-        let ours = ConfigDigest([0x5A; 16]);
+        let ours = ConfigDigest([0x5A; 32]);
         let own = restart_target_of("", Some(ours)).expect("this window's");
         assert_eq!(own.digest, ours);
         assert!(own.own && own.said().contains("this window's"));
@@ -4060,7 +4060,8 @@ pub(crate) mod tests {
             "no checksum of its own"
         );
 
-        let typed = "0123456789abcdef0123456789abcdef";
+        let typed =
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         let checksum =
             restart_target_of(typed, Some(ours)).expect("a checksum");
         assert_eq!(checksum.digest.to_string(), typed);
@@ -4119,8 +4120,8 @@ pub(crate) mod tests {
             .set_read_timeout(Some(tcsos::time::Duration::from_secs(10)))
             .expect("a timeout");
         let at = vehicle.local_addr().expect("where it is").to_string();
-        let ours = ConfigDigest([0x5Au8; 16]);
-        let other = ConfigDigest([0x77u8; 16]);
+        let ours = ConfigDigest([0x5Au8; 32]);
+        let other = ConfigDigest([0x77u8; 32]);
         let asked = tcsos::thread::spawn(move || {
             let mut buffer = [0u8; 256];
             let mut seen = Vec::new();
@@ -4232,7 +4233,9 @@ pub(crate) mod tests {
         ui.invoke_menu_action(MenuAction::Restart);
         let said = ui.get_last_response().to_string();
         assert!(said.contains("Success"), "{said}");
-        assert!(said.contains(&format!("will run configuration md5 {typed}")));
+        assert!(
+            said.contains(&format!("will run configuration sha256 {typed}"))
+        );
         assert!(
             said.contains("run tcs-moc with that configuration"),
             "{said}"
@@ -4264,8 +4267,8 @@ pub(crate) mod tests {
         use tcsos::net::UdpSocket;
         use tcsprotocol::{Command, CommandType, ConfigDigest, HostPort};
 
-        let ours = ConfigDigest([0x5Au8; 16]);
-        let theirs = ConfigDigest([0x11u8; 16]);
+        let ours = ConfigDigest([0x5Au8; 32]);
+        let theirs = ConfigDigest([0x11u8; 32]);
 
         // A simulated vehicle that answers what it is sent and lists it:
         // nothing but the one arm is to reach it. It keeps listening until
@@ -4455,8 +4458,8 @@ pub(crate) mod tests {
     fn an_unmatched_refusal_fits_its_case() {
         use tcsprotocol::{CommandType, ConfigDigest};
 
-        let ours = ConfigDigest([0x5Au8; 16]);
-        let other = ConfigDigest([0x11u8; 16]).to_string();
+        let ours = ConfigDigest([0x5Au8; 32]);
+        let other = ConfigDigest([0x11u8; 32]).to_string();
         let same = ours.to_string();
         let refused =
             tcsprotocol::TcsError::Unmatched(CommandType::Ping).to_string();
@@ -4565,7 +4568,7 @@ pub(crate) mod tests {
             QueryStatusVersionTelemetry, Telemetry,
         };
 
-        let ours = ConfigDigest([0x5Au8; 16]);
+        let ours = ConfigDigest([0x5Au8; 32]);
         let matched = Matched::for_configuration(ours);
         matched.beacon(false, Some(ours), tcsmoc::beacon::Stage::Heard, false);
         matched.connect_answered(ours, matched.before_connect());
@@ -5348,7 +5351,7 @@ vehicle:
                     port: 1,
                 },
             },
-            Matched::for_configuration(tcsprotocol::ConfigDigest([0x5A; 16])),
+            Matched::for_configuration(tcsprotocol::ConfigDigest([0x5A; 32])),
         )));
         let agreed: Agreed = Arc::new(Mutex::new(Some(true)));
         link.lock().unwrap().connect("127.0.0.1:1").expect("up");
@@ -5433,7 +5436,7 @@ vehicle:
 
         let ui = MainWindow::new().expect("a window");
         let ping_window = PingWindow::new().expect("the ping window");
-        let ours = tcsprotocol::ConfigDigest([0x5A; 16]);
+        let ours = tcsprotocol::ConfigDigest([0x5A; 32]);
         let matched = Matched::for_configuration(ours);
         let (through, feed) = ping_node(&ui, &ping_window, &graph, &matched)
             .expect("it can be pinged")
@@ -5571,7 +5574,7 @@ vehicle:
             NodeTelemetry, Telemetry,
         };
 
-        let ours = ConfigDigest([0x5Au8; 16]);
+        let ours = ConfigDigest([0x5Au8; 32]);
         // This window has heard a clear beacon of its own configuration, as
         // the beacon thread would say: matched for listening, so that a
         // Connect answered with its checksum matches it for commanding.
@@ -5607,7 +5610,7 @@ vehicle:
                             ConfigVersion::of_this_build(),
                             // The same digest the window read: a vehicle flying
                             // the configuration this window is showing.
-                            ConfigDigest([0x5Au8; 16]),
+                            ConfigDigest([0x5Au8; 32]),
                             1,
                         ))
                     }

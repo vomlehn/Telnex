@@ -584,7 +584,7 @@ vehicle:
     fn a_top_that_will_not_load_fails_the_start() {
         let desk = Desk::new(3);
         let beneath = desk.keep(1);
-        let missing = ConfigDigest([0x77; 16]);
+        let missing = ConfigDigest([0x77; 32]);
         desk.write(State {
             stack: vec![beneath, missing],
             trials: 0,
@@ -633,7 +633,7 @@ vehicle:
         assert!(boot.holds(boot.command_line_digest));
         boot.load(other).expect("it loads");
 
-        let missing = ConfigDigest([0x77; 16]);
+        let missing = ConfigDigest([0x77; 32]);
         assert!(!boot.holds(missing));
         assert!(boot.load(missing).is_err());
 

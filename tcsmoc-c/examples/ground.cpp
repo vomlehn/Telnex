@@ -165,7 +165,7 @@ int main(int argc, char **argv)
 	if (!configuration) {
 		return fail("configuration");
 	}
-	std::printf("configuration: md5 %s\n",
+	std::printf("configuration: sha256 %s\n",
 	            tcs_configuration_digest(configuration.get()));
 
 	// Bound before anything is asked, so that nothing the vehicle sends in

@@ -20,7 +20,9 @@ serde_norway = "0.9.42"
 quick-xml = { version = "0.42", features = ["serialize"] }
 # Decodes the UTF-16 a YAML or XML file may be written in: see encoding.rs.
 encoding_rs = "0.8"
-md5 = "0.8"
+# Every digest tcsprotocol takes itself, a configuration's and a link
+# digest, is a SHA-256: see config_digest::sha256.
+sha2 = { version = "0.10", default-features = false }
 # Packs and unpacks the commands and answers, from the code tcs-xtce generated
 # from xtce/link.xtce: tcsxtce, tcs-xtce's runtime. The version is the one
 # the tcs-xtce checkout beside this tree, whose generator wrote that code,

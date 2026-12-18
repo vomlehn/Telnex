@@ -458,7 +458,7 @@ $ cargo run --bin tcs-verify -- --warnings=off --error-limit=1 example.ytcs
 and before the problems:</p>
 <pre class="literal-block">
 $ cargo run --bin tcs-verify -- --digest examples/thermostat/thermostat.ytcs
-examples/thermostat/thermostat.ytcs: md5 ca5faf1a3648ae1105c64ab4c51db669
+examples/thermostat/thermostat.ytcs: sha256 00f794c5cc1d619f9ff082ae70f5ffdd2b8e83b73d4ac6743a4b278c028a28ed
 </pre>
 <p>That is the digest tcspecial prints as it starts and puts in every beacon, and
 the MOC compares with its own: two ends whose digests agree have read one
@@ -480,7 +480,7 @@ $ cargo run --bin tcs-verify -- --types=$(tcspecial --types) \
 </pre>
 <p>Without it, every type is taken to be built. See <a class="reference external" href="tcspecial.html#building-tcspecial-for-a-vehicle">Building tcspecial for a
 vehicle</a>.</p>
-<p>The digest is of what a file <strong>says</strong> and not of its bytes, so <tt class="docutils literal">md5sum</tt> of
+<p>The digest is of what a file <strong>says</strong> and not of its bytes, so <tt class="docutils literal">sha256sum</tt> of
 the same file answers something else. Comments, indentation, the order of the
 sections and the order of a node's attributes are spelling; the two spellings
 of one configuration -- the YAML and the XML -- have the same digest, which is
@@ -686,7 +686,7 @@ the shapes.</p>
 vehicle and the ground work out of it rather than read in it, as YAML, for
 a ground station to read rather than work out again:</p>
 <ul class="simple">
-<li><tt class="docutils literal">link_digest</tt>, the MD5 of everything after its line, which tcspecial
+<li><tt class="docutils literal">link_digest</tt>, the SHA-256 of everything after its line, which tcspecial
 puts in every beacon: a ground station whose own differs was built to
 work these out otherwise than the vehicle;</li>
 <li><tt class="docutils literal">ids</tt>, every node's node id;</li>

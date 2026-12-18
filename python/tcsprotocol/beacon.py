@@ -4,7 +4,7 @@ A beacon is text, and nothing but text: its fields in order, a colon between
 each, so that a person reading a packet capture or a log reads it as it is,
 with no decoder::
 
-    tcspecial:1.2.3:d41d8cd98f00b204e9800998ecf8427e:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
+    tcspecial:1.2.3:e3b0c442...7852b855:42:normal:flight:locked:status-ok:89ab...4567:0123...cdef
 
 which is the name, the version, the configuration's digest, the beacon's
 number, ``restart`` or ``normal`` for the restart flag, ``flight`` or
@@ -65,7 +65,8 @@ class Beacon:
     sequence: int
     #: The version of the build that sent it: major, minor and patch.
     version: tuple
-    #: The digest of the configuration file the sender read: sixteen bytes.
+    #: The digest of the configuration file the sender read: thirty-two
+    #: bytes, a SHA-256.
     digest: bytes
     #: The restart flag: set at every start of tcspecial and from a RESTART
     #: being taken, and clear once the start has taken a CONNECT whose
@@ -75,9 +76,9 @@ class Beacon:
     #: was built from, sixteen bytes. This tree's, where none is given.
     interface: bytes = None
     #: The digest of what the sender worked out of its configuration -- its
-    #: ports, APIDs, message IDs and consolidations -- sixteen bytes: see
-    #: ``tcsprotocol::graph::link_table``. Sixteen zero bytes where none is
-    #: given, which no configuration's is likely to be.
+    #: ports, APIDs, message IDs and consolidations -- thirty-two bytes, a
+    #: SHA-256: see ``tcsprotocol::graph::link_table``. Thirty-two zero bytes
+    #: where none is given, which no configuration's is likely to be.
     links: bytes = None
     #: Whether the sender found no test code in its run or its build,
     #: checked before its first beacon: ``flight`` on the link where true,
@@ -97,7 +98,7 @@ class Beacon:
         if self.interface is None:
             object.__setattr__(self, "interface", _interface.of_this_tree())
         if self.links is None:
-            object.__setattr__(self, "links", bytes(16))
+            object.__setattr__(self, "links", bytes(32))
 
     @staticmethod
     def read(datagram):

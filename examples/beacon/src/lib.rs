@@ -19,8 +19,8 @@ mod windows {
 pub use windows::*;
 
 /// Every shape a beacon's message takes at its widest: tcspecial at version
-/// 255.255.255, each part being a byte, and an MD5 digest written in one hex
-/// digit throughout, once for each digit -- which digit is widest is the
+/// 255.255.255, each part being a byte, and a SHA-256 digest written in one
+/// hex digit throughout, once for each digit -- which digit is widest is the
 /// font's to say, so the window measures them all -- followed by what a
 /// beacon from a tcspecial not yet connected to says it is, as the first
 /// beacons of every run do; and what the panel says before any beacon has
@@ -50,7 +50,7 @@ pub fn widest_messages() -> Vec<String> {
         .map(|digit| {
             tcsmoc::beacon::what_it_read(
                 version,
-                ConfigDigest([digit * 0x11; 16]),
+                ConfigDigest([digit * 0x11; 32]),
             ) + tcsmoc::beacon::flight_check_said(FlightCheck::Flight)
                 + tcsmoc::beacon::UNLOCKED_SAID
                 + tcsmoc::beacon::ASK_STATUS_SAID

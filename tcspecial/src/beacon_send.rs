@@ -856,8 +856,8 @@ mod tests {
             None,
             log,
             ConfigVersion::of_this_build(),
-            ConfigDigest([0u8; 16]),
-            LinkDigest([0u8; 16]),
+            ConfigDigest([0u8; 32]),
+            LinkDigest([0u8; 32]),
             Checked::for_a_test(),
             Matched::at_a_start(),
         )
@@ -948,8 +948,8 @@ mod tests {
             None,
             TelemetryLog::disabled(),
             ConfigVersion::of_this_build(),
-            ConfigDigest([0u8; 16]),
-            LinkDigest([0u8; 16]),
+            ConfigDigest([0u8; 32]),
+            LinkDigest([0u8; 32]),
             Checked::for_a_test(),
             matched.clone(),
         )
@@ -1131,8 +1131,8 @@ mod tests {
             None,
             TelemetryLog::disabled(),
             ConfigVersion::of_this_build(),
-            ConfigDigest([0u8; 16]),
-            LinkDigest([0u8; 16]),
+            ConfigDigest([0u8; 32]),
+            LinkDigest([0u8; 32]),
             Checked::for_a_test(),
             Matched::at_a_start(),
         );
@@ -1160,8 +1160,8 @@ mod tests {
             None,
             TelemetryLog::disabled(),
             ConfigVersion::of_this_build(),
-            ConfigDigest([0u8; 16]),
-            LinkDigest([0u8; 16]),
+            ConfigDigest([0u8; 32]),
+            LinkDigest([0u8; 32]),
             Checked::for_a_test(),
             Matched::at_a_start(),
         );
