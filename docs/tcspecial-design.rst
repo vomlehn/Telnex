@@ -11897,10 +11897,10 @@ Evdev Devices: a Joystick
 **Built** (2026-12-12), experimental: run against an event device made
 through ``uinput`` by ``tcspecial/tests/kernel-dummies.rs``, and against a
 simulated device at a ``sim_address`` by
-``tcspecial/tests/simulated-devices.rs``. The lander's joystick is still
-read as a ``network`` device, a value tcs-sim sends over UDP, and tcs-sim
-does not yet make the ``uinput`` dummy device its requirement below asks
-for.
+``tcspecial/tests/simulated-devices.rs``; (2026-12-17) tcs-sim makes its
+``uinput`` dummy device, and its test runs in the same virtual machine.
+The lander's joystick is still read as a ``network`` device, a value
+tcs-sim sends over UDP.
 
 A hand controller -- a joystick, a crewed rover's drive stick, a pilot's
 throttle -- is an input device in Linux. Its driver, whether USB, Bluetooth

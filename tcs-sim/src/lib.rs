@@ -712,6 +712,27 @@ fn joined_to_the_world(
                 world: world.clone(),
                 places: at.iter().map(place).collect::<Result<_, _>>()?,
             },
+            // Each axis with its range, which the node states: what the
+            // event device is made with, and what a ratio is scaled to.
+            Some(Attached::Axes { at }) => {
+                let tcsprotocol::EndpointConfig::Evdev(evdev) = &dh.endpoint
+                else {
+                    return Err(format!(
+                        "{name}: its axes are joined to the world, and it is \
+                         not an event device"
+                    ));
+                };
+                Attachment::Axes {
+                    world: world.clone(),
+                    axes: at
+                        .iter()
+                        .zip(&evdev.axes)
+                        .map(|(at, axis)| {
+                            Ok((place(at)?, axis.minimum, axis.maximum))
+                        })
+                        .collect::<Result<_, String>>()?,
+                }
+            }
             Some(Attached::Measures { at }) => Attachment::Measures {
                 world: world.clone(),
                 places: at
@@ -1017,7 +1038,7 @@ fn load(
             }
         };
 
-    let configs: Vec<DeviceConfig> = match dh_configs
+    let mut configs: Vec<DeviceConfig> = match dh_configs
         .iter()
         .zip(&sims)
         .map(|(dh, sim)| {
@@ -1044,6 +1065,13 @@ fn load(
         }
     };
 
+    // Which event device each event device with no sim_address plays,
+    // shared by every device reading one component.
+    if let Err(e) = event_devices(&mut configs, &dh_configs, &sims) {
+        startup.error(format!("Error in {sim_path}: {e}"));
+        return None;
+    }
+
     for thermostat in &thermostats {
         eprintln!(
             "tcs-sim simulates the thermostat {}, switching the heaters from \
@@ -1063,6 +1091,73 @@ fn load(
     }
 
     Some((dh_configs, sim_file, sims, configs, groups))
+}
+
+/// Gives each event device with no `sim_address` the event device it plays,
+/// as [`tcsprotocol::node::device::evdev::planned`] plans them: one for each
+/// component devices read, shared by them all, and one for each device
+/// joined to nothing.
+///
+/// # Arguments
+///
+/// * `configs`    - The devices' configurations, beside `dh_configs`: each
+///                  event device's `evdev` is set.
+/// * `dh_configs` - Their nodes.
+/// * `sims`       - Their settings, which say what each is joined to.
+///
+/// # Errors
+///
+/// The plan's message, where two devices disagree about an axis of one
+/// event device.
+fn event_devices(
+    configs: &mut [DeviceConfig],
+    dh_configs: &[tcsprotocol::DHConfig],
+    sims: &[tcsprotocol::ResolvedSim],
+) -> Result<(), String> {
+    use tcsprotocol::node::device::evdev::{planned, Played};
+    use tcsprotocol::sim_config::Attached;
+    let mut played = Vec::new();
+    let mut at = Vec::new();
+    for (n, (dh, sim)) in dh_configs.iter().zip(sims).enumerate() {
+        let tcsprotocol::EndpointConfig::Evdev(evdev) = &dh.endpoint else {
+            continue;
+        };
+        if dh.sim_address.is_some() {
+            continue;
+        }
+        let joined = match &sim.attached {
+            Some(Attached::Axes { at }) => Some(at),
+            _ => None,
+        };
+        played.push(Played {
+            device: &dh.name.0,
+            component: joined
+                .and_then(|at| at.first())
+                .map(|at| at.component.as_str()),
+            axes: evdev
+                .axes
+                .iter()
+                .enumerate()
+                .map(|(i, axis)| {
+                    (*axis, joined.map(|at| at[i].terminal.as_str()))
+                })
+                .collect(),
+        });
+        at.push(n);
+    }
+    for plan in planned(&played)? {
+        let device =
+            Arc::new(node::device::evdev::EventDevice::new(plan.clone()));
+        for (one, &n) in played.iter().zip(&at) {
+            if plan.devices.iter().any(|d| d == one.device) {
+                configs[n].evdev = Some(node::device::evdev::Plays {
+                    axes: one.axes.iter().map(|(axis, _)| *axis).collect(),
+                    device: device.clone(),
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Holds a simulator file shared by several configurations to naming each
@@ -3746,7 +3841,8 @@ mod tests {
                 Attachment::Signals { .. }
                 | Attachment::Streams { .. }
                 | Attachment::Pulls { .. }
-                | Attachment::Measures { .. } => {}
+                | Attachment::Measures { .. }
+                | Attachment::Axes { .. } => {}
             }
         }
         let (world, zone) = zone.expect("a sensor of the zone");

@@ -1821,25 +1821,48 @@ Requirement
     ``dummy``. It checks the settings of the ways not chosen but makes
     nothing for them, so a run never has two endpoints for one device.
 
-Not implemented: an ``evdev`` device's dummy device, `Evdev Devices: a
-Joystick <tcspecial-design.html#evdev-devices-a-joystick>`__. Until it is,
-tcs-sim simulates an ``evdev`` device only at its ``sim_address``, sending
-its readings there, four bytes an axis, and refuses one with none, saying
-to give one.
+An ``evdev`` device's dummy device, `Evdev Devices: a Joystick
+<tcspecial-design.html#evdev-devices-a-joystick>`__, is built: one whose
+node gives a ``sim_address`` is simulated there, sending its readings,
+four bytes an axis; one that gives none is played on an event device
+tcs-sim makes.
 
 Requirement
     The dummy device of an ``evdev`` device is an event device tcs-sim
     makes through the kernel's ``uinput``, one for each component of the
     physical model the devices read, named ``tcs-sim`` and the
     component's name, with every axis and range those devices' ``axes``
-    give. Devices that state one axis with two ranges are refused,
-    naming both.
-    It lives while tcs-sim holds it open, so tcs-sim makes it as it starts,
-    links the ``path`` under the device's ``dummy`` to the event device
-    the kernel gave it, as it links a pseudo-terminal, and removes the link
-    as it ends. Each step it sets each axis to the value of the terminal
-    its device ``connects`` to, scaled from minus one and one to the
-    axis's range.
+    give, and one of its own, named ``tcs-sim`` and the device's name, for
+    a device joined to nothing. Two devices that read one axis of one
+    event device must read it alike, with one range and joined to one
+    terminal; two that differ are refused, naming both
+    (``tcsprotocol::node::device::evdev::planned``). A name longer than
+    ``uinput``'s 79 bytes is refused, naming the device.
+    It lives while tcs-sim holds it open, so tcs-sim makes it as its first
+    device starts, waits until udev has given it to the user, links the
+    node's ``path`` to the event device the kernel gave it, as it links a
+    pseudo-terminal, and removes the link as the device stops, where the
+    link still leads there. Each packet interval it sets the device's
+    axes, as one report: each to the terminal it is joined to, scaled from
+    minus one and one to the axis's range and held within it, or, for a
+    device joined to nothing, to a random value in the axis's range, as
+    every device joined to nothing sends random bytes.
+
+Requirement
+    An ``evdev`` device's ``connects`` joins each axis, by its Linux name,
+    to a ratio output, ``{ ABS_X: joystick_3_4.x, ABS_Y: joystick_3_4.y }``;
+    a device of one axis may name its one terminal alone. Every axis is
+    joined, each once, and all to one component, the event device's; a
+    terminal in another unit, an axis the node does not read, one left
+    unjoined, two components and a sensor's errors are refused, saying
+    what to write. A device at a ``sim_address`` is joined the same way,
+    and sends each axis as the dummy device would hold it.
+
+    **Built** (2026-12-17): ``tcs_sim::node::device::evdev``,
+    ``tcsprotocol::sim_config``'s ``Attached::Axes``, and
+    ``tcsprotocol::node::device::evdev::planned``; run in a virtual
+    machine by ``make kernel-dummies-test``, two devices reading one
+    joystick.
 
 Requirement
     An event device is judged a dummy device where its sysfs entry is under
@@ -1857,13 +1880,14 @@ Requirement
     the device, naming the script.
 
     **Built** (2026-12-03), the scripts: tcs-helpers' ``bin/mkuinput`` and
-    ``bin/rmuinput``, which share the rule's path in ``bin/uinput-rule``.
-    tcs-sim's evdev dummy device, and its refusal, are not built yet.
+    ``bin/rmuinput``, which share the rule's path in ``bin/uinput-rule``;
+    (2026-12-17) tcs-sim's refusal, which names the script.
 
-Two lander tcspecials read one joystick: ``lander-a`` its ``ABS_X`` and
-``lander-b`` its ``ABS_Y``. An event device may be opened by any number of
-readers, so both devices' ``dummy`` paths name one event device, ``tcs-sim
-joystick_3_4``, which tcs-sim makes once for the two.
+Were the lander's two tcspecials to read its joystick as an event device
+-- they read it over UDP today -- ``lander-a`` would read its ``ABS_X``
+and ``lander-b`` its ``ABS_Y``. An event device may be opened by any
+number of readers, so both devices' paths would lead to one event device,
+``tcs-sim joystick_3_4``, which tcs-sim makes once for the two.
 
 Requirement
     A simulated device of a network endpoint is a socket of the configured

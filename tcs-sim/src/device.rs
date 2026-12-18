@@ -145,6 +145,11 @@ pub struct DeviceConfig {
     /// How often what nothing announces is read, the lines of a chip or the
     /// registers of one: see `tcsprotocol::ResolvedSim::polling_interval`.
     pub polling_interval: Option<Duration>,
+    /// What an event device with no `sim_address` plays: its axes and the
+    /// event device it shares. `None` for every other device, until the
+    /// plan of event devices is made: see
+    /// [`crate::node::device::evdev`].
+    pub evdev: Option<crate::node::device::evdev::Plays>,
 }
 
 /// Runs the thread of a device of its configuration's kind, which makes
@@ -192,6 +197,9 @@ fn run_kind(
         }
         DeviceProtocol::Gpio => {
             crate::node::device::gpio::run_gpio_node(config, running, stats)
+        }
+        DeviceProtocol::Evdev => {
+            crate::node::device::evdev::run_evdev_node(config, running, stats)
         }
         DeviceProtocol::GpioUdp => {
             crate::node::device::gpio::run_gpio_udp_node(config, running, stats)
@@ -256,6 +264,10 @@ pub enum DeviceProtocol {
     /// A set of discrete lines, which the simulator moves through the
     /// kernel's gpio-sim: see [`crate::node::device::gpio`].
     Gpio,
+    /// A hand controller's axes, which the simulator moves on an event
+    /// device it makes through the kernel's uinput: see
+    /// [`crate::node::device::evdev`].
+    Evdev,
 }
 
 /// Statistics for a device
@@ -1149,6 +1161,7 @@ mod tests {
             standing: Default::default(),
             driven: false,
             polling_interval: None,
+            evdev: None,
         }
     }
 
@@ -1565,6 +1578,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             triggered: false,
+            evdev: None,
         };
 
         assert_eq!(config.address, "127.0.0.1");

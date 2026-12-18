@@ -672,23 +672,9 @@ pub fn simulable(dh: &DHConfig) -> Result<(), String> {
         }
     }
 
-    // Nor, yet, an event device's. Its dummy device is one made through
-    // uinput, which lives only while the program that made it holds it, and
-    // tcs-sim does not make one yet: see "Evdev Devices: a Joystick" in
-    // docs/tcspecial-design.rst. So it is reached at its sim_address, where
-    // the simulator sends its readings, or not simulated at all.
-    if let EndpointConfig::Evdev(evdev) = &dh.endpoint {
-        if dh.sim_address.is_none() {
-            return Err(format!(
-                "simulated device \"{}\" is an event device ({}), whose \
-                 dummy device tcs-sim does not make yet: give its node a \
-                 sim_address, such as 127.0.0.1:7950, for tcs-sim to send \
-                 its readings to, four bytes an axis, or take it out of the \
-                 simulator file",
-                dh.name.0, evdev.path
-            ));
-        }
-    }
+    // An event device with no sim_address is simulated by its dummy
+    // device, an event device tcs-sim makes through uinput: see
+    // "Evdev Devices: a Joystick" in docs/tcs-sim-design.rst.
 
     // Nor, yet, a USB device's. Its dummy device is one played through
     // raw-gadget on dummy_hcd, which lives only while the program playing
@@ -2164,6 +2150,10 @@ pub enum Attached {
     Measures {
         at: Vec<(String, At, crate::unit::Unit)>,
     },
+    /// It is an event device whose axes, in the order its node names them,
+    /// are each this ratio output, from minus one to one, scaled to the
+    /// axis's range: a joystick's `x` and `y`. See [`axed`].
+    Axes { at: Vec<At> },
 }
 
 /// What a device simulated as a chip is, beyond what it is joined to.
@@ -2341,6 +2331,145 @@ fn lined(
         ))),
         (attached, _) => Ok(attached),
     }
+}
+
+/// What a simulated event device is to the physical model, now that its
+/// node's axes are known.
+///
+/// Each axis is joined to a ratio output, from minus one to one, which is
+/// scaled to the axis's range: `connects` maps each axis, by its Linux
+/// name, to its terminal, `{ ABS_X: joystick_3_4.x, ABS_Y: joystick_3_4.y }`,
+/// and a device of one axis may name its one terminal alone. Every axis is
+/// joined, each once, and all to one component, which is the one event
+/// device tcs-sim makes for every device that reads it. A sensor's errors
+/// are refused: an event device reports where the stick is. Any other
+/// device is left as it was, and refused a mapping of axes by `chipped`.
+///
+/// # Arguments
+///
+/// * `device`   - The device's name, for the complaint.
+/// * `attached` - What [`SimConfig::attachment`] made of its `connects`.
+/// * `endpoint` - Its node's endpoint.
+///
+/// # Returns
+///
+/// [`Attached::Axes`] for an event device joined to the model; what it was
+/// given otherwise.
+///
+/// # Errors
+///
+/// [`SimConfigError::BadAttachment`] for each of the above.
+fn axed(
+    device: &str,
+    attached: Option<Attached>,
+    endpoint: &EndpointConfig,
+) -> Result<Option<Attached>, SimConfigError> {
+    use crate::node::device::evdev::axis_code;
+    let EndpointConfig::Evdev(evdev) = endpoint else {
+        return Ok(attached);
+    };
+    let bad = |why: String| SimConfigError::BadAttachment {
+        device: device.to_string(),
+        why,
+    };
+    let names: Vec<&str> = evdev.axes.iter().map(|a| a.name()).collect();
+    let mapping = || {
+        names
+            .iter()
+            .map(|name| format!("{name}: ..."))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let ratio = |name: &str, at: &At, unit: crate::unit::Unit| {
+        if unit == crate::unit::Unit::Ratio {
+            return Ok(());
+        }
+        Err(bad(format!(
+            "connects joins {name} to {at}, which is in {}: an axis is a \
+             ratio from minus one to one, scaled to its range, such as a \
+             joystick's x",
+            unit.symbol()
+        )))
+    };
+    let at = match attached {
+        None => return Ok(None),
+        Some(Attached::Reports {
+            at,
+            unit,
+            offset,
+            sensor,
+        }) => {
+            if names.len() != 1 {
+                return Err(bad(format!(
+                    "connects names one terminal, and the node reads {} \
+                     axes: join each to its own, connects: {{ {} }}",
+                    names.len(),
+                    mapping()
+                )));
+            }
+            if offset != 0.0 || sensor != SensorErrors::default() {
+                return Err(bad(
+                    "an event device reports where its stick is, and gets \
+                     nothing wrong: take out offset, noise, accuracy, \
+                     drift, drift_time and lag"
+                        .to_string(),
+                ));
+            }
+            ratio(names[0], &at, unit)?;
+            vec![at]
+        }
+        Some(Attached::Measures { at: joined }) => {
+            let mut at: Vec<Option<At>> = vec![None; names.len()];
+            for (name, one, unit) in joined {
+                let Some(place) = axis_code(&name).and_then(|code| {
+                    evdev.axes.iter().position(|a| a.code == code)
+                }) else {
+                    return Err(bad(format!(
+                        "connects joins {name}, and the node reads {}",
+                        names.join(" and ")
+                    )));
+                };
+                ratio(&name, &one, unit)?;
+                at[place] = Some(one);
+            }
+            let mut joined = Vec::with_capacity(at.len());
+            for (name, one) in names.iter().zip(at) {
+                let Some(one) = one else {
+                    return Err(bad(format!(
+                        "the node reads {name}, and connects joins it to \
+                         nothing: join it to a ratio output, such as a \
+                         joystick's x"
+                    )));
+                };
+                joined.push(one);
+            }
+            joined
+        }
+        Some(other) => {
+            return Err(bad(format!(
+                "an event device's axes are each joined to a ratio output, \
+                 and connects joins it as {}: connects: {{ {} }}",
+                match other {
+                    Attached::Signals { .. } => "a decision",
+                    Attached::Drives { .. } => "something it drives",
+                    Attached::Pulls { .. } => "a GPIO device's lines",
+                    Attached::Streams { .. } => "a stream of records",
+                    Attached::Sends { .. } => "a control's value",
+                    _ => "something else",
+                },
+                mapping()
+            )))
+        }
+    };
+    if let Some(other) = at.iter().find(|one| one.component != at[0].component)
+    {
+        return Err(bad(format!(
+            "connects joins axes to {} and to {}: tcs-sim makes one event \
+             device for each component, so join every axis to one",
+            at[0].component, other.component
+        )));
+    }
+    Ok(Some(Attached::Axes { at }))
 }
 
 /// What a simulated device is as a chip, now that its node is known.
@@ -3736,6 +3865,7 @@ impl SimConfigFile {
                 Some(Err(_)) => None,
             };
             let attached = lined(&device.name, attached, &dh.endpoint)?;
+            let attached = axed(&device.name, attached, &dh.endpoint)?;
             let depends = match &model {
                 Some(Err(_)) => Depends::default(),
                 Some(Ok(model)) => {
@@ -5494,11 +5624,10 @@ simulated_devices:
         );
     }
 
-    /// An event device is simulated only at its sim_address: with none it
-    /// is refused, saying to give one, tcs-sim not making its dummy device
-    /// yet.
+    /// An event device is simulated with or without a sim_address: with
+    /// none, tcs-sim makes its dummy device through uinput.
     #[test]
-    fn an_event_device_is_simulated_only_at_its_sim_address() {
+    fn an_event_device_is_simulated_with_or_without_a_sim_address() {
         let stick = |sim_address: Option<std::net::SocketAddr>| DHConfig {
             part: None,
             role: None,
@@ -5520,11 +5649,7 @@ simulated_devices:
             sim_address,
             driven: false,
         };
-        let why = simulable(&stick(None)).expect_err("no sim_address");
-        assert!(
-            why.contains("event device") && why.contains("sim_address"),
-            "{why}"
-        );
+        assert_eq!(simulable(&stick(None)), Ok(()));
         let at = "127.0.0.1:7950".parse().expect("an address");
         assert_eq!(simulable(&stick(Some(at))), Ok(()));
     }
@@ -6202,6 +6327,111 @@ simulated_devices:
             said.contains("raw socket") && said.contains("CAP_NET_RAW"),
             "{said}"
         );
+    }
+
+    /// An event device's axes are each joined to a ratio output: by a
+    /// mapping of each axis's name to its terminal, or by one terminal for
+    /// a device of one axis, both making [`Attached::Axes`] in the node's
+    /// order. Each way of getting that wrong is refused, saying what to
+    /// write.
+    #[test]
+    fn an_event_devices_axes_are_each_joined_to_a_ratio() {
+        use crate::node::device::evdev::Axis;
+        let stick = |codes: &[u16]| DHConfig {
+            role: None,
+            endpoint: EndpointConfig::Evdev(crate::types::EvdevConfig {
+                path: "/tmp/stick".to_string(),
+                axes: codes
+                    .iter()
+                    .map(|&code| Axis {
+                        code,
+                        minimum: -100,
+                        maximum: 100,
+                    })
+                    .collect(),
+            }),
+            part: Some(crate::graph::PartOf {
+                manufacturer: "unknown".to_string(),
+                part: "unk-1".to_string(),
+            }),
+            ..handler("stick", 8)
+        };
+        let file = |lines: &str| {
+            parse(&format!(
+                "world:\n  ambient_temp: \"283.15 K\"\n  physical:\n    \
+                 components:\n      - type joystick_3_4:\n          - \
+                 component: joystick_3_4\n          - component: other\n\
+                 \x20     - type battery:\n\
+                 \x20         - component: battery\n            capacity: \
+                 \"0.2 Ah\"\n            charge: \"0.6\"\n            empty: \
+                 \"24 V\"\n            full: \"33.2 V\"\n            \
+                 resistance: \"0.05 ohm\"\n      - type load:\n          - \
+                 component: camera\n            current: \"2 A\"\n    \
+                 connections:\n      - from: camera.current\n        to: \
+                 battery.offered\n      - from: joystick_3_4.x\n        \
+                 to: other.set_x\n\
+                 simulated_devices:\n  - type evdev:\n      - manufacturer \
+                 unknown:\n          - part unk-1:\n              - device: \
+                 stick\n                simulate: true\n                \
+                 packet_interval: 100 ms\n                {lines}\n"
+            ))
+        };
+        let at = |terminal: &str| At {
+            component: "joystick_3_4".to_string(),
+            terminal: terminal.to_string(),
+        };
+
+        let both = "connects: { ABS_Y: joystick_3_4.y, ABS_X: joystick_3_4.x }";
+        let resolved = file(both).resolve(&[stick(&[0, 1])]).expect("mapped");
+        assert_eq!(
+            resolved[0].attached,
+            Some(Attached::Axes {
+                at: vec![at("x"), at("y")]
+            })
+        );
+        let resolved = file("connects: joystick_3_4.x")
+            .resolve(&[stick(&[0])])
+            .expect("one axis, one terminal");
+        assert_eq!(
+            resolved[0].attached,
+            Some(Attached::Axes { at: vec![at("x")] })
+        );
+
+        for (codes, lines, words) in [
+            (
+                &[0u16, 1][..],
+                "connects: joystick_3_4.x",
+                "the node reads 2 axes: join each to its own, connects: \
+                 { ABS_X: ..., ABS_Y: ... }",
+            ),
+            (
+                &[0, 1],
+                "connects: { ABS_X: joystick_3_4.x }",
+                "the node reads ABS_Y, and connects joins it to nothing",
+            ),
+            (
+                &[0],
+                "connects: { ABS_Z: joystick_3_4.x }",
+                "connects joins ABS_Z, and the node reads ABS_X",
+            ),
+            (
+                &[0, 1],
+                "connects: { ABS_X: joystick_3_4.x, ABS_Y: other.y }",
+                "connects joins axes to joystick_3_4 and to other",
+            ),
+            (&[0], "connects: battery.voltage", "which is in V"),
+            (
+                &[0],
+                "connects: joystick_3_4.x\n                noise: \"0.01 ratio\"",
+                "take out offset, noise",
+            ),
+        ] {
+            let why = file(lines)
+                .resolve(&[stick(codes)])
+                .expect_err(words)
+                .to_string();
+            assert!(why.contains(words), "{words:?} not in {why}");
+        }
     }
 
     /// A register-mapped INA226 is simulated as its part: its connects

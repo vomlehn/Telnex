@@ -124,6 +124,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             triggered: false,
+            evdev: None,
         });
         simulated.start_and_wait();
         assert!(

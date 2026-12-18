@@ -441,6 +441,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             triggered: false,
+            evdev: None,
         })
     }
 
@@ -575,6 +576,7 @@ mod tests {
             standing: Default::default(),
             driven: false,
             polling_interval: None,
+            evdev: None,
         });
         device.start_and_wait();
 
@@ -654,6 +656,7 @@ mod tests {
             standing: Default::default(),
             driven: false,
             polling_interval: None,
+            evdev: None,
         });
         device.start_and_wait();
 

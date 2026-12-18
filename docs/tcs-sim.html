@@ -1705,6 +1705,58 @@ as a packet received.</p>
 reads, so the INA226's conversion-ready flag stays set from one conversion
 to the next rather than clearing when read, and a triggered mode converts
 once when it is chosen. The alert pin is not modelled.</p>
+<p><strong>A joystick, played on an event device.</strong> An <tt class="docutils literal">evdev</tt> device with no
+<tt class="docutils literal">sim_address</tt> is played on an event device tcs-sim makes through the
+kernel's <tt class="docutils literal">uinput</tt>. Its <tt class="docutils literal">connects</tt> joins each axis, by its Linux name,
+to a terminal from minus one to one, such as a joystick's, as a mapping;
+one axis may name its terminal alone:</p>
+<pre class="code text literal-block">
+connects               a terminal for each axis the node reads:
+                       { ABS_X: joystick_3_4.x, ABS_Y: joystick_3_4.y },
+                       each a ratio, scaled to the axis's range
+</pre>
+<p>To play a joystick for a tcspecial that reads one:</p>
+<ol class="arabic">
+<li><p class="first">Let yourself make event devices, which needs root, once after each
+boot:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>sudo<span class="whitespace"> </span>../tcs-helpers/bin/mkuinput<span class="whitespace"> </span>--on-this-host
+</pre>
+</li>
+<li><p class="first">In the configuration, give the <tt class="docutils literal">evdev</tt> node a <tt class="docutils literal">path</tt> tcs-sim may
+make, such as <tt class="docutils literal"><span class="pre">/tmp/tcs-stick</span></tt>, and no <tt class="docutils literal">sim_address</tt>.</p>
+</li>
+<li><p class="first">In the simulator file, put a joystick in the physical model and join
+the device's axes to it:</p>
+<pre class="code yaml literal-block">
+<span class="name tag">simulated_devices</span><span class="punctuation">:</span><span class="whitespace">
+  </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">type evdev</span><span class="punctuation">:</span><span class="whitespace">
+      </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">manufacturer unknown</span><span class="punctuation">:</span><span class="whitespace">
+          </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">part unk-1</span><span class="punctuation">:</span><span class="whitespace">
+              </span><span class="punctuation indicator">-</span><span class="whitespace"> </span><span class="name tag">device</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">stick</span><span class="whitespace">
+                </span><span class="name tag">simulate</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">true</span><span class="whitespace">
+                </span><span class="name tag">packet_interval</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">50 ms</span><span class="whitespace">
+                </span><span class="name tag">connects</span><span class="punctuation">:</span><span class="whitespace">
+                  </span><span class="name tag">ABS_X</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">joystick_3_4.x</span><span class="whitespace">
+                  </span><span class="name tag">ABS_Y</span><span class="punctuation">:</span><span class="whitespace"> </span><span class="literal scalar plain">joystick_3_4.y</span>
+</pre>
+</li>
+<li><p class="first">Check the two files together:</p>
+<pre class="code console literal-block">
+<span class="generic prompt">$ </span>tcs-verify<span class="whitespace"> </span>stick.ytcs<span class="whitespace"> </span>stick-sim.yaml
+</pre>
+<p>An axis the node does not read, one left unjoined, a terminal that is
+not a ratio, or axes joined to two components is named.</p>
+</li>
+<li><p class="first">Run tcs-sim. As the device starts it makes the event device, named
+<tt class="docutils literal"><span class="pre">tcs-sim</span> joystick_3_4</tt>, makes <tt class="docutils literal"><span class="pre">/tmp/tcs-stick</span></tt> a link to it, and
+sets the axes every packet interval to where the joystick stands; the
+link is taken away as it stops. Two tcspecials reading one joystick
+read one event device, so give an axis both read the same range in
+both configurations: tcs-sim refuses two that differ, naming both. With
+no <tt class="docutils literal">connects</tt>, each axis moves to a random value in its range.</p>
+</li>
+</ol>
 <p><strong>A device that needs power, or a temperature it works in.</strong> A simulated
 device, joined to the model or not, may say what it needs of it to work,
 and is silent while it does not have it, as a part browned out or too hot

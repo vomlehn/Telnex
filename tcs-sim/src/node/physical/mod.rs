@@ -124,6 +124,15 @@ pub enum Attachment {
         world: Arc<World>,
         places: Vec<(String, Place)>,
     },
+    /// It is an event device whose axes, in the order its node names them,
+    /// are each one of these ratio outputs, from minus one to one, scaled
+    /// to the axis's range: see [`Attachment::positions`].
+    Axes {
+        world: Arc<World>,
+        /// Each axis's output, and the least and greatest value its node
+        /// states for it.
+        axes: Vec<(Place, i32, i32)>,
+    },
 }
 
 /// Whether a driven part is enabled in its device's panel, and what the
@@ -220,7 +229,8 @@ impl Attachment {
             | Attachment::Drives { world, .. }
             | Attachment::Streams { world, .. }
             | Attachment::Pulls { world, .. }
-            | Attachment::Measures { world, .. } => world,
+            | Attachment::Measures { world, .. }
+            | Attachment::Axes { world, .. } => world,
         }
     }
 
@@ -271,6 +281,20 @@ impl Attachment {
             }
             Attachment::Drives { unit, .. } if !sent => {
                 driven_shown(*unit, data)
+            }
+            // Each axis's value, in the node's order, as the vehicle reads
+            // them.
+            Attachment::Axes { axes, .. }
+                if sent && data.len() == axes.len() * 4 =>
+            {
+                Some(
+                    data.as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|four| i32::from_be_bytes(*four).to_string())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                )
             }
             _ => None,
         }
@@ -530,10 +554,43 @@ impl Attachment {
                 }
                 Some(out)
             }
+            // Four bytes an axis, most significant first, as tcspecial
+            // reads an event device's axes: what a device at a sim_address
+            // sends in the dummy device's place.
+            Attachment::Axes { axes, .. } => {
+                let mut at = vec![0i32; axes.len()];
+                self.positions(&mut at);
+                Some(at.iter().flat_map(|value| value.to_be_bytes()).collect())
+            }
             Attachment::Drives { .. }
             | Attachment::Pulls { .. }
             | Attachment::Measures { .. } => None,
         }
+    }
+
+    /// Says where an event device's axes are now: each its output, held
+    /// within minus one and one, scaled to the axis's range, minus one its
+    /// least value and one its greatest, and rounded to the nearest whole
+    /// number.
+    ///
+    /// # Arguments
+    ///
+    /// * `into` - Filled with each axis's value, in the node's order: as
+    ///            many as it has room for.
+    ///
+    /// # Returns
+    ///
+    /// Whether this is an event device's attachment; `into` is untouched
+    /// otherwise.
+    pub fn positions(&self, into: &mut [i32]) -> bool {
+        let Attachment::Axes { world, axes } = self else {
+            return false;
+        };
+        let now = Instant::now();
+        for (value, &(place, least, most)) in into.iter_mut().zip(axes) {
+            *value = scaled(world.read(place, now), least, most);
+        }
+        true
     }
 
     /// Has a device woken when the world can have changed what it signals
@@ -661,6 +718,30 @@ fn driven_shown(unit: Option<Unit>, data: &[u8]) -> Option<String> {
         }
         None => None,
     }
+}
+
+/// Scales a ratio from minus one to one to an axis's range, holding it
+/// within the range: minus one is the least value, one the greatest, and
+/// nought the middle, rounded to the nearest whole number.
+///
+/// # Arguments
+///
+/// * `ratio` - Where the stick is, from minus one to one.
+/// * `least` - The axis's least value.
+/// * `most`  - Its greatest.
+///
+/// # Returns
+///
+/// The axis's value.
+pub fn scaled(ratio: f64, least: i32, most: i32) -> i32 {
+    let ratio = if ratio.is_nan() {
+        0.0
+    } else {
+        ratio.clamp(-1.0, 1.0)
+    };
+    let (least, most) = (f64::from(least), f64::from(most));
+    // Within the range, which a whole number of 32 bits holds.
+    (least + (ratio + 1.0) / 2.0 * (most - least)).round() as i32
 }
 
 /// Tells the world what the vehicle just drove this device to, if it
@@ -1302,6 +1383,7 @@ connections:
             standing: Default::default(),
             driven: false,
             polling_interval: None,
+            evdev: None,
         }
     }
 

@@ -285,6 +285,152 @@ pub fn axes_text(axes: &[Axis]) -> String {
 /// and keeps its own copy, being a shell script.
 pub const DUMMY_NAME_PREFIX: &str = "tcs-sim";
 
+/// One simulated event device, as the plan of what tcs-sim makes takes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Played<'a> {
+    /// The device's name.
+    pub device: &'a str,
+    /// The component its axes are joined to, or `None` where it is joined
+    /// to nothing.
+    pub component: Option<&'a str>,
+    /// Its axes, in the order its node names them, and the terminal of the
+    /// component each is joined to, by name, where it is joined.
+    pub axes: Vec<(Axis, Option<&'a str>)>,
+}
+
+/// An event device tcs-sim makes through uinput, and the devices whose
+/// paths lead to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Planned {
+    /// Its name, beginning [`DUMMY_NAME_PREFIX`]: the component's, or the
+    /// device's where it is joined to none.
+    pub name: String,
+    /// Every axis any of its devices reads, in the order of their codes.
+    pub axes: Vec<Axis>,
+    /// The devices that read it, in the order they were given.
+    pub devices: Vec<String>,
+}
+
+/// An axis an event device's plan has: the axis, the terminal it is joined
+/// to, if any, and the first device that read it, for a message.
+type Seen<'a> = (Axis, Option<&'a str>, &'a str);
+
+/// The most bytes a uinput device's name may have, its nul not counted.
+const MOST_NAME_BYTES: usize = 79;
+
+/// Plans the event devices tcs-sim makes: one for each component that
+/// devices are joined to, which every device joined to it reads, and one
+/// for each device joined to none. Two vehicles reading one joystick read
+/// one event device, each its own axes, as the lander's two do. An axis
+/// two devices read must be the same axis to both: the same range, and
+/// joined to the same terminal; otherwise one event device cannot be both,
+/// and the two are refused, naming each.
+///
+/// # Arguments
+///
+/// * `played` - Every simulated event device with no `sim_address`, in
+///              the order of the configurations.
+///
+/// # Returns
+///
+/// The event devices, in the order of their first devices.
+///
+/// # Errors
+///
+/// A message naming the two devices that disagree about an axis, and how;
+/// or the device whose event device's name is too long for uinput.
+pub fn planned(played: &[Played<'_>]) -> Result<Vec<Planned>, String> {
+    let mut plans: Vec<(Planned, Vec<Seen<'_>>)> = Vec::new();
+    for one in played {
+        let name = format!(
+            "{DUMMY_NAME_PREFIX} {}",
+            one.component.unwrap_or(one.device)
+        );
+        if name.len() > MOST_NAME_BYTES {
+            return Err(format!(
+                "{}: tcs-sim's event device for it would be called {name:?}, \
+                 longer than the {MOST_NAME_BYTES} bytes uinput allows: give \
+                 the {} a shorter name",
+                one.device,
+                if one.component.is_some() {
+                    "component"
+                } else {
+                    "device"
+                }
+            ));
+        }
+        // A device joined to nothing has its own event device, which is
+        // never shared.
+        let shared = one.component.is_some();
+        let at = plans
+            .iter()
+            .position(|(plan, _)| shared && plan.name == name);
+        let at = match at {
+            Some(at) => at,
+            None => {
+                plans.push((
+                    Planned {
+                        name,
+                        axes: Vec::new(),
+                        devices: Vec::new(),
+                    },
+                    Vec::new(),
+                ));
+                plans.len() - 1
+            }
+        };
+        let (plan, seen) = &mut plans[at];
+        plan.devices.push(one.device.to_string());
+        for &(axis, terminal) in &one.axes {
+            match seen.iter().find(|(a, ..)| a.code == axis.code) {
+                Some(&(other, other_terminal, by)) => {
+                    if (other.minimum, other.maximum)
+                        != (axis.minimum, axis.maximum)
+                    {
+                        return Err(format!(
+                            "{by} and {} both read {} of {}, {by} from {} to \
+                             {} and {} from {} to {}: one event device has \
+                             one range for an axis, so give both the same",
+                            one.device,
+                            axis.name(),
+                            plan.name,
+                            other.minimum,
+                            other.maximum,
+                            one.device,
+                            axis.minimum,
+                            axis.maximum
+                        ));
+                    }
+                    if other_terminal != terminal {
+                        return Err(format!(
+                            "{by} and {} both read {} of {}, {by} joined to \
+                             {} and {} to {}: one event device's axis is \
+                             one terminal, so join both to the same",
+                            one.device,
+                            axis.name(),
+                            plan.name,
+                            other_terminal.unwrap_or("nothing"),
+                            one.device,
+                            terminal.unwrap_or("nothing")
+                        ));
+                    }
+                }
+                None => {
+                    seen.push((axis, terminal, one.device));
+                    plan.axes.push(axis);
+                }
+            }
+        }
+    }
+    Ok(plans
+        .into_iter()
+        .map(|(mut plan, _)| {
+            plan.axes.sort_by_key(|a| a.code);
+            plan
+        })
+        .collect())
+}
+
 /// What a simulated run asks to change on an evdev node that is a real
 /// device.
 const TO_SIMULATE: &str =
@@ -368,6 +514,101 @@ fn event_device_judged(
 mod tests {
     use super::*;
     use crate::simulate::{Host, Verdict};
+
+    /// An axis from -100 to 100, or another range.
+    ///
+    /// # Arguments
+    ///
+    /// * `code`  - Its code.
+    /// * `least` - Its minimum; its maximum is 100.
+    ///
+    /// # Returns
+    ///
+    /// The axis.
+    fn axis(code: u16, least: i32) -> Axis {
+        Axis {
+            code,
+            minimum: least,
+            maximum: 100,
+        }
+    }
+
+    /// Two devices joined to one joystick read one event device, named
+    /// for it, with both their axes; one joined to nothing has its own.
+    #[test]
+    fn devices_on_one_component_share_an_event_device() {
+        let plans = planned(&[
+            Played {
+                device: "stick_y",
+                component: Some("joystick_3_4"),
+                axes: vec![(axis(1, -100), Some("y"))],
+            },
+            Played {
+                device: "stick_x",
+                component: Some("joystick_3_4"),
+                axes: vec![(axis(0, -100), Some("x"))],
+            },
+            Played {
+                device: "loose",
+                component: None,
+                axes: vec![(axis(0, 0), None)],
+            },
+        ])
+        .expect("planned");
+        assert_eq!(
+            plans,
+            vec![
+                Planned {
+                    name: "tcs-sim joystick_3_4".to_string(),
+                    axes: vec![axis(0, -100), axis(1, -100)],
+                    devices: vec!["stick_y".to_string(), "stick_x".to_string()],
+                },
+                Planned {
+                    name: "tcs-sim loose".to_string(),
+                    axes: vec![axis(0, 0)],
+                    devices: vec!["loose".to_string()],
+                },
+            ]
+        );
+    }
+
+    /// Two devices that read one axis of one event device agree about it,
+    /// or are refused, naming both; the same axis read alike is shared.
+    #[test]
+    fn devices_that_disagree_about_an_axis_are_refused() {
+        let reading = |device, least, terminal| Played {
+            device,
+            component: Some("joystick_3_4"),
+            axes: vec![(axis(0, least), Some(terminal))],
+        };
+        let why = planned(&[reading("a", -100, "x"), reading("b", 0, "x")])
+            .expect_err("two ranges");
+        assert!(
+            why.contains("a and b both read ABS_X of tcs-sim joystick_3_4")
+                && why.contains("from -100 to 100")
+                && why.contains("from 0 to 100"),
+            "{why}"
+        );
+        let why = planned(&[reading("a", 0, "x"), reading("b", 0, "y")])
+            .expect_err("two terminals");
+        assert!(why.contains("a joined to x and b to y"), "{why}");
+        let plans = planned(&[reading("a", 0, "x"), reading("b", 0, "x")])
+            .expect("the same axis");
+        assert_eq!(plans[0].axes, vec![axis(0, 0)]);
+    }
+
+    /// A name uinput cannot take is refused, naming the device.
+    #[test]
+    fn a_name_too_long_for_uinput_is_refused() {
+        let long = "c".repeat(80);
+        let why = planned(&[Played {
+            device: "stick",
+            component: Some(&long),
+            axes: vec![(axis(0, 0), Some("x"))],
+        }])
+        .expect_err("too long");
+        assert!(why.starts_with("stick: ") && why.contains("79"), "{why}");
+    }
 
     /// The axes are read in order, each with its range.
     #[test]
