@@ -84,7 +84,7 @@ const FLYING_AUTOLAND: &str = "Flying - autoland engaged";
 ///
 /// # Arguments
 ///
-/// * `state`    - What it is doing, as [`painted`] says it.
+/// * `state`    - What it is doing, as the tests' `painted` says it.
 /// * `autoland` - Whether the autopilot is flying it.
 ///
 /// # Returns

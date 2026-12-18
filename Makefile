@@ -411,9 +411,13 @@ embedded-docs-python: tcs-xtce-checkout
 
 # Rustdoc's and Doxygen's warnings refused, without leaving any pages in
 # DOC_DIR: part of make check. Doxygen is not needed to build TCS, so where
-# it is missing this says so and checks the Rust alone.
+# it is missing this says so and checks the Rust alone. The Rust is checked
+# with its private items too, which are never published, so that a link in a
+# private item's comment that leads nowhere is caught as well; that build goes
+# first, so that what is left in target/doc is the public one.
 .PHONY: embedded-docs-check
 embedded-docs-check:
+	cd $(RUST) && $(RUSTDOC) -q --document-private-items
 	cd $(RUST) && $(RUSTDOC) -q
 	@if command -v doxygen > /dev/null; then \
 		$(MAKE) --no-print-directory embedded-docs-c \

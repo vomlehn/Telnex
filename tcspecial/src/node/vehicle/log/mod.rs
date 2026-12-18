@@ -51,7 +51,7 @@ pub struct LogNode {
     /// The open log.
     log: LogWrite<Handoff>,
     /// What the records look like, which decides what may be written: see
-    /// [`format_of`].
+    /// [`params_of`], which settles it from the node's attributes.
     format: Format,
 }
 

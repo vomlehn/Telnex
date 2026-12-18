@@ -3,13 +3,13 @@
 //! Where `node` holds the simulations of the hardware at the far end of each
 //! node, this holds what that hardware would sense and change: the components
 //! of the vehicle's physical model -- see `tcsprotocol::node::physical` --
-//! each a part simulated alone, joined into one [`world::World`] that is
+//! each a part simulated alone, joined into one [`World`](crate::node::physical::world::World) that is
 //! advanced from event to event as the simulated devices ask about it. So what
 //! a sensor reports follows from what the vehicle did.
 //!
 //! A simulated device is joined to one terminal of the world, which is what
 //! its entry's `connects` names: it reports an output, or drives an input. That
-//! is its [`Attachment`].
+//! is its [`Attachment`](crate::node::physical::Attachment).
 
 pub mod battery;
 pub mod body;

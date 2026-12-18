@@ -2249,7 +2249,7 @@ pub fn terminals_of(said: &str) -> impl Iterator<Item = &str> {
 /// # Arguments
 ///
 /// * `device`   - The device's name, for the complaint.
-/// * `attached` - What [`SimConfig::attachment`] made of its `connects`.
+/// * `attached` - What [`SimConfigFile::attachment`] made of its `connects`.
 /// * `endpoint` - Its node's endpoint.
 ///
 /// # Returns
@@ -2333,7 +2333,7 @@ fn lined(
 /// # Arguments
 ///
 /// * `device`   - The device's name, for the complaint.
-/// * `attached` - What [`SimConfig::attachment`] made of its `connects`.
+/// * `attached` - What [`SimConfigFile::attachment`] made of its `connects`.
 /// * `endpoint` - Its node's endpoint.
 ///
 /// # Returns

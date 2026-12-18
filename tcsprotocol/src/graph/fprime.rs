@@ -339,7 +339,7 @@ impl Form {
     ///
     /// # Returns
     ///
-    /// The words, which follow "What <node> produces, node id <n>:" in
+    /// The words, which follow "What \<node\> produces, node id \<n\>:" in
     /// the annotation the FPP gives the channel.
     fn about(&self) -> String {
         match self {
