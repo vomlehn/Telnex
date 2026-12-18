@@ -2437,9 +2437,36 @@ changes:
   a USB serial sensor then appears as ``/dev/ttyACM0`` through the
   kernel's real driver, which a ``serial`` device opens as it would the
   hardware. A vendor-specific device played on it is a ``usb`` node's
-  dummy device, which ``tcspecial/tests/kernel-dummies.rs`` plays; tcs-sim
-  does not play one yet (see `Usb Devices: a Vendor-Specific Device
-  <tcspecial-design.html#usb-devices-a-vendor-specific-device>`__).
+  dummy device, which ``tcspecial/tests/kernel-dummies.rs`` plays, and
+  tcs-sim plays one for a ``usb`` device with no ``sim_address`` (see
+  `Usb Devices: a Vendor-Specific Device
+  <tcspecial-design.html#usb-devices-a-vendor-specific-device>`__, and
+  the requirement below).
+
+Requirement
+    A ``usb`` device with no ``sim_address`` is played through
+    ``raw_gadget`` on ``dummy_hcd``, with the node's vendor and product
+    IDs, its serial number, ``tcs-sim`` where it gives none, the device's
+    name for its product string, and a bulk endpoint of 512 bytes a packet
+    for each of its ``in_endpoint`` and ``out_endpoint``, on one
+    vendor-specific interface. tcs-sim waits until the host has configured
+    it and udev has given its usbfs node to the user, by watching the
+    bus's directory, before it says the device is made. Its readings go
+    out on the IN endpoint, each a transfer of its own, the latest
+    replacing one the vehicle has not taken yet, as a sensor's sample is;
+    what the vehicle writes to the OUT endpoint reaches the world as over
+    UDP. ``dummy_hcd`` has one device controller, and ``raw_gadget`` lets
+    a program play one device, which stays plugged in until the program
+    ends: so a run plays one, and a second with no ``sim_address`` is
+    refused, naming both (``tcsprotocol::node::device::usb::one_played``);
+    a device stopped stays on the bus, sending nothing. Where tcs-helpers'
+    ``bin/mkusb`` has not been run, tcs-sim refuses the device, naming the
+    script.
+
+    **Built** (2026-12-17): ``tcs_sim::node::device::usb``, with
+    ``tcsos::linux::raw_gadget::played``, which
+    ``tcspecial/tests/kernel-dummies.rs`` plays its device with too; run in
+    a virtual machine by ``make kernel-dummies-test``.
 
 Simulated Chips
 ===============

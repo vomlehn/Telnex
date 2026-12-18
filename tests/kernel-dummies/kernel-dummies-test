@@ -41,14 +41,16 @@ me="kernel-dummies-test"
 LIB_TEST="node::device::can::tests::a_frame_carries_a_packet_over_a_virtual_bus"
 
 # The unit tests among tcs-sim's own that simulate a device on a dummy
-# device: its half of the stub bus a desk's run shares with tcspecial, and
-# the event device it makes through uinput for two devices reading one
-# joystick. Each by its full path, run alone.
+# device: its half of the stub bus a desk's run shares with tcspecial, the
+# event device it makes through uinput for two devices reading one
+# joystick, and a USB device it plays on dummy_hcd. Each by its full path,
+# run alone: a process plays one USB device, until it ends.
 I2C_TESTS="node::device::i2c::tests::the_i2c_examples_power_monitor_"
 EVDEV_TESTS="node::device::evdev::tests::"
 SIM_TESTS=(
 	"${I2C_TESTS}is_simulated_on_the_stub_bus"
 	"${EVDEV_TESTS}two_devices_on_one_joystick_share_an_event_device"
+	"node::device::usb::tests::a_usb_device_is_played_on_dummy_hcd"
 )
 
 # In the guest, as its root: make the devices, run the tests as the user who

@@ -1067,6 +1067,17 @@ fn load(
 
     // Which event device each event device with no sim_address plays,
     // shared by every device reading one component.
+    // One USB device played in a run: see
+    // `tcsprotocol::node::device::usb::one_played`.
+    let played: Vec<&str> = configs
+        .iter()
+        .filter(|config| config.usb.is_some())
+        .map(|config| config.name.as_str())
+        .collect();
+    if let Err(e) = tcsprotocol::node::device::usb::one_played(&played) {
+        startup.error(format!("Error in {sim_path}: {e}"));
+        return None;
+    }
     if let Err(e) = event_devices(&mut configs, &dh_configs, &sims) {
         startup.error(format!("Error in {sim_path}: {e}"));
         return None;

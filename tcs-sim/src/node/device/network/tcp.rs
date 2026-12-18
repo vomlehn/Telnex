@@ -158,6 +158,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             evdev: None,
+            usb: None,
         }
     }
 

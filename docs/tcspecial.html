@@ -3204,8 +3204,8 @@ kernel's video test driver's, from tcs-helpers' <tt class="docutils literal">bin
 <td>--</td>
 <td>yes</td>
 </tr>
-<tr><td><tt class="docutils literal">usb</tt>, a vendor-specific USB device (its dummy device is one a
-test plays on <tt class="docutils literal">dummy_hcd</tt>, the kernel's dummy USB host
+<tr><td><tt class="docutils literal">usb</tt>, a vendor-specific USB device (its dummy device is one
+tcs-sim plays on <tt class="docutils literal">dummy_hcd</tt>, the kernel's dummy USB host
 controller, once tcs-helpers' <tt class="docutils literal">bin/mkusb</tt> lets it)</td>
 <td>yes</td>
 <td>--</td>
@@ -5141,16 +5141,21 @@ terminal it does not use optional, as <tt class="docutils literal"><span class="
 <li>Only one tcspecial can use a device: usbfs gives an interface to the
 first that claims it, and the second's node fails to open.</li>
 </ol>
-<p>On a desk, give the node a <tt class="docutils literal">sim_address</tt>, and tcs-sim sends its
-readings there, each as one datagram, and takes what tcspecial sends.
-Its dummy device is one played on <tt class="docutils literal">dummy_hcd</tt>, the kernel's dummy USB
-host controller, through <tt class="docutils literal">raw_gadget</tt>, which <tt class="docutils literal">sudo
-<span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> usb</tt> loads and gives
-you (see <a class="reference internal" href="#making-the-kernel-s-dummy-devices">Making the Kernel's Dummy Devices</a>), and which
-<tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> plays a device on and flies it
-against. tcs-sim does not play one yet, so a simulator file that
-simulates a usb device with no <tt class="docutils literal">sim_address</tt> is refused, saying to give
-one.</p>
+<p>On a desk, tcs-sim plays the device in one of two ways:</p>
+<ol class="arabic simple">
+<li>With no <tt class="docutils literal">sim_address</tt>, tcs-sim plays it on <tt class="docutils literal">dummy_hcd</tt>, the
+kernel's dummy USB host controller, through <tt class="docutils literal">raw_gadget</tt>, with the
+node's IDs, serial number and endpoints, so that tcspecial finds it on
+the bus as it would the hardware. Run <tt class="docutils literal">sudo
+<span class="pre">../tcs-helpers/bin/mk-kernel-dummies</span> <span class="pre">--on-this-host</span> usb</tt> once after
+each boot first (see <a class="reference internal" href="#making-the-kernel-s-dummy-devices">Making the Kernel's Dummy Devices</a>); without it,
+tcs-sim says the device cannot be played and names the script. A run
+plays one such device: <tt class="docutils literal">dummy_hcd</tt> has one device controller, so a
+second with no <tt class="docutils literal">sim_address</tt> is refused, naming both. A device played
+stays on the bus until tcs-sim ends.</li>
+<li>With a <tt class="docutils literal">sim_address</tt>, tcs-sim sends its readings there, each as one
+datagram, and takes what tcspecial sends.</li>
+</ol>
 </div>
 <div class="section" id="a-bluetooth-device">
 <h2><a class="toc-backref" href="#toc-entry-85">A Bluetooth Device</a></h2>

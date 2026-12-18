@@ -71,8 +71,9 @@ mod tests {
     #[test]
     fn each_stand_in_has_its_simulations_signature() {
         type Run = fn(DeviceConfig, Arc<Running>, Arc<Mutex<DeviceStats>>);
-        let runs: [Run; 10] = [
+        let runs: [Run; 11] = [
             run_node,
+            real::usb::run_usb_node,
             real::evdev::run_evdev_node,
             real::can::run_can_node,
             real::device_file::run_device_file_node,

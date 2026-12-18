@@ -253,6 +253,80 @@ pub fn named(usb: &crate::types::UsbConfig) -> String {
     }
 }
 
+/// The usbfs directories of dummy_hcd's buses, `/dev/bus/usb/BBB`, where a
+/// device played on it appears: what a player watches for udev's handing
+/// its node over. See `tcsos::linux::raw_gadget::played`.
+///
+/// # Arguments
+///
+/// * `host` - The host, whose `/sys` is read.
+///
+/// # Returns
+///
+/// Each.
+///
+/// # Errors
+///
+/// Why there is none: no `dummy_hcd` host controller, or `/sys` cannot be
+/// read.
+pub fn dummy_buses(
+    host: &crate::simulate::Host,
+) -> Result<Vec<std::path::PathBuf>, String> {
+    let platform = host.sys.join("bus/platform/devices");
+    let mut buses = Vec::new();
+    for entry in std::fs::read_dir(&platform)
+        .map_err(|e| format!("cannot list {}: {e}", platform.display()))?
+        .flatten()
+    {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.starts_with(&format!("{DUMMY_DRIVER}.")) {
+            continue;
+        }
+        for hub in std::fs::read_dir(entry.path())
+            .map_err(|e| format!("cannot list {name}: {e}"))?
+            .flatten()
+        {
+            let number = std::fs::read_to_string(hub.path().join("busnum"));
+            if let Ok(number) = number {
+                let number: u32 = number.trim().parse().map_err(|_| {
+                    format!("{name}'s busnum is not a number: {number}")
+                })?;
+                buses.push(std::path::PathBuf::from(format!(
+                    "/dev/bus/usb/{number:03}"
+                )));
+            }
+        }
+    }
+    if buses.is_empty() {
+        return Err(format!("there is no {DUMMY_DRIVER} host controller"));
+    }
+    Ok(buses)
+}
+
+/// Holds a run to one USB device played on dummy_hcd: it has one device
+/// controller, and a program plays one device on it, until it ends. A
+/// second is refused, naming both, and told to give one a `sim_address`.
+///
+/// # Arguments
+///
+/// * `played` - The names of the USB devices tcs-sim is to play, those
+///              with no `sim_address`.
+///
+/// # Errors
+///
+/// A message naming the first two.
+pub fn one_played(played: &[&str]) -> Result<(), String> {
+    match played {
+        [first, second, ..] => Err(format!(
+            "{first} and {second} are both USB devices with no sim_address, \
+             and tcs-sim plays one at a time, dummy_hcd having one device \
+             controller: give {second} a sim_address, such as \
+             127.0.0.1:7950, for tcspecial to reach it over UDP"
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Judges a USB device by the host controller it is on.
 ///
 /// # Arguments
@@ -337,6 +411,55 @@ mod tests {
         for bad in ["", " A1", "A1 ", "A\t1"] {
             assert!(serial_of("d", bad).is_err(), "{bad:?}");
         }
+    }
+
+    /// dummy_hcd's buses are found by its platform devices' root hubs, and
+    /// any other controller's are not; with none, it says so.
+    #[test]
+    fn dummy_hcds_buses_are_found() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let platform = dir.path().join("bus/platform/devices");
+        for (controller, hub, bus) in [
+            ("dummy_hcd.0", "usb3", "3"),
+            ("dummy_hcd.1", "usb4", "4"),
+            ("xhci-hcd.0", "usb1", "1"),
+        ] {
+            let at = platform.join(controller).join(hub);
+            std::fs::create_dir_all(&at).expect("made");
+            std::fs::write(at.join("busnum"), format!("{bus}\n"))
+                .expect("written");
+        }
+        let host = Host {
+            sys: dir.path().to_path_buf(),
+        };
+        let mut buses = dummy_buses(&host).expect("found");
+        buses.sort();
+        assert_eq!(
+            buses,
+            [
+                std::path::PathBuf::from("/dev/bus/usb/003"),
+                std::path::PathBuf::from("/dev/bus/usb/004")
+            ]
+        );
+        std::fs::remove_dir_all(platform.join("dummy_hcd.0")).expect("gone");
+        std::fs::remove_dir_all(platform.join("dummy_hcd.1")).expect("gone");
+        let why = dummy_buses(&host).expect_err("none");
+        assert!(why.contains("no dummy_hcd host controller"), "{why}");
+    }
+
+    /// One USB device is played in a run; a second is refused, naming
+    /// both, and told to give it a sim_address.
+    #[test]
+    fn one_usb_device_is_played_in_a_run() {
+        assert_eq!(one_played(&[]), Ok(()));
+        assert_eq!(one_played(&["spectrometer"]), Ok(()));
+        let why =
+            one_played(&["spectrometer", "camera", "third"]).expect_err("two");
+        assert!(
+            why.starts_with("spectrometer and camera are both USB devices")
+                && why.contains("give camera a sim_address"),
+            "{why}"
+        );
     }
 
     /// Only a device under dummy_hcd's platform device is a dummy; one on

@@ -313,6 +313,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             evdev: Some(plays),
+            usb: None,
         }
     }
 

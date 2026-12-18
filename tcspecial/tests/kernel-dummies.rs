@@ -1188,54 +1188,11 @@ fn a_v4l2_device_that_will_not_give_the_frame_is_refused() {
 const USB_VENDOR: u16 = 0x1209;
 const USB_PRODUCT: u16 = 0x0001;
 
-/// The usbfs directories of dummy_hcd's buses, where the device played
-/// will appear: watched before it is plugged in, so that udev's handing its
-/// node over is not missed.
-///
-/// # Returns
-///
-/// Each, `/dev/bus/usb/BBB`.
-///
-/// # Errors
-///
-/// Why there is none, with what makes one.
-fn dummy_buses() -> Result<Vec<PathBuf>, String> {
-    use tcsprotocol::node::device::usb::DUMMY_DRIVER;
-    let platform = Path::new("/sys/bus/platform/devices");
-    let mut buses = Vec::new();
-    for entry in tcsos::fs::read_dir(platform)
-        .map_err(|e| format!("cannot list {}: {e}", platform.display()))?
-        .flatten()
-    {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.starts_with(&format!("{DUMMY_DRIVER}.")) {
-            continue;
-        }
-        for hub in tcsos::fs::read_dir(entry.path())
-            .map_err(|e| format!("cannot list {name}: {e}"))?
-            .flatten()
-        {
-            let number = tcsos::fs::read_to_string(hub.path().join("busnum"));
-            if let Ok(number) = number {
-                let number: u32 = number.trim().parse().map_err(|_| {
-                    format!("{name}'s busnum is not a number: {number}")
-                })?;
-                buses.push(PathBuf::from(format!("/dev/bus/usb/{number:03}")));
-            }
-        }
-    }
-    if buses.is_empty() {
-        return Err(format!(
-            "there is no {DUMMY_DRIVER} host controller: make one with \
-             `{MAKE} usb`"
-        ));
-    }
-    Ok(buses)
-}
-
 /// Plugs a device in on dummy_hcd, played by this process through
 /// raw-gadget, and waits until the host has configured it and udev has
-/// given its usbfs node to this user.
+/// given its usbfs node to this user: see
+/// `tcsos::linux::raw_gadget::played`, which tcs-sim plays its USB devices
+/// with too.
 ///
 /// The device has a bulk IN endpoint, 0x81, and a bulk OUT one, 0x02, on a
 /// vendor-specific interface that no kernel driver binds.
@@ -1249,49 +1206,37 @@ fn dummy_buses() -> Result<Vec<PathBuf>, String> {
 ///
 /// Why it could not be played, with what lets this user play one.
 fn usb_gadget() -> Result<tcsos::linux::raw_gadget::Gadget, String> {
-    use tcsos::linux::raw_gadget::{Gadget, MadeDevice, MadeEndpoint};
-    use tcsos::linux::usbfs::{find, Wanted};
-    let buses = dummy_buses()?;
+    use tcsos::linux::raw_gadget::{played, MadeDevice, MadeEndpoint};
+    let hint = format!(
+        "Load dummy_hcd and raw_gadget, and give this user /dev/raw-gadget \
+         and the devices on dummy_hcd, with `{MAKE} usb`"
+    );
+    let buses = tcsprotocol::node::device::usb::dummy_buses(&Host::this())
+        .map_err(|e| format!("{e}. {hint}"))?;
     let dirs: Vec<&Path> = buses.iter().map(PathBuf::as_path).collect();
-    // Watched before the device is plugged in: see `DirWatch::until`.
-    let watch = tcsos::linux::fs::DirWatch::new(
+    let (gadget, path) = played(
+        MadeDevice {
+            vendor: USB_VENDOR,
+            product: USB_PRODUCT,
+            name: "tcspecial test device".to_string(),
+            serial: "kernel-dummies".to_string(),
+            endpoints: vec![
+                MadeEndpoint {
+                    address: 0x81,
+                    interrupt: false,
+                    max_packet: 512,
+                },
+                MadeEndpoint {
+                    address: 0x02,
+                    interrupt: false,
+                    max_packet: 512,
+                },
+            ],
+        },
         &dirs,
-        tcsos::linux::fs::Changes::Attributes,
+        PATIENCE,
     )
-    .map_err(|e| format!("cannot watch {buses:?}: {e}"))?;
-    let gadget = Gadget::plug_in(MadeDevice {
-        vendor: USB_VENDOR,
-        product: USB_PRODUCT,
-        name: "tcspecial test device".to_string(),
-        serial: "kernel-dummies".to_string(),
-        endpoints: vec![
-            MadeEndpoint {
-                address: 0x81,
-                interrupt: false,
-                max_packet: 512,
-            },
-            MadeEndpoint {
-                address: 0x02,
-                interrupt: false,
-                max_packet: 512,
-            },
-        ],
-    })
-    .map_err(|e| {
-        format!(
-            "cannot play a USB device through /dev/raw-gadget: {e}. Load \
-             dummy_hcd and raw_gadget, and give this user /dev/raw-gadget, \
-             with `{MAKE} usb`"
-        )
-    })?;
-    gadget.configured()?;
-    let wanted = Wanted {
-        vendor: USB_VENDOR,
-        product: USB_PRODUCT,
-        serial: None,
-    };
-    let found = find(Path::new("/sys"), &wanted)
-        .map_err(|e| format!("the device played was not found: {e:?}"))?;
+    .map_err(|e| format!("{e}. {hint}"))?;
     if !tcsprotocol::node::device::usb::judged(
         &Host::this(),
         &tcsprotocol::UsbConfig {
@@ -1306,33 +1251,8 @@ fn usb_gadget() -> Result<tcsos::linux::raw_gadget::Gadget, String> {
     .is_dummy()
     {
         return Err(format!(
-            "{} is on {} and is not judged a dummy device",
-            found.path.display(),
-            found.sys.display()
-        ));
-    }
-    // Made root's, and given to this user by udev just after.
-    let mut refused = None;
-    let opened = watch
-        .until(PATIENCE, || {
-            match tcsos::fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(&found.path)
-            {
-                Ok(_) => Some(()),
-                Err(e) => {
-                    refused = Some(e);
-                    None
-                }
-            }
-        })
-        .map_err(|e| format!("cannot wait for udev: {e}"))?;
-    if opened.is_none() {
-        return Err(format!(
-            "{} was plugged in, and is not this user's to open: {refused:?}. \
-             Give this user the devices on dummy_hcd with `{MAKE} usb`",
-            found.path.display()
+            "{} was played on dummy_hcd and is not judged a dummy device",
+            path.display()
         ));
     }
     Ok(gadget)
