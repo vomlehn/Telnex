@@ -3393,7 +3393,7 @@ being spoken to. <tt class="docutils literal"><span class="pre">tcsprotocol::gra
 counts the ports, for both ends; two sources landing on one port are
 refused.</dd>
 <dt>Requirement</dt>
-<dd>The ground and the vehicle are held to one configuration. Both digest the
+<dd><p class="first">The ground and the vehicle are held to one configuration. Both digest the
 configuration files they read with one function,
 <tt class="docutils literal"><span class="pre">tcsprotocol::config_digest::digest_of_graph</span></tt>: a SHA-256 over everything
 the vehicle and the ground act on -- the <tt class="docutils literal">tcspecial</tt> section, the device
@@ -3405,7 +3405,19 @@ beacon every <tt class="docutils literal">beacon.default_interval</tt>, from <tt
 <tt class="docutils literal">beacon.recv</tt>. tcs-moc compares the digest in each beacon with the one it
 computed itself; when they differ it says so on the beacon line and the
 console and asks the operator whether to continue anyway, quitting -- and
-stopping the tcspecial and tcs-sim it started -- if not.</dd>
+stopping the tcspecial and tcs-sim it started -- if not.</p>
+<p class="last">Because the digest is SHA-256, it also gives some protection against a
+counterfeit configuration. No one is known to be able to make a second
+set of files with the same SHA-256 as a given one, so a configuration
+that was changed, by accident or on purpose, gives a different digest
+from the one it imitates. That protection holds only where the digest it
+is compared with comes by a route the counterfeiter can't change, such as
+the digest tcs-verify printed for the configuration that was reviewed. The
+digest uses no key, so it is not authentication. Anyone who can change
+both the files and the digest they are checked against, or who can send a
+beacon, can make the two agree. Keeping such people off the link is left
+to software outside tcspecial, as &quot;Who may command the vehicle&quot; says.</p>
+</dd>
 <dt>Requirement</dt>
 <dd>Ground software gets a gateway node's data with a function call --
 <tt class="docutils literal"><span class="pre">tcsmoc::gateway::GatewayReceiver::open</span></tt> names the node in the
