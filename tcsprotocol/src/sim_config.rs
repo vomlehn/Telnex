@@ -2152,7 +2152,7 @@ pub enum Attached {
     },
     /// It is an event device whose axes, in the order its node names them,
     /// are each this ratio output, from minus one to one, scaled to the
-    /// axis's range: a joystick's `x` and `y`. See [`axed`].
+    /// axis's range: a joystick's `x` and `y`. See `axed`, which checks it.
     Axes { at: Vec<At> },
 }
 
