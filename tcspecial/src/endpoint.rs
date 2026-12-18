@@ -351,7 +351,36 @@ pub fn bind_oc_pair(
         Some(ground) => UdpEndpoint::sending_to(what, oc, ground)?,
         None => UdpEndpoint::new(what, oc)?,
     };
-    let writer = reader.try_clone()?;
+    paired(reader, UdpEndpoint::try_clone)
+}
+
+/// Makes a pair of an endpoint opened once: the reader, and the writer
+/// made from it, which shares what the reader opened.
+///
+/// Every factory below ends this way, so the boxing is done here, once.
+///
+/// # Arguments
+///
+/// * `reader`    - The endpoint, opened.
+/// * `writer_of` - How its writer is made from it: a duplicate of it, or a
+///                 writer of its own kind that shares it.
+///
+/// # Returns
+///
+/// The reader and the writer.
+///
+/// # Errors
+///
+/// What making the writer failed with.
+fn paired<R, W>(
+    reader: R,
+    writer_of: impl FnOnce(&R) -> TcsResult<W>,
+) -> TcsResult<EndpointPair>
+where
+    R: EndpointReadable + Send + 'static,
+    W: EndpointWritable + Send + 'static,
+{
+    let writer = writer_of(&reader)?;
     Ok((Box::new(reader), Box::new(writer)))
 }
 
@@ -388,29 +417,55 @@ pub fn bind_endpoint_pair(
 ) -> TcsResult<EndpointPair> {
     match config {
         EndpointConfig::Network(net_config) => match net_config.protocol {
-            NetworkProtocol::Udp => {
-                let reader = UdpEndpoint::new(what, net_config)?;
-                let writer = reader.try_clone()?;
-                Ok((Box::new(reader), Box::new(writer)))
-            }
-            NetworkProtocol::Tcp => {
-                let reader = TcpEndpoint::new_server(what, net_config)?;
-                let writer = reader.try_clone()?;
-                Ok((Box::new(reader), Box::new(writer)))
-            }
-            #[cfg(feature = "raw")]
-            NetworkProtocol::Raw(_) => {
-                let reader = RawEndpoint::connect(what, net_config)?;
-                let writer = reader.try_clone()?;
-                Ok((Box::new(reader), Box::new(writer)))
-            }
-            #[cfg(not(feature = "raw"))]
-            NetworkProtocol::Raw(_) => Err(not_built(what, tcsprotocol::RAW)),
+            NetworkProtocol::Udp => paired(
+                UdpEndpoint::new(what, net_config)?,
+                UdpEndpoint::try_clone,
+            ),
+            NetworkProtocol::Tcp => paired(
+                TcpEndpoint::new_server(what, net_config)?,
+                TcpEndpoint::try_clone,
+            ),
+            NetworkProtocol::Raw(_) => raw_pair(what, net_config),
             _ => Err(TcsError::Config(
                 "Unsupported network protocol".to_string(),
             )),
         },
         other => open_device_pair(what, other),
+    }
+}
+
+/// Opens a reader and a writer for a raw socket, once.
+///
+/// Connected, whichever way the device is used: a raw socket has no port to
+/// wait at, and a connected one hears only its device. So
+/// [`bind_endpoint_pair`] and [`hearing_endpoint_pair`] do the same with one,
+/// and both do it here. See node/device/network/raw.
+///
+/// # Arguments
+///
+/// * `what`       - What the endpoint is for, as errors name it.
+/// * `net_config` - The raw socket's address.
+///
+/// # Returns
+///
+/// The reader and the writer, the writer a duplicate of the reader.
+///
+/// # Errors
+///
+/// What opening or duplicating the socket failed with, and
+/// `TcsError::Config` in a build without the `raw` feature.
+fn raw_pair(what: &str, net_config: &NetworkConfig) -> TcsResult<EndpointPair> {
+    #[cfg(feature = "raw")]
+    {
+        paired(
+            RawEndpoint::connect(what, net_config)?,
+            RawEndpoint::try_clone,
+        )
+    }
+    #[cfg(not(feature = "raw"))]
+    {
+        let _ = net_config;
+        Err(not_built(what, tcsprotocol::RAW))
     }
 }
 
@@ -441,45 +496,35 @@ fn open_device_pair(
 ) -> TcsResult<EndpointPair> {
     match config {
         #[cfg(feature = "device-file")]
-        EndpointConfig::DeviceFile(dev_config) => {
-            let reader = DeviceFileEndpoint::new(what, dev_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
+        EndpointConfig::DeviceFile(dev_config) => paired(
+            DeviceFileEndpoint::new(what, dev_config)?,
+            DeviceFileEndpoint::try_clone,
+        ),
         // Each of these is a device file with terms of its own, applied when
         // it is opened: see the file for the kind. The duplicate carries what
         // was set rather than setting it again.
         #[cfg(feature = "serial")]
-        EndpointConfig::Serial(serial_config) => {
-            let reader = SerialEndpoint::new(what, serial_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
+        EndpointConfig::Serial(serial_config) => paired(
+            SerialEndpoint::new(what, serial_config)?,
+            SerialEndpoint::try_clone,
+        ),
         #[cfg(feature = "i2c")]
         EndpointConfig::I2c(i2c_config) => {
-            let reader = I2cEndpoint::new(what, i2c_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(I2cEndpoint::new(what, i2c_config)?, I2cEndpoint::try_clone)
         }
         #[cfg(feature = "spi")]
         EndpointConfig::Spi(spi_config) => {
-            let reader = SpiEndpoint::new(what, spi_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(SpiEndpoint::new(what, spi_config)?, SpiEndpoint::try_clone)
         }
         // A sensor on a thermal mass is opened as the device on its bus is:
         // see node::device::i2c_tmass.
         #[cfg(feature = "i2c_tmass")]
         EndpointConfig::I2cTmass(i2c_config) => {
-            let reader = I2cEndpoint::new(what, i2c_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(I2cEndpoint::new(what, i2c_config)?, I2cEndpoint::try_clone)
         }
         #[cfg(feature = "spi_tmass")]
         EndpointConfig::SpiTmass(spi_config) => {
-            let reader = SpiEndpoint::new(what, spi_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(SpiEndpoint::new(what, spi_config)?, SpiEndpoint::try_clone)
         }
         // A CAN controller is an interface rather than a file, so this is a
         // socket -- but one socket, shared by the pair, as a device file is:
@@ -488,71 +533,57 @@ fn open_device_pair(
         // one, so both factories do the same thing with it.
         #[cfg(feature = "can")]
         EndpointConfig::Can(can_config) => {
-            let reader = CanEndpoint::new(what, can_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(CanEndpoint::new(what, can_config)?, CanEndpoint::try_clone)
         }
         // A sensor's buffer: opened and read, and the writer it is paired
         // with has nothing to write. See endpoint_iio.
         #[cfg(feature = "iio")]
         EndpointConfig::Iio(iio_config) => {
-            let reader = IioEndpoint::new(what, iio_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(IioEndpoint::new(what, iio_config)?, IioEndpoint::try_clone)
         }
         // A hand controller's axes: opened, checked and read, and the
         // writer it is paired with has nothing to write. See
         // node::device::evdev.
         #[cfg(feature = "evdev")]
-        EndpointConfig::Evdev(evdev_config) => {
-            let reader = EvdevEndpoint::new(what, evdev_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
+        EndpointConfig::Evdev(evdev_config) => paired(
+            EvdevEndpoint::new(what, evdev_config)?,
+            EvdevEndpoint::try_clone,
+        ),
         // A PTP hardware clock: opened, its way of being read found and
         // logged, and read; the writer it is paired with has nothing to
         // write. See node::device::phc.
         #[cfg(feature = "phc")]
         EndpointConfig::Phc(phc_config) => {
-            let reader = PhcEndpoint::new(what, phc_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(PhcEndpoint::new(what, phc_config)?, PhcEndpoint::try_clone)
         }
         // A camera: opened, its frame set and its buffers mapped, and the
         // newest frame taken at each read; the writer it is paired with has
         // nothing to write. See node::device::v4l2.
         #[cfg(feature = "v4l2")]
         EndpointConfig::V4l2(v4l2_config) => {
-            let reader = V4l2Endpoint::new(what, v4l2_config)?;
-            let writer = reader.writer()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(V4l2Endpoint::new(what, v4l2_config)?, V4l2Endpoint::writer)
         }
         // A vendor-specific USB device: found by its IDs, its interfaces
         // claimed, and its IN endpoint read; the writer shares the device,
         // and sends through its OUT endpoint. See node::device::usb.
         #[cfg(feature = "usb")]
         EndpointConfig::Usb(usb_config) => {
-            let reader = UsbEndpoint::new(what, usb_config)?;
-            let writer = reader.writer();
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(UsbEndpoint::new(what, usb_config)?, |r| Ok(r.writer()))
         }
         // One value of a Bluetooth LE sensor: connected to on ATT's
         // channel, and the characteristic found by its UUIDs; the writer
         // shares the connection. See node::device::bluetooth.
         #[cfg(feature = "bluetooth")]
         EndpointConfig::Bluetooth(bt_config) => {
-            let reader = BluetoothEndpoint::new(what, bt_config)?;
-            let writer = reader.writer();
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(BluetoothEndpoint::new(what, bt_config)?, |r| Ok(r.writer()))
         }
         // A channel to another core: a character device carrying whole
         // messages both ways. See endpoint_rpmsg.
         #[cfg(feature = "rpmsg")]
-        EndpointConfig::Rpmsg(rpmsg_config) => {
-            let reader = RpmsgEndpoint::new(what, rpmsg_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
+        EndpointConfig::Rpmsg(rpmsg_config) => paired(
+            RpmsgEndpoint::new(what, rpmsg_config)?,
+            RpmsgEndpoint::try_clone,
+        ),
         // Discrete lines, watched for changes or driven: the request is made
         // once and the pair shares its descriptor, the kernel giving a line
         // to one request at a time, and what one half is told the other
@@ -562,20 +593,18 @@ fn open_device_pair(
             feature = "gpio_out",
             feature = "gpio_inout"
         ))]
-        EndpointConfig::Gpio(gpio_config) => {
-            let reader = GpioEndpoint::new(what, gpio_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
+        EndpointConfig::Gpio(gpio_config) => paired(
+            GpioEndpoint::new(what, gpio_config)?,
+            GpioEndpoint::try_clone,
+        ),
         // A synchronous line, which the kernel drives as a network interface:
         // the line is set up once and the pair shares the socket its frames
         // come and go on. See node/hdlc.
         #[cfg(feature = "hdlc")]
-        EndpointConfig::Hdlc(hdlc_config) => {
-            let reader = HdlcEndpoint::new(what, hdlc_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
-        }
+        EndpointConfig::Hdlc(hdlc_config) => paired(
+            HdlcEndpoint::new(what, hdlc_config)?,
+            HdlcEndpoint::try_clone,
+        ),
         // A type this build does not contain. A configuration with one is
         // refused as it is loaded, so this is reached only by an open nothing
         // checked first; it says what the load would have. Unreachable in a
@@ -630,17 +659,19 @@ pub fn reaching_endpoint_pair(
         EndpointConfig::Network(net_config)
             if net_config.protocol == NetworkProtocol::Udp =>
         {
-            let reader = UdpEndpoint::reaching(what, net_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(
+                UdpEndpoint::reaching(what, net_config)?,
+                UdpEndpoint::try_clone,
+            )
         }
         #[cfg(target_os = "linux")]
         EndpointConfig::Network(net_config)
             if net_config.protocol == NetworkProtocol::UnixDgram =>
         {
-            let reader = UnixDatagramEndpoint::reaching(what, net_config)?;
-            let writer = reader.try_clone()?;
-            Ok((Box::new(reader), Box::new(writer)))
+            paired(
+                UnixDatagramEndpoint::reaching(what, net_config)?,
+                UnixDatagramEndpoint::try_clone,
+            )
         }
         _ => connect_endpoint_pair(what, config),
     }
@@ -727,25 +758,21 @@ pub fn hearing_endpoint_pair(
                 if let Some(from) = sends_from {
                     reader.hear_only(what, from)?;
                 }
-                let writer = reader.try_clone()?;
-                Ok((Box::new(reader), Box::new(writer)))
+                paired(reader, UdpEndpoint::try_clone)
             }
-            NetworkProtocol::Tcp => {
-                let reader = TcpEndpoint::connect_retrying(what, net_config)?;
-                let writer = reader.try_clone()?;
-                Ok((Box::new(reader), Box::new(writer)))
-            }
+            NetworkProtocol::Tcp => paired(
+                TcpEndpoint::connect_retrying(what, net_config)?,
+                TcpEndpoint::try_clone,
+            ),
             // A Unix socket divides as TCP and UDP divide, for the same
             // reason: a stream is accepted and a datagram is not. The
             // difference is only that both are named by a path. Linux
             // alone: a page's sockets are named by address.
             #[cfg(target_os = "linux")]
-            NetworkProtocol::UnixStream => {
-                let reader =
-                    UnixStreamEndpoint::connect_retrying(what, net_config)?;
-                let writer = reader.try_clone()?;
-                Ok((Box::new(reader), Box::new(writer)))
-            }
+            NetworkProtocol::UnixStream => paired(
+                UnixStreamEndpoint::connect_retrying(what, net_config)?,
+                UnixStreamEndpoint::try_clone,
+            ),
             #[cfg(not(target_os = "linux"))]
             NetworkProtocol::UnixStream | NetworkProtocol::UnixDgram => {
                 Err(TcsError::Config(format!(
@@ -760,20 +787,9 @@ pub fn hearing_endpoint_pair(
                 if let Some(from) = sends_from {
                     reader.hear_only(what, from)?;
                 }
-                let writer = reader.try_clone()?;
-                Ok((Box::new(reader), Box::new(writer)))
+                paired(reader, UnixDatagramEndpoint::try_clone)
             }
-            // Connected, whichever way the device is used: a raw socket has
-            // no port to wait at, and a connected one hears only its device.
-            // See node/device/network/raw.
-            #[cfg(feature = "raw")]
-            NetworkProtocol::Raw(_) => {
-                let reader = RawEndpoint::connect(what, net_config)?;
-                let writer = reader.try_clone()?;
-                Ok((Box::new(reader), Box::new(writer)))
-            }
-            #[cfg(not(feature = "raw"))]
-            NetworkProtocol::Raw(_) => Err(not_built(what, tcsprotocol::RAW)),
+            NetworkProtocol::Raw(_) => raw_pair(what, net_config),
         },
         other => open_device_pair(what, other),
     }
