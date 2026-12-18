@@ -1778,15 +1778,6 @@ mod tests {
         );
     }
 
-    /// Makes a node's attributes as a file states them.
-    ///
-    /// # Arguments
-    ///
-    /// * `pairs` - Each attribute, with its value as written.
-    ///
-    /// # Returns
-    ///
-    /// The attributes, by name.
     /// Makes a node's attributes, with the types a vote, a thermostat or a
     /// program states where the test does not state them: what each is
     /// told besides is what these tests are about.
