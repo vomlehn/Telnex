@@ -2976,6 +2976,18 @@ Requirement
     console and asks the operator whether to continue anyway, quitting -- and
     stopping the tcspecial and tcs-sim it started -- if not.
 
+    Because the digest is SHA-256, it also gives some protection against a
+    counterfeit configuration. No one is known to be able to make a second
+    set of files with the same SHA-256 as a given one, so a configuration
+    that was changed, by accident or on purpose, gives a different digest
+    from the one it imitates. That protection holds only where the digest it
+    is compared with comes by a route the counterfeiter can't change, such as
+    the digest tcs-verify printed for the configuration that was reviewed. The
+    digest uses no key, so it is not authentication. Anyone who can change
+    both the files and the digest they are checked against, or who can send a
+    beacon, can make the two agree. Keeping such people off the link is left
+    to software outside tcspecial, as "Who may command the vehicle" says.
+
 Requirement
     Ground software gets a gateway node's data with a function call --
     ``tcsmoc::gateway::GatewayReceiver::open`` names the node in the
