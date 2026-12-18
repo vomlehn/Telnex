@@ -33,7 +33,7 @@ const STEP: f64 = 0.05;
 const LONGEST: f64 = 300.0;
 
 /// How high over the pad the lander is, in metres, where a hand eases the
-/// engine off: see [`eased`].
+/// engine off: see [`Flight::eased`].
 const LOW: f64 = 150.0;
 
 /// What share of the autopilot's push up the hand gives, low, in

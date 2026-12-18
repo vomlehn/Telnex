@@ -814,7 +814,7 @@ pub(crate) fn a_packet(
 }
 
 /// Makes the packet this pass should send from bytes `generate` gives, and
-/// does to it whatever the faults ask, as [`a_packet`] does with random
+/// does to it whatever the faults ask, as the tests' `a_packet` does with random
 /// bytes.
 ///
 /// `generate` is asked only for a packet that is to go: a dropped packet, or
