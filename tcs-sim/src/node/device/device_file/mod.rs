@@ -198,6 +198,7 @@ mod tests {
             driven: false,
             polling_interval: None,
             triggered: false,
+            evdev: None,
         })
     }
 

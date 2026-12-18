@@ -206,16 +206,14 @@ pub fn device_config_attached(
                 EndpointConfig::Spi(spi) | EndpointConfig::SpiTmass(spi),
                 None,
             ) => (DeviceProtocol::Spi, spi.path.clone(), 0, 0),
-            // An event device with no sim_address, whose dummy device tcs-sim
-            // does not make yet. Refused by `simulable` above, where the
-            // reason is written; said again here rather than assumed. See
-            // node::device::evdev.
+            // A hand controller the simulator can be, though not with a
+            // pty: its dummy device is an event device made through the
+            // kernel's uinput, shared by every device reading one stick,
+            // and the path the handler was told to open is made to lead
+            // there. Which event device is the plan's, made once every
+            // device is known: see node::device::evdev.
             (EndpointConfig::Evdev(evdev), None) => {
-                return Err(format!(
-                    "simulated device \"{}\" is an event device ({}), whose \
-                     dummy device tcs-sim does not make yet",
-                    dh.name.0, evdev.path
-                ))
+                (DeviceProtocol::Evdev, evdev.path.clone(), 0, 0)
             }
             // A PTP clock with no sim_address, which tcs-sim cannot make.
             // Refused by `simulable` above, as an event device is. See
@@ -325,6 +323,7 @@ pub fn device_config_attached(
         standing: Default::default(),
         driven: dh.driven,
         polling_interval: sim.polling_interval,
+        evdev: None,
     })
 }
 

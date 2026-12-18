@@ -139,6 +139,7 @@ mod tests {
             standing: Default::default(),
             driven: false,
             polling_interval: None,
+            evdev: None,
         }
     }
 

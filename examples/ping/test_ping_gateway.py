@@ -32,7 +32,9 @@ class ConnectTest(unittest.TestCase):
         station.bind(("127.0.0.1", 0))
         station_port = station.getsockname()[1]
         station.close()
-        digest = "00112233445566778899aabbccddeeff"
+        # A SHA-256 digest's thirty-two bytes, as a configuration's is.
+        digest = ("00112233445566778899aabbccddeeff"
+                  "ffeeddccbbaa99887766554433221100")
         setup = types.SimpleNamespace(
             command=CommandLink(
                 send=HostPort("127.0.0.1", station_port),

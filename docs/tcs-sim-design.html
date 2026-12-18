@@ -2164,25 +2164,46 @@ under <tt class="docutils literal">simulated</tt>, makes its pseudo-terminal and
 <tt class="docutils literal">dummy</tt>. It checks the settings of the ways not chosen but makes
 nothing for them, so a run never has two endpoints for one device.</dd>
 </dl>
-<p>Not implemented: an <tt class="docutils literal">evdev</tt> device's dummy device, <a class="reference external" href="tcspecial-design.html#evdev-devices-a-joystick">Evdev Devices: a
-Joystick</a>. Until it is,
-tcs-sim simulates an <tt class="docutils literal">evdev</tt> device only at its <tt class="docutils literal">sim_address</tt>, sending
-its readings there, four bytes an axis, and refuses one with none, saying
-to give one.</p>
+<p>An <tt class="docutils literal">evdev</tt> device's dummy device, <a class="reference external" href="tcspecial-design.html#evdev-devices-a-joystick">Evdev Devices: a Joystick</a>, is built: one whose
+node gives a <tt class="docutils literal">sim_address</tt> is simulated there, sending its readings,
+four bytes an axis; one that gives none is played on an event device
+tcs-sim makes.</p>
 <dl class="docutils">
 <dt>Requirement</dt>
 <dd>The dummy device of an <tt class="docutils literal">evdev</tt> device is an event device tcs-sim
 makes through the kernel's <tt class="docutils literal">uinput</tt>, one for each component of the
 physical model the devices read, named <tt class="docutils literal"><span class="pre">tcs-sim</span></tt> and the
 component's name, with every axis and range those devices' <tt class="docutils literal">axes</tt>
-give. Devices that state one axis with two ranges are refused,
-naming both.
-It lives while tcs-sim holds it open, so tcs-sim makes it as it starts,
-links the <tt class="docutils literal">path</tt> under the device's <tt class="docutils literal">dummy</tt> to the event device
-the kernel gave it, as it links a pseudo-terminal, and removes the link
-as it ends. Each step it sets each axis to the value of the terminal
-its device <tt class="docutils literal">connects</tt> to, scaled from minus one and one to the
-axis's range.</dd>
+give, and one of its own, named <tt class="docutils literal"><span class="pre">tcs-sim</span></tt> and the device's name, for
+a device joined to nothing. Two devices that read one axis of one
+event device must read it alike, with one range and joined to one
+terminal; two that differ are refused, naming both
+(<tt class="docutils literal"><span class="pre">tcsprotocol::node::device::evdev::planned</span></tt>). A name longer than
+<tt class="docutils literal">uinput</tt>'s 79 bytes is refused, naming the device.
+It lives while tcs-sim holds it open, so tcs-sim makes it as its first
+device starts, waits until udev has given it to the user, links the
+node's <tt class="docutils literal">path</tt> to the event device the kernel gave it, as it links a
+pseudo-terminal, and removes the link as the device stops, where the
+link still leads there. Each packet interval it sets the device's
+axes, as one report: each to the terminal it is joined to, scaled from
+minus one and one to the axis's range and held within it, or, for a
+device joined to nothing, to a random value in the axis's range, as
+every device joined to nothing sends random bytes.</dd>
+<dt>Requirement</dt>
+<dd><p class="first">An <tt class="docutils literal">evdev</tt> device's <tt class="docutils literal">connects</tt> joins each axis, by its Linux name,
+to a ratio output, <tt class="docutils literal">{ ABS_X: joystick_3_4.x, ABS_Y: joystick_3_4.y }</tt>;
+a device of one axis may name its one terminal alone. Every axis is
+joined, each once, and all to one component, the event device's; a
+terminal in another unit, an axis the node does not read, one left
+unjoined, two components and a sensor's errors are refused, saying
+what to write. A device at a <tt class="docutils literal">sim_address</tt> is joined the same way,
+and sends each axis as the dummy device would hold it.</p>
+<p class="last"><strong>Built</strong> (2026-12-17): <tt class="docutils literal"><span class="pre">tcs_sim::node::device::evdev</span></tt>,
+<tt class="docutils literal"><span class="pre">tcsprotocol::sim_config</span></tt>'s <tt class="docutils literal"><span class="pre">Attached::Axes</span></tt>, and
+<tt class="docutils literal"><span class="pre">tcsprotocol::node::device::evdev::planned</span></tt>; run in a virtual
+machine by <tt class="docutils literal">make <span class="pre">kernel-dummies-test</span></tt>, two devices reading one
+joystick.</p>
+</dd>
 <dt>Requirement</dt>
 <dd>An event device is judged a dummy device where its sysfs entry is under
 <tt class="docutils literal">/sys/devices/virtual/input</tt> and its name begins <tt class="docutils literal"><span class="pre">tcs-sim</span></tt>. A
@@ -2197,14 +2218,15 @@ tcs-helpers' <tt class="docutils literal"><span class="pre">bin/mk-kernel-dummie
 <tt class="docutils literal">bin/rmuinput</tt> takes it away. Where it has not been run, tcs-sim refuses
 the device, naming the script.</p>
 <p class="last"><strong>Built</strong> (2026-12-03), the scripts: tcs-helpers' <tt class="docutils literal">bin/mkuinput</tt> and
-<tt class="docutils literal">bin/rmuinput</tt>, which share the rule's path in <tt class="docutils literal"><span class="pre">bin/uinput-rule</span></tt>.
-tcs-sim's evdev dummy device, and its refusal, are not built yet.</p>
+<tt class="docutils literal">bin/rmuinput</tt>, which share the rule's path in <tt class="docutils literal"><span class="pre">bin/uinput-rule</span></tt>;
+(2026-12-17) tcs-sim's refusal, which names the script.</p>
 </dd>
 </dl>
-<p>Two lander tcspecials read one joystick: <tt class="docutils literal"><span class="pre">lander-a</span></tt> its <tt class="docutils literal">ABS_X</tt> and
-<tt class="docutils literal"><span class="pre">lander-b</span></tt> its <tt class="docutils literal">ABS_Y</tt>. An event device may be opened by any number of
-readers, so both devices' <tt class="docutils literal">dummy</tt> paths name one event device, <tt class="docutils literal"><span class="pre">tcs-sim</span>
-joystick_3_4</tt>, which tcs-sim makes once for the two.</p>
+<p>Were the lander's two tcspecials to read its joystick as an event device
+-- they read it over UDP today -- <tt class="docutils literal"><span class="pre">lander-a</span></tt> would read its <tt class="docutils literal">ABS_X</tt>
+and <tt class="docutils literal"><span class="pre">lander-b</span></tt> its <tt class="docutils literal">ABS_Y</tt>. An event device may be opened by any
+number of readers, so both devices' paths would lead to one event device,
+<tt class="docutils literal"><span class="pre">tcs-sim</span> joystick_3_4</tt>, which tcs-sim makes once for the two.</p>
 <dl class="docutils">
 <dt>Requirement</dt>
 <dd>A simulated device of a network endpoint is a socket of the configured

@@ -1415,6 +1415,61 @@ reads, so the INA226's conversion-ready flag stays set from one conversion
 to the next rather than clearing when read, and a triggered mode converts
 once when it is chosen. The alert pin is not modelled.
 
+**A joystick, played on an event device.** An ``evdev`` device with no
+``sim_address`` is played on an event device tcs-sim makes through the
+kernel's ``uinput``. Its ``connects`` joins each axis, by its Linux name,
+to a terminal from minus one to one, such as a joystick's, as a mapping;
+one axis may name its terminal alone:
+
+.. code-block:: text
+
+   connects               a terminal for each axis the node reads:
+                          { ABS_X: joystick_3_4.x, ABS_Y: joystick_3_4.y },
+                          each a ratio, scaled to the axis's range
+
+To play a joystick for a tcspecial that reads one:
+
+1. Let yourself make event devices, which needs root, once after each
+   boot:
+
+   .. code-block:: console
+
+      $ sudo ../tcs-helpers/bin/mkuinput --on-this-host
+
+2. In the configuration, give the ``evdev`` node a ``path`` tcs-sim may
+   make, such as ``/tmp/tcs-stick``, and no ``sim_address``.
+3. In the simulator file, put a joystick in the physical model and join
+   the device's axes to it:
+
+   .. code-block:: yaml
+
+      simulated_devices:
+        - type evdev:
+            - manufacturer unknown:
+                - part unk-1:
+                    - device: stick
+                      simulate: true
+                      packet_interval: 50 ms
+                      connects:
+                        ABS_X: joystick_3_4.x
+                        ABS_Y: joystick_3_4.y
+
+4. Check the two files together:
+
+   .. code-block:: console
+
+      $ tcs-verify stick.ytcs stick-sim.yaml
+
+   An axis the node does not read, one left unjoined, a terminal that is
+   not a ratio, or axes joined to two components is named.
+5. Run tcs-sim. As the device starts it makes the event device, named
+   ``tcs-sim joystick_3_4``, makes ``/tmp/tcs-stick`` a link to it, and
+   sets the axes every packet interval to where the joystick stands; the
+   link is taken away as it stops. Two tcspecials reading one joystick
+   read one event device, so give an axis both read the same range in
+   both configurations: tcs-sim refuses two that differ, naming both. With
+   no ``connects``, each axis moves to a random value in its range.
+
 **A device that needs power, or a temperature it works in.** A simulated
 device, joined to the model or not, may say what it needs of it to work,
 and is silent while it does not have it, as a part browned out or too hot

@@ -695,6 +695,7 @@ mod tests {
             standing: Default::default(),
             driven: true,
             polling_interval: None,
+            evdev: None,
         };
         let stats = Mutex::new(DeviceStats::default());
         let received = || stats.lock().unwrap().packets_recv;
@@ -758,6 +759,7 @@ mod tests {
             standing: Default::default(),
             driven,
             polling_interval: None,
+            evdev: None,
         };
         (config, at)
     }

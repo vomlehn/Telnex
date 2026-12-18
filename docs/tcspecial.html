@@ -3902,8 +3902,8 @@ firmware, a synchronous HDLC line needs a card, and RS-485's direction
 control is the driver of a real UART, which a pseudo-terminal refuses.</p>
 <p><tt class="docutils literal">evdev</tt> is the exception: it is flown against an event device made through
 the kernel's <tt class="docutils literal">uinput</tt> by <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt>, as the
-supported types are against theirs, but has no example of its own yet, and
-tcs-sim does not yet make its dummy device (see <a class="reference internal" href="#an-evdev-device">An Evdev Device</a>). So is
+supported types are against theirs, and tcs-sim makes its dummy device,
+but it has no example of its own yet (see <a class="reference internal" href="#an-evdev-device">An Evdev Device</a>). So is
 <tt class="docutils literal">phc</tt>, flown against a <tt class="docutils literal">netdevsim</tt> device's clock, <tt class="docutils literal">v4l2</tt>, flown
 against a <tt class="docutils literal">vivid</tt> camera, and <tt class="docutils literal">usb</tt>, flown against a device played on
 <tt class="docutils literal">dummy_hcd</tt>, with no example of their own either (see <a class="reference internal" href="#a-phc-device">A Phc Device</a>,
@@ -4824,12 +4824,25 @@ not locked against another, as a serial line is.</li>
 <p>To find a controller's axes and ranges, <tt class="docutils literal">evtest</tt> lists them, as
 <tt class="docutils literal">Event code 0 (ABS_X)</tt> with its <tt class="docutils literal">Min</tt> and <tt class="docutils literal">Max</tt>, and so does <tt class="docutils literal">cat
 /proc/bus/input/devices</tt>, more tersely.</p>
-<p>On a desk, give the node a <tt class="docutils literal">sim_address</tt>, and tcs-sim sends its readings
-there, in the same eight bytes. Its dummy device, an event device made
-through the kernel's <tt class="docutils literal">uinput</tt> and named <tt class="docutils literal"><span class="pre">tcs-sim</span></tt>, is what
-<tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt> flies it against; tcs-sim does not
-make one yet, so a simulator file that simulates an evdev device with no
-<tt class="docutils literal">sim_address</tt> is refused, saying to give one.</p>
+<p>On a desk, tcs-sim plays the controller in one of two ways:</p>
+<ol class="arabic simple">
+<li>With no <tt class="docutils literal">sim_address</tt>, tcs-sim makes an event device through the
+kernel's <tt class="docutils literal">uinput</tt>, named <tt class="docutils literal"><span class="pre">tcs-sim</span></tt> and the joystick's name, and
+makes the node's <tt class="docutils literal">path</tt> a link to it. Run <tt class="docutils literal">sudo
+<span class="pre">../tcs-helpers/bin/mkuinput</span> <span class="pre">--on-this-host</span></tt> once after each boot
+first: it lets you make event devices and gives you the ones tcs-sim
+makes. Without it, tcs-sim says the event device cannot be made and
+names the script.</li>
+<li>With a <tt class="docutils literal">sim_address</tt>, tcs-sim sends its readings there, four bytes
+an axis, and nothing is made.</li>
+</ol>
+<p>Either way, the simulator file's <tt class="docutils literal">connects</tt> joins each axis to a
+terminal of the world from minus one to one, such as a joystick's,
+<tt class="docutils literal">connects: { ABS_X: joystick_3_4.x, ABS_Y: joystick_3_4.y }</tt>, which is
+scaled to the axis's range; one axis may name its terminal alone. With no
+<tt class="docutils literal">connects</tt>, each axis moves to a random value in its range every packet
+interval. Two tcspecials reading one joystick, each its own axis, read one
+event device, so the two must give an axis they share the same range.</p>
 </div>
 <div class="section" id="a-phc-device">
 <h2><a class="toc-backref" href="#toc-entry-82">A Phc Device</a></h2>

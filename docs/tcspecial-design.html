@@ -12188,10 +12188,10 @@ rate the device gives.</dd>
 <p><strong>Built</strong> (2026-12-12), experimental: run against an event device made
 through <tt class="docutils literal">uinput</tt> by <tt class="docutils literal"><span class="pre">tcspecial/tests/kernel-dummies.rs</span></tt>, and against a
 simulated device at a <tt class="docutils literal">sim_address</tt> by
-<tt class="docutils literal"><span class="pre">tcspecial/tests/simulated-devices.rs</span></tt>. The lander's joystick is still
-read as a <tt class="docutils literal">network</tt> device, a value tcs-sim sends over UDP, and tcs-sim
-does not yet make the <tt class="docutils literal">uinput</tt> dummy device its requirement below asks
-for.</p>
+<tt class="docutils literal"><span class="pre">tcspecial/tests/simulated-devices.rs</span></tt>; (2026-12-17) tcs-sim makes its
+<tt class="docutils literal">uinput</tt> dummy device, and its test runs in the same virtual machine.
+The lander's joystick is still read as a <tt class="docutils literal">network</tt> device, a value
+tcs-sim sends over UDP.</p>
 <p>A hand controller -- a joystick, a crewed rover's drive stick, a pilot's
 throttle -- is an input device in Linux. Its driver, whether USB, Bluetooth
 or a GPIO-wired panel, gives an event device, <tt class="docutils literal">/dev/input/eventN</tt>, and the

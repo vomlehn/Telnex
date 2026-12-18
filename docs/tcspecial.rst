@@ -3611,8 +3611,8 @@ control is the driver of a real UART, which a pseudo-terminal refuses.
 
 ``evdev`` is the exception: it is flown against an event device made through
 the kernel's ``uinput`` by ``tcspecial/tests/kernel-dummies.rs``, as the
-supported types are against theirs, but has no example of its own yet, and
-tcs-sim does not yet make its dummy device (see `An Evdev Device`_). So is
+supported types are against theirs, and tcs-sim makes its dummy device,
+but it has no example of its own yet (see `An Evdev Device`_). So is
 ``phc``, flown against a ``netdevsim`` device's clock, ``v4l2``, flown
 against a ``vivid`` camera, and ``usb``, flown against a device played on
 ``dummy_hcd``, with no example of their own either (see `A Phc Device`_,
@@ -4463,12 +4463,25 @@ To find a controller's axes and ranges, ``evtest`` lists them, as
 ``Event code 0 (ABS_X)`` with its ``Min`` and ``Max``, and so does ``cat
 /proc/bus/input/devices``, more tersely.
 
-On a desk, give the node a ``sim_address``, and tcs-sim sends its readings
-there, in the same eight bytes. Its dummy device, an event device made
-through the kernel's ``uinput`` and named ``tcs-sim``, is what
-``tcspecial/tests/kernel-dummies.rs`` flies it against; tcs-sim does not
-make one yet, so a simulator file that simulates an evdev device with no
-``sim_address`` is refused, saying to give one.
+On a desk, tcs-sim plays the controller in one of two ways:
+
+1. With no ``sim_address``, tcs-sim makes an event device through the
+   kernel's ``uinput``, named ``tcs-sim`` and the joystick's name, and
+   makes the node's ``path`` a link to it. Run ``sudo
+   ../tcs-helpers/bin/mkuinput --on-this-host`` once after each boot
+   first: it lets you make event devices and gives you the ones tcs-sim
+   makes. Without it, tcs-sim says the event device cannot be made and
+   names the script.
+2. With a ``sim_address``, tcs-sim sends its readings there, four bytes
+   an axis, and nothing is made.
+
+Either way, the simulator file's ``connects`` joins each axis to a
+terminal of the world from minus one to one, such as a joystick's,
+``connects: { ABS_X: joystick_3_4.x, ABS_Y: joystick_3_4.y }``, which is
+scaled to the axis's range; one axis may name its terminal alone. With no
+``connects``, each axis moves to a random value in its range every packet
+interval. Two tcspecials reading one joystick, each its own axis, read one
+event device, so the two must give an axis they share the same range.
 
 A Phc Device
 ------------
