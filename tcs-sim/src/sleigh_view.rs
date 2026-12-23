@@ -10,12 +10,17 @@
 //! Xmas Lander's simulator file states as its outline the design's own
 //! silhouette, which the fit leaves as it is.
 //!
+//! Now and then a reindeer flies across the sky behind the sleigh, one
+//! in each seven with a glowing red nose: see [`reindeer_at`]. It is
+//! decoration, drawn on the window's own clock, and the flight knows
+//! nothing of it.
+//!
 //! Colour here is decoration, a picture of a place: it says nothing that
 //! the pane's words do not.
 
 use tcsprotocol::node::physical::lander::{Point, Resolved};
 
-use crate::lander_view::{at, circle};
+use crate::lander_view::{at, circle, highest_ground};
 
 /// One shape of the design: a closed polygon, its points in order, or a
 /// circle, its centre and radius, all in metres about the place between
@@ -341,7 +346,35 @@ impl Fit {
 /// green and blue.
 pub(crate) fn sleigh(f: &Resolved, place: Point) -> Vec<(String, [u8; 3])> {
     let fit = Fit::of(f);
-    DESIGN
+    drawn_design(
+        f,
+        DESIGN,
+        |point| fit.point(point, place),
+        |length| fit.length(length),
+    )
+}
+
+/// A design drawn part by part, each of its points and lengths taken into
+/// the world's metres.
+///
+/// # Arguments
+///
+/// * `f`      - The lander's figures, which give the display's height.
+/// * `design` - The design's parts, back to front.
+/// * `point`  - Takes a point of the design to the world's.
+/// * `length` - Takes a circle's radius in the design to the world's.
+///
+/// # Returns
+///
+/// Each part, back to front: its picture commands and its fill, red,
+/// green and blue.
+fn drawn_design(
+    f: &Resolved,
+    design: &[Part],
+    point: impl Fn(Point) -> Point,
+    length: impl Fn(f64) -> f64,
+) -> Vec<(String, [u8; 3])> {
+    design
         .iter()
         .map(|part| {
             let commands = part
@@ -350,18 +383,18 @@ pub(crate) fn sleigh(f: &Resolved, place: Point) -> Vec<(String, [u8; 3])> {
                 .map(|shape| match *shape {
                     Shape::Polygon(points) => {
                         let mut said = String::new();
-                        for (n, &point) in points.iter().enumerate() {
+                        for (n, &each) in points.iter().enumerate() {
                             let verb = if n == 0 { "M" } else { "L" };
                             said.push_str(&format!(
                                 "{verb} {} ",
-                                at(f, fit.point(point, place))
+                                at(f, point(each))
                             ));
                         }
                         said.push('Z');
                         said
                     }
                     Shape::Circle(centre, radius) => {
-                        circle(f, fit.point(centre, place), fit.length(radius))
+                        circle(f, point(centre), length(radius))
                     }
                 })
                 .collect::<Vec<_>>()
@@ -384,6 +417,336 @@ pub(crate) fn sleigh(f: &Resolved, place: Point) -> Vec<(String, [u8; 3])> {
 /// Its picture commands.
 pub(crate) fn lantern(f: &Resolved, place: Point, radius: f64) -> String {
     circle(f, Fit::of(f).point(LANTERN, place), radius)
+}
+
+/// The reindeer's coat, a light brown: light enough to show against the
+/// black sky at the size it is drawn, as a darker one does not.
+const COAT: [u8; 3] = [0xB5, 0x82, 0x4F];
+/// Its legs and ear, a darker brown, still light enough to show.
+const LEGS: [u8; 3] = [0x8B, 0x5A, 0x2B];
+/// Its antlers, pale horn.
+const HORN: [u8; 3] = [0xE8, 0xD3, 0xAE];
+/// Its tail, pale.
+const TAIL: [u8; 3] = [0xEE, 0xE2, 0xCF];
+
+/// A reindeer in full gallop, facing right as the sleigh does, in units of
+/// its own: the far legs first, then the body, the near legs over it, and
+/// the head with its antlers, collar and bell. Its nose is apart from it,
+/// [`REINDEER_NOSE`], since its colour changes from one reindeer to the
+/// next.
+const REINDEER: &[Part] = &[
+    Part {
+        fill: LEGS,
+        shapes: &[
+            Shape::Polygon(&[(9.0, 10.0), (11.0, 8.0), (2.0, 4.5), (0.5, 5.5)]),
+            Shape::Polygon(&[
+                (25.0, 9.0),
+                (27.0, 10.0),
+                (37.0, 6.5),
+                (36.0, 5.0),
+            ]),
+        ],
+    },
+    Part {
+        fill: TAIL,
+        shapes: &[Shape::Polygon(&[
+            (8.5, 13.0),
+            (5.5, 15.5),
+            (6.0, 13.0),
+            (8.2, 11.8),
+        ])],
+    },
+    Part {
+        fill: COAT,
+        shapes: &[
+            // The body, an ellipse 20 across and 9 high.
+            Shape::Polygon(&[
+                (28.0, 12.0),
+                (26.66, 14.25),
+                (23.0, 15.9),
+                (18.0, 16.5),
+                (13.0, 15.9),
+                (9.34, 14.25),
+                (8.0, 12.0),
+                (9.34, 9.75),
+                (13.0, 8.1),
+                (18.0, 7.5),
+                (23.0, 8.1),
+                (26.66, 9.75),
+            ]),
+            // The neck and the head.
+            Shape::Polygon(&[
+                (24.0, 13.5),
+                (27.5, 11.0),
+                (31.0, 18.5),
+                (28.5, 20.5),
+            ]),
+            Shape::Polygon(&[
+                (28.5, 20.5),
+                (30.0, 22.0),
+                (33.0, 22.0),
+                (36.5, 20.5),
+                (37.0, 19.3),
+                (35.0, 18.5),
+                (31.0, 18.5),
+            ]),
+        ],
+    },
+    Part {
+        fill: LEGS,
+        shapes: &[
+            Shape::Polygon(&[
+                (11.0, 10.0),
+                (13.0, 9.0),
+                (5.0, 3.5),
+                (3.5, 4.5),
+            ]),
+            Shape::Polygon(&[
+                (24.0, 10.0),
+                (26.0, 9.0),
+                (36.0, 5.2),
+                (35.0, 4.0),
+            ]),
+            // The ear.
+            Shape::Polygon(&[(30.0, 22.0), (28.5, 23.8), (31.0, 22.6)]),
+        ],
+    },
+    Part {
+        fill: HORN,
+        shapes: &[
+            Shape::Polygon(&[
+                (31.0, 21.8),
+                (32.0, 21.8),
+                (30.5, 26.0),
+                (28.0, 28.5),
+                (27.5, 27.8),
+                (29.7, 25.6),
+            ]),
+            Shape::Polygon(&[
+                (30.0, 25.2),
+                (30.8, 25.6),
+                (31.8, 28.0),
+                (31.2, 28.3),
+            ]),
+            Shape::Polygon(&[
+                (32.3, 21.8),
+                (33.3, 21.8),
+                (33.5, 25.5),
+                (32.0, 29.0),
+                (31.4, 28.7),
+                (32.6, 25.5),
+            ]),
+            Shape::Polygon(&[
+                (33.3, 25.0),
+                (34.0, 25.3),
+                (35.5, 27.3),
+                (35.0, 27.7),
+            ]),
+        ],
+    },
+    // A collar in the sleigh's green, with a gold bell on it.
+    Part {
+        fill: GREEN,
+        shapes: &[Shape::Polygon(&[
+            (25.1, 15.2),
+            (28.4, 12.9),
+            (29.0, 14.1),
+            (25.7, 16.4),
+        ])],
+    },
+    Part {
+        fill: GOLD,
+        shapes: &[Shape::Circle((27.4, 14.1), 0.9)],
+    },
+    Part {
+        fill: BLACK,
+        shapes: &[Shape::Circle((33.2, 20.9), 0.45)],
+    },
+];
+
+/// The reindeer's extent, the least and most X and Y of its design and its
+/// nose, in its own units.
+const REINDEER_EXTENT: (f64, f64, f64, f64) = (0.5, 38.1, 3.5, 29.0);
+
+/// Where its nose is, and the nose's radius, in its own units.
+const REINDEER_NOSE: Point = (37.0, 19.6);
+const NOSE_RADIUS: f64 = 1.1;
+
+/// The radius of the glow about a red nose, in the reindeer's units: the
+/// glow, not only the colour, is what marks the red-nosed one.
+const NOSE_GLOW: f64 = 3.0;
+
+/// How long a reindeer is, as a share of the lander's outline's width:
+/// larger than the sleigh, as a reindeer is not, so that its legs and
+/// antlers are seen at the size the pane is drawn.
+const REINDEER_SIZE: f64 = 1.2;
+
+/// A reindeer drawn once, at the middle of the display, facing one way;
+/// the pane moves it to where it flies.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ReindeerPicture {
+    /// Its parts, back to front: picture commands and fill.
+    pub parts: Vec<(String, [u8; 3])>,
+    /// Its nose: picture commands.
+    pub nose: String,
+    /// The glow about its nose, shown only for a red one.
+    pub glow: String,
+}
+
+/// How much the reindeer's design is stretched into metres, for a lander.
+///
+/// # Arguments
+///
+/// * `f` - The lander's figures.
+///
+/// # Returns
+///
+/// Metres to one of the design's units.
+fn reindeer_scale(f: &Resolved) -> f64 {
+    let (l0, l1, _, _) = f.extent();
+    let (x0, x1, _, _) = REINDEER_EXTENT;
+    REINDEER_SIZE * (l1 - l0) / (x1 - x0)
+}
+
+/// The middle of the display, in metres: where the reindeer is drawn
+/// once, and moved from.
+///
+/// # Arguments
+///
+/// * `f` - The lander's figures.
+///
+/// # Returns
+///
+/// The middle.
+pub(crate) fn display_middle(f: &Resolved) -> Point {
+    (f.width / 2.0, f.height / 2.0)
+}
+
+/// The reindeer drawn at the middle of the display, facing one way.
+///
+/// # Arguments
+///
+/// * `f`        - The lander's figures.
+/// * `leftward` - Whether it faces left, as one flying leftward does; it
+///                faces right otherwise.
+///
+/// # Returns
+///
+/// Its picture.
+pub(crate) fn reindeer_picture(
+    f: &Resolved,
+    leftward: bool,
+) -> ReindeerPicture {
+    let scale = reindeer_scale(f);
+    let (x0, x1, y0, y1) = REINDEER_EXTENT;
+    let centre = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    let (mx, my) = display_middle(f);
+    let across = if leftward { -scale } else { scale };
+    let point = |(x, y): Point| {
+        (mx + (x - centre.0) * across, my + (y - centre.1) * scale)
+    };
+    let nose = point(REINDEER_NOSE);
+    ReindeerPicture {
+        parts: drawn_design(f, REINDEER, point, |length| length * scale),
+        nose: circle(f, nose, NOSE_RADIUS * scale),
+        glow: circle(f, nose, NOSE_GLOW * scale),
+    }
+}
+
+/// How often a reindeer flies across, in seconds of the window's clock:
+/// one in each period, at a moment in it drawn at random.
+const REINDEER_EVERY: f64 = 40.0;
+
+/// How long one takes to fly across the display, in seconds.
+const REINDEER_CROSSING: f64 = 12.0;
+
+/// How far above the highest ground a reindeer flies, at the least, in
+/// metres, and how far below the top of the display, at the least.
+const REINDEER_ABOVE_GROUND: f64 = 40.0;
+const REINDEER_BELOW_TOP: f64 = 20.0;
+
+/// How high a reindeer bobs as it gallops, in metres, and how often, in
+/// times a second.
+const REINDEER_BOB: f64 = 3.0;
+const REINDEER_GALLOP: f64 = 1.5;
+
+/// In each run of this many reindeer, one has a red nose.
+pub(crate) const RED_NOSE_ONE_IN: u64 = 7;
+
+/// Mixed into a crossing's seed, and into a run's, so that the draws for
+/// the two differ.
+const CROSSING_SALT: u64 = 0x5EED_0001;
+const RUN_SALT: u64 = 0x5EED_0002;
+
+/// A reindeer flying across the display.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Reindeer {
+    /// Where its middle is, in metres.
+    pub place: Point,
+    /// Whether it flies leftward, and so faces left.
+    pub leftward: bool,
+    /// Whether its nose is red, and glows.
+    pub red_nose: bool,
+}
+
+/// Which reindeer, if any, is flying across the display at a moment: one
+/// in each [`REINDEER_EVERY`] seconds, starting at a moment in the period
+/// drawn at random, flying leftward or rightward at a height drawn at
+/// random in the sky above the highest ground, and taking
+/// [`REINDEER_CROSSING`] seconds from just off one side to just off the
+/// other. In each run of [`RED_NOSE_ONE_IN`] reindeer, the periods taken
+/// in turn from the first, one drawn at random has a red nose. The same
+/// moment gives the same reindeer.
+///
+/// # Arguments
+///
+/// * `f`       - The lander's figures.
+/// * `seconds` - The window's clock, in seconds.
+///
+/// # Returns
+///
+/// The reindeer, or `None` while none flies.
+pub(crate) fn reindeer_at(f: &Resolved, seconds: f64) -> Option<Reindeer> {
+    let seconds = seconds.max(0.0);
+    let period = (seconds / REINDEER_EVERY).floor();
+    let n = period as u64;
+    let mut draws = Draws::new(n ^ CROSSING_SALT);
+    let start = draws.next() * (REINDEER_EVERY - REINDEER_CROSSING);
+    let t = seconds - period * REINDEER_EVERY - start;
+    if !(0.0..REINDEER_CROSSING).contains(&t) {
+        return None;
+    }
+    let leftward = draws.next() < 0.5;
+    let scale = reindeer_scale(f);
+    let (x0, x1, y0, y1) = REINDEER_EXTENT;
+    let (half_long, half_high) =
+        ((x1 - x0) / 2.0 * scale, (y1 - y0) / 2.0 * scale);
+    let lowest =
+        highest_ground(f, 0.0, f.width) + REINDEER_ABOVE_GROUND + half_high;
+    let highest = f.height - REINDEER_BELOW_TOP - half_high;
+    let height = if highest > lowest {
+        lowest + draws.next() * (highest - lowest)
+    } else {
+        highest
+    };
+    let flown = t / REINDEER_CROSSING;
+    let from = -half_long;
+    let to = f.width + half_long;
+    let x = if leftward {
+        to + (from - to) * flown
+    } else {
+        from + (to - from) * flown
+    };
+    let bob =
+        REINDEER_BOB * (t * REINDEER_GALLOP * std::f64::consts::TAU).sin();
+    let run = n / RED_NOSE_ONE_IN;
+    let red =
+        (Draws::new(run ^ RUN_SALT).next() * RED_NOSE_ONE_IN as f64) as u64;
+    Some(Reindeer {
+        place: (x, height + bob),
+        leftward,
+        red_nose: n % RED_NOSE_ONE_IN == red,
+    })
 }
 
 /// The most sparkles a plume's glow has, at full thrust; its core has half
@@ -626,26 +989,53 @@ mod tests {
     /// fitted by is its own.
     #[test]
     fn the_design_reaches_its_extent() {
+        assert_eq!(reach(DESIGN, &[]), DESIGN_EXTENT);
+    }
+
+    /// The reindeer's extent is what its points and its nose reach.
+    #[test]
+    fn the_reindeer_reaches_its_extent() {
+        let nose = [Shape::Circle(REINDEER_NOSE, NOSE_RADIUS)];
+        assert_eq!(reach(REINDEER, &nose), REINDEER_EXTENT);
+    }
+
+    /// The least and most X and Y a design's shapes reach.
+    ///
+    /// # Arguments
+    ///
+    /// * `design` - Its parts.
+    /// * `more`   - Shapes drawn apart from them.
+    ///
+    /// # Returns
+    ///
+    /// The least X, the most, the least Y and the most.
+    fn reach(design: &[Part], more: &[Shape]) -> (f64, f64, f64, f64) {
         let mut reach = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
-        for part in DESIGN {
-            for shape in part.shapes {
-                let points: Vec<Point> = match *shape {
-                    Shape::Polygon(points) => points.to_vec(),
-                    Shape::Circle((x, y), r) => {
-                        vec![(x - r, y - r), (x + r, y + r)]
-                    }
-                };
-                for (x, y) in points {
-                    reach = (
-                        reach.0.min(x),
-                        reach.1.max(x),
-                        reach.2.min(y),
-                        reach.3.max(y),
-                    );
+        let shapes = design.iter().flat_map(|part| part.shapes).chain(more);
+        for shape in shapes {
+            let points: Vec<Point> = match *shape {
+                Shape::Polygon(points) => points.to_vec(),
+                Shape::Circle((x, y), r) => {
+                    vec![(x - r, y - r), (x + r, y + r)]
                 }
+            };
+            for (x, y) in points {
+                reach = (
+                    reach.0.min(x),
+                    reach.1.max(x),
+                    reach.2.min(y),
+                    reach.3.max(y),
+                );
             }
         }
-        assert_eq!(reach, DESIGN_EXTENT);
+        // Rounded, as the extent is written.
+        let round = |v: f64| (v * 1000.0).round() / 1000.0;
+        (
+            round(reach.0),
+            round(reach.1),
+            round(reach.2),
+            round(reach.3),
+        )
     }
 
     /// On an outline of the design's own extent the design is drawn as it
@@ -725,6 +1115,77 @@ mod tests {
     }
 
     /// A present is a box, and two ribbons and a bow's two loops over it.
+    #[test]
+    fn a_reindeer_flies_across_now_and_then() {
+        let f = figures();
+        let shown: Vec<Option<Reindeer>> = (0..4000)
+            .map(|tenth| reindeer_at(&f, tenth as f64 / 10.0))
+            .collect();
+        let flying = shown.iter().filter(|r| r.is_some()).count();
+        // 400 s is ten periods, each with one crossing of 12 s.
+        assert!((1100..=1300).contains(&flying), "{flying} tenths");
+        for r in shown.iter().flatten() {
+            let (x, y) = r.place;
+            assert!(x > -f.width && x < 2.0 * f.width, "{x}");
+            assert!(y > highest_ground(&f, 0.0, f.width), "{y}");
+            assert!(y < f.height, "{y}");
+        }
+    }
+
+    #[test]
+    fn a_reindeer_crosses_the_way_it_faces() {
+        let f = figures();
+        let mut seen = [false, false];
+        for tenth in 0..4000 {
+            let now = tenth as f64 / 10.0;
+            let (Some(a), Some(b)) =
+                (reindeer_at(&f, now), reindeer_at(&f, now + 0.1))
+            else {
+                continue;
+            };
+            if a.leftward != b.leftward {
+                continue;
+            }
+            assert_eq!(b.place.0 < a.place.0, a.leftward, "at {now} s");
+            seen[a.leftward as usize] = true;
+        }
+        assert_eq!(seen, [true, true], "both ways seen");
+    }
+
+    #[test]
+    fn one_reindeer_in_seven_has_a_red_nose() {
+        let f = figures();
+        for run in 0..20u64 {
+            let reds = (0..RED_NOSE_ONE_IN)
+                .filter(|k| {
+                    let period = run * RED_NOSE_ONE_IN + k;
+                    let start = period as f64 * REINDEER_EVERY;
+                    (0..400).any(|tenth| {
+                        reindeer_at(&f, start + tenth as f64 / 10.0)
+                            .is_some_and(|r| r.red_nose)
+                    })
+                })
+                .count();
+            assert_eq!(reds, 1, "run {run}");
+        }
+    }
+
+    #[test]
+    fn a_reindeer_is_drawn_facing_its_way() {
+        let f = figures();
+        let right = reindeer_picture(&f, false);
+        let left = reindeer_picture(&f, true);
+        assert_eq!(right.parts.len(), REINDEER.len());
+        assert!(right.nose.starts_with('M') && right.glow.starts_with('M'));
+        // The nose leads: right of the middle facing right, left of it
+        // facing left.
+        let nose_x = |p: &ReindeerPicture| {
+            p.nose.split(' ').nth(1).unwrap().parse::<f64>().unwrap()
+        };
+        let (mx, _) = display_middle(&f);
+        assert!(nose_x(&right) > mx && nose_x(&left) < mx);
+    }
+
     #[test]
     fn a_present_is_a_box_tied_with_ribbon() {
         let (wrapped, tied) = present(&figures(), (500.0, 100.0), 0.3, 5.0);

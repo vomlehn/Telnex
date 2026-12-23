@@ -317,6 +317,18 @@ export struct PicturePart {
     fill: color,
 }
 
+// A reindeer drawn once, at the middle of the display, facing one way:
+// its parts, its nose, and the glow about a red nose. Set by Rust: see
+// sleigh_view's reindeer_picture.
+export struct ReindeerPicture {
+    // Its parts, back to front.
+    parts: [PicturePart],
+    // Its nose, as path commands in metres.
+    nose: string,
+    // The glow about its nose, shown only for a red one.
+    glow: string,
+}
+
 // What tcs-sim shows of a world that has a lander, and what the joystick
 // says: set and handled by Rust, read by LanderPane. A global, so that
 // the pane can be put in any window without each passing it all on.
@@ -348,6 +360,17 @@ export global LanderScene {
     in-out property <bool> sleigh: false;
     in-out property <[PicturePart]> picture;
     in-out property <bool> picture-shown: false;
+    // A sleigh's reindeer, flying across the sky now and then: drawn
+    // once facing each way, at the middle of the display, by Rust; and
+    // whether one flies now, which way, whether its nose is red, and how
+    // far it is from the middle, across and up, in metres.
+    in-out property <ReindeerPicture> reindeer-rightward;
+    in-out property <ReindeerPicture> reindeer-leftward;
+    in-out property <bool> reindeer-shown: false;
+    in-out property <bool> reindeer-flies-left: false;
+    in-out property <bool> reindeer-red-nose: false;
+    in-out property <float> reindeer-dx: 0;
+    in-out property <float> reindeer-dy: 0;
     // The lander's lights, seen from its right side: a steady green one
     // facing the viewer from the middle of its cabin, and white ones on the
     // cabin's top, bottom and rear, and whether those are in a flash now:
@@ -557,6 +580,44 @@ export component LanderPicture inherits Rectangle {
         source: LanderScene.sky;
         image-fit: fill;
         accessible-role: none;
+    }
+    // A sleigh's reindeer, in the sky behind everything else, moved to
+    // where it flies: light browns, unedged, since a black edge is lost
+    // against the black sky it flies in; its nose black, or vermillion
+    // in a glow of its own for the red-nosed one.
+    if LanderScene.reindeer-shown: Rectangle {
+        property <ReindeerPicture> drawn: LanderScene.reindeer-flies-left
+            ? LanderScene.reindeer-leftward : LanderScene.reindeer-rightward;
+        x: LanderScene.reindeer-dx / LanderScene.world-width * parent.width;
+        y: -LanderScene.reindeer-dy / LanderScene.world-height
+            * parent.height;
+        width: parent.width;
+        height: parent.height;
+        for part in drawn.parts: Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: LanderScene.world-width;
+            viewbox-height: LanderScene.world-height;
+            commands: part.commands;
+            fill: part.fill;
+        }
+        if LanderScene.reindeer-red-nose: Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: LanderScene.world-width;
+            viewbox-height: LanderScene.world-height;
+            commands: drawn.glow;
+            fill: #D55E00;
+            opacity: 0.45;
+        }
+        Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: LanderScene.world-width;
+            viewbox-height: LanderScene.world-height;
+            commands: drawn.nose;
+            fill: LanderScene.reindeer-red-nose ? #D55E00 : #1A1A1A;
+        }
     }
     // The debris, behind the ground, so that a fragment stopped
     // on it shows half buried: a lander's fragments grey, a sleigh's

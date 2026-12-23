@@ -7,9 +7,9 @@ use std::rc::Rc;
 
 use slint::ComponentHandle;
 use tcs_sim::lander_view::{
-    dot_of, ground_picture, pad, picture_model, sky_of, Frame, Watch,
-    ACCELERATION_X, ACCELERATION_Y, CRASHED, FUEL, LANDED, LIGHTS, THROTTLE_X,
-    THROTTLE_Y, VELOCITY_X, VELOCITY_Y, X, Y,
+    dot_of, ground_picture, pad, picture_model, reindeer_pictures, sky_of,
+    Frame, Watch, ACCELERATION_X, ACCELERATION_Y, CRASHED, FUEL, LANDED,
+    LIGHTS, THROTTLE_X, THROTTLE_Y, VELOCITY_X, VELOCITY_Y, X, Y,
 };
 use tcs_ui::windows::Closed;
 use tcsos::time::{Duration, Instant};
@@ -18,7 +18,8 @@ use tcsprotocol::node::physical::lander::{Appearance, Resolved};
 use crate::readings::{Readings, Sky, State};
 use crate::station::Station;
 use crate::{
-    Colors, LanderScene, NodeBox, NodeLine, PicturePart, StationWindow, Theme,
+    Colors, LanderScene, NodeBox, NodeLine, PicturePart, ReindeerPicture,
+    StationWindow, Theme,
 };
 use slint::{Model, ModelRc, VecModel};
 
@@ -332,6 +333,16 @@ fn set_picture(scene: &LanderScene<'_>, f: &Resolved) {
         commands: commands.into(),
         fill,
     }));
+    let [rightward, leftward] = reindeer_pictures(
+        f,
+        |(commands, fill)| PicturePart {
+            commands: commands.into(),
+            fill,
+        },
+        |parts, nose, glow| ReindeerPicture { parts, nose, glow },
+    );
+    scene.set_reindeer_rightward(rightward);
+    scene.set_reindeer_leftward(leftward);
 }
 
 /// Sets the window's lander scene from a frame, as tcs-sim sets its own.
@@ -363,6 +374,11 @@ fn set_frame(scene: &LanderScene<'_>, frame: &Frame) {
     scene.set_debris_c(debris_c.as_str().into());
     scene.set_ribbons(frame.debris.ribbons.as_str().into());
     scene.set_picture_shown(frame.picture_shown);
+    scene.set_reindeer_shown(frame.reindeer_shown);
+    scene.set_reindeer_flies_left(frame.reindeer_flies_left);
+    scene.set_reindeer_red_nose(frame.reindeer_red_nose);
+    scene.set_reindeer_dx(frame.reindeer_dx);
+    scene.set_reindeer_dy(frame.reindeer_dy);
     scene.set_face(frame.face.as_str().into());
     scene.set_state(match frame.countdown {
         Some(left) => {

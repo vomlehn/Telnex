@@ -723,7 +723,8 @@ fn lander_screenshots() {
 }
 
 /// Makes the pictures of Xmas Lander's sleigh the lander design shows,
-/// flying with its sparkles and crashed among its presents, from its
+/// flying with its sparkles, crashed among its presents, and flying under
+/// a red-nosed reindeer, from its
 /// simulator file as it is shipped, flown as the lander's pictures are.
 #[test]
 #[ignore = "makes Xmas Lander's screenshots: make screenshots-lander"]
@@ -751,6 +752,30 @@ fn xmas_lander_screenshots() {
     // presents show through it.
     pane.show(&lander_flight::crashed_for(&f, 4.0), false, (0.0, 0.0));
     pane.shoot("xmas-lander-crashed.png");
+
+    // The first red-nosed reindeer, when it is a third of the way across,
+    // over the sleigh flying as above.
+    let (mut frame, axes) =
+        lander_flight::flying_eased(&f, lander_flight::XMAS_EASED);
+    let third = |now: f64| {
+        crate::sleigh_view::reindeer_at(&f, now).is_some_and(|r| {
+            let across = if r.leftward {
+                f.width - r.place.0
+            } else {
+                r.place.0
+            };
+            r.red_nose && across >= f.width / 3.0
+        })
+    };
+    let now = (0..)
+        .map(|tenth| tenth as f64 / 10.0)
+        .find(|&now| third(now))
+        .expect("a red-nosed reindeer in every seven periods");
+    lander_view::set_reindeer(&mut frame, &f, now);
+    pane.hold_stick();
+    pane.show(&frame, false, axes);
+    pane.shoot("xmas-lander-reindeer.png");
+    pane.let_go();
 }
 
 /// Makes the pictures of the Controls and displays pane the manual shows,

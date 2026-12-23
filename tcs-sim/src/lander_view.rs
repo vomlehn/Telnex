@@ -538,7 +538,7 @@ impl Autopilot {
 /// # Returns
 ///
 /// The height, in metres.
-fn highest_ground(f: &Resolved, from: f64, to: f64) -> f64 {
+pub(crate) fn highest_ground(f: &Resolved, from: f64, to: f64) -> f64 {
     f.ground
         .iter()
         .filter(|(x, _)| (from..=to).contains(x))
@@ -2179,6 +2179,58 @@ pub(crate) fn draw_landscape(pane: &LanderScene<'_>, f: &Resolved) {
         commands: commands.into(),
         fill,
     }));
+    let [rightward, leftward] = reindeer_pictures(
+        f,
+        |(commands, fill)| crate::PicturePart {
+            commands: commands.into(),
+            fill,
+        },
+        |parts, nose, glow| crate::ReindeerPicture { parts, nose, glow },
+    );
+    pane.set_reindeer_rightward(rightward);
+    pane.set_reindeer_leftward(leftward);
+}
+
+/// A sleigh's reindeer, drawn once facing right and once facing left, as
+/// a window's pictures of it: each at the middle of the display, which
+/// the pane moves to where the reindeer flies. Each window has its own
+/// types for a part and a picture, which Slint makes for it, and so says
+/// how each is made.
+///
+/// # Arguments
+///
+/// * `f`       - The lander's figures.
+/// * `part`    - Makes a window's part from its commands and its colour.
+/// * `picture` - Makes a window's picture from its parts, its nose and
+///               the glow about its nose.
+///
+/// # Returns
+///
+/// The reindeer facing right, and facing left.
+pub fn reindeer_pictures<P: Clone + 'static, R>(
+    f: &Resolved,
+    part: impl Fn((String, slint::Color)) -> P,
+    picture: impl Fn(
+        slint::ModelRc<P>,
+        slint::SharedString,
+        slint::SharedString,
+    ) -> R,
+) -> [R; 2] {
+    [false, true].map(|leftward| {
+        let drawn = sleigh_view::reindeer_picture(f, leftward);
+        let parts: Vec<P> = drawn
+            .parts
+            .into_iter()
+            .map(|(commands, [r, g, b])| {
+                part((commands, slint::Color::from_rgb_u8(r, g, b)))
+            })
+            .collect();
+        picture(
+            slint::ModelRc::new(slint::VecModel::from(parts)),
+            drawn.nose.into(),
+            drawn.glow.into(),
+        )
+    })
 }
 
 /// The lander's picture in colour as a window's model of it: see
@@ -2324,6 +2376,17 @@ pub struct Frame {
     /// Whether the lander's picture in colour shows: a sleigh's, until it
     /// crashes.
     pub picture_shown: bool,
+    /// Whether a sleigh's reindeer flies across the sky now.
+    pub reindeer_shown: bool,
+    /// Whether it flies leftward, and so faces left.
+    pub reindeer_flies_left: bool,
+    /// Whether its nose is red: one reindeer in seven's.
+    pub reindeer_red_nose: bool,
+    /// How far it is from the middle of the display, across and up, in
+    /// metres: the pane moves its picture, drawn once there, by this much.
+    pub reindeer_dx: f32,
+    /// Up.
+    pub reindeer_dy: f32,
     /// The smiling face, on a landing.
     pub face: String,
     /// What the lander is doing, in words.
@@ -2390,6 +2453,9 @@ impl Watch {
         let mut frame = painted_from(f, out, picture, twinkle);
         frame.pad_lit = pad_lit(seconds);
         frame.strobe_lit = out[LIGHTS] > 0.5;
+        if f.appearance == Appearance::Sleigh {
+            set_reindeer(&mut frame, f, seconds);
+        }
         let crashed = out[CRASHED] > 0.5;
         if !crashed {
             self.flying = Some(Flying {
@@ -2495,6 +2561,27 @@ impl Watch {
     }
 }
 
+/// Puts in a frame the reindeer that flies across a sleigh's sky at a
+/// moment, if one does: see [`sleigh_view::reindeer_at`].
+///
+/// # Arguments
+///
+/// * `frame`   - The frame.
+/// * `f`       - The lander's figures.
+/// * `seconds` - The window's time, in seconds.
+pub(crate) fn set_reindeer(frame: &mut Frame, f: &Resolved, seconds: f64) {
+    let Some(reindeer) = sleigh_view::reindeer_at(f, seconds) else {
+        frame.reindeer_shown = false;
+        return;
+    };
+    let (mx, my) = sleigh_view::display_middle(f);
+    frame.reindeer_shown = true;
+    frame.reindeer_flies_left = reindeer.leftward;
+    frame.reindeer_red_nose = reindeer.red_nose;
+    frame.reindeer_dx = (reindeer.place.0 - mx) as f32;
+    frame.reindeer_dy = (reindeer.place.1 - my) as f32;
+}
+
 /// Sets tcs-sim's pane from a frame.
 ///
 /// # Arguments
@@ -2524,6 +2611,11 @@ pub(crate) fn set_frame(pane: &LanderScene<'_>, frame: &Frame) {
     pane.set_debris_c(debris_c.as_str().into());
     pane.set_ribbons(frame.debris.ribbons.as_str().into());
     pane.set_picture_shown(frame.picture_shown);
+    pane.set_reindeer_shown(frame.reindeer_shown);
+    pane.set_reindeer_flies_left(frame.reindeer_flies_left);
+    pane.set_reindeer_red_nose(frame.reindeer_red_nose);
+    pane.set_reindeer_dx(frame.reindeer_dx);
+    pane.set_reindeer_dy(frame.reindeer_dy);
     pane.set_face(frame.face.as_str().into());
     let state = said(frame.state, pane.get_autoland());
     pane.set_state(match frame.countdown {
@@ -3527,6 +3619,49 @@ pub(crate) mod tests {
         out[THROTTLE_Y] = 0.0;
         let ([glow, ..], main, _) = sparkle_plumes(&f, &out, 3);
         assert!(glow.is_empty() && main == 0.0);
+    }
+
+    /// A sleigh's frames have a reindeer in the sky now and then, moved
+    /// from the middle of the display to where it flies, one in seven
+    /// with a red nose; a lander's frames never have one.
+    #[test]
+    fn a_sleighs_sky_has_a_reindeer_now_and_then() {
+        let sleigh = Resolved {
+            appearance: Appearance::Sleigh,
+            ..figures()
+        };
+        let mut out = vec![0.0; 19];
+        out[X] = 500.0;
+        out[Y] = 300.0;
+        out[FUEL] = 1.0;
+        let mut watch = Watch::default();
+        let mut shown = 0;
+        let mut red = 0;
+        let (mx, my) = sleigh_view::display_middle(&sleigh);
+        for tenth in 0..2800 {
+            let now = tenth as f64 / 10.0;
+            let frame = watch.frame(&sleigh, &out, now, now);
+            let flying = sleigh_view::reindeer_at(&sleigh, now);
+            assert_eq!(frame.reindeer_shown, flying.is_some(), "at {now} s");
+            if let Some(r) = flying {
+                shown += 1;
+                red += usize::from(frame.reindeer_red_nose);
+                assert_eq!(frame.reindeer_red_nose, r.red_nose);
+                assert_eq!(frame.reindeer_flies_left, r.leftward);
+                assert_eq!(frame.reindeer_dx, (r.place.0 - mx) as f32);
+                assert_eq!(frame.reindeer_dy, (r.place.1 - my) as f32);
+            }
+        }
+        // 280 s is seven periods, each with one crossing of 12 s, and one
+        // of the seven red-nosed.
+        assert_eq!(shown, 7 * 120);
+        assert_eq!(red, 120);
+        let lander = figures();
+        let mut watch = Watch::default();
+        assert!((0..2800).all(|tenth| {
+            let now = tenth as f64 / 10.0;
+            !watch.frame(&lander, &out, now, now).reindeer_shown
+        }));
     }
 
     /// A crashed sleigh's debris is presents, each tied with ribbon, in

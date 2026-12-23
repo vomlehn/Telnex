@@ -465,6 +465,22 @@ over the pad:
 
    Xmas Lander crashed, its presents strewn.
 
+Now and then a reindeer gallops across the sky behind the sleigh: one in
+each forty seconds of the window's clock, twelve seconds crossing, at a
+height drawn at random above the highest ground; one in each run of seven
+has a red nose, marked by a glow about it as well as by its colour. Each
+window flies its own, on its own clock, so tcs-sim's and the ground
+station's do not fly together; the vehicles know nothing of them. Here
+the first red-nosed one, a third of the way across, over the sleigh
+flying as above:
+
+.. figure:: shots/xmas-lander-reindeer.png
+   :alt: tcs-sim's lander pane, a light brown reindeer with antlers and a
+         glowing red nose galloping rightward high in the sky, over the
+         sleigh coming down toward the wide pad.
+
+   A red-nosed reindeer over Xmas Lander.
+
 How it was made
 ===============
 
