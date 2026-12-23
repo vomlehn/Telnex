@@ -43,7 +43,10 @@ whole, the ground's smaller.
 The landing pad
 ---------------
 
-The pad is a level line twice as wide as the lander, 90 m. Its centre is
+The pad is a level line twice as wide as the lander, 90 m, as the shipped
+simulator file states it; the ground station makes each run's pad as wide
+as the shipped file's, and the lander's physical model takes any pad at
+least as wide as the lander. Its centre is
 within the middle 50% of the display's width, and its height within the
 lowest 20% of the display's height. It is drawn as a level line with a
 short upright mark at each end, so that it is told from the terrain by its
@@ -417,6 +420,50 @@ them to lander-b, whose gateway passes them down, as bytes, to Yamcs's
 ``ratings`` parameter, and the ground's window lists them. A packet
 missed is had on a later pass, and the ground keeps each rating by when
 it was rated, so a rating comes once however often it arrives.
+
+Xmas Lander
+===========
+
+Xmas Lander is this example for the season, with nothing changed but its
+simulator file, ``examples/xmas-lander/xmas-lander-sim.yaml``: the same
+two configurations, the same ground stations, the same flight. The file
+states ``appearance: sleigh``, and the windows that draw with tcs-sim's
+pictures -- tcs-sim's own and ``lander-station``'s -- draw a sleigh with
+Santa Claus in it, sparkles where the lander's plumes would be, a lantern
+for its strobes, and wrapped presents for a crash's debris. Its outline is
+the sleigh's silhouette, 43.5 m long and 40.5 m high, onto which tcs-sim
+fits its picture, and which is what meets the ground. Its pad is twice the
+lander's, 180 m, and its landing limits are twice the lander's, 12.2 m/s
+down and 4.88 m/s across.
+
+Each ground station takes the simulator file to start from as an option,
+``--simulator``, the lander's where it is not given, and makes the run's
+landscape from it with a pad as wide as that file's. The Python station's
+window draws the outline, so it shows the sleigh's silhouette in white.
+Making the pictures a setting of the simulator file, rather than an example
+of their own, keeps one copy of the configurations, the stations and the
+flight, so that the two examples cannot drift apart.
+
+The sleigh flown by hand, eased off further than the lander's flight above
+for its wider limits, coming down close to them, a few sparkles under its
+runners:
+
+.. figure:: shots/xmas-lander-flying.png
+   :alt: tcs-sim's lander pane, a green sleigh with Santa Claus in it over
+         the wide pad, its Landing speed ok across and close down, and the
+         joystick held part way up.
+
+   Xmas Lander flying by hand, coming down close to the limit.
+
+And crashed, four seconds on, the fireball faded and the presents strewn
+over the pad:
+
+.. figure:: shots/xmas-lander-crashed.png
+   :alt: The pane four seconds after a crash, wrapped presents on the pad
+         under a faint fireball, the words "On the Moon, no one can hear
+         you CRASH!" and "Starting again in 1 s".
+
+   Xmas Lander crashed, its presents strewn.
 
 How it was made
 ===============

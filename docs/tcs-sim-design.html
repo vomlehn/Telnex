@@ -1078,11 +1078,20 @@ down.</dd>
 <tt class="docutils literal">ground</tt>, points from the left edge to the right, each further right
 than the last, no steeper than 70 degrees between them, none below
 nought nor higher than 60% of the height; and its <tt class="docutils literal">pad</tt>, two of those
-points one after the other, level, twice the lander's width, its middle
-within the middle half of the width and no higher than a fifth of the
-height. It starts wholly within the display. A landscape breaking a rule
-is refused as it is read, saying which, since a lander flown over one
-is not the example it says it is.</dd>
+points one after the other, level, at least as wide as the lander, its
+middle within the middle half of the width and no higher than a fifth
+of the height. It starts wholly within the display. A landscape
+breaking a rule is refused as it is read, saying which, since a lander
+flown over one is not the example it says it is.</dd>
+<dt>Requirement</dt>
+<dd>A lander's <tt class="docutils literal">appearance</tt> says how a window draws it, and nothing else:
+<tt class="docutils literal">lander</tt>, the default, drawn from its outline, with flame for its
+plumes and fragments for a crash's debris; or <tt class="docutils literal">sleigh</tt>, a picture of
+a sleigh with Santa Claus in it, fitted to the outline's extent, with
+sparkles for its plumes and wrapped presents for the debris. Any other
+value is refused as it is read, naming the two it may be. The outline
+is what meets the ground under either, so that what is drawn is what
+lands.</dd>
 <dt>Requirement</dt>
 <dd>The moment any of a lander's <tt class="docutils literal">outline</tt> first meets the ground, or all
 of it leaves the display, is found ahead of time: there is no closed

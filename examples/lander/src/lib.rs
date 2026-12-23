@@ -59,6 +59,10 @@ Run from the repository's root, as the paths below are taken from it.
 
   --seed=N        make the landscape from seed N; one is chosen and said
                   where this is left out
+  --simulator=F   start from simulator file F, which must fly lander-a and
+                  lander-b: examples/xmas-lander/xmas-lander-sim.yaml for
+                  Xmas Lander; examples/lander-common/lander-sim.yaml where
+                  this is left out
   --delay=S       hold everything S seconds each way, the light time between
                   the Moon and the Earth: 1.3 where this is left out
   --no-memlock    have the tcspecials run without locking their memory
@@ -71,7 +75,8 @@ pub(crate) const VEHICLES: [&str; 2] = [
     "examples/lander-b/lander-b.ytcs",
 ];
 
-/// The shipped simulator file, whose landscape each run replaces.
+/// The shipped simulator file whose landscape each run replaces, where
+/// `--simulator` does not name another.
 const SHIPPED_SIM: &str = "examples/lander-common/lander-sim.yaml";
 
 /// The light time between the Moon and the Earth, in seconds, where
@@ -87,6 +92,8 @@ const WAIT_FOR_SIMULATOR: Duration = Duration::from_secs(300);
 struct Asked {
     /// The landscape's seed, where one was given.
     seed: Option<u64>,
+    /// The shipped simulator file the run's is written from.
+    simulator: PathBuf,
     /// The light time each way.
     delay: Duration,
     /// Whether the tcspecials run without locking their memory.
@@ -109,6 +116,7 @@ struct Asked {
 fn asked(args: &[String]) -> Result<Option<Asked>, String> {
     let mut asked = Asked {
         seed: None,
+        simulator: PathBuf::from(SHIPPED_SIM),
         delay: Duration::from_secs_f64(DELAY),
         no_memlock: false,
     };
@@ -121,6 +129,15 @@ fn asked(args: &[String]) -> Result<Option<Asked>, String> {
             asked.seed = Some(seed.parse().map_err(|_| {
                 format!("--seed={seed} is not a seed: give a whole number")
             })?);
+        } else if let Some(file) = arg.strip_prefix("--simulator=") {
+            if file.is_empty() {
+                return Err("--simulator= names no file: give the simulator \
+                            file to start from, \
+                            --simulator=examples/xmas-lander/\
+                            xmas-lander-sim.yaml"
+                    .to_string());
+            }
+            asked.simulator = PathBuf::from(file);
         } else if let Some(delay) = arg.strip_prefix("--delay=") {
             let seconds: f64 = delay
                 .parse()
@@ -144,7 +161,9 @@ fn asked(args: &[String]) -> Result<Option<Asked>, String> {
 ///
 /// # Arguments
 ///
-/// * `seed` - The landscape's seed.
+/// * `seed`    - The landscape's seed.
+/// * `shipped` - The shipped simulator file it is written from; the run's
+///               takes its name.
 ///
 /// # Returns
 ///
@@ -153,19 +172,26 @@ fn asked(args: &[String]) -> Result<Option<Asked>, String> {
 /// # Errors
 ///
 /// Where the shipped file does not read or the run's cannot be written.
-fn write_run(seed: u64) -> Result<PathBuf, String> {
-    let shipped = tcsos::fs::read_to_string(SHIPPED_SIM)
-        .map_err(|e| format!("{SHIPPED_SIM}: {e}"))?;
-    let lander = landscape::lander_of(&shipped)
-        .map_err(|e| format!("{SHIPPED_SIM}: {e}"))?;
-    let (least, most, _, _) = lander.extent();
-    let made = landscape::made(seed, lander.width, lander.height, most - least);
-    let text = landscape::run_sim_text(&shipped, seed, &made)
-        .map_err(|e| format!("{SHIPPED_SIM}: {e}"))?;
+fn write_run(seed: u64, shipped: &Path) -> Result<PathBuf, String> {
+    let said = shipped.display();
+    let name = shipped
+        .file_name()
+        .ok_or_else(|| format!("{said}: names no file"))?;
+    let text = tcsos::fs::read_to_string(shipped)
+        .map_err(|e| format!("{said}: {e}"))?;
+    let lander =
+        landscape::lander_of(&text).map_err(|e| format!("{said}: {e}"))?;
+    // The pad is as wide as the shipped one, which the file sets for its
+    // lander.
+    let ((left, _), (right, _)) = lander.pad_ends();
+    let made = landscape::made(seed, lander.width, lander.height, right - left);
+    let text =
+        landscape::run_sim_text(&text, &name.to_string_lossy(), seed, &made)
+            .map_err(|e| format!("{said}: {e}"))?;
     let dir = tcsos::env::temp_dir().join("lander-station");
     tcsos::fs::create_dir_all(&dir)
         .map_err(|e| format!("{}: {e}", dir.display()))?;
-    let path = dir.join("lander-sim.yaml");
+    let path = dir.join(name);
     tcsos::fs::write(&path, text)
         .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
@@ -247,7 +273,7 @@ pub fn main() {
 /// What stopped it before its window opened.
 fn run(asked: &Asked) -> Result<(), String> {
     let seed = asked.seed.unwrap_or_else(landscape::any_seed);
-    let sim_path = write_run(seed)?;
+    let sim_path = write_run(seed, &asked.simulator)?;
     let sim = sim_path.to_string_lossy().into_owned();
     // The run's mode, as its simulator file states it, which the delay is
     // simulation by: the ground's, and refused in a flight run.
@@ -338,6 +364,7 @@ mod tests {
     fn the_command_line_is_read() {
         let plain = asked_of(&[]).expect("read").expect("asked");
         assert_eq!(plain.seed, None);
+        assert_eq!(plain.simulator, PathBuf::from(SHIPPED_SIM));
         assert_eq!(plain.delay, Duration::from_secs_f64(1.3));
         assert!(!plain.no_memlock);
         let given = asked_of(&["--seed=7", "--delay=0", "--no-memlock"])
@@ -350,6 +377,12 @@ mod tests {
         assert!(asked_of(&["--seed=x"]).is_err());
         assert!(asked_of(&["--delay=-1"]).is_err());
         assert!(asked_of(&["--yamcs"]).is_err());
+        let xmas = "examples/xmas-lander/xmas-lander-sim.yaml";
+        let given = asked_of(&[&format!("--simulator={xmas}")])
+            .expect("read")
+            .expect("asked");
+        assert_eq!(given.simulator, PathBuf::from(xmas));
+        assert!(asked_of(&["--simulator="]).is_err());
     }
 
     /// Each vehicle's box holds the nodes the station hears from or

@@ -36,9 +36,9 @@
 //! left. The `ground` is a line of points from the left edge to the right,
 //! each further right than the last and no steeper between them than 70
 //! degrees, none below nought nor higher than 60% of the height. Two of its
-//! points, one after the other and level, are the `pad`: twice as wide as
-//! the lander, its middle within the middle half of the width, and no higher
-//! than a fifth of the height.
+//! points, one after the other and level, are the `pad`: at least as wide
+//! as the lander, its middle within the middle half of the width, and no
+//! higher than a fifth of the height.
 //!
 //! # Touchdown
 //!
@@ -94,6 +94,16 @@
 //! them, as the lander example's rectangular wave does. Its green light is
 //! steady, and the pad's lights are the pad's, not the vehicle's: tcs-sim
 //! flashes those itself.
+//!
+//! # Appearance
+//!
+//! How a window draws the lander, `appearance`, changes nothing of its
+//! flight: `lander`, the default, draws its outline, with flame for its
+//! engines' plumes and fragments of it for a crash's debris; `sleigh`
+//! draws a sleigh with Santa Claus in it, fitted to the outline, with
+//! sparkles for the plumes and wrapped presents for the debris. The
+//! outline is what meets the ground either way, so a sleigh's outline is
+//! the sleigh's.
 
 use tcsos::time::Duration;
 
@@ -373,6 +383,7 @@ pub const SETTINGS: &[&str] = &[
     "landing_drift",
     "pause",
     "pad_wait",
+    "appearance",
 ];
 
 /// The steepest a line of the ground may be, in degrees either way.
@@ -383,9 +394,6 @@ pub const HIGHEST_GROUND: f64 = 0.6;
 
 /// The highest the pad may be, as a fraction of the display's height.
 pub const HIGHEST_PAD: f64 = 0.2;
-
-/// How much wider than the lander the pad is.
-pub const PAD_TO_LANDER: f64 = 2.0;
 
 /// How near two figures that should be equal have to be, as a fraction of
 /// the larger: what a figure written in a file to a few places is good to.
@@ -445,6 +453,70 @@ pub struct Lander {
     /// default.
     #[serde(default = "default_pad_wait")]
     pub pad_wait: String,
+    /// How a window draws it: `"lander"`, the default, or `"sleigh"`. See
+    /// [`Appearance`].
+    #[serde(default = "default_appearance")]
+    pub appearance: String,
+}
+
+/// How a window draws a lander. Its flight is the same whichever it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Appearance {
+    /// A lunar lander, drawn from its outline: flame for its plumes, and
+    /// fragments of it for a crash's debris.
+    #[default]
+    Lander,
+    /// A sleigh with Santa Claus in it, fitted to its outline: sparkles for
+    /// its plumes, and wrapped presents for a crash's debris.
+    Sleigh,
+}
+
+impl Appearance {
+    /// Every appearance, with the name a file writes for it: the one list,
+    /// which reading and the complaint are both made from.
+    pub const ALL: [(&'static str, Appearance); 2] = [
+        ("lander", Appearance::Lander),
+        ("sleigh", Appearance::Sleigh),
+    ];
+
+    /// Reads an appearance as a file states it: exactly one of the names
+    /// in [`Appearance::ALL`], with nothing around it.
+    ///
+    /// # Arguments
+    ///
+    /// * `said` - The setting as the file states it.
+    ///
+    /// # Returns
+    ///
+    /// The appearance.
+    ///
+    /// # Errors
+    ///
+    /// That it is none of them, naming those it may be.
+    pub fn of(said: &str) -> Result<Appearance, String> {
+        Appearance::ALL
+            .iter()
+            .find(|(name, _)| *name == said)
+            .map(|&(_, appearance)| appearance)
+            .ok_or_else(|| {
+                let names: Vec<&str> =
+                    Appearance::ALL.iter().map(|(name, _)| *name).collect();
+                format!(
+                    "appearance: \"{said}\" is not an appearance: write one of \
+                     {}",
+                    names.join(", ")
+                )
+            })
+    }
+}
+
+/// The appearance a lander that states none has.
+///
+/// # Returns
+///
+/// `"lander"`.
+fn default_appearance() -> String {
+    "lander".to_string()
 }
 
 /// The pad wait a lander that states none has.
@@ -495,6 +567,8 @@ pub struct Resolved {
     pub pause: Duration,
     /// How long it stands on the pad after a landing.
     pub pad_wait: Duration,
+    /// How a window draws it.
+    pub appearance: Appearance,
 }
 
 impl Resolved {
@@ -641,6 +715,7 @@ impl Lander {
             )?,
             pause: time_of("pause", &self.pause)?,
             pad_wait: time_of("pad_wait", &self.pad_wait)?,
+            appearance: Appearance::of(&self.appearance)?,
         };
         landscape_kept(&resolved)?;
         Ok(resolved)
@@ -731,11 +806,12 @@ fn landscape_kept(l: &Resolved) -> Result<(), String> {
     }
     let (least_x, most_x, _, _) = l.extent();
     let lander = most_x - least_x;
-    if !equal(x1 - x0, PAD_TO_LANDER * lander) {
+    if x1 - x0 < lander * (1.0 - EQUAL_WITHIN) {
         return Err(format!(
-            "pad: is {} m wide, and it is twice the lander's width, {} m",
+            "pad: is {} m wide, narrower than the lander, {} m: make it at \
+             least as wide as the lander's outline",
             x1 - x0,
-            PAD_TO_LANDER * lander
+            lander
         ));
     }
     let middle = (x0 + x1) / 2.0;
@@ -860,6 +936,7 @@ mod tests {
             landing_drift: "1.22 m/s".to_string(),
             pause: "3 s".to_string(),
             pad_wait: "10 s".to_string(),
+            appearance: "lander".to_string(),
         }
     }
 
@@ -902,11 +979,11 @@ mod tests {
         refused(&|l| l.pad = "200,300 470,90 m".to_string(), "not level");
         refused(
             &|l| {
-                l.ground = "0,200 200,300 460,90 540,90 800,250 1000,150 m"
+                l.ground = "0,200 200,300 485,90 514,90 800,250 1000,150 m"
                     .to_string();
-                l.pad = "460,90 540,90 m".to_string();
+                l.pad = "485,90 514,90 m".to_string();
             },
-            "twice the lander's width",
+            "narrower than the lander",
         );
         refused(
             &|l| {
@@ -927,5 +1004,50 @@ mod tests {
         refused(&|l| l.y = "590 m".to_string(), "wholly within");
         refused(&|l| l.ground = "0,200 1000,150".to_string(), "its unit");
         refused(&|l| l.outline = "-15,0 15 m".to_string(), "not a point");
+    }
+
+    /// A pad as wide as the lander, or wider than twice its width, is
+    /// taken: the rule is that it is no narrower than the lander.
+    #[test]
+    fn a_pad_at_least_as_wide_as_the_lander_reads() {
+        for (ground, pad) in [
+            (
+                "0,200 200,300 485,90 515,90 800,250 1000,150 m",
+                "485,90 515,90 m",
+            ),
+            (
+                "0,200 200,300 400,90 600,90 800,250 1000,150 m",
+                "400,90 600,90 m",
+            ),
+        ] {
+            let mut l = example();
+            l.ground = ground.to_string();
+            l.pad = pad.to_string();
+            l.resolve().expect("it reads");
+        }
+    }
+
+    /// The appearance reads as one of its names exactly, and is the
+    /// lander's where it is not stated.
+    #[test]
+    fn the_appearance_reads_exactly() {
+        let mut l = example();
+        assert_eq!(l.resolve().unwrap().appearance, Appearance::Lander);
+        l.appearance = "sleigh".to_string();
+        assert_eq!(l.resolve().unwrap().appearance, Appearance::Sleigh);
+        for wrong in ["Sleigh", " sleigh", "sleigh ", "", "sled"] {
+            l.appearance = wrong.to_string();
+            let why = l.resolve().expect_err("refused");
+            assert!(why.contains("write one of lander, sleigh"), "{why}");
+        }
+        let unstated: Lander = serde_norway::from_str(
+            "component: lander\ndry_mass: 1 kg\nfuel: 1 kg\nisp: 1 s\n\
+             thrust_x: 1 N\nthrust_y: 1 N\ngravity: 1 m/s2\nx: 1 m\n\
+             y: 1 m\nwidth: 1 m\nheight: 1 m\nground: 0,0 1,0 m\n\
+             pad: 0,0 1,0 m\noutline: 0,0 1,0 m\nlanding_speed: 1 m/s\n\
+             landing_drift: 1 m/s\npause: 1 s\n",
+        )
+        .expect("it parses");
+        assert_eq!(unstated.appearance, "lander");
     }
 }

@@ -597,6 +597,8 @@ SPELLINGS = \
 	examples/cfs/cfs:examples/cfs/cfs-sim.yaml \
 	examples/lander-a/lander-a:examples/lander-a/lander-a-sim.yaml \
 	examples/lander-b/lander-b:examples/lander-b/lander-b-sim.yaml \
+	examples/lander-a/lander-a:examples/xmas-lander/xmas-lander-sim.yaml \
+	examples/lander-b/lander-b:examples/xmas-lander/xmas-lander-sim.yaml \
 	example:example-sim.yaml \
 	$(foreach stage,$(VEHICLE_GUIDE_STAGES), \
 		$(stage)/deck:$(stage)/deck-sim.yaml)
@@ -2096,7 +2098,8 @@ screenshots-tcs-moc:
 	cd $(RUST) && cargo test -p tcs-moc --lib -- --ignored --exact \
 		vehicle::screenshots::screenshots
 
-# Make the lander design's screenshots, docs/shots/lander-*.png, again:
+# Make the lander design's screenshots, docs/shots/lander-*.png and
+# xmas-lander-*.png, again:
 # tcs-sim's lander pane and the lander example's Rust ground station's
 # window, each built by its own code and drawn in memory by Slint's software
 # renderer, the lander example's lander flown against its own physical model
@@ -2107,6 +2110,8 @@ screenshots-tcs-moc:
 screenshots-lander:
 	cd $(RUST) && cargo test -p tcs-sim --lib -- --ignored --exact \
 		shots::lander_screenshots
+	cd $(RUST) && cargo test -p tcs-sim --lib -- --ignored --exact \
+		shots::xmas_lander_screenshots
 	cd $(RUST) && cargo test -p lander-example --lib -- --ignored \
 		--exact window::shots::screenshots
 

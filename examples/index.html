@@ -284,6 +284,7 @@ id="toc-thermostat-yamcs">thermostat-yamcs</a></li>
 <li><a href="#orbit" id="toc-orbit">orbit</a></li>
 <li><a href="#descent" id="toc-descent">descent</a></li>
 <li><a href="#lander" id="toc-lander">lander</a></li>
+<li><a href="#xmas-lander" id="toc-xmas-lander">xmas-lander</a></li>
 <li><a href="#simple-app" id="toc-simple-app">simple-app</a></li>
 </ul></li>
 <li><a href="#reading-a-configuration-in-a-program"
@@ -1005,6 +1006,19 @@ down. tcs-sim simulates every device, joined to a physical model of an
 engine and the body it brakes.</td>
 </tr>
 <tr>
+<td><code>lander</code></td>
+<td>A lunar landing in two dimensions, flown by hand from tcs-sim’s
+joystick and watched from the Earth through Yamcs, 1.3 s away: two
+tcspecials, one for each axis, sharing one simulated world.</td>
+</tr>
+<tr>
+<td><code>xmas-lander</code></td>
+<td>Xmas Lander: the lander example flown as a sleigh with Santa Claus
+in it, sparkles for its plumes and presents for a crash’s debris, onto a
+pad twice as wide, within landing limits twice as wide. The lander’s two
+configurations, with a simulator file of its own.</td>
+</tr>
+<tr>
 <td><code>simple-app</code></td>
 <td>A device that is a program rather than hardware: an
 <code>app_dev</code> node sending a line of text one word per packet,
@@ -1548,6 +1562,47 @@ nodes.</li>
 <li>Device: Rust – tcs-sim simulates every sensor and both thrusters,
 and draws the window the lander is flown from.</li>
 </ul>
+<h2 id="xmas-lander">xmas-lander</h2>
+<p>The lander example, for the season: the same two tcspecials and the
+same ground stations, flying the same lander, drawn as a sleigh with
+Santa Claus in it. Its directory holds only its simulator file,
+<code>xmas-lander/xmas-lander-sim.yaml</code>; the vehicles are
+<code>lander-a</code> and <code>lander-b</code>, unchanged, since
+nothing aboard knows what it is flying.</p>
+<p>The simulator file differs from
+<code>lander-common/lander-sim.yaml</code> in four ways:</p>
+<ol type="1">
+<li>The lander states <code>appearance: sleigh</code>, and so tcs-sim
+draws it as a green sleigh on gold runners, Santa in it with his sack
+behind him, instead of the white lander. The flight is the lander’s;
+only the pictures change.</li>
+<li>Where the lander’s engines show flame, the sleigh streams sparkles,
+yellow and white, twinkling eight times a second, more of them the
+harder it thrusts; the white strobes lander-a flashes are a lantern on
+the sleigh’s front curl.</li>
+<li>In a crash, wrapped presents fly where the lander’s fragments would,
+in three colours, each tied with a yellow ribbon and bow; the fireball
+is the same.</li>
+<li>The <code>outline</code>, what meets the ground, is the sleigh’s
+silhouette, 43.5 m long and 40.5 m high; the <code>pad</code> is 180 m
+wide, twice the lander example’s 90 m; and a landing is within 12.2 m/s
+down and 4.88 m/s across, twice the lander example’s limits,
+<code>landing_speed</code> and <code>landing_drift</code>.</li>
+</ol>
+<p>The ground stations make each run’s landscape at random, as the
+lander example’s do, with a pad as wide as the shipped file’s.</p>
+<pre><code>make run-xmas-lander
+make run-xmas-lander-station
+make run-xmas-lander-station SEED=7</code></pre>
+<p>The first runs it through Yamcs, as <code>make run-lander</code>
+does, giving <code>lander_yamcs.py</code>
+<code>--simulator examples/xmas-lander/xmas-lander-sim.yaml</code>; its
+window draws the lander’s outline, which here is the sleigh’s
+silhouette, in white. The second runs it with
+<code>lander-station</code>, given <code>--simulator=</code> the same
+file, whose window draws the sleigh in colour, as tcs-sim’s does. Fly it
+as the lander is flown: see <a href="#lander">lander</a>.</p>
+<p>Languages: as the lander example’s.</p>
 <h2 id="simple-app">simple-app</h2>
 <p>Its configuration, printed by tcs-cfge: <a
 href="simple-app/simple-app.pdf"><code>simple-app.pdf</code></a>.</p>

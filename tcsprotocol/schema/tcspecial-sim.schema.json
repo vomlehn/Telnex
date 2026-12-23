@@ -1490,7 +1490,7 @@
           "type": [
             "string"
           ],
-          "description": "The pad: two points of the ground, one after the other and level, followed by m. Twice as wide as the lander, its middle within the middle half of the width, no higher than a fifth of the height."
+          "description": "The pad: two points of the ground, one after the other and level, followed by m. At least as wide as the lander, its middle within the middle half of the width, no higher than a fifth of the height."
         },
         "outline": {
           "type": [
@@ -1521,6 +1521,14 @@
             "string"
           ],
           "description": "How long it stands on the pad after a landing before it starts again, with autorestart asserted, unless it lifts off first, as a length of time: `10 s`, the default."
+        },
+        "appearance": {
+          "type": "string",
+          "enum": [
+            "lander",
+            "sleigh"
+          ],
+          "description": "How a window draws it, which changes nothing of its flight: lander, the default, drawn from its outline with flame for its plumes and fragments for a crash's debris; or sleigh, a sleigh with Santa Claus in it fitted to its outline, with sparkles for its plumes and wrapped presents for a crash's debris."
         }
       },
       "required": [

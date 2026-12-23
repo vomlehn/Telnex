@@ -29,18 +29,18 @@ class Landscape(unittest.TestCase):
     def test_one_seed_makes_one_landscape(self):
         """The same seed twice makes the same landscape, and another seed
         another."""
-        one = lander_yamcs.landscape(7, 1000, 600, 30)
-        self.assertEqual(one, lander_yamcs.landscape(7, 1000, 600, 30))
-        self.assertNotEqual(one, lander_yamcs.landscape(8, 1000, 600, 30))
+        one = lander_yamcs.landscape(7, 1000, 600, 60)
+        self.assertEqual(one, lander_yamcs.landscape(7, 1000, 600, 60))
+        self.assertNotEqual(one, lander_yamcs.landscape(8, 1000, 600, 60))
 
     def test_the_ground_keeps_the_rules(self):
         """Every landscape runs edge to edge, no steeper than the steepest,
-        between nought and the highest, its pad level, twice the lander's
-        width, in the middle half and the lowest fifth."""
+        between nought and the highest, its pad level, as wide as asked, in
+        the middle half and the lowest fifth."""
         steep = lander_yamcs.math.tan(lander_yamcs.math.radians(
             lander_yamcs.STEEPEST))
         for seed in range(SEEDS):
-            ground, pad = lander_yamcs.landscape(seed, 1000, 600, 30)
+            ground, pad = lander_yamcs.landscape(seed, 1000, 600, 60)
             with self.subTest(seed=seed):
                 self.assertEqual(ground[0][0], 0.0)
                 self.assertEqual(ground[-1][0], 1000.0)
@@ -90,7 +90,7 @@ class Landscape(unittest.TestCase):
                                              "configuration:", "outline"))]
         for line in kept:
             self.assertIn(line, text)
-        ground, pad = lander_yamcs.landscape(11, 1000, 600, 45)
+        ground, pad = lander_yamcs.landscape(11, 1000, 600, 90)
         self.assertEqual(lander.ground, ground)
         self.assertEqual(lander.pad, pad)
 

@@ -7,17 +7,19 @@ use std::rc::Rc;
 
 use slint::ComponentHandle;
 use tcs_sim::lander_view::{
-    dot_of, ground_picture, pad, sky_of, Frame, Watch, ACCELERATION_X,
-    ACCELERATION_Y, CRASHED, FUEL, LANDED, LIGHTS, THROTTLE_X, THROTTLE_Y,
-    VELOCITY_X, VELOCITY_Y, X, Y,
+    dot_of, ground_picture, pad, picture_model, sky_of, Frame, Watch,
+    ACCELERATION_X, ACCELERATION_Y, CRASHED, FUEL, LANDED, LIGHTS, THROTTLE_X,
+    THROTTLE_Y, VELOCITY_X, VELOCITY_Y, X, Y,
 };
 use tcs_ui::windows::Closed;
 use tcsos::time::{Duration, Instant};
-use tcsprotocol::node::physical::lander::Resolved;
+use tcsprotocol::node::physical::lander::{Appearance, Resolved};
 
 use crate::readings::{Readings, Sky, State};
 use crate::station::Station;
-use crate::{Colors, LanderScene, NodeBox, NodeLine, StationWindow, Theme};
+use crate::{
+    Colors, LanderScene, NodeBox, NodeLine, PicturePart, StationWindow, Theme,
+};
 use slint::{Model, ModelRc, VecModel};
 
 /// How often the window is brought up to what has come down: 20 times a
@@ -115,6 +117,7 @@ pub fn show(
     scene.set_world_height(figures.height as f32);
     scene.set_ground(slint::Image::from_rgba8(ground_picture(&figures)));
     scene.set_pad(pad(&figures).into());
+    set_picture(&scene, &figures);
     // No lights on the pad here: they are tcs-sim's, the lander's own
     // view, and flashing on the ground's they would draw the eye from what
     // has come down.
@@ -316,6 +319,21 @@ fn draw_sky(scene: &LanderScene<'_>, view: &View, now: Instant) {
     }
 }
 
+/// Sets the window's picture of the lander in colour, a sleigh's, and
+/// whether it is drawn as a sleigh, once: see tcs-sim's `sleigh_picture`.
+///
+/// # Arguments
+///
+/// * `scene` - The window's lander scene.
+/// * `f`     - The lander's figures.
+fn set_picture(scene: &LanderScene<'_>, f: &Resolved) {
+    scene.set_sleigh(f.appearance == Appearance::Sleigh);
+    scene.set_picture(picture_model(f, |(commands, fill)| PicturePart {
+        commands: commands.into(),
+        fill,
+    }));
+}
+
 /// Sets the window's lander scene from a frame, as tcs-sim sets its own.
 ///
 /// # Arguments
@@ -339,7 +357,12 @@ fn set_frame(scene: &LanderScene<'_>, frame: &Frame) {
     scene.set_fire_flame(frame.fire_flame.as_str().into());
     scene.set_fire_core(frame.fire_core.as_str().into());
     scene.set_fire_left(frame.fire_left);
-    scene.set_debris(frame.debris.as_str().into());
+    let [debris, debris_b, debris_c] = &frame.debris.pieces;
+    scene.set_debris(debris.as_str().into());
+    scene.set_debris_b(debris_b.as_str().into());
+    scene.set_debris_c(debris_c.as_str().into());
+    scene.set_ribbons(frame.debris.ribbons.as_str().into());
+    scene.set_picture_shown(frame.picture_shown);
     scene.set_face(frame.face.as_str().into());
     scene.set_state(match frame.countdown {
         Some(left) => {
@@ -541,6 +564,7 @@ mod shots {
         scene.set_world_height(f.height as f32);
         scene.set_ground(slint::Image::from_rgba8(ground_picture(&f)));
         scene.set_pad(pad(&f).into());
+        super::set_picture(&scene, &f);
         scene.set_sky(slint::Image::from_rgba8(sky(&f)));
         let said = ui.global::<Said>();
         said.set_note("Everything here is 1.3 s behind the lander".into());

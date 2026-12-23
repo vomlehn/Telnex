@@ -307,6 +307,16 @@ component Values inherits HorizontalLayout {
     }
 }
 
+// One part of the lander's picture in colour, a sleigh's: its shapes, as
+// path commands in metres, and the colour they are filled with. Set by
+// Rust: see lander_view's sleigh_picture.
+export struct PicturePart {
+    // The shapes.
+    commands: string,
+    // Their fill.
+    fill: color,
+}
+
 // What tcs-sim shows of a world that has a lander, and what the joystick
 // says: set and handled by Rust, read by LanderPane. A global, so that
 // the pane can be put in any window without each passing it all on.
@@ -329,6 +339,15 @@ export global LanderScene {
     in-out property <bool> pad-lit: true;
     in-out property <string> lander-lines;
     in-out property <string> lander-shapes;
+    // Whether the lander is drawn as a sleigh, its appearance: then it has
+    // a picture in colour, drawn once at the middle of the display and
+    // moved as the outline's lines and shapes are, its plumes are
+    // sparkles, and its debris presents. Set by Rust once, with the
+    // picture; and whether the picture shows, which it does not once the
+    // sleigh has crashed.
+    in-out property <bool> sleigh: false;
+    in-out property <[PicturePart]> picture;
+    in-out property <bool> picture-shown: false;
     // The lander's lights, seen from its right side: a steady green one
     // facing the viewer from the middle of its cabin, and white ones on the
     // cabin's top, bottom and rear, and whether those are in a flash now:
@@ -352,12 +371,18 @@ export global LanderScene {
     in-out property <float> side-plume-strength: 0;
     // A crashed lander's explosion: the fireball's outer cloud, flame and
     // core, how much of it is left, from one at the crash to nought at the
-    // restart, and the debris: set by Rust, empty but for a crash.
+    // restart, and the debris: set by Rust, empty but for a crash. A
+    // lander's debris is its fragments, all in debris; a sleigh's is
+    // presents, a colour in each of debris, debris-b and debris-c, and
+    // their ribbons and bows.
     in-out property <string> fire-outer;
     in-out property <string> fire-flame;
     in-out property <string> fire-core;
     in-out property <float> fire-left: 0;
     in-out property <string> debris;
+    in-out property <string> debris-b;
+    in-out property <string> debris-c;
+    in-out property <string> ribbons;
     in-out property <string> face;
     // The stars, painted once into a picture of the sky: set by Rust.
     in-out property <image> sky;
@@ -534,14 +559,33 @@ export component LanderPicture inherits Rectangle {
         accessible-role: none;
     }
     // The debris, behind the ground, so that a fragment stopped
-    // on it shows half buried.
+    // on it shows half buried: a lander's fragments grey, a sleigh's
+    // presents in vermillion, sky blue and reddish purple, edged in
+    // black, with yellow ribbons over them.
+    for piece in [
+        {
+            commands: LanderScene.debris,
+            fill: LanderScene.sleigh ? #D55E00 : #d1d5db,
+        },
+        { commands: LanderScene.debris-b, fill: #56B4E9 },
+        { commands: LanderScene.debris-c, fill: #CC79A7 },
+    ]: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: LanderScene.world-width;
+        viewbox-height: LanderScene.world-height;
+        commands: piece.commands;
+        fill: piece.fill;
+        stroke: LanderScene.sleigh ? #000000 : transparent;
+        stroke-width: 0.75px;
+    }
     Path {
         width: 100%;
         height: 100%;
         viewbox-width: LanderScene.world-width;
         viewbox-height: LanderScene.world-height;
-        commands: LanderScene.debris;
-        fill: #d1d5db;
+        commands: LanderScene.ribbons;
+        fill: #F0E442;
     }
     Image {
         width: 100%;
@@ -597,7 +641,9 @@ export component LanderPicture inherits Rectangle {
         height: parent.height;
         // The plumes, behind the lander so that its engines cover
         // their roots: a pale orange glow and a warm off-white core,
-        // longer and brighter the harder each engine fires.
+        // longer and brighter the harder each engine fires. A sleigh's
+        // are sparkles, yellow ones and white ones, bright whatever the
+        // thrust, as stars are: more of them the harder it fires.
         for plume in [
             {
                 glow: LanderScene.plume-glow,
@@ -618,8 +664,9 @@ export component LanderPicture inherits Rectangle {
                 viewbox-width: LanderScene.world-width;
                 viewbox-height: LanderScene.world-height;
                 commands: plume.glow;
-                fill: #F5C99A;
-                opacity: 0.2 + 0.4 * plume.strength;
+                fill: LanderScene.sleigh ? #F0E442 : #F5C99A;
+                opacity: LanderScene.sleigh ? 1
+                    : 0.2 + 0.4 * plume.strength;
             }
             Path {
                 width: 100%;
@@ -627,8 +674,9 @@ export component LanderPicture inherits Rectangle {
                 viewbox-width: LanderScene.world-width;
                 viewbox-height: LanderScene.world-height;
                 commands: plume.core;
-                fill: #FFF1D6;
-                opacity: 0.3 + 0.6 * plume.strength;
+                fill: LanderScene.sleigh ? #ffffff : #FFF1D6;
+                opacity: LanderScene.sleigh ? 1
+                    : 0.3 + 0.6 * plume.strength;
             }
         }
         Path {
@@ -658,6 +706,23 @@ export component LanderPicture inherits Rectangle {
             fill: #ffffff;
             stroke: #000000;
             stroke-width: 0.75px;
+        }
+        // A sleigh's picture, part by part, back to front, each edged
+        // in a very thin black line so that it shows against the
+        // ground and the parts are told apart.
+        if LanderScene.picture-shown: Rectangle {
+            width: 100%;
+            height: 100%;
+            for part in LanderScene.picture: Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: LanderScene.world-width;
+                viewbox-height: LanderScene.world-height;
+                commands: part.commands;
+                fill: part.fill;
+                stroke: #000000;
+                stroke-width: 0.5px;
+            }
         }
         // Its lights over it: the green steady, the white flashing --
         // bright in a flash and dim between.
