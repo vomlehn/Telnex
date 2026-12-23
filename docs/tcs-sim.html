@@ -595,6 +595,17 @@ over ninety degrees either side of the ground's perpendicular there, at a
 speed in proportion to the square of the speed it hit at; each fragment
 tumbles, and stops, half buried, where it lands. A crash off the display
 shows nothing.</p>
+<p>A lander that states <tt class="docutils literal">appearance: sleigh</tt> is drawn as a sleigh instead:
+a green sleigh on gold runners with Santa Claus in it and his sack behind
+him, fitted to its outline, which is what meets the ground. Its plumes
+are sparkles, yellow ones in place of the glow and white ones in place of
+the core, scattered afresh eight times a second, more of them the harder
+the engine fires; its white strobes are one lantern, on the sleigh's front
+curl; it has no green light; and a crash's debris is wrapped presents, in
+vermillion, sky blue and reddish purple, each tied with a yellow ribbon
+and bow, flying and tumbling as fragments do. Its flight, its fireball and
+the words are the lander's. Xmas Lander, in the examples, is the lander
+example drawn so.</p>
 <p>The pane watches the world without starting it: until a simulated device
 first asks the world anything, which is when its run begins, the pane shows
 the lander where it starts, and the joystick, moved, is held where it is
@@ -1302,6 +1313,8 @@ lander                 a craft flown in two dimensions over a
   pad_wait             how long it stands on the pad after a landing
                        before it starts again by itself, unless it
                        lifts off first: &quot;10 s&quot;, the default
+  appearance           how the window draws it, its flight the same
+                       either way: lander, the default, or sleigh
 
 joystick_3_4           a three-armed joystick: two axes set by hand from
                        tcs-sim's window
@@ -1566,8 +1579,8 @@ accelerates it more as the tank empties; each axis is the rocket equation a
 body falls by, with gravity on Y alone, until the tank is dry. Its landscape is
 held to rules as it is read: the ground runs from the left edge to the right,
 each point further right than the last, no steeper than 70 degrees and no
-higher than 60% of the height; the pad is two of its points, level, twice
-the lander's width, its middle within the middle half of the width and no
+higher than 60% of the height; the pad is two of its points, level, at
+least as wide as the lander, its middle within the middle half of the width and no
 higher than a fifth of the height; and the lander starts wholly within the
 display. The moment any of its outline first meets the ground is found ahead
 of time, by looking along its path; it has landed if all of it is over the

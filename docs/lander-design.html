@@ -390,7 +390,8 @@ ul.auto-toc {
 <li><a class="reference internal" href="#the-ratings-sent-down" id="toc-entry-17">The ratings, sent down</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#how-it-was-made" id="toc-entry-18">How it was made</a></li>
+<li><a class="reference internal" href="#xmas-lander" id="toc-entry-18">Xmas Lander</a></li>
+<li><a class="reference internal" href="#how-it-was-made" id="toc-entry-19">How it was made</a></li>
 </ul>
 </div>
 <div class="admonition note">
@@ -425,7 +426,10 @@ whole, the ground's smaller.</p>
 </div>
 <div class="section" id="the-landing-pad">
 <h2><a class="toc-backref" href="#toc-entry-4">The landing pad</a></h2>
-<p>The pad is a level line twice as wide as the lander, 90 m. Its centre is
+<p>The pad is a level line twice as wide as the lander, 90 m, as the shipped
+simulator file states it; the ground station makes each run's pad as wide
+as the shipped file's, and the lander's physical model takes any pad at
+least as wide as the lander. Its centre is
 within the middle 50% of the display's width, and its height within the
 lowest 20% of the display's height. It is drawn as a level line with a
 short upright mark at each end, so that it is told from the terrain by its
@@ -761,8 +765,42 @@ missed is had on a later pass, and the ground keeps each rating by when
 it was rated, so a rating comes once however often it arrives.</p>
 </div>
 </div>
+<div class="section" id="xmas-lander">
+<h1><a class="toc-backref" href="#toc-entry-18">Xmas Lander</a></h1>
+<p>Xmas Lander is this example for the season, with nothing changed but its
+simulator file, <tt class="docutils literal"><span class="pre">examples/xmas-lander/xmas-lander-sim.yaml</span></tt>: the same
+two configurations, the same ground stations, the same flight. The file
+states <tt class="docutils literal">appearance: sleigh</tt>, and the windows that draw with tcs-sim's
+pictures -- tcs-sim's own and <tt class="docutils literal"><span class="pre">lander-station</span></tt>'s -- draw a sleigh with
+Santa Claus in it, sparkles where the lander's plumes would be, a lantern
+for its strobes, and wrapped presents for a crash's debris. Its outline is
+the sleigh's silhouette, 43.5 m long and 40.5 m high, onto which tcs-sim
+fits its picture, and which is what meets the ground. Its pad is twice the
+lander's, 180 m, and its landing limits are twice the lander's, 12.2 m/s
+down and 4.88 m/s across.</p>
+<p>Each ground station takes the simulator file to start from as an option,
+<tt class="docutils literal"><span class="pre">--simulator</span></tt>, the lander's where it is not given, and makes the run's
+landscape from it with a pad as wide as that file's. The Python station's
+window draws the outline, so it shows the sleigh's silhouette in white.
+Making the pictures a setting of the simulator file, rather than an example
+of their own, keeps one copy of the configurations, the stations and the
+flight, so that the two examples cannot drift apart.</p>
+<p>The sleigh flown by hand, eased off further than the lander's flight above
+for its wider limits, coming down close to them, a few sparkles under its
+runners:</p>
+<div class="figure">
+<img alt="tcs-sim's lander pane, a green sleigh with Santa Claus in it over the wide pad, its Landing speed ok across and close down, and the joystick held part way up." src="shots/xmas-lander-flying.png" />
+<p class="caption">Xmas Lander flying by hand, coming down close to the limit.</p>
+</div>
+<p>And crashed, four seconds on, the fireball faded and the presents strewn
+over the pad:</p>
+<div class="figure">
+<img alt="The pane four seconds after a crash, wrapped presents on the pad under a faint fireball, the words &quot;On the Moon, no one can hear you CRASH!&quot; and &quot;Starting again in 1 s&quot;." src="shots/xmas-lander-crashed.png" />
+<p class="caption">Xmas Lander crashed, its presents strewn.</p>
+</div>
+</div>
 <div class="section" id="how-it-was-made">
-<h1><a class="toc-backref" href="#toc-entry-18">How it was made</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-19">How it was made</a></h1>
 <p>In this order, each stage checked before the next:</p>
 <ol class="arabic simple">
 <li><strong>One world for two tcspecials.</strong> tcs-sim takes more than one

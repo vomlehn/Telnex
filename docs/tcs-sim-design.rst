@@ -681,11 +681,21 @@ Requirement
     ``ground``, points from the left edge to the right, each further right
     than the last, no steeper than 70 degrees between them, none below
     nought nor higher than 60% of the height; and its ``pad``, two of those
-    points one after the other, level, twice the lander's width, its middle
-    within the middle half of the width and no higher than a fifth of the
-    height. It starts wholly within the display. A landscape breaking a rule
-    is refused as it is read, saying which, since a lander flown over one
-    is not the example it says it is.
+    points one after the other, level, at least as wide as the lander, its
+    middle within the middle half of the width and no higher than a fifth
+    of the height. It starts wholly within the display. A landscape
+    breaking a rule is refused as it is read, saying which, since a lander
+    flown over one is not the example it says it is.
+
+Requirement
+    A lander's ``appearance`` says how a window draws it, and nothing else:
+    ``lander``, the default, drawn from its outline, with flame for its
+    plumes and fragments for a crash's debris; or ``sleigh``, a picture of
+    a sleigh with Santa Claus in it, fitted to the outline's extent, with
+    sparkles for its plumes and wrapped presents for the debris. Any other
+    value is refused as it is read, naming the two it may be. The outline
+    is what meets the ground under either, so that what is drawn is what
+    lands.
 
 Requirement
     The moment any of a lander's ``outline`` first meets the ground, or all

@@ -41,6 +41,12 @@ Usage, from the repository's root::
     python3 examples/lander/lander_yamcs.py --seed 7
     python3 examples/lander/lander_yamcs.py --seconds 60
     python3 examples/lander/lander_yamcs.py --describe
+    python3 examples/lander/lander_yamcs.py \\
+        --simulator examples/xmas-lander/xmas-lander-sim.yaml
+
+``--simulator`` starts from another simulator file for the same two
+vehicles: Xmas Lander's, a sleigh with a pad twice as wide and landing
+limits twice the lunar lander's.
 
 ``--yamcs`` is the directory a Yamcs release unpacks to, holding
 ``bin/yamcsd``; ``$YAMCS_HOME`` says it when ``--yamcs`` does not, and
@@ -119,11 +125,10 @@ SIMULATOR_PATIENCE = 60
 #: The landscape's rules, as the lander's physical model holds a landscape to
 #: them in tcsprotocol/src/node/physical/lander.rs: the steepest slope, in
 #: degrees; the highest ground and the highest pad, as fractions of the
-#: display's height; and how many times the lander's width the pad is.
+#: display's height. The pad is as wide as the shipped file's.
 STEEPEST = 70.0
 HIGHEST_GROUND = 0.6
 HIGHEST_PAD = 0.2
-PAD_TO_LANDER = 2.0
 
 #: The steepest slope this program makes, in degrees: short of
 #: :data:`STEEPEST`, so that rounding a point never makes a slope too steep.
@@ -294,6 +299,12 @@ def arguments(argv):
                         help="start only tcs-sim and the tcspecials: no "
                              "Yamcs, relays or window, as on a Moon "
                              "machine; until tcs-sim's window closes")
+    parser.add_argument("--simulator", metavar="FILE",
+                        help="start from this simulator file, which must "
+                             "fly lander-a and lander-b: "
+                             "examples/xmas-lander/xmas-lander-sim.yaml for "
+                             "Xmas Lander (default: lander-common/"
+                             "lander-sim.yaml, beside the configurations)")
     parser.add_argument("--configs", metavar="DIR",
                         help="read lander-a/, lander-b/ and lander-common/ "
                              "from DIR rather than from beside this program "
@@ -397,14 +408,14 @@ class Lander:
         except (KeyError, IndexError, AttributeError) as why:
             raise ValueError(f"the lander's settings: {why}")
 
-    def lander_width(self):
-        """The lander's width, across its outline.
+    def pad_width(self):
+        """The pad's width.
 
         Returns:
             The width, in metres.
         """
-        xs = [x for line in self.outline for x, _ in line]
-        return max(xs) - min(xs)
+        (left, _), (right, _) = self.pad
+        return right - left
 
 
 def lander_settings(sim):
@@ -429,11 +440,11 @@ def lander_settings(sim):
     return found[0]
 
 
-def landscape(seed, width, height, lander_width):
+def landscape(seed, width, height, pad_width):
     """A landscape made at random from a seed, keeping the rules the
     lander's physical model holds a landscape to.
 
-    The pad first, level, twice the lander's width, its middle within the
+    The pad first, level, as wide as it is asked to be, its middle within the
     middle half of the width and its height within the lowest fifth; then
     the ground out from each of its ends to the edges, a stretch at a time,
     each toward a height chosen between nought and :data:`HIGHEST_GROUND`
@@ -443,7 +454,8 @@ def landscape(seed, width, height, lander_width):
         seed:         The seed: one seed, one landscape.
         width:        The display's width, in metres.
         height:       The display's height, in metres.
-        lander_width: The lander's width, in metres.
+        pad_width:    The pad's width, in metres: the shipped file's pad's,
+                      which the file sets for its lander.
 
     Returns:
         The ground, a list of ``(x, y)`` from the left edge to the right,
@@ -451,7 +463,6 @@ def landscape(seed, width, height, lander_width):
         other.
     """
     rng = random.Random(seed)
-    pad_width = PAD_TO_LANDER * lander_width
     middle = rng.uniform(width / 4, 3 * width / 4)
     left = round(middle - pad_width / 2, 1)
     right = left + pad_width
@@ -495,7 +506,7 @@ def landscape(seed, width, height, lander_width):
     return ground, pad
 
 
-def run_sim_text(shipped, seed, ground, pad):
+def run_sim_text(shipped, name, seed, ground, pad):
     """The run's simulator file: the shipped one, its landscape replaced.
 
     The ground and the pad are replaced where the file states them, and
@@ -503,6 +514,7 @@ def run_sim_text(shipped, seed, ground, pad):
 
     Args:
         shipped: The shipped file's text.
+        name:    The shipped file's name, which the file says.
         seed:    The landscape's seed, which the file says.
         ground:  The ground's points.
         pad:     The pad's ends.
@@ -539,7 +551,7 @@ def run_sim_text(shipped, seed, ground, pad):
 
     text = replaced(shipped, "ground", said_of(ground))
     text = replaced(text, "pad", said_of(pad))
-    return (f"# Written by lander_yamcs.py from {SHIPPED_SIM.name}, its "
+    return (f"# Written by lander_yamcs.py from {name}, its "
             f"landscape made\n# from seed {seed}.\n\n" + text)
 
 
@@ -616,8 +628,8 @@ def write_run(run_dir, seed, shipped_sim=SHIPPED_SIM):
     shipped_text = shipped_sim.read_text()
     shipped = Lander(lander_settings(yaml.safe_load(shipped_text)))
     ground, pad = landscape(seed, shipped.width, shipped.height,
-                            shipped.lander_width())
-    text = run_sim_text(shipped_text, seed, ground, pad)
+                            shipped.pad_width())
+    text = run_sim_text(shipped_text, shipped_sim.name, seed, ground, pad)
     run_dir.mkdir(parents=True, exist_ok=True)
     path = run_dir / shipped_sim.name
     path.write_text(text)
@@ -1902,8 +1914,9 @@ def main(argv):
         examples = (Path(options.configs).resolve() if options.configs
                     else HERE.parent)
         crafts = [Craft(instance, examples) for instance in VEHICLES]
-        sim_path, lander = write_run(
-            run_dir, seed, examples / "lander-common" / SHIPPED_SIM.name)
+        shipped_sim = (Path(options.simulator).resolve() if options.simulator
+                       else examples / "lander-common" / SHIPPED_SIM.name)
+        sim_path, lander = write_run(run_dir, seed, shipped_sim)
         # The delay on the link, and any bit errors the run's simulator
         # file asks for, are the ground's simulation, which the run's mode,
         # as the file states it, must allow.

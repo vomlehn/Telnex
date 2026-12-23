@@ -24,7 +24,7 @@ use tcsos::sync::Arc;
 use tcsos::time::{Duration, Instant};
 
 use slint::ComponentHandle;
-use tcsprotocol::node::physical::lander::{Point, Resolved};
+use tcsprotocol::node::physical::lander::{Appearance, Point, Resolved};
 use tcsprotocol::node::physical::{Place, Resolution};
 use tcsprotocol::sim_config::SimConfigFile;
 
@@ -33,6 +33,7 @@ use crate::landing_rating as rating;
 use crate::node::physical::lander::throttles;
 use crate::node::physical::sky::{ground_at, stars};
 use crate::node::physical::world::World;
+use crate::sleigh_view::{self, Stream};
 use crate::{LanderProbe, LanderScene, MainWindow};
 
 /// The lander's terminals' places, in
@@ -174,7 +175,7 @@ pub fn scene(
 /// # Returns
 ///
 /// It, as the picture's commands write it.
-fn at(f: &Resolved, (x, y): Point) -> String {
+pub(crate) fn at(f: &Resolved, (x, y): Point) -> String {
     format!("{x:.2} {:.2}", f.height - y)
 }
 
@@ -387,12 +388,16 @@ fn cabin(f: &Resolved) -> Option<(f64, f64, f64, f64)> {
 /// # Returns
 ///
 /// The green light's picture commands and the white lights', each empty
-/// where the outline has no cabin.
+/// where the outline has no cabin. A sleigh has no green light, and one
+/// white light, its lantern, which flashes as the strobes do.
 pub fn lander_lights(f: &Resolved, place: Point) -> (String, String) {
+    let r = LANDER_LIGHT * f.width / SCENE_WIDTH;
+    if f.appearance == Appearance::Sleigh {
+        return (String::new(), sleigh_view::lantern(f, place, r));
+    }
     let Some((left, right, bottom, top)) = cabin(f) else {
         return (String::new(), String::new());
     };
-    let r = LANDER_LIGHT * f.width / SCENE_WIDTH;
     let (x, y) = place;
     let (middle, half) = ((left + right) / 2.0, (bottom + top) / 2.0);
     // The nozzle: the shape straight below the cabin's middle that reaches
@@ -669,6 +674,10 @@ const FRAGMENTS: usize = 24;
 /// buried in the ground is still plain to see.
 const FRAGMENT_SIZE: f64 = 3.0;
 
+/// Half a present's width, in pixels: larger than a fragment, so that its
+/// ribbons and bow can be told.
+const PRESENT_SIZE: f64 = 4.5;
+
 /// The slowest and fastest a fragment tumbles, in turns a second, either
 /// way round.
 const SLOWEST_SPIN: f64 = 0.2;
@@ -732,7 +741,9 @@ fn middle(f: &Resolved) -> Point {
     (f.width / 2.0, f.height / 2.0)
 }
 
-/// Draws the lander once, at the middle of the display.
+/// Draws the lander once, at the middle of the display: its outline's
+/// lines and shapes, which a sleigh does not draw, having a picture of its
+/// own (see [`sleigh_picture`]), and its lights.
 ///
 /// # Arguments
 ///
@@ -744,12 +755,44 @@ fn middle(f: &Resolved) -> Point {
 fn drawn(f: &Resolved) -> Drawn {
     let at = middle(f);
     let (green, strobes) = lander_lights(f, at);
+    let outlined = f.appearance == Appearance::Lander;
+    let outline = |shapes| {
+        if outlined {
+            lander(f, at, shapes)
+        } else {
+            String::new()
+        }
+    };
     Drawn {
-        lines: lander(f, at, false),
-        shapes: lander(f, at, true),
+        lines: outline(false),
+        shapes: outline(true),
         green,
         strobes,
     }
+}
+
+/// The lander's picture in colour, drawn once at the middle of the
+/// display, as the pane moves the outline's: a sleigh with Santa in it,
+/// part by part, back to front; nothing for a lander, which is drawn from
+/// its outline.
+///
+/// # Arguments
+///
+/// * `f` - The lander's figures.
+///
+/// # Returns
+///
+/// Each part's picture commands and its colour.
+pub fn sleigh_picture(f: &Resolved) -> Vec<(String, slint::Color)> {
+    if f.appearance != Appearance::Sleigh {
+        return Vec::new();
+    }
+    sleigh_view::sleigh(f, middle(f))
+        .into_iter()
+        .map(|(commands, [r, g, b])| {
+            (commands, slint::Color::from_rgb_u8(r, g, b))
+        })
+        .collect()
 }
 
 /// The readouts a frame shows, as they were last changed.
@@ -932,8 +975,9 @@ impl Explosion {
     ///
     /// The fireball's outer cloud, its flame and its core, each as picture
     /// commands; how much of it is left, from one at the crash to nought
-    /// at the restart; and the debris's commands.
-    fn pictures(&self, f: &Resolved, t: f64) -> ([String; 3], f32, String) {
+    /// at the restart; and the debris: a lander's fragments, or a sleigh's
+    /// presents.
+    fn pictures(&self, f: &Resolved, t: f64) -> ([String; 3], f32, Debris) {
         let lasts = f.pause.as_secs_f64().max(1.0);
         let flicker = 1.0 + 0.06 * (23.0 * t).sin();
         let radius = self.fire * (1.0 - (-t / FIRE_GROWS).exp()) * flicker;
@@ -945,11 +989,42 @@ impl Explosion {
             }
         };
         let left = (1.0 - t / lasts).clamp(0.0, 1.0) as f32;
-        let size = FRAGMENT_SIZE * f.width / SCENE_WIDTH;
-        let debris = self
+        let in_view = self
             .fragments
             .iter()
-            .filter(|fragment| (0.0..=f.width).contains(&fragment.place.0))
+            .filter(|fragment| (0.0..=f.width).contains(&fragment.place.0));
+        if f.appearance == Appearance::Sleigh {
+            // Each present takes its colour by its place among them, so
+            // that one keeps its colour as it tumbles.
+            let size = PRESENT_SIZE * f.width / SCENE_WIDTH;
+            let mut debris = Debris::default();
+            for (n, fragment) in self.fragments.iter().enumerate() {
+                if !(0.0..=f.width).contains(&fragment.place.0) {
+                    continue;
+                }
+                let (wrapped, tied) = sleigh_view::present(
+                    f,
+                    fragment.place,
+                    fragment.angle,
+                    size,
+                );
+                for (said, add) in [
+                    (
+                        &mut debris.pieces[n % sleigh_view::PRESENT_COLOURS],
+                        wrapped,
+                    ),
+                    (&mut debris.ribbons, tied),
+                ] {
+                    if !said.is_empty() {
+                        said.push(' ');
+                    }
+                    said.push_str(&add);
+                }
+            }
+            return ([ring(1.0), ring(0.75), ring(0.45)], left, debris);
+        }
+        let size = FRAGMENT_SIZE * f.width / SCENE_WIDTH;
+        let fragments = in_view
             .map(|fragment| {
                 // A square, turned as far as it has tumbled.
                 let (x, y) = fragment.place;
@@ -973,8 +1048,23 @@ impl Explosion {
             })
             .collect::<Vec<_>>()
             .join(" ");
+        let debris = Debris {
+            pieces: [fragments, String::new(), String::new()],
+            ribbons: String::new(),
+        };
         ([ring(1.0), ring(0.75), ring(0.45)], left, debris)
     }
+}
+
+/// A crash's debris, as picture commands: a lander's fragments, all in the
+/// first of its pieces; or a sleigh's presents, each colour of them in a
+/// piece of its own, with their ribbons and bows over them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Debris {
+    /// The fragments, or the presents by colour.
+    pub pieces: [String; sleigh_view::PRESENT_COLOURS],
+    /// The presents' ribbons and bows; empty for fragments.
+    pub ribbons: String,
 }
 
 /// How long the bottom engine's plume is at full thrust, and a side
@@ -1025,27 +1115,25 @@ fn shape_bounds(f: &Resolved) -> Vec<(f64, f64, f64, f64)> {
 /// # Arguments
 ///
 /// * `f`      - The lander's figures.
-/// * `mouth`  - The middle of the engine's mouth, in metres.
-/// * `toward` - Which way the plume goes, a unit vector.
-/// * `width`  - How wide the mouth is, in metres.
-/// * `length` - How long the plume is, in metres.
+/// * `stream` - Where the plume streams, and how far.
 ///
 /// # Returns
 ///
 /// The picture's commands; empty for a plume of no length.
-fn plume(
-    f: &Resolved,
-    mouth: Point,
-    toward: Point,
-    width: f64,
-    length: f64,
-) -> String {
+fn plume(f: &Resolved, stream: Stream) -> String {
+    let Stream {
+        mouth,
+        toward,
+        width,
+        length,
+        spreads,
+    } = stream;
     if length <= 0.0 {
         return String::new();
     }
     let across = (-toward.1, toward.0);
     let tip = (mouth.0 + toward.0 * length, mouth.1 + toward.1 * length);
-    let (near, far) = (width / 2.0, width * PLUME_SPREADS / 2.0);
+    let (near, far) = (width / 2.0, width * spreads / 2.0);
     let corner = |at: Point, half: f64, side: f64| {
         let (x, y) = at;
         self::at(f, (x + across.0 * half * side, y + across.1 * half * side))
@@ -1114,14 +1202,86 @@ pub fn thrust(f: &Resolved, out: &[f64]) -> Point {
     (across * f.thrust_x, up * f.thrust_y)
 }
 
-/// The plumes of the lander's engines, as its throttles say they are firing:
-/// the bottom engine's out of the nozzle's foot, pointing down, and a side
-/// thruster's out of the body's side, the left one firing to push it right
-/// and the right one to push it left. Each is as long as its thrust is a
-/// share of its full thrust: its throttle, the joystick's value as the
-/// vehicle passes it on, as the engines burn it. None once the fuel is
-/// gone or the lander has crashed; standing on the pad, a plume shows
-/// while its engine burns.
+/// Where the plumes of the lander's engines stream, as its throttles say
+/// they are firing: the bottom engine's out of the nozzle's foot, pointing
+/// down, and a side thruster's out of the body's side, the left one firing
+/// to push it right and the right one to push it left. Each is as long as
+/// its thrust is a share of its full thrust: its throttle, the joystick's
+/// value as the vehicle passes it on, as the engines burn it. None once
+/// the fuel is gone or the lander has crashed; standing on the pad, a
+/// plume streams while its engine burns.
+///
+/// # Arguments
+///
+/// * `f`   - The lander's figures.
+/// * `out` - Its terminals' values, in its type's order, its throttles
+///           what they are held at.
+///
+/// # Returns
+///
+/// The bottom engine's stream and the side thruster's, and how hard each
+/// is firing, from nought to one; `None` where nothing streams.
+fn streams(f: &Resolved, out: &[f64]) -> Option<(Stream, Stream, f64, f64)> {
+    if out[CRASHED] > 0.5 || out[FUEL] <= 0.0 {
+        return None;
+    }
+    let (across, down) = throttles(out[THROTTLE_X], out[THROTTLE_Y]);
+    let place = (out[X], out[Y]);
+    let shapes = shape_bounds(f);
+    let &(left, right, bottom, top) =
+        shapes.iter().max_by(|a, b| a.3.total_cmp(&b.3))?;
+    let middle = (left + right) / 2.0;
+    // The nozzle: the shape below the cabin's middle that reaches lowest;
+    // the body: the widest shape. A sleigh's are its runners.
+    let nozzle = shapes
+        .iter()
+        .filter(|&&(l, r, _, _)| (l..=r).contains(&middle))
+        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .copied()
+        .unwrap_or((left, right, bottom, top));
+    let body = shapes
+        .iter()
+        .max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)))
+        .copied()
+        .unwrap_or(nozzle);
+    let main = Stream {
+        mouth: (place.0 + (nozzle.0 + nozzle.1) / 2.0, place.1 + nozzle.2),
+        toward: (0.0, -1.0),
+        width: nozzle.1 - nozzle.0,
+        length: PLUME_LONGEST * down,
+        spreads: PLUME_SPREADS,
+    };
+    let side_x = if across > 0.0 { body.0 } else { body.1 };
+    let side = Stream {
+        mouth: (place.0 + side_x, place.1 + (body.2 + body.3) / 2.0),
+        toward: (-across.signum(), 0.0),
+        width: SIDE_NOZZLE,
+        length: SIDE_PLUME_LONGEST * across.abs(),
+        spreads: PLUME_SPREADS,
+    };
+    Some((main, side, down, across.abs()))
+}
+
+/// A stream cut down to its core: shorter and narrower.
+///
+/// # Arguments
+///
+/// * `stream` - The stream.
+///
+/// # Returns
+///
+/// Its core.
+fn core_of(stream: Stream) -> Stream {
+    Stream {
+        width: stream.width * CORE_WIDTH,
+        length: stream.length * CORE_LENGTH,
+        ..stream
+    }
+}
+
+/// The plumes of the lander's engines, as its throttles say they are
+/// firing, from the nozzle's foot and the body's side, a flame filling
+/// each; see `streams`, which says where each streams from.
 ///
 /// # Arguments
 ///
@@ -1134,72 +1294,76 @@ pub fn thrust(f: &Resolved, out: &[f64]) -> Point {
 /// The bottom engine's glow and core, and the side thruster's, each as
 /// picture commands, and how hard each is firing, from nought to one.
 pub fn plumes(f: &Resolved, out: &[f64]) -> ([String; 4], f32, f32) {
-    let none = || {
-        (
-            [String::new(), String::new(), String::new(), String::new()],
-            0.0,
-            0.0,
-        )
+    let Some((main, side, down, across)) = streams(f, out) else {
+        return (Default::default(), 0.0, 0.0);
     };
-    if out[CRASHED] > 0.5 || out[FUEL] <= 0.0 {
-        return none();
-    }
-    let (across, down) = throttles(out[THROTTLE_X], out[THROTTLE_Y]);
-    let place = (out[X], out[Y]);
-    let shapes = shape_bounds(f);
-    let Some(&(left, right, bottom, top)) =
-        shapes.iter().max_by(|a, b| a.3.total_cmp(&b.3))
-    else {
-        return none();
+    (
+        [
+            plume(f, main),
+            plume(f, core_of(main)),
+            plume(f, side),
+            plume(f, core_of(side)),
+        ],
+        down as f32,
+        across as f32,
+    )
+}
+
+/// How much narrower than its runners a sleigh's stream of sparkles
+/// leaves them: a stream as wide as the runners reads as a curtain.
+const SPARKLES_NARROWER: f64 = 0.6;
+
+/// The sparkles a sleigh streams where a lander's engines show flame, as
+/// its throttles say they are firing: where [`plumes`] would be. They
+/// twinkle, a new scatter at each twinkle.
+///
+/// # Arguments
+///
+/// * `f`       - The lander's figures.
+/// * `out`     - Its terminals' values, in its type's order, its throttles
+///               what they are held at.
+/// * `twinkle` - Which twinkle it is: see [`TWINKLES`].
+///
+/// # Returns
+///
+/// As [`plumes`] does: a glow of yellow sparkles and a core of white ones
+/// for the bottom stream and for the side, and how hard each fires.
+pub fn sparkle_plumes(
+    f: &Resolved,
+    out: &[f64],
+    twinkle: u64,
+) -> ([String; 4], f32, f32) {
+    let Some((main, side, down, across)) = streams(f, out) else {
+        return (Default::default(), 0.0, 0.0);
     };
-    let middle = (left + right) / 2.0;
-    // The nozzle: the shape below the cabin's middle that reaches lowest;
-    // the body: the widest shape.
-    let nozzle = shapes
-        .iter()
-        .filter(|&&(l, r, _, _)| (l..=r).contains(&middle))
-        .min_by(|a, b| a.2.total_cmp(&b.2))
-        .copied()
-        .unwrap_or((left, right, bottom, top));
-    let body = shapes
-        .iter()
-        .max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)))
-        .copied()
-        .unwrap_or(nozzle);
-    let main = |share: f64, wide: f64| {
-        plume(
+    let main = Stream {
+        width: main.width * SPARKLES_NARROWER,
+        ..main
+    };
+    // Each of the four scatters seeded apart, so that they differ.
+    let seed = twinkle.wrapping_mul(4);
+    let scatter = |stream, strength, share, n| {
+        sleigh_view::sparkles(
             f,
-            (place.0 + (nozzle.0 + nozzle.1) / 2.0, place.1 + nozzle.2),
-            (0.0, -1.0),
-            (nozzle.1 - nozzle.0) * wide,
-            PLUME_LONGEST * down * share,
-        )
-    };
-    let side_mouth = if across > 0.0 {
-        (place.0 + body.0, place.1 + (body.2 + body.3) / 2.0)
-    } else {
-        (place.0 + body.1, place.1 + (body.2 + body.3) / 2.0)
-    };
-    let side = |share: f64, wide: f64| {
-        plume(
-            f,
-            side_mouth,
-            (-across.signum(), 0.0),
-            SIDE_NOZZLE * wide,
-            SIDE_PLUME_LONGEST * across.abs() * share,
+            stream,
+            sleigh_view::sparkle_count(strength, share),
+            seed + n,
         )
     };
     (
         [
-            main(1.0, 1.0),
-            main(CORE_LENGTH, CORE_WIDTH),
-            side(1.0, 1.0),
-            side(CORE_LENGTH, CORE_WIDTH),
+            scatter(main, down, 1.0, 0),
+            scatter(core_of(main), down, 0.5, 1),
+            scatter(side, across, 1.0, 2),
+            scatter(core_of(side), across, 0.5, 3),
         ],
         down as f32,
-        across.abs() as f32,
+        across as f32,
     )
 }
+
+/// How many times a second a sleigh's sparkles twinkle: scatter anew.
+pub const TWINKLES: f64 = 8.0;
 
 /// The lander's shapes or its single lines, where the place between its
 /// feet is.
@@ -1238,7 +1402,7 @@ pub fn lander(f: &Resolved, place: Point, shapes: bool) -> String {
 /// # Returns
 ///
 /// The picture's commands.
-fn circle(f: &Resolved, (x, y): Point, radius: f64) -> String {
+pub(crate) fn circle(f: &Resolved, (x, y): Point, radius: f64) -> String {
     format!(
         "M {} A {r:.2} {r:.2} 0 1 0 {} A {r:.2} {r:.2} 0 1 0 {} Z",
         at(f, (x - radius, y)),
@@ -2010,6 +2174,31 @@ pub(crate) fn draw_landscape(pane: &LanderScene<'_>, f: &Resolved) {
     pane.set_pad(pad(f).into());
     pane.set_pad_lights(pad_lights(f).into());
     pane.set_sky(slint::Image::from_rgba8(sky(f)));
+    pane.set_sleigh(f.appearance == Appearance::Sleigh);
+    pane.set_picture(picture_model(f, |(commands, fill)| crate::PicturePart {
+        commands: commands.into(),
+        fill,
+    }));
+}
+
+/// The lander's picture in colour as a window's model of it: see
+/// [`sleigh_picture`]. Each window has its own type for a part, which
+/// Slint makes for it, and so says how a part becomes one.
+///
+/// # Arguments
+///
+/// * `f`    - The lander's figures.
+/// * `part` - Makes a window's part from its commands and its colour.
+///
+/// # Returns
+///
+/// The model.
+pub fn picture_model<T: Clone + 'static>(
+    f: &Resolved,
+    part: impl Fn((String, slint::Color)) -> T,
+) -> slint::ModelRc<T> {
+    let parts: Vec<T> = sleigh_picture(f).into_iter().map(part).collect();
+    slint::ModelRc::new(slint::VecModel::from(parts))
 }
 
 /// Brings the window up to the world, and the lights to whether they are lit
@@ -2130,8 +2319,11 @@ pub struct Frame {
     pub fire_core: String,
     /// How much of the fireball is left, from one at the crash to nought.
     pub fire_left: f32,
-    /// The debris.
-    pub debris: String,
+    /// The debris: fragments, or presents and their ribbons.
+    pub debris: Debris,
+    /// Whether the lander's picture in colour shows: a sleigh's, until it
+    /// crashes.
+    pub picture_shown: bool,
     /// The smiling face, on a landing.
     pub face: String,
     /// What the lander is doing, in words.
@@ -2194,7 +2386,8 @@ impl Watch {
         seconds: f64,
     ) -> Frame {
         let picture = self.drawn.get_or_insert_with(|| drawn(f));
-        let mut frame = painted_from(f, out, picture);
+        let twinkle = (seconds.max(0.0) * TWINKLES) as u64;
+        let mut frame = painted_from(f, out, picture, twinkle);
         frame.pad_lit = pad_lit(seconds);
         frame.strobe_lit = out[LIGHTS] > 0.5;
         let crashed = out[CRASHED] > 0.5;
@@ -2228,6 +2421,7 @@ impl Watch {
             frame.fire_core = core;
             frame.fire_left = left;
             frame.debris = debris;
+            frame.picture_shown = false;
             frame.lander_lines.clear();
             frame.lander_shapes.clear();
             frame.lander_green.clear();
@@ -2324,7 +2518,12 @@ pub(crate) fn set_frame(pane: &LanderScene<'_>, frame: &Frame) {
     pane.set_fire_flame(frame.fire_flame.as_str().into());
     pane.set_fire_core(frame.fire_core.as_str().into());
     pane.set_fire_left(frame.fire_left);
-    pane.set_debris(frame.debris.as_str().into());
+    let [debris, debris_b, debris_c] = &frame.debris.pieces;
+    pane.set_debris(debris.as_str().into());
+    pane.set_debris_b(debris_b.as_str().into());
+    pane.set_debris_c(debris_c.as_str().into());
+    pane.set_ribbons(frame.debris.ribbons.as_str().into());
+    pane.set_picture_shown(frame.picture_shown);
     pane.set_face(frame.face.as_str().into());
     let state = said(frame.state, pane.get_autoland());
     pane.set_state(match frame.countdown {
@@ -2359,7 +2558,7 @@ pub(crate) fn set_frame(pane: &LanderScene<'_>, frame: &Frame) {
 /// The frame.
 #[cfg(test)]
 fn painted(f: &Resolved, out: &[f64]) -> Frame {
-    painted_from(f, out, &drawn(f))
+    painted_from(f, out, &drawn(f), 0)
 }
 
 /// The lander as its outputs say it is, its picture already drawn.
@@ -2369,11 +2568,18 @@ fn painted(f: &Resolved, out: &[f64]) -> Frame {
 /// * `f`       - The lander's figures.
 /// * `out`     - Its terminals' values, in its type's order.
 /// * `picture` - The lander, drawn once at the middle of the display.
+/// * `twinkle` - Which twinkle a sleigh's sparkles are at: see
+///               [`TWINKLES`].
 ///
 /// # Returns
 ///
 /// The frame.
-fn painted_from(f: &Resolved, out: &[f64], picture: &Drawn) -> Frame {
+fn painted_from(
+    f: &Resolved,
+    out: &[f64],
+    picture: &Drawn,
+    twinkle: u64,
+) -> Frame {
     let place = (out[X], out[Y]);
     let (mx, my) = middle(f);
     // The plumes, drawn with the lander at the middle of the display and
@@ -2385,7 +2591,10 @@ fn painted_from(f: &Resolved, out: &[f64], picture: &Drawn) -> Frame {
     held[Y] = my;
     held[THROTTLE_X] = plume_step(out[THROTTLE_X]);
     held[THROTTLE_Y] = plume_step(out[THROTTLE_Y]);
-    let ([glow, core, side_glow, side_core], main, side) = plumes(f, &held);
+    let ([glow, core, side_glow, side_core], main, side) = match f.appearance {
+        Appearance::Lander => plumes(f, &held),
+        Appearance::Sleigh => sparkle_plumes(f, &held, twinkle),
+    };
     let landed = out[LANDED] > 0.5;
     Frame {
         lander_lines: picture.lines.clone(),
@@ -2400,6 +2609,7 @@ fn painted_from(f: &Resolved, out: &[f64], picture: &Drawn) -> Frame {
         side_plume_glow: side_glow,
         side_plume_core: side_core,
         side_plume_strength: side,
+        picture_shown: f.appearance == Appearance::Sleigh,
         face: if landed {
             face(f, place)
         } else {
@@ -2795,6 +3005,7 @@ pub(crate) mod tests {
             landing_drift: 1.22,
             pause: Duration::from_secs(3),
             pad_wait: Duration::from_secs(10),
+            appearance: Default::default(),
         };
         let mut lander = Lander::new(f.clone());
         let terminals = tcsprotocol::node::physical::lander::TERMINALS.len();
@@ -3257,6 +3468,99 @@ pub(crate) mod tests {
         out[CRASHED] = 1.0;
         let ([glow, _, side, _], _, _) = plumes(&f, &out);
         assert!(glow.is_empty() && side.is_empty());
+    }
+
+    /// A sleigh is drawn from its picture, not its outline: no lines or
+    /// shapes, its picture shown, a lantern for its strobes and no green
+    /// light; and a lander from its outline, its picture empty and hidden.
+    #[test]
+    fn a_sleigh_is_drawn_from_its_picture() {
+        let lander = figures();
+        let sleigh = Resolved {
+            appearance: Appearance::Sleigh,
+            ..figures()
+        };
+        let mut out = vec![0.0; 19];
+        out[X] = 500.0;
+        out[Y] = 300.0;
+        out[FUEL] = 1.0;
+        let drawn_lander = painted(&lander, &out);
+        assert!(!drawn_lander.lander_shapes.is_empty());
+        assert!(!drawn_lander.lander_green.is_empty());
+        assert!(!drawn_lander.picture_shown);
+        assert!(sleigh_picture(&lander).is_empty());
+        let drawn_sleigh = painted(&sleigh, &out);
+        assert!(drawn_sleigh.lander_lines.is_empty());
+        assert!(drawn_sleigh.lander_shapes.is_empty());
+        assert!(drawn_sleigh.lander_green.is_empty());
+        assert_eq!(drawn_sleigh.lander_strobes.matches('Z').count(), 1);
+        assert!(drawn_sleigh.picture_shown);
+        assert!(!sleigh_picture(&sleigh).is_empty());
+    }
+
+    /// A sleigh's plumes are sparkles: as many as its thrust says, none
+    /// without thrust, the same scatter for one twinkle and another for
+    /// the next; and the frame takes them in place of flame.
+    #[test]
+    fn a_sleighs_plumes_are_sparkles() {
+        let f = Resolved {
+            thrust_x: 12000.0,
+            thrust_y: 48000.0,
+            appearance: Appearance::Sleigh,
+            ..figures()
+        };
+        let mut out = vec![0.0; 19];
+        out[X] = 500.0;
+        out[Y] = 300.0;
+        out[FUEL] = 1.0;
+        out[THROTTLE_Y] = 1.0;
+        let ([glow, core, side, _], main, across) = sparkle_plumes(&f, &out, 3);
+        assert_eq!(glow.matches('Z').count(), 30);
+        assert_eq!(core.matches('Z').count(), 15);
+        assert!(side.is_empty() && across == 0.0);
+        assert!((main - 1.0).abs() < 1e-6);
+        assert_eq!(sparkle_plumes(&f, &out, 3).0[0], glow);
+        assert_ne!(sparkle_plumes(&f, &out, 4).0[0], glow);
+        // Flame is a single quadrilateral; sparkles are many stars.
+        let frame = painted(&f, &out);
+        assert_eq!(frame.plume_glow.matches('Z').count(), 30);
+        out[THROTTLE_Y] = 0.0;
+        let ([glow, ..], main, _) = sparkle_plumes(&f, &out, 3);
+        assert!(glow.is_empty() && main == 0.0);
+    }
+
+    /// A crashed sleigh's debris is presents, each tied with ribbon, in
+    /// three colours, each present keeping its colour; a lander's is
+    /// fragments, all in the first piece, with no ribbons.
+    #[test]
+    fn a_crashed_sleigh_scatters_presents() {
+        let flying = Flying {
+            place: (200.0, 61.0),
+            velocity: (0.0, -20.0),
+            fuel: 100.0,
+            thrust: (0.0, 0.0),
+        };
+        let lander = Resolved {
+            gravity: 1.62,
+            pause: Duration::from_secs(5),
+            ..figures()
+        };
+        let sleigh = Resolved {
+            appearance: Appearance::Sleigh,
+            ..lander.clone()
+        };
+        let e = Explosion::of(&lander, flying, 1.0).expect("one");
+        let (_, _, fragments) = e.pictures(&lander, 0.5);
+        assert_eq!(fragments.pieces[0].matches('Z').count(), FRAGMENTS);
+        assert!(fragments.pieces[1].is_empty() && fragments.ribbons.is_empty());
+        let e = Explosion::of(&sleigh, flying, 1.0).expect("one");
+        let (_, _, presents) = e.pictures(&sleigh, 0.5);
+        let colours = sleigh_view::PRESENT_COLOURS;
+        for (n, piece) in presents.pieces.iter().enumerate() {
+            let each = (FRAGMENTS + colours - 1 - n) / colours;
+            assert_eq!(piece.matches('Z').count(), each, "colour {n}");
+        }
+        assert_eq!(presents.ribbons.matches('Z').count(), 4 * FRAGMENTS);
     }
 
     /// A speed is ok within three quarters of its touchdown limit, close

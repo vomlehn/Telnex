@@ -49,7 +49,8 @@ die() {
 }
 
 # The examples run by their own ground station rather than by tcs-moc.
-OWN_GROUND="simple-app beacon ping ping-yamcs thermostat-yamcs memusage lander"
+OWN_GROUND="simple-app beacon ping ping-yamcs thermostat-yamcs memusage"
+OWN_GROUND="$OWN_GROUND lander xmas-lander"
 
 # The examples that use the experimental and provisional parts of tcs-sim's
 # physical model, which may change or become unsupported: each is run with
@@ -60,13 +61,14 @@ OWN_GROUND="simple-app beacon ping ping-yamcs thermostat-yamcs memusage lander"
 PROVISIONAL="orbit"
 
 # The examples whose ground station goes through Yamcs.
-YAMCS="ping-yamcs thermostat-yamcs memusage lander"
+YAMCS="ping-yamcs thermostat-yamcs memusage lander xmas-lander"
 
 # The examples of several configurations, each run by a ground station in a
 # directory of its own that holds no configuration; and the configurations
 # that are their parts, in directories of their own, which are not listed
-# or run alone.
-SEVERAL="lander"
+# or run alone. Xmas Lander flies the lander's two, with a simulator file
+# of its own.
+SEVERAL="lander xmas-lander"
 PARTS="lander-a lander-b"
 
 # The examples whose devices are the kernel's dummy devices.
@@ -179,7 +181,9 @@ fi
 # lander's two tcspecials one each, so that running one leaves another's
 # log alone; $logs is one word or two, and so is left unquoted.
 case $name in
-lander) logs="/tmp/telemetry/lander-a /tmp/telemetry/lander-b" ;;
+lander | xmas-lander)
+	logs="/tmp/telemetry/lander-a /tmp/telemetry/lander-b"
+	;;
 *) logs=/tmp/telemetry/$name ;;
 esac
 # shellcheck disable=SC2086
@@ -226,6 +230,14 @@ lander)
 	# window the lander is flown from.
 	# shellcheck disable=SC2086
 	python3 examples/lander/lander_yamcs.py --yamcs "${YAMCS_HOME:-}" \
+		$memlock "$@"
+	;;
+xmas-lander)
+	# The lander's two tcspecials and its ground station, flying a
+	# sleigh from Xmas Lander's simulator file.
+	# shellcheck disable=SC2086
+	python3 examples/lander/lander_yamcs.py --yamcs "${YAMCS_HOME:-}" \
+		--simulator examples/xmas-lander/xmas-lander-sim.yaml \
 		$memlock "$@"
 	;;
 memusage)

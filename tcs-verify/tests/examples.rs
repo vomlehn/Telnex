@@ -314,10 +314,39 @@ fn every_xml_example_has_its_yaml() {
     }
 }
 
+/// The examples' configurations a simulator file with none beside it flies:
+/// those its devices name by `configuration`, as Xmas Lander's names the
+/// lander example's two. Each is an example's, `<name>/<name>.ytcs`.
+///
+/// # Arguments
+///
+/// * `sim` - The simulator file.
+///
+/// # Returns
+///
+/// Each configuration's path, once, sorted; none where its devices name
+/// none.
+fn configurations_named_by(sim: &Path) -> Vec<PathBuf> {
+    let file = tcsprotocol::sim_config::SimConfigFile::load(sim)
+        .unwrap_or_else(|e| panic!("{}: {e}", sim.display()));
+    let mut named: Vec<PathBuf> = file
+        .simulated_devices
+        .iter()
+        .filter_map(|device| device.configuration.as_deref())
+        .map(|name| examples_dir().join(name).join(format!("{name}.ytcs")))
+        .collect();
+    named.sort();
+    named.dedup();
+    named
+}
+
 /// And every simulator file has a configuration to go with it. A lone one is
 /// usually a configuration renamed without its partner. One in a `-common`
 /// directory is shared by examples, each of whose own is a link to it, and
-/// has to be linked to by one.
+/// has to be linked to by one. One that is an example of its own, flying
+/// other examples' configurations with other settings -- Xmas Lander's,
+/// the lander example's two -- names them by its devices' `configuration`,
+/// and verifies against each of them, warnings counting, as an example does.
 #[test]
 fn every_simulator_file_has_its_configuration() {
     let every = sim_files();
@@ -343,12 +372,35 @@ fn every_simulator_file_has_its_configuration() {
             "{}.ytcs",
             &name[..name.len() - SIM_SUFFIX.len()]
         ));
+        if tcsos::fs::is_file(&config) {
+            continue;
+        }
+        let flown = configurations_named_by(sim);
         assert!(
-            tcsos::fs::is_file(&config),
-            "{} has no {}",
+            !flown.is_empty(),
+            "{} has no {}, and its devices name no example's configuration",
             sim.display(),
             config.display()
         );
+        for config in flown {
+            assert!(
+                tcsos::fs::is_file(&config),
+                "{} names {}, which is not there",
+                sim.display(),
+                config.display()
+            );
+            let report =
+                verify(&config, Some(sim), tcsverify::Limits::EVERYTHING);
+            let findings: Vec<String> =
+                report.findings.iter().map(|f| f.to_string()).collect();
+            assert!(
+                findings.is_empty() && report.joined,
+                "{} with {}:\n{}",
+                config.display(),
+                sim.display(),
+                findings.join("\n")
+            );
+        }
     }
 }
 

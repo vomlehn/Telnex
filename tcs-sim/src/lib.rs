@@ -71,6 +71,8 @@ mod device;
 pub mod lander_flight;
 mod landing_rating;
 mod node;
+// The lander drawn as a sleigh: see lander_view.
+mod sleigh_view;
 // Linux alone: a page has no terminals.
 #[cfg(target_os = "linux")]
 mod pty;

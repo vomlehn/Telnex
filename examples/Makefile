@@ -70,6 +70,10 @@ help:
 		"watched through Yamcs 1.3 s away"
 	@echo "  make run-lander-station - The same, watched by" \
 		"lander-station, its ground station in Rust: no Yamcs (SEED=N)"
+	@echo "  make run-xmas-lander - Run Xmas Lander: the lander example" \
+		"flown as Santa's sleigh, onto a pad twice as wide"
+	@echo "  make run-xmas-lander-station - The same, watched by" \
+		"lander-station: no Yamcs (SEED=N)"
 	@echo "  make run-tees        - Run tcs-moc on the tees example: tees" \
 		"and null nodes"
 	@echo "  make run-consolidator - Run tcs-moc on the consolidator" \
@@ -343,6 +347,27 @@ run-lander-station:
 	cd $(ROOT) && cargo build -q --bin tcspecial --bin tcsload --bin tcs-sim \
 		--bin lander-station
 	cd $(ROOT) && $(DEBUG_DIR)/lander-station $(MEMLOCK_FLAG) \
+		$(if $(SEED),--seed=$(SEED))
+
+# Xmas Lander: the lander example, its two tcspecials and its ground
+# station, flown from its own simulator file, xmas-lander/xmas-lander-sim.yaml:
+# a sleigh with Santa Claus in it, sparkles for its plumes and presents for a
+# crash's debris, onto a pad twice as wide, within landing limits twice as
+# wide. Through Yamcs, whose window draws the sleigh's outline; tcs-sim's
+# draws it in colour.
+.PHONY: run-xmas-lander
+run-xmas-lander: check-tkinter
+	$(call tcsx,xmas-lander,tcspecial tcsload tcs-sim tcs-verify tcs-relay \
+		segsend)
+
+# Xmas Lander watched by lander-station, which draws the sleigh in colour as
+# tcs-sim does. SEED=N has a landscape again.
+.PHONY: run-xmas-lander-station
+run-xmas-lander-station:
+	cd $(ROOT) && cargo build -q --bin tcspecial --bin tcsload \
+		--bin tcs-sim --bin lander-station
+	cd $(ROOT) && $(DEBUG_DIR)/lander-station $(MEMLOCK_FLAG) \
+		--simulator=examples/xmas-lander/xmas-lander-sim.yaml \
 		$(if $(SEED),--seed=$(SEED))
 
 # Whether there is a tkinter for the ping example's window to be drawn with.

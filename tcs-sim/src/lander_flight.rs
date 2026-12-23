@@ -40,6 +40,9 @@ const LOW: f64 = 150.0;
 /// [`flying`]: enough to land, but faster than Autoland would.
 const EASED: f64 = 0.8;
 
+/// The same for Xmas Lander's sleigh, whose limits are twice as wide.
+pub const XMAS_EASED: f64 = 0.5;
+
 /// How the vehicle flashes the lander's strobes, as the lander example's
 /// lander-a does with its rectangular wave `strobes`: lit for the first
 /// half of every second, in seconds.
@@ -236,10 +239,31 @@ pub fn figures(sim_path: &Path) -> Resolved {
 ///
 /// Where it never comes down close to the limit while low.
 pub fn flying(f: &Resolved) -> (Frame, (f64, f64)) {
+    flying_eased(f, EASED)
+}
+
+/// Flies by hand as [`flying`] does, easing the engine off once low by as
+/// much as asked: a lander with wider limits, Xmas Lander's sleigh, comes
+/// down close to them only eased off further.
+///
+/// # Arguments
+///
+/// * `f`    - The lander's figures.
+/// * `ease` - What share of the autopilot's push up the hand gives, once
+///            low.
+///
+/// # Returns
+///
+/// The frame then, and where the hand holds the joystick, X and Y.
+///
+/// # Panics
+///
+/// Where it never comes down close to the limit while low.
+pub fn flying_eased(f: &Resolved, ease: f64) -> (Frame, (f64, f64)) {
     let mut flight = Flight::new(f);
     let mut pilot = Autopilot::default();
     while !flight.over() {
-        let axes = flight.eased(&mut pilot, EASED);
+        let axes = flight.eased(&mut pilot, ease);
         flight.step(axes);
         if flight.over_the_pad() < LOW
             && flight.frame.touchdown_y == Touchdown::Close
@@ -265,6 +289,26 @@ pub fn flying(f: &Resolved) -> (Frame, (f64, f64)) {
 ///
 /// Where it does not crash.
 pub fn crashed(f: &Resolved) -> Frame {
+    crashed_for(f, 1.0)
+}
+
+/// Flies as [`crashed`] does, until a while after it hits: long enough,
+/// for Xmas Lander's picture, that the fireball has faded from over the
+/// presents.
+///
+/// # Arguments
+///
+/// * `f`       - The lander's figures.
+/// * `seconds` - How long after it hits.
+///
+/// # Returns
+///
+/// The frame then.
+///
+/// # Panics
+///
+/// Where it does not crash.
+pub fn crashed_for(f: &Resolved, seconds: f64) -> Frame {
     let mut flight = Flight::new(f);
     let mut pilot = Autopilot::default();
     while !flight.over() {
@@ -272,8 +316,8 @@ pub fn crashed(f: &Resolved) -> Frame {
         flight.step(axes);
     }
     assert!(flight.out[CRASHED] > 0.5, "no crash: {:?}", flight.out);
-    // A step past the second, so that the steps' sum is past it too.
-    flight.wait(1.0 + STEP);
+    // A step past the time, so that the steps' sum is past it too.
+    flight.wait(seconds + STEP);
     flight.frame
 }
 
@@ -331,5 +375,21 @@ mod tests {
         let (frame, rating) = landed(&f);
         assert_eq!(frame.countdown, Some(7));
         assert!(rating.ends_with("% w/ Autoland"), "{rating}");
+    }
+
+    /// Xmas Lander's sleigh reaches its moments too, eased off further for
+    /// its wider limits: see `shots::xmas_lander_screenshots`.
+    #[test]
+    fn the_sleighs_flights_reach_their_moments() {
+        let f = figures(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../examples/xmas-lander/xmas-lander-sim.yaml"),
+        );
+        let (frame, _) = flying_eased(&f, XMAS_EASED);
+        assert_eq!(frame.touchdown_y, Touchdown::Close);
+        assert!(frame.picture_shown);
+        let frame = crashed(&f);
+        assert_eq!(frame.touchdown_y, Touchdown::TooFast);
+        assert!(!frame.debris.ribbons.is_empty());
     }
 }

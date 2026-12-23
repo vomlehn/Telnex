@@ -722,6 +722,37 @@ fn lander_screenshots() {
     pane.shoot("lander-landed.png");
 }
 
+/// Makes the pictures of Xmas Lander's sleigh the lander design shows,
+/// flying with its sparkles and crashed among its presents, from its
+/// simulator file as it is shipped, flown as the lander's pictures are.
+#[test]
+#[ignore = "makes Xmas Lander's screenshots: make screenshots-lander"]
+fn xmas_lander_screenshots() {
+    let windows = Windows::default();
+    slint::platform::set_platform(Box::new(Headless {
+        windows: windows.clone(),
+    }))
+    .expect("run this test alone: make screenshots-lander");
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let f = lander_flight::figures(
+        &root.join("examples/xmas-lander/xmas-lander-sim.yaml"),
+    );
+    let pane = Pane::new(&windows, &f);
+
+    let (frame, axes) =
+        lander_flight::flying_eased(&f, lander_flight::XMAS_EASED);
+    pane.hold_stick();
+    pane.show(&frame, false, axes);
+    pane.shoot("xmas-lander-flying.png");
+    pane.let_go();
+
+    // Four seconds on, the fireball faded to a fifth, so that the
+    // presents show through it.
+    pane.show(&lander_flight::crashed_for(&f, 4.0), false, (0.0, 0.0));
+    pane.shoot("xmas-lander-crashed.png");
+}
+
 /// Makes the pictures of the Controls and displays pane the manual shows,
 /// one for each kind: one example of each, but for the bar graph, which
 /// shows one in range each way it may lie, and one past its max.

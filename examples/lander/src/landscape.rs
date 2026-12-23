@@ -12,7 +12,7 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use tcsprotocol::format::ConfigFormat;
 use tcsprotocol::node::physical::lander::{
-    Point, Resolved, HIGHEST_GROUND, HIGHEST_PAD, PAD_TO_LANDER,
+    Point, Resolved, HIGHEST_GROUND, HIGHEST_PAD,
 };
 use tcsprotocol::node::physical::Resolution;
 use tcsprotocol::sim_config::SimConfigFile;
@@ -55,7 +55,8 @@ fn tenth(x: f64) -> f64 {
 
 /// Makes a landscape at random from a seed, keeping the lander's rules.
 ///
-/// The pad first, level, twice the lander's width, its middle within the
+/// The pad first, level, as wide as the shipped file's pad, its middle
+/// within the
 /// middle half of the width and its height within the lowest fifth; then
 /// the ground out from each of its ends to the edges, a stretch at a time,
 /// each toward a height chosen between nought and the highest the ground
@@ -63,22 +64,18 @@ fn tenth(x: f64) -> f64 {
 ///
 /// # Arguments
 ///
-/// * `seed`         - The seed: one seed, one landscape.
-/// * `width`        - The display's width, in metres.
-/// * `height`       - The display's height, in metres.
-/// * `lander_width` - The lander's width, in metres.
+/// * `seed`      - The seed: one seed, one landscape.
+/// * `width`     - The display's width, in metres.
+/// * `height`    - The display's height, in metres.
+/// * `pad_width` - The pad's width, in metres: the shipped file's pad's,
+///                 which the file sets for its lander: 90 m for the lunar
+///                 lander, 180 m for Xmas Lander's sleigh.
 ///
 /// # Returns
 ///
 /// The landscape.
-pub fn made(
-    seed: u64,
-    width: f64,
-    height: f64,
-    lander_width: f64,
-) -> Landscape {
+pub fn made(seed: u64, width: f64, height: f64, pad_width: f64) -> Landscape {
     let mut rng = StdRng::seed_from_u64(seed);
-    let pad_width = PAD_TO_LANDER * lander_width;
     let middle = rng.gen_range(width / 4.0..=3.0 * width / 4.0);
     let left = tenth(middle - pad_width / 2.0);
     let right = left + pad_width;
@@ -255,6 +252,7 @@ fn replaced(text: &str, key: &str, value: &str) -> Result<String, String> {
 /// # Arguments
 ///
 /// * `shipped`   - The shipped file's text.
+/// * `name`      - The shipped file's name, which the file says.
 /// * `seed`      - The landscape's seed, which the file says.
 /// * `landscape` - The landscape.
 ///
@@ -267,6 +265,7 @@ fn replaced(text: &str, key: &str, value: &str) -> Result<String, String> {
 /// Where the file does not state the ground and the pad once each.
 pub fn run_sim_text(
     shipped: &str,
+    name: &str,
     seed: u64,
     landscape: &Landscape,
 ) -> Result<String, String> {
@@ -274,8 +273,8 @@ pub fn run_sim_text(
     let (left, right) = landscape.pad;
     let text = replaced(&text, "pad", &said_of(&[left, right]))?;
     Ok(format!(
-        "# Written by lander-station from lander-sim.yaml, its landscape \
-         made\n# from seed {seed}.\n\n{text}"
+        "# Written by lander-station from {name}, its landscape made\n# \
+         from seed {seed}.\n\n{text}"
     ))
 }
 
@@ -283,41 +282,63 @@ pub fn run_sim_text(
 mod tests {
     use super::*;
 
-    /// The shipped simulator file.
+    /// The lunar lander's shipped simulator file.
     const SHIPPED: &str = include_str!("../../lander-common/lander-sim.yaml");
 
-    /// The shipped lander's width, from its outline.
+    /// Xmas Lander's shipped simulator file.
+    const XMAS: &str = include_str!("../../xmas-lander/xmas-lander-sim.yaml");
+
+    /// The shipped pad's width.
+    ///
+    /// # Arguments
+    ///
+    /// * `shipped` - The shipped file's text.
     ///
     /// # Returns
     ///
     /// The width, in metres.
-    fn lander_width() -> f64 {
-        let lander = lander_of(SHIPPED).expect("the shipped file reads");
-        let (least, most, _, _) = lander.extent();
-        most - least
+    fn pad_width(shipped: &str) -> f64 {
+        let lander = lander_of(shipped).expect("the shipped file reads");
+        let ((left, _), (right, _)) = lander.pad_ends();
+        right - left
     }
 
-    /// Every landscape made keeps the rules the physical model holds one to:
-    /// the run's file, made from it, is read and checked as tcs-sim reads and
-    /// checks it.
+    /// Every landscape made from either shipped file keeps the rules the
+    /// physical model holds one to: the run's file, made from it, is read
+    /// and checked as tcs-sim reads and checks it, and its pad is as wide
+    /// as the shipped one.
     #[test]
     fn every_landscape_made_keeps_the_rules() {
-        let width = lander_width();
-        for seed in 0..300 {
-            let landscape = made(seed, 1000.0, 600.0, width);
-            let text = run_sim_text(SHIPPED, seed, &landscape)
-                .expect("the shipped file states each once");
-            let lander = lander_of(&text)
-                .unwrap_or_else(|e| panic!("seed {seed}: {e}\n{text}"));
-            assert_eq!(lander.ground, landscape.ground, "seed {seed}");
-            assert_eq!(lander.pad_ends(), landscape.pad, "seed {seed}");
+        for shipped in [SHIPPED, XMAS] {
+            let width = pad_width(shipped);
+            for seed in 0..300 {
+                let landscape = made(seed, 1000.0, 600.0, width);
+                let text =
+                    run_sim_text(shipped, "shipped.yaml", seed, &landscape)
+                        .expect("the shipped file states each once");
+                let lander = lander_of(&text)
+                    .unwrap_or_else(|e| panic!("seed {seed}: {e}\n{text}"));
+                assert_eq!(lander.ground, landscape.ground, "seed {seed}");
+                assert_eq!(lander.pad_ends(), landscape.pad, "seed {seed}");
+            }
         }
+    }
+
+    /// Xmas Lander's pad is twice as wide as the lunar lander's, and its
+    /// landing limits twice the lunar lander's: what makes it easier.
+    #[test]
+    fn xmas_lander_is_twice_as_forgiving() {
+        let lunar = lander_of(SHIPPED).expect("reads");
+        let xmas = lander_of(XMAS).expect("reads");
+        assert_eq!(pad_width(XMAS), 2.0 * pad_width(SHIPPED));
+        assert_eq!(xmas.landing_speed, 2.0 * lunar.landing_speed);
+        assert_eq!(xmas.landing_drift, 2.0 * lunar.landing_drift);
     }
 
     /// One seed, one landscape; another seed, another.
     #[test]
     fn a_seed_makes_its_own_landscape() {
-        let width = lander_width();
+        let width = pad_width(SHIPPED);
         assert_eq!(
             made(7, 1000.0, 600.0, width),
             made(7, 1000.0, 600.0, width)
@@ -332,9 +353,11 @@ mod tests {
     /// than the file's width.
     #[test]
     fn only_the_landscape_is_replaced() {
-        let landscape = made(3, 1000.0, 600.0, lander_width());
-        let text = run_sim_text(SHIPPED, 3, &landscape).expect("replaced");
-        assert!(text.starts_with("# Written by lander-station"));
+        let landscape = made(3, 1000.0, 600.0, pad_width(SHIPPED));
+        let text = run_sim_text(SHIPPED, "lander-sim.yaml", 3, &landscape)
+            .expect("replaced");
+        assert!(text
+            .starts_with("# Written by lander-station from lander-sim.yaml"));
         assert!(text.contains("from seed 3."));
         let outline = SHIPPED
             .lines()
