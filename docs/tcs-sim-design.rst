@@ -692,10 +692,11 @@ Requirement
     ``lander``, the default, drawn from its outline, with flame for its
     plumes and fragments for a crash's debris; or ``sleigh``, a picture of
     a sleigh with Santa Claus in it, fitted to the outline's extent, with
-    sparkles for its plumes and wrapped presents for the debris. Any other
-    value is refused as it is read, naming the two it may be. The outline
-    is what meets the ground under either, so that what is drawn is what
-    lands.
+    sparkles for its plumes and wrapped presents for the debris, and a
+    reindeer flying across its sky now and then, one in each run of seven
+    with a glowing red nose. Any other value is refused as it is read,
+    naming the two it may be. The outline is what meets the ground under
+    either, so that what is drawn is what lands.
 
 Requirement
     The moment any of a lander's ``outline`` first meets the ground, or all
