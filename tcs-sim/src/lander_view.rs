@@ -778,7 +778,7 @@ fn polyline(f: &Resolved, points: &[Point], by: Point) -> String {
 /// that it stays sharp as the window is made larger.
 const SKY_DETAIL: f64 = 2.0;
 
-/// The sky, painted once into a picture: drawn as one image, it costs the
+/// The sky, painted once into pictures: drawn as one image, it costs the
 /// window the same each frame however many stars there are, where a path
 /// for each was drawn again whenever the lander moved.
 ///
@@ -788,15 +788,18 @@ const SKY_DETAIL: f64 = 2.0;
 ///
 /// # Returns
 ///
-/// The picture, white stars on nothing, as wide as the scene is drawn at
-/// first times `SKY_DETAIL`, and as tall as the display's proportions
-/// make that.
-pub fn sky(f: &Resolved) -> slint::SharedPixelBuffer<slint::Rgba8Pixel> {
-    sky_of(f, stars(f))
+/// The sky's views: see [`sky_views`].
+pub fn sky(f: &Resolved) -> Vec<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
+    sky_views(f, stars(f))
 }
 
 /// The sky with some stars in it, drawn as [`sky`] draws the lander's own:
-/// for a ground station, which draws the stars the vehicle sends down.
+/// for a ground station too, which draws the stars the vehicle sends down.
+/// A lander's sky is one picture, its stars white and still. A sleigh's
+/// is `TWINKLE_VIEWS` pictures, each star at a different point in its
+/// twinkle in each, and some of the stars red and some green, which the
+/// pane steps through as [`Frame::sky_view`] says: see `sleigh_view`'s
+/// `twinkling_stars`.
 ///
 /// # Arguments
 ///
@@ -806,18 +809,74 @@ pub fn sky(f: &Resolved) -> slint::SharedPixelBuffer<slint::Rgba8Pixel> {
 ///
 /// # Returns
 ///
-/// The picture, as wide as the scene in logical pixels times
+/// The views, each as wide as the scene in logical pixels times
 /// `SKY_DETAIL`.
-pub fn sky_of(
+pub fn sky_views(
     f: &Resolved,
     stars: impl IntoIterator<Item = (Point, f64, f32)>,
+) -> Vec<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
+    if f.appearance != Appearance::Sleigh {
+        let white = sleigh_view::STAR_WHITE;
+        return vec![painted_sky(
+            f,
+            stars.into_iter().map(|(at, r, b)| (at, r, b, white)),
+        )];
+    }
+    let twinkling = sleigh_view::twinkling_stars(stars);
+    (0..sleigh_view::TWINKLE_VIEWS)
+        .map(|view| {
+            painted_sky(
+                f,
+                twinkling.iter().map(|star| {
+                    let bright = sleigh_view::twinkled(star, view);
+                    (star.place, star.radius, bright, star.colour)
+                }),
+            )
+        })
+        .collect()
+}
+
+/// The sky's views as a window's model of them, for its `skies`.
+///
+/// # Arguments
+///
+/// * `views` - The views: see [`sky_views`].
+///
+/// # Returns
+///
+/// The model.
+pub fn sky_model(
+    views: Vec<slint::SharedPixelBuffer<slint::Rgba8Pixel>>,
+) -> slint::ModelRc<slint::Image> {
+    let images: Vec<slint::Image> =
+        views.into_iter().map(slint::Image::from_rgba8).collect();
+    slint::ModelRc::new(slint::VecModel::from(images))
+}
+
+/// Paints stars into a picture of the sky.
+///
+/// # Arguments
+///
+/// * `f`     - The lander's figures.
+/// * `stars` - Each star: its place, in metres; its radius, in the scene's
+///             logical pixels; its brightness, from nought to one; and its
+///             colour, red, green and blue.
+///
+/// # Returns
+///
+/// The picture, the stars on nothing, as wide as the scene in logical
+/// pixels times `SKY_DETAIL`, and as tall as the display's proportions
+/// make that.
+fn painted_sky(
+    f: &Resolved,
+    stars: impl IntoIterator<Item = (Point, f64, f32, [u8; 3])>,
 ) -> slint::SharedPixelBuffer<slint::Rgba8Pixel> {
     let wide = (SCENE_WIDTH * SKY_DETAIL).round() as u32;
     let high = (SCENE_WIDTH * SKY_DETAIL * f.height / f.width).round() as u32;
     let mut picture =
         slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(wide, high);
     let pixels = picture.make_mut_slice();
-    for ((x, y), radius, brightness) in stars {
+    for ((x, y), radius, brightness, [red, green, blue]) in stars {
         let cx = x / f.width * f64::from(wide);
         let cy = (1.0 - y / f.height) * f64::from(high);
         let r = radius * SKY_DETAIL;
@@ -834,7 +893,7 @@ pub fn sky_of(
                 let pixel =
                     &mut pixels[(py as u32 * wide + px as u32) as usize];
                 if alpha > pixel.a {
-                    *pixel = slint::Rgba8Pixel::new(255, 255, 255, alpha);
+                    *pixel = slint::Rgba8Pixel::new(red, green, blue, alpha);
                 }
             }
         }
@@ -2373,7 +2432,7 @@ pub(crate) fn draw_landscape(pane: &LanderScene<'_>, f: &Resolved) {
     pane.set_ground(slint::Image::from_rgba8(ground_picture(f)));
     pane.set_pad(pad(f).into());
     pane.set_pad_lights(pad_lights(f).into());
-    pane.set_sky(slint::Image::from_rgba8(sky(f)));
+    pane.set_skies(sky_model(sky(f)));
     pane.set_sleigh(f.appearance == Appearance::Sleigh);
     let part = |(commands, fill): (String, slint::Color)| crate::PicturePart {
         commands: commands.into(),
@@ -2654,6 +2713,10 @@ pub struct Frame {
     pub reindeer_dx: f32,
     /// Up.
     pub reindeer_dy: f32,
+    /// Which of the sky's views shows: nought for a lander, whose sky has
+    /// one; for a sleigh, the one its stars' twinkle is at now. See
+    /// [`sky_views`].
+    pub sky_view: i32,
     /// The smiling face, on a landing.
     pub face: String,
     /// What the lander is doing, in words.
@@ -2722,6 +2785,7 @@ impl Watch {
         frame.strobe_lit = out[LIGHTS] > 0.5;
         if f.appearance == Appearance::Sleigh {
             set_reindeer(&mut frame, f, seconds);
+            frame.sky_view = sleigh_view::sky_view_at(seconds) as i32;
         }
         let crashed = out[CRASHED] > 0.5;
         if !crashed {
@@ -2896,6 +2960,7 @@ macro_rules! set_lander_frame {
         scene.set_reindeer_red_nose(frame.reindeer_red_nose);
         scene.set_reindeer_dx(frame.reindeer_dx);
         scene.set_reindeer_dy(frame.reindeer_dy);
+        scene.set_sky_view(frame.sky_view);
         scene.set_face(frame.face.as_str().into());
         scene.set_state(match frame.countdown {
             Some(left) => format!("{state}\nStarting again in {left} s").into(),
@@ -3327,6 +3392,61 @@ pub(crate) mod tests {
             outline: vec![vec![(-15.0, 0.0), (15.0, 0.0), (15.0, 30.0)]],
             ..Resolved::default()
         }
+    }
+
+    /// A lander's sky is one picture, its stars white; a sleigh's is
+    /// `TWINKLE_VIEWS` pictures, which differ, with red and green stars
+    /// among the white.
+    #[test]
+    fn a_sleighs_sky_twinkles_in_colour() {
+        let colours =
+            |picture: &slint::SharedPixelBuffer<slint::Rgba8Pixel>| {
+                picture
+                    .as_slice()
+                    .iter()
+                    .filter(|p| p.a > 0)
+                    .map(|p| [p.r, p.g, p.b])
+                    .collect::<std::collections::BTreeSet<_>>()
+            };
+        let lander = figures();
+        let still = sky(&lander);
+        assert_eq!(still.len(), 1);
+        assert_eq!(
+            colours(&still[0]),
+            [sleigh_view::STAR_WHITE].into_iter().collect()
+        );
+
+        let sleigh = Resolved {
+            appearance: Appearance::Sleigh,
+            ..figures()
+        };
+        let views = sky(&sleigh);
+        assert_eq!(views.len(), sleigh_view::TWINKLE_VIEWS);
+        for view in &views {
+            let seen = colours(view);
+            assert!(seen.contains(&sleigh_view::STAR_RED));
+            assert!(seen.contains(&sleigh_view::STAR_GREEN));
+            assert!(seen.contains(&sleigh_view::STAR_WHITE));
+        }
+        assert!(views
+            .windows(2)
+            .all(|pair| pair[0].as_slice() != pair[1].as_slice()));
+    }
+
+    /// A sleigh's frame names the sky's view its twinkle is at; a
+    /// lander's is always the one.
+    #[test]
+    fn a_frame_names_the_sky_view() {
+        let out = [0.0; LIGHTS + 1];
+        let sleigh = Resolved {
+            appearance: Appearance::Sleigh,
+            ..figures()
+        };
+        let later = sleigh_view::TWINKLE_VIEW_SECONDS * 3.5;
+        let mut watch = Watch::default();
+        assert_eq!(watch.frame(&sleigh, &out, 0.0, later).sky_view, 3);
+        let mut watch = Watch::default();
+        assert_eq!(watch.frame(&figures(), &out, 0.0, later).sky_view, 0);
     }
 
     /// The ground is filled down to the bottom of the display, with Y

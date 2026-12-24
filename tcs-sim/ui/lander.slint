@@ -425,8 +425,12 @@ export global LanderScene {
     in-out property <string> debris-c;
     in-out property <string> ribbons;
     in-out property <string> face;
-    // The stars, painted once into a picture of the sky: set by Rust.
-    in-out property <image> sky;
+    // The stars, painted once into pictures of the sky, and which of
+    // them shows now: set by Rust. A lander's sky has one picture; a
+    // sleigh's several, each star at a different point in its twinkle in
+    // each, which Rust steps through. See lander_view's sky_views.
+    in-out property <[image]> skies;
+    in-out property <int> sky-view: 0;
     // What it is doing, in words: "Flying", "Landed", or for a crash "On the
     // Moon, no one can hear you CRASH!".
     in-out property <string> state: "Flying";
@@ -595,7 +599,7 @@ export component LanderPicture inherits Rectangle {
     Image {
         width: 100%;
         height: 100%;
-        source: LanderScene.sky;
+        source: LanderScene.skies[LanderScene.sky-view];
         image-fit: fill;
         accessible-role: none;
     }
