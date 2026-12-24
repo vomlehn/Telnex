@@ -339,12 +339,29 @@ const CAP_THICK: f64 = 2.0;
 /// down.
 const SHAFT_INSET: f64 = 5.0;
 
+/// Where a chimney's parts are, in metres, for what is hung on it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ChimneyFrame {
+    /// The crown's left and right, which are the pad's ends.
+    pub crown: Point,
+    /// The shaft's left and right, below the crown.
+    pub shaft: Point,
+    /// The underside of the cap, the top of the crown's bricks.
+    pub cap: f64,
+    /// The crown's underside, the top of the shaft.
+    pub crown_bottom: f64,
+    /// The chimney's foot, where the stated pad was.
+    pub foot: f64,
+}
+
 /// The chimney the pad is the top of, drawn over the ground, which fills
 /// it to the crown's width from its foot to its top: the sky beside its
 /// shaft under its crown, then the shaft's mortar and bricks, from its
 /// foot, where the stated pad was, up to its crown, then the crown's, a
 /// row of bricks under a stone cap, whose top is the pad. Nothing where
-/// the pad is on the ground.
+/// the pad is on the ground. A sleigh's chimney is dressed for
+/// Christmas, a garland along its crown and stockings hung below it:
+/// see `chimney_decorations` in `sleigh_view`.
 ///
 /// # Arguments
 ///
@@ -372,7 +389,7 @@ pub fn chimney_picture(f: &Resolved) -> Vec<(String, [u8; 3])> {
         )
     };
     let (s0, s1) = (x0 + SHAFT_INSET, x1 - SHAFT_INSET);
-    vec![
+    let mut parts = vec![
         (
             format!(
                 "{} {}",
@@ -398,7 +415,20 @@ pub fn chimney_picture(f: &Resolved) -> Vec<(String, [u8; 3])> {
             BRICK,
         ),
         (rectangle(x0, x1, cap, top), CAP),
-    ]
+    ];
+    if f.appearance == Appearance::Sleigh {
+        parts.extend(sleigh_view::chimney_decorations(
+            f,
+            &ChimneyFrame {
+                crown: (x0, x1),
+                shaft: (s0, s1),
+                cap,
+                crown_bottom: crown,
+                foot,
+            },
+        ));
+    }
+    parts
 }
 
 /// Bricks laid in courses over a rectangle, from its top down, each
@@ -3909,6 +3939,35 @@ pub(crate) mod tests {
         );
         assert!(!pad(&figures()).is_empty());
         assert!(chimney_picture(&figures()).is_empty());
+    }
+
+    /// A sleigh's chimney is a lander's, dressed: the same parts, then
+    /// the decorations; a lander's is not dressed.
+    #[test]
+    fn only_a_sleighs_chimney_is_dressed() {
+        let plain = with_chimney(figures(), 40.0).expect("a chimney");
+        let sleigh = Resolved {
+            appearance: Appearance::Sleigh,
+            ..plain.clone()
+        };
+        let ((x0, top), (x1, _)) = plain.pad_ends();
+        let dressed = chimney_picture(&sleigh);
+        let bare = chimney_picture(&plain);
+        assert_eq!(bare.len(), 4);
+        assert_eq!(dressed[..4], bare[..]);
+        assert_eq!(
+            dressed[4..],
+            sleigh_view::chimney_decorations(
+                &sleigh,
+                &ChimneyFrame {
+                    crown: (x0, x1),
+                    shaft: (x0 + SHAFT_INSET, x1 - SHAFT_INSET),
+                    cap: top - CAP_THICK,
+                    crown_bottom: top - CROWN,
+                    foot: top - 40.0,
+                },
+            )[..]
+        );
     }
 
     /// The chimney stands from where the stated pad was to the pad: the

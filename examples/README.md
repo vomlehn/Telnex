@@ -1069,7 +1069,7 @@ ways:
    43.5 m long and 40.5 m high; the `pad` is 180 m wide, twice the lander
    example's 90 m, with a brick chimney 60 m high standing on it,
    `chimney`, whose top is the pad and whose walls a sleigh can crash
-   into; and a landing is within 9.15 m/s down and 3.66 m/s
+   into, dressed with a garland and four stockings; and a landing is within 9.15 m/s down and 3.66 m/s
    across, half as wide again as the lander example's limits,
    `landing_speed` and `landing_drift`.
 

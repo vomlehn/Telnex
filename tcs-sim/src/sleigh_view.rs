@@ -21,7 +21,7 @@
 
 use tcsprotocol::node::physical::lander::{Point, Resolved};
 
-use crate::lander_view::{at, circle, highest_ground};
+use crate::lander_view::{at, circle, highest_ground, ChimneyFrame};
 
 /// One shape of the design: a closed polygon, its points in order, or a
 /// circle, its centre and radius, all in metres about the place between
@@ -456,16 +456,7 @@ fn drawn_design(
                 .iter()
                 .map(|shape| match *shape {
                     Shape::Polygon(points) => {
-                        let mut said = String::new();
-                        for (n, &each) in points.iter().enumerate() {
-                            let verb = if n == 0 { "M" } else { "L" };
-                            said.push_str(&format!(
-                                "{verb} {} ",
-                                at(f, point(each))
-                            ));
-                        }
-                        said.push('Z');
-                        said
+                        polygon(f, points.iter().map(|&each| point(each)))
                     }
                     Shape::Circle(centre, radius) => {
                         circle(f, point(centre), length(radius))
@@ -476,6 +467,26 @@ fn drawn_design(
             (commands, part.fill)
         })
         .collect()
+}
+
+/// A closed polygon's picture commands.
+///
+/// # Arguments
+///
+/// * `f`      - The lander's figures.
+/// * `points` - Its points in order, in metres.
+///
+/// # Returns
+///
+/// The picture's commands, closed back to the first point.
+fn polygon(f: &Resolved, points: impl IntoIterator<Item = Point>) -> String {
+    let mut said = String::new();
+    for (n, each) in points.into_iter().enumerate() {
+        let verb = if n == 0 { "M" } else { "L" };
+        said.push_str(&format!("{verb} {} ", at(f, each)));
+    }
+    said.push('Z');
+    said
 }
 
 /// The sleigh's lantern, where the place between its feet is.
@@ -1037,6 +1048,127 @@ pub(crate) fn present(
     (wrapped, tied)
 }
 
+/// How wide each swag of the chimney's garland is at most, from one hook
+/// to the next, how far it sags below its hooks at its middle, and how
+/// thick it is, in metres: deep enough to read as a swag on a crown 9 m
+/// deep, its lowest edge within the crown's bricks.
+const SWAG_LONG: f64 = 45.0;
+const SWAG_SAG: f64 = 3.5;
+const GARLAND_THICK: f64 = 3.0;
+
+/// How many straight pieces each swag of the garland is drawn with.
+const SWAG_PIECES: usize = 12;
+
+/// The radius of the gold bauble on each hook of the garland, in metres.
+const BAUBLE: f64 = 2.2;
+
+/// How far apart the stockings hang at least, in metres, and how many
+/// there are at most.
+const STOCKING_APART: f64 = 40.0;
+const STOCKINGS_MOST: usize = 5;
+
+/// A stocking's design, in metres about the middle of its cuff's top,
+/// where it hangs from the crown's underside: its leg, its foot with the
+/// toe to the right, and the white cuff over the leg's top.
+const STOCKING_LEG: &[Point] = &[
+    (-4.0, 0.0),
+    (4.0, 0.0),
+    (4.0, -12.0),
+    (9.0, -13.0),
+    (10.0, -16.0),
+    (8.0, -19.0),
+    (-1.0, -19.0),
+    (-4.0, -16.0),
+];
+const STOCKING_CUFF: &[Point] =
+    &[(-5.0, 0.0), (5.0, 0.0), (5.0, -4.0), (-5.0, -4.0)];
+
+/// How long a stocking is, its leg and foot, in metres: the shaft must be
+/// this much longer than it, and a little more, for it to be hung.
+const STOCKING_LONG: f64 = 19.0;
+const STOCKING_CLEAR: f64 = 2.0;
+
+/// The stockings' colours, one after another along the chimney.
+const STOCKING_FILLS: [[u8; 3]; 3] = [SUIT, GREEN, GIFT];
+
+/// What a sleigh's chimney is dressed in for Christmas: a garland hung in
+/// swags along its crown, from hooks under its cap, a gold bauble on each
+/// hook, and stockings hung from the crown's underside, spread along the
+/// shaft, each with a white cuff. A shaft too short for a stocking has
+/// none. Decoration only: the chimney's walls are what meets a sleigh.
+///
+/// # Arguments
+///
+/// * `f`       - The lander's figures.
+/// * `chimney` - Where the chimney's parts are.
+///
+/// # Returns
+///
+/// Each part, back to front: its picture commands and its fill, red,
+/// green and blue.
+pub(crate) fn chimney_decorations(
+    f: &Resolved,
+    chimney: &ChimneyFrame,
+) -> Vec<(String, [u8; 3])> {
+    let (x0, x1) = chimney.crown;
+    let hook = chimney.cap;
+    let swags = ((x1 - x0) / SWAG_LONG).ceil().max(1.0) as usize;
+    let swag = (x1 - x0) / swags as f64;
+    // The garland's upper edge, left to right along every swag, then its
+    // lower edge back, the same curve lowered by its thickness.
+    let pieces = swags * SWAG_PIECES;
+    let edge = |n: usize| {
+        let along = n as f64 / SWAG_PIECES as f64;
+        // Where along its swag the point is, 0 at one hook to 1 at the
+        // next; both ends of a swag sag nothing, so a hook may be either.
+        let t = along.fract();
+        let x = x0 + along * swag;
+        (x, hook - SWAG_SAG * 4.0 * t * (1.0 - t))
+    };
+    let upper = (0..=pieces).map(edge);
+    let lower = (0..=pieces)
+        .rev()
+        .map(edge)
+        .map(|(x, y)| (x, y - GARLAND_THICK));
+    let garland = polygon(f, upper.chain(lower));
+    let baubles = (0..=swags)
+        .map(|n| {
+            let x = (x0 + n as f64 * swag).clamp(x0 + BAUBLE, x1 - BAUBLE);
+            circle(f, (x, hook - BAUBLE), BAUBLE)
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut parts = vec![(garland, GREEN), (baubles, GOLD)];
+    let (s0, s1) = chimney.shaft;
+    let shaft = chimney.crown_bottom - chimney.foot;
+    if shaft >= STOCKING_LONG + STOCKING_CLEAR {
+        let count = ((s1 - s0) / STOCKING_APART)
+            .floor()
+            .clamp(1.0, STOCKINGS_MOST as f64) as usize;
+        let apart = (s1 - s0) / count as f64;
+        let hung =
+            |n: usize| (s0 + (n as f64 + 0.5) * apart, chimney.crown_bottom);
+        let placed = |shape: &'static [Point], (cx, cy): Point| {
+            polygon(f, shape.iter().map(move |&(x, y)| (cx + x, cy + y)))
+        };
+        for (k, fill) in STOCKING_FILLS.iter().enumerate() {
+            let legs = (k..count)
+                .step_by(STOCKING_FILLS.len())
+                .map(|n| placed(STOCKING_LEG, hung(n)))
+                .collect::<Vec<_>>();
+            if !legs.is_empty() {
+                parts.push((legs.join(" "), *fill));
+            }
+        }
+        let cuffs = (0..count)
+            .map(|n| placed(STOCKING_CUFF, hung(n)))
+            .collect::<Vec<_>>()
+            .join(" ");
+        parts.push((cuffs, WHITE));
+    }
+    parts
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1057,6 +1189,97 @@ mod tests {
             appearance: Appearance::Sleigh,
             ..Resolved::default()
         }
+    }
+
+    /// A chimney as Xmas Lander's is: a crown 180 m wide, a shaft 5 m
+    /// narrower each side, a cap 2 m and a crown 9 m deep, 40 m high.
+    const CHIMNEY: ChimneyFrame = ChimneyFrame {
+        crown: (400.0, 580.0),
+        shaft: (405.0, 575.0),
+        cap: 98.0,
+        crown_bottom: 91.0,
+        foot: 60.0,
+    };
+
+    /// The points of picture commands, in metres, the display's height
+    /// turned back into the ground's upward heights.
+    ///
+    /// # Arguments
+    ///
+    /// * `f`        - The lander's figures.
+    /// * `commands` - The picture's commands.
+    ///
+    /// # Returns
+    ///
+    /// Every point the commands name, an arc's radii among them.
+    fn points(f: &Resolved, commands: &str) -> Vec<Point> {
+        let numbers: Vec<f64> = commands
+            .split_whitespace()
+            .filter_map(|word| word.parse().ok())
+            .collect();
+        numbers
+            .chunks(2)
+            .map(|pair| (pair[0], f.height - pair[1]))
+            .collect()
+    }
+
+    /// The garland hangs in swags no wider than SWAG_LONG along the whole
+    /// crown, under its cap and within its bricks, a bauble on each hook;
+    /// four stockings hang from the crown's underside, within the shaft,
+    /// in turn vermillion, green and purple, each with a white cuff.
+    #[test]
+    fn a_chimney_is_dressed_with_a_garland_and_stockings() {
+        let f = figures();
+        let parts = chimney_decorations(&f, &CHIMNEY);
+        let fills: Vec<[u8; 3]> = parts.iter().map(|(_, fill)| *fill).collect();
+        assert_eq!(fills, [GREEN, GOLD, SUIT, GREEN, GIFT, WHITE]);
+        let (x0, x1) = CHIMNEY.crown;
+        let garland = points(&f, &parts[0].0);
+        assert!(garland.contains(&(x0, CHIMNEY.cap)), "{garland:?}");
+        assert!(garland.contains(&(x1, CHIMNEY.cap)), "{garland:?}");
+        let lowest = CHIMNEY.cap - SWAG_SAG - GARLAND_THICK;
+        assert!(lowest > CHIMNEY.crown_bottom);
+        for (x, y) in garland {
+            assert!((x0..=x1).contains(&x), "{x}");
+            assert!(y <= CHIMNEY.cap + 0.01 && y >= lowest - 0.01, "{y}");
+        }
+        // Four swags, 45 m each, and so five hooks.
+        assert_eq!(parts[1].0.matches('M').count(), 5);
+        let (s0, s1) = CHIMNEY.shaft;
+        for (commands, _) in &parts[2..] {
+            for (x, y) in points(&f, commands) {
+                assert!((s0..=s1).contains(&x), "{x}");
+                assert!(y <= CHIMNEY.crown_bottom + 0.01, "{y}");
+                assert!(y >= CHIMNEY.foot, "{y}");
+            }
+        }
+        assert_eq!(parts[2].0.matches('M').count(), 2);
+        assert_eq!(parts[5].0.matches('M').count(), 4);
+    }
+
+    /// A shaft too short for a stocking has the garland and no stockings;
+    /// a shaft narrower than STOCKING_APART still has one.
+    #[test]
+    fn stockings_hang_only_where_they_fit() {
+        let f = figures();
+        let short = ChimneyFrame {
+            foot: CHIMNEY.crown_bottom - STOCKING_LONG - STOCKING_CLEAR + 0.5,
+            ..CHIMNEY
+        };
+        let fills: Vec<[u8; 3]> = chimney_decorations(&f, &short)
+            .iter()
+            .map(|(_, fill)| *fill)
+            .collect();
+        assert_eq!(fills, [GREEN, GOLD]);
+        let narrow = ChimneyFrame {
+            crown: (400.0, 440.0),
+            shaft: (405.0, 435.0),
+            ..CHIMNEY
+        };
+        let parts = chimney_decorations(&f, &narrow);
+        let fills: Vec<[u8; 3]> = parts.iter().map(|(_, fill)| *fill).collect();
+        assert_eq!(fills, [GREEN, GOLD, SUIT, WHITE]);
+        assert_eq!(parts[1].0.matches('M').count(), 2);
     }
 
     /// The design's extent is what its points reach: the silhouette it is

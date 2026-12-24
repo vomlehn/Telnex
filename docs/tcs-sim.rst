@@ -260,7 +260,13 @@ rise straight up from the pad's ends, its top is the pad, and its walls
 are ground, which a lander flown into them crashes against. The window
 draws it in bricks, from where the pad is stated to its top, a little
 narrower below its crown, with the pad's two lights on its top's corners
-in place of the pad's end marks.
+in place of the pad's end marks. A sleigh's chimney is dressed for
+Christmas: a garland hung in swags along its crown, no swag wider than
+45 m, a gold bauble on each hook, and stockings hung from under the crown,
+one for each 40 m of the shaft's width and at most five, in turn
+vermillion, green and purple, each with a white cuff; a shaft too short
+for a stocking has none. They are only drawn: the walls are what a sleigh
+meets.
 
 The pane watches the world without starting it: until a simulated device
 first asks the world anything, which is when its run begins, the pane shows
