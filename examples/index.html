@@ -1015,8 +1015,9 @@ tcspecials, one for each axis, sharing one simulated world.</td>
 <td><code>xmas-lander</code></td>
 <td>Xmas Lander: the lander example flown as a sleigh with Santa Claus
 in it, sparkles for its plumes and presents for a crash’s debris, onto a
-pad twice as wide, within landing limits twice as wide. The lander’s two
-configurations, with a simulator file of its own.</td>
+pad twice as wide, the top of a chimney, within landing limits half as
+wide again. The lander’s two configurations, with a simulator file of
+its own.</td>
 </tr>
 <tr>
 <td><code>simple-app</code></td>
@@ -1574,8 +1575,10 @@ nothing aboard knows what it is flying.</p>
 <ol type="1">
 <li>The lander states <code>appearance: sleigh</code>, and so tcs-sim
 draws it as a green sleigh on gold runners, Santa in it with his sack
-behind him, instead of the white lander. The flight is the lander’s;
-only the pictures change.</li>
+behind him, instead of the white lander; the sack empties as the fuel
+burns. A landing says “Ho ho ho! Landed”, and a crash “On Christmas Eve,
+everyone can hear you CRASH!”. The flight is the lander’s; only the
+pictures and the words change.</li>
 <li>Where the lander’s engines show flame, the sleigh streams sparkles,
 yellow and white, twinkling eight times a second, more of them the
 harder it thrusts; the white strobes lander-a flashes are a lantern on
@@ -1583,15 +1586,18 @@ the sleigh’s front curl.</li>
 <li>In a crash, wrapped presents fly where the lander’s fragments would,
 in three colours, each tied with a yellow ribbon and bow; the fireball
 is the same. Now and then a reindeer gallops across the sky, about one
-every forty seconds; one in each seven has a glowing red nose.</li>
+every thirty seconds; one in each seven has a glowing red nose.</li>
 <li>The <code>outline</code>, what meets the ground, is the sleigh’s
 silhouette, 43.5 m long and 40.5 m high; the <code>pad</code> is 180 m
-wide, twice the lander example’s 90 m; and a landing is within 12.2 m/s
-down and 4.88 m/s across, twice the lander example’s limits,
+wide, twice the lander example’s 90 m, with a brick chimney 60 m high
+standing on it, <code>chimney</code>, whose top is the pad and whose
+walls a sleigh can crash into; and a landing is within 9.15 m/s down and
+3.66 m/s across, half as wide again as the lander example’s limits,
 <code>landing_speed</code> and <code>landing_drift</code>.</li>
 </ol>
 <p>The ground stations make each run’s landscape at random, as the
-lander example’s do, with a pad as wide as the shipped file’s.</p>
+lander example’s do, with a pad as wide as the shipped file’s and the
+chimney on it.</p>
 <pre><code>make run-xmas-lander
 make run-xmas-lander-station
 make run-xmas-lander-station SEED=7</code></pre>
@@ -1599,7 +1605,8 @@ make run-xmas-lander-station SEED=7</code></pre>
 does, giving <code>lander_yamcs.py</code>
 <code>--simulator examples/xmas-lander/xmas-lander-sim.yaml</code>; its
 window draws the lander’s outline, which here is the sleigh’s
-silhouette, in white. The second runs it with
+silhouette, in white, and the chimney as ground, its top marked as the
+lander’s pad is, but says the sleigh’s words. The second runs it with
 <code>lander-station</code>, given <code>--simulator=</code> the same
 file, whose window draws the sleigh in colour, as tcs-sim’s does. Fly it
 as the lander is flown: see <a href="#lander">lander</a>.</p>

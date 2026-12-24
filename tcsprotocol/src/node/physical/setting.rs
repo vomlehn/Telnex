@@ -46,23 +46,26 @@ pub struct Wander {
 ///
 /// # Errors
 ///
-/// What is wrong, naming the unit wanted: a number with no unit where one
-/// is wanted, one with another unit, one with a unit where none is, or
-/// something that is not a number.
+/// What is wrong, naming the unit wanted: a space, a tab or a line break
+/// around it, more than one space or anything but a space between the
+/// number and its unit, a number with no unit where one is wanted, one
+/// with another unit, one with a unit where none is, or something that is
+/// not a number.
 pub fn quantity(
     what: &str,
     said: &str,
     symbol: Option<&str>,
 ) -> Result<f64, String> {
-    let said = said.trim();
+    spaced_as_written(what, said)?;
     // The number is the text up to the first character that cannot be in
-    // one, and the unit is what follows it.
+    // one, and the unit is what follows it, after one space or none.
     let end = said
         .find(|c: char| {
             !(c.is_ascii_digit() || matches!(c, '+' | '-' | '.' | 'e' | 'E'))
         })
         .unwrap_or(said.len());
-    let (number, unit) = (said[..end].trim(), said[end..].trim());
+    let number = &said[..end];
+    let unit = said[end..].strip_prefix(' ').unwrap_or(&said[end..]);
     let value: f64 = number
         .parse()
         .ok()
@@ -74,6 +77,14 @@ pub fn quantity(
             ),
             None => format!("{what}: \"{said}\" is not a number"),
         })?;
+    if unit.contains(char::is_whitespace) {
+        return Err(format!(
+            "{what}: \"{}\" has more than a single space between its number \
+             and its unit, or a space in its unit: write \"{number} {}\"",
+            said.escape_debug(),
+            unit.split_whitespace().collect::<String>()
+        ));
+    }
     match (symbol, unit) {
         (Some(symbol), unit) if unit == symbol => Ok(value),
         (Some(symbol), "") => Err(format!(
@@ -167,8 +178,31 @@ pub fn positive(
 ///
 /// What is wrong, if it is not a length of time or is none.
 pub fn time_of(what: &str, said: &str) -> Result<Duration, String> {
-    crate::graph::parse_interval(said.trim())
-        .map_err(|why| format!("{what}: {why}"))
+    crate::graph::parse_interval(said).map_err(|why| format!("{what}: {why}"))
+}
+
+/// Refuses a setting with a space, a tab or a line break around it, which
+/// is read as written, not trimmed away, as every value in a
+/// configuration is.
+///
+/// # Arguments
+///
+/// * `what` - The setting's name, for the complaint.
+/// * `said` - The setting as the file states it.
+///
+/// # Errors
+///
+/// That it has one, saying how to write it instead.
+pub fn spaced_as_written(what: &str, said: &str) -> Result<(), String> {
+    if said.trim() == said {
+        return Ok(());
+    }
+    Err(format!(
+        "{what}: \"{}\" has a space, a tab or a line break around it; take \
+         it out, as \"{}\"",
+        said.escape_debug(),
+        said.trim()
+    ))
 }
 
 /// Reads a wander: its size and the time constant that goes with it.
@@ -253,6 +287,34 @@ mod tests {
         assert!(size_of("n", &Some("-1 K".into()), Some("K")).is_err());
         assert!(positive("power", "0 W", Some("W")).is_err());
         assert_eq!(positive("power", "3 W", Some("W")), Ok(3.0));
+    }
+
+    /// A figure is read as written: one with a space, a tab or a line
+    /// break around it, or more than one space or a tab between its number
+    /// and its unit, is refused, saying how to write it; and so is a
+    /// length of time with one around it.
+    #[test]
+    fn a_figure_is_read_as_written() {
+        for (said, says) in [
+            ("60 m ", "around it; take it out, as \"60 m\""),
+            (" 60 m", "around it; take it out, as \"60 m\""),
+            ("60 m\n", "around it"),
+            ("\t60 m", "around it"),
+            ("60  m", "more than a single space"),
+            ("60\tm", "more than a single space"),
+            ("60 \tm", "write \"60 m\""),
+        ] {
+            let why = quantity("chimney", said, Some("m")).expect_err(said);
+            assert!(why.starts_with("chimney: "), "{said:?}: {why}");
+            assert!(why.contains(says), "{said:?}: {why}");
+        }
+        assert!(quantity("r", " 0.02", None).is_err());
+        assert!(quantity("r", "0.02 ", None).is_err());
+        assert!(positive("power", "3 W ", Some("W")).is_err());
+        assert!(size_of("n", &Some(" 1 K".into()), Some("K")).is_err());
+        let why = time_of("pause", "3 s ").expect_err("refused");
+        assert!(why.starts_with("pause: ") && why.contains("around it"));
+        assert_eq!(time_of("pause", "3 s"), Ok(Duration::from_secs(3)));
     }
 
     /// A wander needs both its size and its time, or neither.

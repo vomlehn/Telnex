@@ -234,22 +234,33 @@ shows nothing.
 
 A lander that states ``appearance: sleigh`` is drawn as a sleigh instead:
 a green sleigh on gold runners with Santa Claus in it and his sack behind
-him, fitted to its outline, which is what meets the ground. Its plumes
+him, fitted to its outline, which is what meets the ground. The sack
+empties as the fuel burns, the presents delivered: full with a full tank,
+half its size with an empty one. Its plumes
 are sparkles, yellow ones in place of the glow and white ones in place of
 the core, scattered afresh eight times a second, more of them the harder
 the engine fires; its white strobes are one lantern, on the sleigh's front
 curl; it has no green light; and a crash's debris is wrapped presents, in
 vermillion, sky blue and reddish purple, each tied with a yellow ribbon
 and bow, flying and tumbling as fragments do. Now and then a reindeer
-gallops across the sky behind it: one in each forty seconds of the
+gallops across the sky behind it: one in each thirty seconds of the
 window's clock, at a moment and a height drawn at random above the
 highest ground, leftward or rightward, taking twelve seconds to cross.
 In each run of seven reindeer one, drawn at random, has a red nose in a
 glow of its own; the rest have black ones. The reindeer is decoration, on
 the window's clock, which stops while paused: the flight knows nothing of
-it, and tcs-sim's window and a ground station's each fly their own. Its
-flight, its fireball and the words are the lander's. Xmas Lander, in the examples, is the lander
-example drawn so.
+it, and tcs-sim's window and a ground station's each fly their own. It
+says "Ho ho ho! Landed" on the pad, and "On Christmas Eve, everyone can
+hear you CRASH!" for a crash. Its flight and its fireball are the
+lander's. Xmas Lander, in the examples, is the lander example drawn so.
+
+A lander that states a ``chimney``, a height, has a brick chimney as wide
+as the pad standing on it, whatever its appearance: the chimney's walls
+rise straight up from the pad's ends, its top is the pad, and its walls
+are ground, which a lander flown into them crashes against. The window
+draws it in bricks, from where the pad is stated to its top, a little
+narrower below its crown, with the pad's two lights on its top's corners
+in place of the pad's end marks.
 
 The pane watches the world without starting it: until a simulated device
 first asks the world anything, which is when its run begins, the pane shows
@@ -1016,6 +1027,10 @@ Each component is one simple part, of one of these types:
                           lifts off first: "10 s", the default
      appearance           how the window draws it, its flight the same
                           either way: lander, the default, or sleigh
+     chimney              the height of a chimney as wide as the pad
+                          standing on it, whose top is the pad instead,
+                          its top no higher than 60% of the display's
+                          height: "60 m"; none where it is not stated
 
    joystick_3_4           a three-armed joystick: two axes set by hand from
                           tcs-sim's window

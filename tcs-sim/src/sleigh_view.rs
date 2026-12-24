@@ -14,6 +14,7 @@
 //! in each seven with a glowing red nose: see [`reindeer_at`]. It is
 //! decoration, drawn on the window's own clock, and the flight knows
 //! nothing of it.
+
 //!
 //! Colour here is decoration, a picture of a place: it says nothing that
 //! the pane's words do not.
@@ -65,41 +66,9 @@ const RIBBON: [u8; 3] = [0xF0, 0xE4, 0x42];
 
 /// The design, back to front: what is behind is drawn first, so that the
 /// sleigh's body covers Santa's legs and the sack's foot, and its runners'
-/// struts run up behind it.
+/// struts run up behind it. The sack, at the very back, is drawn apart, as
+/// [`SACK_DESIGN`], since it empties as the fuel burns.
 const DESIGN: &[Part] = &[
-    // The sack, at the back, and a present peeking out of it.
-    Part {
-        fill: SACK,
-        shapes: &[Shape::Polygon(&[
-            (-10.0, 13.0),
-            (-19.5, 15.0),
-            (-20.5, 24.0),
-            (-18.5, 30.0),
-            (-15.0, 32.5),
-            (-13.0, 35.0),
-            (-11.5, 32.0),
-            (-10.0, 29.5),
-            (-9.0, 22.0),
-        ])],
-    },
-    Part {
-        fill: GIFT,
-        shapes: &[Shape::Polygon(&[
-            (-17.0, 30.0),
-            (-12.5, 30.0),
-            (-12.5, 34.5),
-            (-17.0, 34.5),
-        ])],
-    },
-    Part {
-        fill: RIBBON,
-        shapes: &[Shape::Polygon(&[
-            (-15.1, 30.0),
-            (-14.4, 30.0),
-            (-14.4, 34.5),
-            (-15.1, 34.5),
-        ])],
-    },
     // Santa: his coat and the arm holding the reins out front, his hat.
     Part {
         fill: SUIT,
@@ -261,6 +230,57 @@ const DESIGN: &[Part] = &[
     },
 ];
 
+/// The sack of presents behind Santa, and a present peeking out of it,
+/// back to front, in the design's metres: drawn behind the rest of the
+/// design, at a size that shrinks as the fuel burns, the presents
+/// delivered.
+const SACK_DESIGN: &[Part] = &[
+    Part {
+        fill: SACK,
+        shapes: &[Shape::Polygon(&[
+            (-10.0, 13.0),
+            (-19.5, 15.0),
+            (-20.5, 24.0),
+            (-18.5, 30.0),
+            (-15.0, 32.5),
+            (-13.0, 35.0),
+            (-11.5, 32.0),
+            (-10.0, 29.5),
+            (-9.0, 22.0),
+        ])],
+    },
+    Part {
+        fill: GIFT,
+        shapes: &[Shape::Polygon(&[
+            (-17.0, 30.0),
+            (-12.5, 30.0),
+            (-12.5, 34.5),
+            (-17.0, 34.5),
+        ])],
+    },
+    Part {
+        fill: RIBBON,
+        shapes: &[Shape::Polygon(&[
+            (-15.1, 30.0),
+            (-14.4, 30.0),
+            (-14.4, 34.5),
+            (-15.1, 34.5),
+        ])],
+    },
+];
+
+/// The middle of the sack's foot, hidden behind the sleigh's body, about
+/// which the sack shrinks: it stays in the sleigh.
+const SACK_FOOT: Point = (-14.5, 13.0);
+
+/// How big the sack is with the tank empty, as a share of its size with
+/// it full: some presents are left for the next flight.
+const EMPTY_SACK: f64 = 0.5;
+
+/// How many sizes the sack is drawn at, from empty to full, each drawn
+/// once: as many as a sack a few pixels across can show.
+pub(crate) const SACK_SIZES: usize = 16;
+
 /// The design's extent, the least and most X and Y of the silhouette its
 /// outline is, in metres: what is fitted onto the lander's outline.
 const DESIGN_EXTENT: (f64, f64, f64, f64) = (-21.5, 22.0, 0.0, 40.5);
@@ -352,6 +372,60 @@ pub(crate) fn sleigh(f: &Resolved, place: Point) -> Vec<(String, [u8; 3])> {
         |point| fit.point(point, place),
         |length| fit.length(length),
     )
+}
+
+/// The sack of presents behind Santa, at one of its [`SACK_SIZES`],
+/// fitted to the lander's outline as the sleigh is, where the place
+/// between its feet is: drawn behind the sleigh.
+///
+/// # Arguments
+///
+/// * `f`     - The lander's figures.
+/// * `place` - Where the place between its feet is, in metres.
+/// * `size`  - Which size, from nought, the emptiest, to one less than
+///             [`SACK_SIZES`], a full one.
+///
+/// # Returns
+///
+/// Each part, back to front: its picture commands and its fill, red,
+/// green and blue.
+pub(crate) fn sack(
+    f: &Resolved,
+    place: Point,
+    size: usize,
+) -> Vec<(String, [u8; 3])> {
+    let fit = Fit::of(f);
+    let full = size.min(SACK_SIZES - 1) as f64 / (SACK_SIZES - 1) as f64;
+    let scale = EMPTY_SACK + (1.0 - EMPTY_SACK) * full;
+    let (fx, fy) = SACK_FOOT;
+    drawn_design(
+        f,
+        SACK_DESIGN,
+        |(x, y)| {
+            fit.point((fx + (x - fx) * scale, fy + (y - fy) * scale), place)
+        },
+        |length| fit.length(length * scale),
+    )
+}
+
+/// Which of the sack's [`SACK_SIZES`] shows with a share of a full tank
+/// left: the nearest.
+///
+/// # Arguments
+///
+/// * `fuel` - The share of a full tank left, from nought to one; any
+///            other is taken as the nearer of the two.
+///
+/// # Returns
+///
+/// The size, from nought, the emptiest.
+pub(crate) fn sack_size(fuel: f64) -> usize {
+    let fuel = if fuel.is_nan() {
+        0.0
+    } else {
+        fuel.clamp(0.0, 1.0)
+    };
+    (fuel * (SACK_SIZES - 1) as f64).round() as usize
 }
 
 /// A design drawn part by part, each of its points and lengths taken into
@@ -655,7 +729,7 @@ pub(crate) fn reindeer_picture(
 
 /// How often a reindeer flies across, in seconds of the window's clock:
 /// one in each period, at a moment in it drawn at random.
-const REINDEER_EVERY: f64 = 40.0;
+pub(crate) const REINDEER_EVERY: f64 = 30.0;
 
 /// How long one takes to fly across the display, in seconds.
 const REINDEER_CROSSING: f64 = 12.0;
@@ -989,7 +1063,9 @@ mod tests {
     /// fitted by is its own.
     #[test]
     fn the_design_reaches_its_extent() {
-        assert_eq!(reach(DESIGN, &[]), DESIGN_EXTENT);
+        let all: Vec<Part> =
+            SACK_DESIGN.iter().chain(DESIGN).copied().collect();
+        assert_eq!(reach(&all, &[]), DESIGN_EXTENT);
     }
 
     /// The reindeer's extent is what its points and its nose reach.
@@ -1114,15 +1190,20 @@ mod tests {
         assert_eq!(sparkle_count(1.0, 0.5), 15);
     }
 
-    /// A present is a box, and two ribbons and a bow's two loops over it.
+    /// A reindeer flies across now and then, one crossing in each
+    /// period, always within the sky: above the highest ground, below the
+    /// display's top, and no further off either side than its length.
     #[test]
     fn a_reindeer_flies_across_now_and_then() {
         let f = figures();
-        let shown: Vec<Option<Reindeer>> = (0..4000)
+        let tenths = (10.0 * REINDEER_EVERY * 10.0) as usize;
+        let shown: Vec<Option<Reindeer>> = (0..tenths)
             .map(|tenth| reindeer_at(&f, tenth as f64 / 10.0))
             .collect();
         let flying = shown.iter().filter(|r| r.is_some()).count();
-        // 400 s is ten periods, each with one crossing of 12 s.
+        // Ten periods, each with one crossing of 12 s, give 120 s of
+        // flying, near enough: each crossing is 120 tenths, the last
+        // tenth's moment counted or not.
         assert!((1100..=1300).contains(&flying), "{flying} tenths");
         for r in shown.iter().flatten() {
             let (x, y) = r.place;
@@ -1132,6 +1213,7 @@ mod tests {
         }
     }
 
+    /// A reindeer flies the way it faces, and some fly each way.
     #[test]
     fn a_reindeer_crosses_the_way_it_faces() {
         let f = figures();
@@ -1152,6 +1234,7 @@ mod tests {
         assert_eq!(seen, [true, true], "both ways seen");
     }
 
+    /// In each run of seven periods, exactly one reindeer has a red nose.
     #[test]
     fn one_reindeer_in_seven_has_a_red_nose() {
         let f = figures();
@@ -1160,7 +1243,7 @@ mod tests {
                 .filter(|k| {
                     let period = run * RED_NOSE_ONE_IN + k;
                     let start = period as f64 * REINDEER_EVERY;
-                    (0..400).any(|tenth| {
+                    (0..(REINDEER_EVERY * 10.0) as usize).any(|tenth| {
                         reindeer_at(&f, start + tenth as f64 / 10.0)
                             .is_some_and(|r| r.red_nose)
                     })
@@ -1170,6 +1253,8 @@ mod tests {
         }
     }
 
+    /// A reindeer is drawn whole facing each way, every part of it, its
+    /// nose leading the way it faces.
     #[test]
     fn a_reindeer_is_drawn_facing_its_way() {
         let f = figures();
@@ -1186,6 +1271,7 @@ mod tests {
         assert!(nose_x(&right) > mx && nose_x(&left) < mx);
     }
 
+    /// A present is a box, and two ribbons and a bow's two loops over it.
     #[test]
     fn a_present_is_a_box_tied_with_ribbon() {
         let (wrapped, tied) = present(&figures(), (500.0, 100.0), 0.3, 5.0);

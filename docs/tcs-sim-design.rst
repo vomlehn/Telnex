@@ -691,12 +691,24 @@ Requirement
     A lander's ``appearance`` says how a window draws it, and nothing else:
     ``lander``, the default, drawn from its outline, with flame for its
     plumes and fragments for a crash's debris; or ``sleigh``, a picture of
-    a sleigh with Santa Claus in it, fitted to the outline's extent, with
-    sparkles for its plumes and wrapped presents for the debris, and a
-    reindeer flying across its sky now and then, one in each run of seven
-    with a glowing red nose. Any other value is refused as it is read,
-    naming the two it may be. The outline is what meets the ground under
-    either, so that what is drawn is what lands.
+    a sleigh with Santa Claus in it, fitted to the outline's extent, his
+    sack emptying as the fuel burns, with sparkles for its plumes and
+    wrapped presents for the debris, words of its own for a landing and
+    a crash, and a reindeer flying across its sky now and then, one in
+    each run of seven with a glowing red nose. Any other value is
+    refused as it is read, naming the two it may be. The outline is what
+    meets the ground under either, so that what is drawn is what lands.
+
+Requirement
+    A lander's ``chimney``, where it states one, is the height of a
+    chimney as wide as the pad standing on it: the ground and the pad as
+    stated are held to the landscape's rules, and the chimney is then
+    built onto them, its walls each a millimetre's run of the ground
+    rising from the pad's ends, its top the pad. Its top higher than 60%
+    of the display's height is refused, as ground that high is. The
+    window draws it as it stands, so that what is drawn is what a lander
+    meets, but for the narrowing below its crown, which is narrower than
+    any lander and so cannot be flown into.
 
 Requirement
     The moment any of a lander's ``outline`` first meets the ground, or all

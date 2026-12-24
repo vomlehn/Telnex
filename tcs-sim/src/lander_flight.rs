@@ -378,7 +378,9 @@ mod tests {
     }
 
     /// Xmas Lander's sleigh reaches its moments too, eased off further for
-    /// its wider limits: see `shots::xmas_lander_screenshots`.
+    /// its wider limits, and lands on its chimney in Santa's words, its
+    /// sack emptier for the fuel burned: see
+    /// `shots::xmas_lander_screenshots`.
     #[test]
     fn the_sleighs_flights_reach_their_moments() {
         let f = figures(
@@ -391,5 +393,8 @@ mod tests {
         let frame = crashed(&f);
         assert_eq!(frame.touchdown_y, Touchdown::TooFast);
         assert!(!frame.debris.ribbons.is_empty());
+        let (frame, _) = landed(&f);
+        assert_eq!(frame.state, "Ho ho ho! Landed");
+        assert!(frame.sack_size < (crate::sleigh_view::SACK_SIZES - 1) as i32);
     }
 }

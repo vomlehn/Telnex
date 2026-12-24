@@ -46,7 +46,7 @@ Usage, from the repository's root::
 
 ``--simulator`` starts from another simulator file for the same two
 vehicles: Xmas Lander's, a sleigh with a pad twice as wide and landing
-limits twice the lunar lander's.
+limits half as wide again as the lunar lander's.
 
 ``--yamcs`` is the directory a Yamcs release unpacks to, holding
 ``bin/yamcsd``; ``$YAMCS_HOME`` says it when ``--yamcs`` does not, and
@@ -236,6 +236,12 @@ GROUND = "#aaa197"
 #: What the window says of a crashed lander, as tcs-sim's lander pane does.
 CRASHED_SAID = "On the Moon, no one can hear you CRASH!"
 
+#: What the window says of a sleigh standing on the pad, the top of a
+#: chimney, and of a crashed one, as tcs-sim's lander pane does: Santa's
+#: words, and Christmas Eve's.
+SLEIGH_SAID = {"Landed": "Ho ho ho! Landed",
+               CRASHED_SAID: "On Christmas Eve, everyone can hear you CRASH!"}
+
 #: Whether to print status messages: ``-v`` or ``--verbose``.
 VERBOSE = False
 
@@ -330,6 +336,36 @@ def arguments(argv):
     return options
 
 
+#: How far across each of a chimney's walls runs, in metres, as
+#: tcsprotocol's ``CHIMNEY_WALL`` says.
+CHIMNEY_WALL = 0.001
+
+
+def with_chimney(ground, pad, chimney):
+    """The ground and the pad with a chimney standing on the pad, as
+    tcsprotocol's ``with_chimney`` builds it for tcs-sim: a wall a
+    :data:`CHIMNEY_WALL`'s run across rising from each of the pad's ends
+    to the chimney's top, which is the pad. tcs-sim has checked the file
+    already, so its height is read, not checked again.
+
+    Args:
+        ground:  The ground's points, as the file states them.
+        pad:     The pad's two ends, as the file states them.
+        chimney: The chimney's height as the file states it, ``"60 m"``,
+                 or ``None`` for none.
+
+    Returns:
+        The ground's points and the pad's ends, with the chimney.
+    """
+    if chimney is None:
+        return ground, pad
+    height = float(chimney.split()[0])
+    (x0, y), (x1, _) = pad
+    top = [(x0 + CHIMNEY_WALL, y + height), (x1 - CHIMNEY_WALL, y + height)]
+    at = ground.index(pad[0]) + 1
+    return ground[:at] + top + ground[at:], (top[0], top[1])
+
+
 def points_of(said):
     """The lines of a list of points as the simulator file states them.
 
@@ -384,10 +420,15 @@ class Lander:
             #: The display's width and height, in metres.
             self.width = float(settings["width"].split()[0])
             self.height = float(settings["height"].split()[0])
-            #: The ground, each point ``(x, y)``.
-            self.ground = points_of(settings["ground"])[0]
-            #: The pad's two ends.
-            self.pad = points_of(settings["pad"])[0]
+            #: The ground and the pad's two ends as the file states them.
+            self.stated_ground = points_of(settings["ground"])[0]
+            self.stated_pad = points_of(settings["pad"])[0]
+            #: The ground, each point ``(x, y)``, and the pad's two ends,
+            #: with the chimney, if the file states one, built on the pad
+            #: as tcs-sim builds it: see :func:`with_chimney`.
+            self.ground, self.pad = with_chimney(
+                self.stated_ground, self.stated_pad,
+                settings.get("chimney"))
             #: The lander's outline, each line a list of points about
             #: where it is, its feet at nought.
             self.outline = points_of(settings["outline"])
@@ -405,16 +446,20 @@ class Lander:
             #: How long it lies crashed before it starts again by itself,
             #: in seconds.
             self.pause = float(settings.get("pause", "5 s").split()[0])
+            #: Whether it is drawn as a sleigh, its ``appearance``, which
+            #: has words of its own for a landing and a crash.
+            self.sleigh = settings.get("appearance", "lander") == "sleigh"
         except (KeyError, IndexError, AttributeError) as why:
             raise ValueError(f"the lander's settings: {why}")
 
     def pad_width(self):
-        """The pad's width.
+        """The pad's width as the file states it, which a landscape made
+        for a run is given: a chimney's foot, where one stands on it.
 
         Returns:
             The width, in metres.
         """
-        (left, _), (right, _) = self.pad
+        (left, _), (right, _) = self.stated_pad
         return right - left
 
 
@@ -1132,9 +1177,9 @@ class Readings:
         return max(0, math.ceil(wait - (now - since)))
 
     def state_text(self, lander):
-        """What the lander is doing, as the window says it: with the
-        seconds before it starts again, while it stands on the pad or lies
-        crashed.
+        """What the lander is doing, as the window says it, a sleigh in
+        words of its own: with the seconds before it starts again, while it
+        stands on the pad or lies crashed.
 
         Args:
             lander: The :class:`Lander`.
@@ -1142,10 +1187,13 @@ class Readings:
         Returns:
             The words.
         """
+        state = self.state()
+        if lander.sleigh:
+            state = SLEIGH_SAID.get(state, state)
         left = self.countdown(lander)
         if left is None:
-            return self.state()
-        return f"{self.state()}\nStarting again in {left} s"
+            return state
+        return f"{state}\nStarting again in {left} s"
 
     def thrust_text(self, axis, lander):
         """An axis's thrust as the window shows it.
@@ -1879,8 +1927,8 @@ def describe(seed, lander, crafts, http_port, delay):
     Returns:
         The lines.
     """
-    lines = [f"seed {seed}", f"ground {said_of(lander.ground)}",
-             f"pad {said_of(lander.pad)}", f"http_port {http_port}",
+    lines = [f"seed {seed}", f"ground {said_of(lander.stated_ground)}",
+             f"pad {said_of(lander.stated_pad)}", f"http_port {http_port}",
              f"delay {delay:g}"]
     for craft in crafts:
         _, relays = relayed(generated.data_links(craft.config,

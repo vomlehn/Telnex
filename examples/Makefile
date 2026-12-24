@@ -352,9 +352,9 @@ run-lander-station:
 # Xmas Lander: the lander example, its two tcspecials and its ground
 # station, flown from its own simulator file, xmas-lander/xmas-lander-sim.yaml:
 # a sleigh with Santa Claus in it, sparkles for its plumes and presents for a
-# crash's debris, onto a pad twice as wide, within landing limits twice as
-# wide. Through Yamcs, whose window draws the sleigh's outline; tcs-sim's
-# draws it in colour.
+# crash's debris, onto a pad twice as wide, the top of a chimney, within
+# landing limits half as wide again. Through Yamcs, whose window draws the
+# sleigh's outline; tcs-sim's draws it in colour.
 .PHONY: run-xmas-lander
 run-xmas-lander: check-tkinter
 	$(call tcsx,xmas-lander,tcspecial tcsload tcs-sim tcs-verify tcs-relay \
