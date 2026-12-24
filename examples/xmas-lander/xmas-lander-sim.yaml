@@ -1,11 +1,11 @@
 # yaml-language-server: $schema=../../tcsprotocol/schema/tcspecial-sim.schema.json
 
 # Xmas Lander's simulator file: the lander example's, but flown as a sleigh
-# with Santa Claus in it, onto a pad twice as wide, within landing limits
-# twice as wide. Its two configurations are the lander example's own,
-# lander-a, which flies the X axis, and lander-b, which flies the Y axis;
-# only this file differs. One tcs-sim simulates the devices of both, in one
-# world, with
+# with Santa Claus in it, onto a pad twice as wide on the top of a
+# chimney, within landing limits half as wide again. Its two configurations
+# are the lander example's own, lander-a, which flies the X axis, and
+# lander-b, which flies the Y axis; only this file differs. One tcs-sim
+# simulates the devices of both, in one world, with
 #
 #   tcs-sim --simulator=examples/xmas-lander/xmas-lander-sim.yaml \
 #       examples/lander-a/lander-a.ytcs examples/lander-b/lander-b.ytcs
@@ -59,9 +59,14 @@ world:
             # wide as its lander: four times the sleigh's width, near
             # enough.
             pad: "360,80 540,80 m"
-            # How it is drawn: a sleigh with Santa Claus in it, sparkles for
-            # its engines' plumes, and presents for a crash's debris. Its
-            # flight is the lander's.
+            # A brick chimney standing on the pad, as wide as it, whose top
+            # is the pad instead: its walls are ground, which a sleigh that
+            # hits them crashes into.
+            chimney: "60 m"
+            # How it is drawn: a sleigh with Santa Claus in it, its sack of
+            # presents emptying as the fuel burns, sparkles for its engines'
+            # plumes, and presents for a crash's debris. Its flight is the
+            # lander's.
             appearance: sleigh
             # The sleigh's silhouette, which is what meets the ground, and
             # what tcs-sim fits its picture of the sleigh to: its runners,
@@ -78,11 +83,11 @@ world:
               10.5,19 8.5,17.5 4.4,19.5 4.5,12 -8,12 | -10,13 -19.5,15
               -20.5,24 -18.5,30 -15,32.5 -13,35 -11.5,32 -10,29.5 -9,22 -10,13
               m"
-            # Twice the lander example's touchdown limits, which are twice
-            # the Apollo lunar module's, 3.05 m/s down and 1.22 m/s across:
-            # a sleigh is forgiving.
-            landing_speed: "12.2 m/s"
-            landing_drift: "4.88 m/s"
+            # Half as wide again as the lander example's touchdown limits,
+            # which are twice the Apollo lunar module's, 3.05 m/s down and
+            # 1.22 m/s across: a sleigh is forgiving, but not too forgiving.
+            landing_speed: "9.15 m/s"
+            landing_drift: "3.66 m/s"
             pause: "5 s"
             # How long it stands on the pad after a landing before it
             # starts again, unless it lifts off first.

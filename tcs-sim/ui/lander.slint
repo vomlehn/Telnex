@@ -317,6 +317,14 @@ export struct PicturePart {
     fill: color,
 }
 
+// A sleigh's sack of presents at one of its sizes, drawn once at the
+// middle of the display: its parts, back to front. Set by Rust: see
+// lander_view's sack_pictures.
+export struct SackPicture {
+    // Its parts, back to front.
+    parts: [PicturePart],
+}
+
 // A reindeer drawn once, at the middle of the display, facing one way:
 // its parts, its nose, and the glow about a red nose. Set by Rust: see
 // sleigh_view's reindeer_picture.
@@ -345,8 +353,13 @@ export global LanderScene {
     // by Rust.
     in-out property <image> ground;
     in-out property <string> pad;
-    // The round lights on top of the pad's end marks, and whether they are
-    // lit now: set by Rust, which flashes them.
+    // The brick chimney the pad may be the top of, part by part, back to
+    // front. Set by Rust once, empty where the pad is on the ground: see
+    // lander_view's chimney_model.
+    in-out property <[PicturePart]> chimney;
+    // The round lights on top of the pad's end marks, or on a chimney's
+    // top corners, and whether they are lit now: set by Rust, which
+    // flashes them.
     in-out property <string> pad-lights;
     in-out property <bool> pad-lit: true;
     in-out property <string> lander-lines;
@@ -360,6 +373,11 @@ export global LanderScene {
     in-out property <bool> sleigh: false;
     in-out property <[PicturePart]> picture;
     in-out property <bool> picture-shown: false;
+    // A sleigh's sack of presents, behind the picture, drawn once at each
+    // of its sizes, the emptiest first; and which shows, by the fuel
+    // left. Set by Rust; none for a lander.
+    in-out property <[SackPicture]> sacks;
+    in-out property <int> sack-size: 0;
     // A sleigh's reindeer, flying across the sky now and then: drawn
     // once facing each way, at the middle of the display, by Rust; and
     // whether one flies now, which way, whether its nose is red, and how
@@ -673,6 +691,18 @@ export component LanderPicture inherits Rectangle {
         stroke: #ffffff;
         stroke-width: 2.5px;
     }
+    // The chimney, part by part, each edged in a very thin black line,
+    // as the sleigh's picture is.
+    for part in LanderScene.chimney: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: LanderScene.world-width;
+        viewbox-height: LanderScene.world-height;
+        commands: part.commands;
+        fill: part.fill;
+        stroke: #000000;
+        stroke-width: 0.5px;
+    }
     // The pad's lights, flashing: a light amber while lit and dim
     // between, so that they are seen even then. Not the orange that says
     // an error.
@@ -774,6 +804,18 @@ export component LanderPicture inherits Rectangle {
         if LanderScene.picture-shown: Rectangle {
             width: 100%;
             height: 100%;
+            // The sack first, behind the sleigh, at its size now: it
+            // empties as the fuel burns, the presents delivered.
+            for part in LanderScene.sacks[LanderScene.sack-size].parts: Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: LanderScene.world-width;
+                viewbox-height: LanderScene.world-height;
+                commands: part.commands;
+                fill: part.fill;
+                stroke: #000000;
+                stroke-width: 0.5px;
+            }
             for part in LanderScene.picture: Path {
                 width: 100%;
                 height: 100%;

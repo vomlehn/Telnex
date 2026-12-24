@@ -183,7 +183,10 @@ fn write_run(seed: u64, shipped: &Path) -> Result<PathBuf, String> {
         landscape::lander_of(&text).map_err(|e| format!("{said}: {e}"))?;
     // The pad is as wide as the shipped one, which the file sets for its
     // lander.
-    let ((left, _), (right, _)) = lander.pad_ends();
+    // The pad as the file states it: where a chimney stands on it, its
+    // foot, which the run's file states again; the chimney is built on
+    // that as the run's file is read.
+    let ((left, _), (right, _)) = lander.stated_pad_ends();
     let made = landscape::made(seed, lander.width, lander.height, right - left);
     let text =
         landscape::run_sim_text(&text, &name.to_string_lossy(), seed, &made)

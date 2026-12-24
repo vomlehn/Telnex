@@ -74,6 +74,15 @@ const ARM: f32 = 105.0;
 /// What the pane says of a crashed lander.
 pub const CRASHED_SAID: &str = "On the Moon, no one can hear you CRASH!";
 
+/// What the pane says of a lander standing on the pad.
+const LANDED_SAID: &str = "Landed";
+
+/// What the pane says of a sleigh standing on the pad, the top of a
+/// chimney, and of a crashed one: Santa's words, and Christmas Eve's.
+pub const SLEIGH_LANDED_SAID: &str = "Ho ho ho! Landed";
+pub const SLEIGH_CRASHED_SAID: &str =
+    "On Christmas Eve, everyone can hear you CRASH!";
+
 /// What the pane says the lander is doing while it flies.
 const FLYING: &str = "Flying";
 
@@ -273,7 +282,9 @@ fn distance(a: Point, b: Point, point: Point) -> f64 {
 }
 
 /// The pad: its level line, and an upright line at each end, so that it is
-/// told from the ground by its shape.
+/// told from the ground by its shape. A pad that is a chimney's top is
+/// none of these: the chimney tells it from the ground (see
+/// [`chimney_picture`]).
 ///
 /// # Arguments
 ///
@@ -281,8 +292,11 @@ fn distance(a: Point, b: Point, point: Point) -> f64 {
 ///
 /// # Returns
 ///
-/// The picture's commands.
+/// The picture's commands, empty for a chimney's top.
 pub fn pad(f: &Resolved) -> String {
+    if f.chimney.is_some() {
+        return String::new();
+    }
     let ((x0, y), (x1, _)) = f.pad_ends();
     let mark = PAD_MARK * f.height;
     format!(
@@ -296,6 +310,142 @@ pub fn pad(f: &Resolved) -> String {
     )
 }
 
+/// The chimney's bricks, a soot-darkened brown, the mortar between them,
+/// and the stone of the cap on its top.
+const BRICK: [u8; 3] = [0x9C, 0x55, 0x2E];
+const MORTAR: [u8; 3] = [0xD9, 0xCF, 0xC1];
+const CAP: [u8; 3] = [0xB0, 0xA8, 0x9C];
+
+/// The sky's colour, which the chimney's picture paints beside its shaft,
+/// under its crown, where its ground is not seen.
+const SKY: [u8; 3] = [0x00, 0x00, 0x00];
+
+/// How long and how high a brick is with its share of the mortar, and how
+/// thick the mortar is, in metres: large, as the chimney is as wide as a
+/// pad.
+const BRICK_LONG: f64 = 12.0;
+const BRICK_HIGH: f64 = 6.0;
+const MORTAR_THICK: f64 = 1.0;
+
+/// How deep the chimney's crown is, the wider part at its top, its cap
+/// stone included, and how thick the cap is, in metres.
+const CROWN: f64 = 9.0;
+const CAP_THICK: f64 = 2.0;
+
+/// How much narrower the chimney's shaft, below its crown, is than its
+/// crown on each side, in metres: a little, as a chimney's crown stands
+/// out from its stack. Less than any lander is wide, so that none flies
+/// under the crown, where the ground is the crown's width all the way
+/// down.
+const SHAFT_INSET: f64 = 5.0;
+
+/// The chimney the pad is the top of, drawn over the ground, which fills
+/// it to the crown's width from its foot to its top: the sky beside its
+/// shaft under its crown, then the shaft's mortar and bricks, from its
+/// foot, where the stated pad was, up to its crown, then the crown's, a
+/// row of bricks under a stone cap, whose top is the pad. Nothing where
+/// the pad is on the ground.
+///
+/// # Arguments
+///
+/// * `f` - The lander's figures.
+///
+/// # Returns
+///
+/// Each part, back to front: its picture commands and its fill, red,
+/// green and blue.
+pub fn chimney_picture(f: &Resolved) -> Vec<(String, [u8; 3])> {
+    let Some(chimney) = f.chimney else {
+        return Vec::new();
+    };
+    let ((x0, top), (x1, _)) = f.pad_ends();
+    let foot = top - chimney.height;
+    let crown = top - CROWN;
+    let cap = top - CAP_THICK;
+    let rectangle = |a: f64, b: f64, low: f64, high: f64| {
+        format!(
+            "M {} L {} L {} L {} Z",
+            at(f, (a, low)),
+            at(f, (b, low)),
+            at(f, (b, high)),
+            at(f, (a, high))
+        )
+    };
+    let (s0, s1) = (x0 + SHAFT_INSET, x1 - SHAFT_INSET);
+    vec![
+        (
+            format!(
+                "{} {}",
+                rectangle(x0, s0, foot, crown),
+                rectangle(s1, x1, foot, crown)
+            ),
+            SKY,
+        ),
+        (
+            format!(
+                "{} {}",
+                rectangle(s0, s1, foot, crown),
+                rectangle(x0, x1, crown, cap)
+            ),
+            MORTAR,
+        ),
+        (
+            format!(
+                "{} {}",
+                bricks(f, (s0, s1), (foot, crown)),
+                bricks(f, (x0, x1), (crown, cap))
+            ),
+            BRICK,
+        ),
+        (rectangle(x0, x1, cap, top), CAP),
+    ]
+}
+
+/// Bricks laid in courses over a rectangle, from its top down, each
+/// course half a brick along from the one above it, as bricks are laid,
+/// the ends and the lowest course cut to the rectangle.
+///
+/// # Arguments
+///
+/// * `f`           - The lander's figures.
+/// * `(x0, x1)`    - The rectangle's left and right, in metres.
+/// * `(low, high)` - Its bottom and its top, in metres.
+///
+/// # Returns
+///
+/// The bricks' picture commands, each a rectangle.
+fn bricks(f: &Resolved, (x0, x1): Point, (low, high): Point) -> String {
+    let half = MORTAR_THICK / 2.0;
+    let mut said = Vec::new();
+    let mut course = 0;
+    while high - course as f64 * BRICK_HIGH > low {
+        let top = high - course as f64 * BRICK_HIGH - half;
+        let bottom = (high - (course + 1) as f64 * BRICK_HIGH + half).max(low);
+        let mut left = x0
+            - if course % 2 == 1 {
+                BRICK_LONG / 2.0
+            } else {
+                0.0
+            };
+        while left < x1 {
+            let a = (left + half).max(x0 + half);
+            let b = (left + BRICK_LONG - half).min(x1 - half);
+            if b > a && top > bottom {
+                said.push(format!(
+                    "M {} L {} L {} L {} Z",
+                    at(f, (a, bottom)),
+                    at(f, (b, bottom)),
+                    at(f, (b, top)),
+                    at(f, (a, top))
+                ));
+            }
+            left += BRICK_LONG;
+        }
+        course += 1;
+    }
+    said.join(" ")
+}
+
 /// How tall each end mark of the pad is, as a fraction of the display's
 /// height.
 const PAD_MARK: f64 = 1.0 / 50.0;
@@ -306,7 +456,9 @@ const PAD_LIGHT: f64 = 6.0;
 /// How long the pad's lights take to flash on and off again, in seconds.
 const PAD_FLASH: f64 = 1.0;
 
-/// The lights on top of the pad's two end marks: a round light on each.
+/// The lights on top of the pad's two end marks: a round light on each;
+/// or, for a pad that is a chimney's top, which has no end marks, on the
+/// chimney's two top corners.
 ///
 /// # Arguments
 ///
@@ -317,7 +469,12 @@ const PAD_FLASH: f64 = 1.0;
 /// The picture's commands.
 pub fn pad_lights(f: &Resolved) -> String {
     let ((x0, y), (x1, _)) = f.pad_ends();
-    let top = y + PAD_MARK * f.height + PAD_LIGHT;
+    let mark = if f.chimney.is_some() {
+        0.0
+    } else {
+        PAD_MARK * f.height
+    };
+    let top = y + mark + PAD_LIGHT;
     format!(
         "{} {}",
         circle(f, (x0, top), PAD_LIGHT),
@@ -787,7 +944,20 @@ pub fn sleigh_picture(f: &Resolved) -> Vec<(String, slint::Color)> {
     if f.appearance != Appearance::Sleigh {
         return Vec::new();
     }
-    sleigh_view::sleigh(f, middle(f))
+    coloured(sleigh_view::sleigh(f, middle(f)))
+}
+
+/// A picture's parts with their fills as Slint's colours.
+///
+/// # Arguments
+///
+/// * `parts` - Each part's commands and its fill, red, green and blue.
+///
+/// # Returns
+///
+/// Each part's commands and its colour.
+fn coloured(parts: Vec<(String, [u8; 3])>) -> Vec<(String, slint::Color)> {
+    parts
         .into_iter()
         .map(|(commands, [r, g, b])| {
             (commands, slint::Color::from_rgb_u8(r, g, b))
@@ -2160,8 +2330,8 @@ fn fly(ui: &MainWindow, scene: &Scene, pilot: &RefCell<Option<Autopilot>>) {
     hold_stick(ui, scene, stick, axes);
 }
 
-/// Draws what does not move: the display's size, the ground, the pad and
-/// the stars.
+/// Draws what does not move: the display's size, the ground, the pad, a
+/// chimney the pad may be the top of, and the stars.
 ///
 /// # Arguments
 ///
@@ -2175,18 +2345,19 @@ pub(crate) fn draw_landscape(pane: &LanderScene<'_>, f: &Resolved) {
     pane.set_pad_lights(pad_lights(f).into());
     pane.set_sky(slint::Image::from_rgba8(sky(f)));
     pane.set_sleigh(f.appearance == Appearance::Sleigh);
-    pane.set_picture(picture_model(f, |(commands, fill)| crate::PicturePart {
+    let part = |(commands, fill): (String, slint::Color)| crate::PicturePart {
         commands: commands.into(),
         fill,
+    };
+    pane.set_picture(picture_model(f, part));
+    pane.set_chimney(chimney_model(f, part));
+    pane.set_sacks(sack_pictures(f, part, |parts| crate::SackPicture {
+        parts,
     }));
-    let [rightward, leftward] = reindeer_pictures(
-        f,
-        |(commands, fill)| crate::PicturePart {
-            commands: commands.into(),
-            fill,
-        },
-        |parts, nose, glow| crate::ReindeerPicture { parts, nose, glow },
-    );
+    let [rightward, leftward] =
+        reindeer_pictures(f, part, |parts, nose, glow| {
+            crate::ReindeerPicture { parts, nose, glow }
+        });
     pane.set_reindeer_rightward(rightward);
     pane.set_reindeer_leftward(leftward);
 }
@@ -2218,15 +2389,8 @@ pub fn reindeer_pictures<P: Clone + 'static, R>(
 ) -> [R; 2] {
     [false, true].map(|leftward| {
         let drawn = sleigh_view::reindeer_picture(f, leftward);
-        let parts: Vec<P> = drawn
-            .parts
-            .into_iter()
-            .map(|(commands, [r, g, b])| {
-                part((commands, slint::Color::from_rgb_u8(r, g, b)))
-            })
-            .collect();
         picture(
-            slint::ModelRc::new(slint::VecModel::from(parts)),
+            model_of(coloured(drawn.parts), &part),
             drawn.nose.into(),
             drawn.glow.into(),
         )
@@ -2249,7 +2413,77 @@ pub fn picture_model<T: Clone + 'static>(
     f: &Resolved,
     part: impl Fn((String, slint::Color)) -> T,
 ) -> slint::ModelRc<T> {
-    let parts: Vec<T> = sleigh_picture(f).into_iter().map(part).collect();
+    model_of(sleigh_picture(f), part)
+}
+
+/// A sleigh's sack of presents at each of its sizes, from the emptiest to
+/// a full one, drawn once at the middle of the display as the sleigh's
+/// picture is, as a window's models of them, one picture a size; none for
+/// a lander. The frame says which shows, by the fuel left. Each window has
+/// its own types for a part and a picture, which Slint makes for it, and
+/// so says how each is made.
+///
+/// # Arguments
+///
+/// * `f`       - The lander's figures.
+/// * `part`    - Makes a window's part from its commands and its colour.
+/// * `picture` - Makes a window's picture from its parts.
+///
+/// # Returns
+///
+/// The pictures, a model of them.
+pub fn sack_pictures<P: Clone + 'static, S: Clone + 'static>(
+    f: &Resolved,
+    part: impl Fn((String, slint::Color)) -> P,
+    picture: impl Fn(slint::ModelRc<P>) -> S,
+) -> slint::ModelRc<S> {
+    let sizes: Vec<S> = if f.appearance == Appearance::Sleigh {
+        (0..sleigh_view::SACK_SIZES)
+            .map(|size| {
+                let drawn = sleigh_view::sack(f, middle(f), size);
+                picture(model_of(coloured(drawn), &part))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    slint::ModelRc::new(slint::VecModel::from(sizes))
+}
+
+/// The chimney the pad is the top of, as a window's model of it: see
+/// [`chimney_picture`]. Each window has its own type for a part, which
+/// Slint makes for it, and so says how a part becomes one.
+///
+/// # Arguments
+///
+/// * `f`    - The lander's figures.
+/// * `part` - Makes a window's part from its commands and its colour.
+///
+/// # Returns
+///
+/// The model.
+pub fn chimney_model<T: Clone + 'static>(
+    f: &Resolved,
+    part: impl Fn((String, slint::Color)) -> T,
+) -> slint::ModelRc<T> {
+    model_of(coloured(chimney_picture(f)), part)
+}
+
+/// Parts of a picture as a window's model of them.
+///
+/// # Arguments
+///
+/// * `parts` - Each part's commands and colour, back to front.
+/// * `part`  - Makes a window's part from its commands and its colour.
+///
+/// # Returns
+///
+/// The model.
+fn model_of<T: Clone + 'static>(
+    parts: Vec<(String, slint::Color)>,
+    part: impl Fn((String, slint::Color)) -> T,
+) -> slint::ModelRc<T> {
+    let parts: Vec<T> = parts.into_iter().map(part).collect();
     slint::ModelRc::new(slint::VecModel::from(parts))
 }
 
@@ -2376,6 +2610,9 @@ pub struct Frame {
     /// Whether the lander's picture in colour shows: a sleigh's, until it
     /// crashes.
     pub picture_shown: bool,
+    /// Which of a sleigh's sack's sizes shows, by the fuel left: see
+    /// [`sack_pictures`].
+    pub sack_size: i32,
     /// Whether a sleigh's reindeer flies across the sky now.
     pub reindeer_shown: bool,
     /// Whether it flies leftward, and so faces left.
@@ -2582,59 +2819,87 @@ pub(crate) fn set_reindeer(frame: &mut Frame, f: &Resolved, seconds: f64) {
     frame.reindeer_dy = (reindeer.place.1 - my) as f32;
 }
 
-/// Sets tcs-sim's pane from a frame.
+/// Sets a window's lander scene from a frame: every property a frame
+/// gives but the pad's lights, which only tcs-sim's window flashes. Each
+/// window has its own `LanderScene`, which Slint makes for it from
+/// lander.slint, with the same setters but its own type, and so this is
+/// a macro rather than a function: one statement of what a frame sets,
+/// for tcs-sim's pane and the lander example's ground station alike.
+///
+/// # Arguments
+///
+/// * `$scene` - The window's `LanderScene` global.
+/// * `$frame` - The [`Frame`] it is to show.
+/// * `$state` - The words for what the lander is doing, which the
+///              countdown, if any, is put after.
+#[macro_export]
+macro_rules! set_lander_frame {
+    ($scene:expr, $frame:expr, $state:expr) => {{
+        let scene = $scene;
+        let frame = $frame;
+        let state = $state;
+        scene.set_lander_lines(frame.lander_lines.as_str().into());
+        scene.set_lander_shapes(frame.lander_shapes.as_str().into());
+        scene.set_lander_green(frame.lander_green.as_str().into());
+        scene.set_lander_strobes(frame.lander_strobes.as_str().into());
+        scene.set_lander_dx(frame.lander_dx);
+        scene.set_lander_dy(frame.lander_dy);
+        scene.set_plume_glow(frame.plume_glow.as_str().into());
+        scene.set_plume_core(frame.plume_core.as_str().into());
+        scene.set_plume_strength(frame.plume_strength);
+        scene.set_side_plume_glow(frame.side_plume_glow.as_str().into());
+        scene.set_side_plume_core(frame.side_plume_core.as_str().into());
+        scene.set_side_plume_strength(frame.side_plume_strength);
+        scene.set_fire_outer(frame.fire_outer.as_str().into());
+        scene.set_fire_flame(frame.fire_flame.as_str().into());
+        scene.set_fire_core(frame.fire_core.as_str().into());
+        scene.set_fire_left(frame.fire_left);
+        let [debris, debris_b, debris_c] = &frame.debris.pieces;
+        scene.set_debris(debris.as_str().into());
+        scene.set_debris_b(debris_b.as_str().into());
+        scene.set_debris_c(debris_c.as_str().into());
+        scene.set_ribbons(frame.debris.ribbons.as_str().into());
+        scene.set_picture_shown(frame.picture_shown);
+        scene.set_sack_size(frame.sack_size);
+        scene.set_reindeer_shown(frame.reindeer_shown);
+        scene.set_reindeer_flies_left(frame.reindeer_flies_left);
+        scene.set_reindeer_red_nose(frame.reindeer_red_nose);
+        scene.set_reindeer_dx(frame.reindeer_dx);
+        scene.set_reindeer_dy(frame.reindeer_dy);
+        scene.set_face(frame.face.as_str().into());
+        scene.set_state(match frame.countdown {
+            Some(left) => format!("{state}\nStarting again in {left} s").into(),
+            None => state.into(),
+        });
+        scene.set_touchdown_x(frame.touchdown_x.said().into());
+        scene.set_touchdown_y(frame.touchdown_y.said().into());
+        scene.set_fuel(frame.fuel);
+        scene.set_position_x(frame.position_x.as_str().into());
+        scene.set_position_y(frame.position_y.as_str().into());
+        scene.set_velocity_x(frame.velocity_x.as_str().into());
+        scene.set_velocity_y(frame.velocity_y.as_str().into());
+        scene.set_acceleration_x(frame.acceleration_x.as_str().into());
+        scene.set_acceleration_y(frame.acceleration_y.as_str().into());
+        scene.set_thrust_x(frame.thrust_x.as_str().into());
+        scene.set_thrust_y(frame.thrust_y.as_str().into());
+        scene.set_strobe_lit(frame.strobe_lit);
+    }};
+}
+
+/// Sets tcs-sim's pane from a frame: what [`set_lander_frame`] sets,
+/// with the words saying when Autoland flies it, and the pad's lights.
 ///
 /// # Arguments
 ///
 /// * `pane`  - The lander's pane, in tcs-sim's window.
 /// * `frame` - What it is to show.
 pub(crate) fn set_frame(pane: &LanderScene<'_>, frame: &Frame) {
-    pane.set_lander_lines(frame.lander_lines.as_str().into());
-    pane.set_lander_shapes(frame.lander_shapes.as_str().into());
-    pane.set_lander_green(frame.lander_green.as_str().into());
-    pane.set_lander_strobes(frame.lander_strobes.as_str().into());
-    pane.set_lander_dx(frame.lander_dx);
-    pane.set_lander_dy(frame.lander_dy);
-    pane.set_plume_glow(frame.plume_glow.as_str().into());
-    pane.set_plume_core(frame.plume_core.as_str().into());
-    pane.set_plume_strength(frame.plume_strength);
-    pane.set_side_plume_glow(frame.side_plume_glow.as_str().into());
-    pane.set_side_plume_core(frame.side_plume_core.as_str().into());
-    pane.set_side_plume_strength(frame.side_plume_strength);
-    pane.set_fire_outer(frame.fire_outer.as_str().into());
-    pane.set_fire_flame(frame.fire_flame.as_str().into());
-    pane.set_fire_core(frame.fire_core.as_str().into());
-    pane.set_fire_left(frame.fire_left);
-    let [debris, debris_b, debris_c] = &frame.debris.pieces;
-    pane.set_debris(debris.as_str().into());
-    pane.set_debris_b(debris_b.as_str().into());
-    pane.set_debris_c(debris_c.as_str().into());
-    pane.set_ribbons(frame.debris.ribbons.as_str().into());
-    pane.set_picture_shown(frame.picture_shown);
-    pane.set_reindeer_shown(frame.reindeer_shown);
-    pane.set_reindeer_flies_left(frame.reindeer_flies_left);
-    pane.set_reindeer_red_nose(frame.reindeer_red_nose);
-    pane.set_reindeer_dx(frame.reindeer_dx);
-    pane.set_reindeer_dy(frame.reindeer_dy);
-    pane.set_face(frame.face.as_str().into());
-    let state = said(frame.state, pane.get_autoland());
-    pane.set_state(match frame.countdown {
-        Some(left) => format!("{state}\nStarting again in {left} s").into(),
-        None => state.into(),
-    });
-    pane.set_touchdown_x(frame.touchdown_x.said().into());
-    pane.set_touchdown_y(frame.touchdown_y.said().into());
-    pane.set_fuel(frame.fuel);
-    pane.set_position_x(frame.position_x.as_str().into());
-    pane.set_position_y(frame.position_y.as_str().into());
-    pane.set_velocity_x(frame.velocity_x.as_str().into());
-    pane.set_velocity_y(frame.velocity_y.as_str().into());
-    pane.set_acceleration_x(frame.acceleration_x.as_str().into());
-    pane.set_acceleration_y(frame.acceleration_y.as_str().into());
-    pane.set_thrust_x(frame.thrust_x.as_str().into());
-    pane.set_thrust_y(frame.thrust_y.as_str().into());
+    crate::set_lander_frame!(
+        pane,
+        frame,
+        said(frame.state, pane.get_autoland())
+    );
     pane.set_pad_lit(frame.pad_lit);
-    pane.set_strobe_lit(frame.strobe_lit);
 }
 
 /// The lander as its outputs say it is, before any explosion and with its
@@ -2702,17 +2967,18 @@ fn painted_from(
         side_plume_core: side_core,
         side_plume_strength: side,
         picture_shown: f.appearance == Appearance::Sleigh,
+        sack_size: sleigh_view::sack_size(out[FUEL]) as i32,
         face: if landed {
             face(f, place)
         } else {
             String::new()
         },
-        state: if landed {
-            "Landed"
-        } else if out[CRASHED] > 0.5 {
-            CRASHED_SAID
-        } else {
-            FLYING
+        state: match (landed, out[CRASHED] > 0.5, f.appearance) {
+            (true, _, Appearance::Lander) => LANDED_SAID,
+            (true, _, Appearance::Sleigh) => SLEIGH_LANDED_SAID,
+            (false, true, Appearance::Lander) => CRASHED_SAID,
+            (false, true, Appearance::Sleigh) => SLEIGH_CRASHED_SAID,
+            (false, false, _) => FLYING,
         },
         fuel: out[FUEL] as f32,
         position_x: format!("{:.1}", out[X]),
@@ -2732,6 +2998,7 @@ fn painted_from(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use tcsprotocol::node::physical::lander::with_chimney;
 
     /// Thrust is shown in kilonewtons, to the tenth, and nought unsigned.
     #[test]
@@ -2825,7 +3092,7 @@ pub(crate) mod tests {
     fn autoland_is_said_only_while_flying() {
         assert_eq!(said(FLYING, true), "Flying - autoland engaged");
         assert_eq!(said(FLYING, false), "Flying");
-        assert_eq!(said("Landed", true), "Landed");
+        assert_eq!(said(LANDED_SAID, true), "Landed");
         assert_eq!(said(CRASHED_SAID, true), CRASHED_SAID);
     }
 
@@ -3098,6 +3365,7 @@ pub(crate) mod tests {
             pause: Duration::from_secs(3),
             pad_wait: Duration::from_secs(10),
             appearance: Default::default(),
+            chimney: None,
         };
         let mut lander = Lander::new(f.clone());
         let terminals = tcsprotocol::node::physical::lander::TERMINALS.len();
@@ -3590,6 +3858,116 @@ pub(crate) mod tests {
         assert!(!sleigh_picture(&sleigh).is_empty());
     }
 
+    /// A lander says it has landed or crashed in the Moon's words, and a
+    /// sleigh in Christmas's: Santa's, and Christmas Eve's.
+    #[test]
+    fn a_sleigh_lands_and_crashes_in_christmass_words() {
+        let sleigh = Resolved {
+            appearance: Appearance::Sleigh,
+            ..figures()
+        };
+        let mut out = vec![0.0; 19];
+        out[X] = 500.0;
+        out[Y] = 60.0;
+        out[FUEL] = 1.0;
+        let words = |out: &[f64]| {
+            (painted(&figures(), out).state, painted(&sleigh, out).state)
+        };
+        assert_eq!(words(&out), ("Flying", "Flying"));
+        out[LANDED] = 1.0;
+        assert_eq!(words(&out), ("Landed", "Ho ho ho! Landed"));
+        out[LANDED] = 0.0;
+        out[CRASHED] = 1.0;
+        assert_eq!(
+            words(&out),
+            (
+                "On the Moon, no one can hear you CRASH!",
+                "On Christmas Eve, everyone can hear you CRASH!"
+            )
+        );
+    }
+
+    /// A pad that is a chimney's top is drawn by the chimney alone: no
+    /// level line or end marks, its lights on the chimney's top corners;
+    /// a pad on the ground has no chimney.
+    #[test]
+    fn a_chimneys_top_is_drawn_by_the_chimney() {
+        use slint::Model;
+        let f = with_chimney(figures(), 40.0).expect("a chimney");
+        let ((x0, top), (x1, _)) = f.pad_ends();
+        assert_eq!(pad(&f), "");
+        let lights = pad_lights(&f);
+        for x in [x0, x1] {
+            let left =
+                format!("M {}", at(&f, (x - PAD_LIGHT, top + PAD_LIGHT)));
+            assert!(lights.contains(&left), "{left} in {lights}");
+        }
+        let model = chimney_model(&f, |part| part);
+        assert_eq!(
+            model.iter().collect::<Vec<_>>(),
+            coloured(chimney_picture(&f))
+        );
+        assert!(!pad(&figures()).is_empty());
+        assert!(chimney_picture(&figures()).is_empty());
+    }
+
+    /// The chimney stands from where the stated pad was to the pad: the
+    /// sky beside its shaft under its crown, its shaft narrower than its
+    /// crown, its bricks within it, and its cap's top the pad.
+    #[test]
+    fn a_chimney_stands_from_the_ground_to_the_pad() {
+        let f = with_chimney(figures(), 40.0).expect("a chimney");
+        let ((x0, top), (x1, _)) = f.pad_ends();
+        let drawn = chimney_picture(&f);
+        let fills: Vec<[u8; 3]> = drawn.iter().map(|(_, fill)| *fill).collect();
+        assert_eq!(fills, [SKY, MORTAR, BRICK, CAP]);
+        let corners = |commands: &str| -> Vec<Point> {
+            let numbers: Vec<f64> = commands
+                .split_whitespace()
+                .filter_map(|word| word.parse().ok())
+                .collect();
+            numbers
+                .chunks(2)
+                .map(|pair| (pair[0], f.height - pair[1]))
+                .collect()
+        };
+        let within = |(x, y): Point, (a, b): Point, (low, high): Point| {
+            x >= a - 0.01
+                && x <= b + 0.01
+                && y >= low - 0.01
+                && y <= high + 0.01
+        };
+        let foot = top - 40.0;
+        // The sky beside the shaft, from the foot to the crown.
+        let sky = corners(&drawn[0].0);
+        assert!(sky.contains(&(470.0, 60.0)), "{sky:?}");
+        assert!(sky
+            .iter()
+            .all(|&p| within(p, (x0, x1), (foot, top - CROWN))));
+        assert!(sky.iter().all(|&(x, _)| {
+            x <= x0 + SHAFT_INSET + 0.01 || x >= x1 - SHAFT_INSET - 0.01
+        }));
+        // Every brick within the shaft below the crown, or within the
+        // crown below its cap.
+        for p in corners(&drawn[2].0) {
+            let shaft = within(
+                p,
+                (x0 + SHAFT_INSET, x1 - SHAFT_INSET),
+                (foot, top - CROWN),
+            );
+            let crown = within(p, (x0, x1), (top - CROWN, top - CAP_THICK));
+            assert!(shaft || crown, "{p:?}");
+        }
+        assert!(corners(&drawn[3].0).iter().all(|&p| within(
+            p,
+            (x0, x1),
+            (top - CAP_THICK, top)
+        )));
+        assert!(corners(&drawn[3].0)
+            .iter()
+            .any(|&(_, y)| (y - top).abs() < 0.01));
+    }
+
     /// A sleigh's plumes are sparkles: as many as its thrust says, none
     /// without thrust, the same scatter for one twinkle and another for
     /// the next; and the frame takes them in place of flame.
@@ -3638,7 +4016,8 @@ pub(crate) mod tests {
         let mut shown = 0;
         let mut red = 0;
         let (mx, my) = sleigh_view::display_middle(&sleigh);
-        for tenth in 0..2800 {
+        let tenths = (7.0 * sleigh_view::REINDEER_EVERY * 10.0) as usize;
+        for tenth in 0..tenths {
             let now = tenth as f64 / 10.0;
             let frame = watch.frame(&sleigh, &out, now, now);
             let flying = sleigh_view::reindeer_at(&sleigh, now);
@@ -3652,13 +4031,13 @@ pub(crate) mod tests {
                 assert_eq!(frame.reindeer_dy, (r.place.1 - my) as f32);
             }
         }
-        // 280 s is seven periods, each with one crossing of 12 s, and one
-        // of the seven red-nosed.
+        // Seven periods, each with one crossing of 12 s, and one of the
+        // seven red-nosed.
         assert_eq!(shown, 7 * 120);
         assert_eq!(red, 120);
         let lander = figures();
         let mut watch = Watch::default();
-        assert!((0..2800).all(|tenth| {
+        assert!((0..tenths).all(|tenth| {
             let now = tenth as f64 / 10.0;
             !watch.frame(&lander, &out, now, now).reindeer_shown
         }));

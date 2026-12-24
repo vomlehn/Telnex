@@ -271,6 +271,7 @@ mod tests {
             pause: Duration::from_secs(3),
             pad_wait: Duration::from_secs(10),
             appearance: Default::default(),
+            chimney: None,
         }
     }
 

@@ -1529,6 +1529,12 @@
             "sleigh"
           ],
           "description": "How a window draws it, which changes nothing of its flight: lander, the default, drawn from its outline with flame for its plumes and fragments for a crash's debris; or sleigh, a sleigh with Santa Claus in it fitted to its outline, with sparkles for its plumes and wrapped presents for a crash's debris."
+        },
+        "chimney": {
+          "type": [
+            "string"
+          ],
+          "description": "The height of a brick chimney standing on the pad, as wide as the pad, written with its unit: `60 m`. Its top is the pad instead, and its walls are ground the lander can crash into. Its top is no higher than 60% of the display's height."
         }
       },
       "required": [

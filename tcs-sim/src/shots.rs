@@ -723,8 +723,9 @@ fn lander_screenshots() {
 }
 
 /// Makes the pictures of Xmas Lander's sleigh the lander design shows,
-/// flying with its sparkles, crashed among its presents, and flying under
-/// a red-nosed reindeer, from its
+/// flying with its sparkles, crashed among its presents, flying under a
+/// red-nosed reindeer, and landed on the chimney its pad is the top of,
+/// its sack emptier for the fuel it burned, from its
 /// simulator file as it is shipped, flown as the lander's pictures are.
 #[test]
 #[ignore = "makes Xmas Lander's screenshots: make screenshots-lander"]
@@ -776,6 +777,11 @@ fn xmas_lander_screenshots() {
     pane.show(&frame, false, axes);
     pane.shoot("xmas-lander-reindeer.png");
     pane.let_go();
+
+    let (frame, rating) = lander_flight::landed(&f);
+    pane.show(&frame, false, (0.0, 0.0));
+    pane.rating(&rating);
+    pane.shoot("xmas-lander-landed.png");
 }
 
 /// Makes the pictures of the Controls and displays pane the manual shows,

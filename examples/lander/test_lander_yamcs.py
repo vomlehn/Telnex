@@ -384,6 +384,57 @@ class Shown(unittest.TestCase):
         readings.values["landed"] = "1"
         self.assertEqual(readings.state(), "Landed")
 
+    def test_a_sleigh_lands_and_crashes_in_christmass_words(self):
+        """A sleigh's window says Santa's words for a landing and
+        Christmas Eve's for a crash, as tcs-sim's lander pane does; a
+        lander's says the Moon's."""
+        import yaml
+        settings = lander_yamcs.lander_settings(
+            yaml.safe_load(lander_yamcs.SHIPPED_SIM.read_text()))
+        lander = lander_yamcs.Lander(settings)
+        sleigh = lander_yamcs.Lander(dict(settings, appearance="sleigh"))
+        self.assertFalse(lander.sleigh)
+        self.assertTrue(sleigh.sleigh)
+        readings = lander_yamcs.Readings([])
+        self.assertEqual(readings.state_text(sleigh), "Flying")
+        readings.values["crashed"] = b"1"
+        readings.changed["crashed"] = time.monotonic()
+        self.assertTrue(readings.state_text(sleigh).startswith(
+            "On Christmas Eve, everyone can hear you CRASH!\n"))
+        self.assertTrue(readings.state_text(lander).startswith(
+            lander_yamcs.CRASHED_SAID + "\n"))
+        readings.values["crashed"] = b"0"
+        readings.values["landed"] = b"1"
+        readings.changed["landed"] = time.monotonic()
+        self.assertTrue(readings.state_text(sleigh).startswith(
+            "Ho ho ho! Landed\n"))
+        self.assertTrue(readings.state_text(lander).startswith(
+            "Landed\n"))
+
+    def test_a_chimney_stands_on_the_pad(self):
+        """Xmas Lander's chimney is built on its pad as tcs-sim builds it:
+        its walls rising from the pad's ends to its top, which is the pad;
+        and the pad's width given a run's landscape is the stated one."""
+        import yaml
+        sim = yaml.safe_load((lander_yamcs.SHIPPED_SIM.parent.parent
+                              / "xmas-lander" / "xmas-lander-sim.yaml")
+                             .read_text())
+        lander = lander_yamcs.Lander(lander_yamcs.lander_settings(sim))
+        wall = lander_yamcs.CHIMNEY_WALL
+        self.assertEqual(lander.stated_pad, [(360.0, 80.0), (540.0, 80.0)])
+        self.assertEqual(lander.pad, ((360.0 + wall, 140.0),
+                                      (540.0 - wall, 140.0)))
+        at = lander.ground.index((360.0, 80.0))
+        self.assertEqual(lander.ground[at:at + 4],
+                         [(360.0, 80.0), (360.0 + wall, 140.0),
+                          (540.0 - wall, 140.0), (540.0, 80.0)])
+        self.assertEqual(len(lander.ground), len(lander.stated_ground) + 2)
+        self.assertEqual(lander.pad_width(), 180.0)
+        plain = lander_yamcs.Lander(lander_yamcs.lander_settings(
+            yaml.safe_load(lander_yamcs.SHIPPED_SIM.read_text())))
+        self.assertEqual(plain.ground, plain.stated_ground)
+        self.assertEqual(plain.pad, plain.stated_pad)
+
     def test_the_thrust_is_the_throttle_times_the_full_thrust(self):
         """Each axis's thrust is the joystick's value, made the throttle
         tcs-sim burns at, times that axis's full thrust; nought with the

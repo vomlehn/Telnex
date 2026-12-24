@@ -7,9 +7,10 @@ use std::rc::Rc;
 
 use slint::ComponentHandle;
 use tcs_sim::lander_view::{
-    dot_of, ground_picture, pad, picture_model, reindeer_pictures, sky_of,
-    Frame, Watch, ACCELERATION_X, ACCELERATION_Y, CRASHED, FUEL, LANDED,
-    LIGHTS, THROTTLE_X, THROTTLE_Y, VELOCITY_X, VELOCITY_Y, X, Y,
+    chimney_model, dot_of, ground_picture, pad, picture_model,
+    reindeer_pictures, sack_pictures, sky_of, Frame, Watch, ACCELERATION_X,
+    ACCELERATION_Y, CRASHED, FUEL, LANDED, LIGHTS, THROTTLE_X, THROTTLE_Y,
+    VELOCITY_X, VELOCITY_Y, X, Y,
 };
 use tcs_ui::windows::Closed;
 use tcsos::time::{Duration, Instant};
@@ -19,7 +20,7 @@ use crate::readings::{Readings, Sky, State};
 use crate::station::Station;
 use crate::{
     Colors, LanderScene, NodeBox, NodeLine, PicturePart, ReindeerPicture,
-    StationWindow, Theme,
+    SackPicture, StationWindow, Theme,
 };
 use slint::{Model, ModelRc, VecModel};
 
@@ -320,8 +321,26 @@ fn draw_sky(scene: &LanderScene<'_>, view: &View, now: Instant) {
     }
 }
 
+/// One part of a picture, as the window's model has it.
+///
+/// # Arguments
+///
+/// * `(commands, fill)` - Its picture commands and its colour.
+///
+/// # Returns
+///
+/// The part.
+fn picture_part((commands, fill): (String, slint::Color)) -> PicturePart {
+    PicturePart {
+        commands: commands.into(),
+        fill,
+    }
+}
+
 /// Sets the window's picture of the lander in colour, a sleigh's, and
-/// whether it is drawn as a sleigh, once: see tcs-sim's `sleigh_picture`.
+/// whether it is drawn as a sleigh, once: see tcs-sim's `sleigh_picture`;
+/// its sack at each of its sizes; and the chimney the pad may be the top
+/// of.
 ///
 /// # Arguments
 ///
@@ -329,75 +348,29 @@ fn draw_sky(scene: &LanderScene<'_>, view: &View, now: Instant) {
 /// * `f`     - The lander's figures.
 fn set_picture(scene: &LanderScene<'_>, f: &Resolved) {
     scene.set_sleigh(f.appearance == Appearance::Sleigh);
-    scene.set_picture(picture_model(f, |(commands, fill)| PicturePart {
-        commands: commands.into(),
-        fill,
+    scene.set_picture(picture_model(f, picture_part));
+    scene.set_chimney(chimney_model(f, picture_part));
+    scene.set_sacks(sack_pictures(f, picture_part, |parts| SackPicture {
+        parts,
     }));
-    let [rightward, leftward] = reindeer_pictures(
-        f,
-        |(commands, fill)| PicturePart {
-            commands: commands.into(),
-            fill,
-        },
-        |parts, nose, glow| ReindeerPicture { parts, nose, glow },
-    );
+    let [rightward, leftward] =
+        reindeer_pictures(f, picture_part, |parts, nose, glow| {
+            ReindeerPicture { parts, nose, glow }
+        });
     scene.set_reindeer_rightward(rightward);
     scene.set_reindeer_leftward(leftward);
 }
 
-/// Sets the window's lander scene from a frame, as tcs-sim sets its own.
+/// Sets the window's lander scene from a frame, as tcs-sim sets its own,
+/// in the frame's own words: the ground does not fly by Autoland, and the
+/// pad's lights do not flash here (see [`show`]).
 ///
 /// # Arguments
 ///
 /// * `scene` - The window's lander scene.
 /// * `frame` - What it is to show.
 fn set_frame(scene: &LanderScene<'_>, frame: &Frame) {
-    scene.set_lander_lines(frame.lander_lines.as_str().into());
-    scene.set_lander_shapes(frame.lander_shapes.as_str().into());
-    scene.set_lander_green(frame.lander_green.as_str().into());
-    scene.set_lander_strobes(frame.lander_strobes.as_str().into());
-    scene.set_lander_dx(frame.lander_dx);
-    scene.set_lander_dy(frame.lander_dy);
-    scene.set_plume_glow(frame.plume_glow.as_str().into());
-    scene.set_plume_core(frame.plume_core.as_str().into());
-    scene.set_plume_strength(frame.plume_strength);
-    scene.set_side_plume_glow(frame.side_plume_glow.as_str().into());
-    scene.set_side_plume_core(frame.side_plume_core.as_str().into());
-    scene.set_side_plume_strength(frame.side_plume_strength);
-    scene.set_fire_outer(frame.fire_outer.as_str().into());
-    scene.set_fire_flame(frame.fire_flame.as_str().into());
-    scene.set_fire_core(frame.fire_core.as_str().into());
-    scene.set_fire_left(frame.fire_left);
-    let [debris, debris_b, debris_c] = &frame.debris.pieces;
-    scene.set_debris(debris.as_str().into());
-    scene.set_debris_b(debris_b.as_str().into());
-    scene.set_debris_c(debris_c.as_str().into());
-    scene.set_ribbons(frame.debris.ribbons.as_str().into());
-    scene.set_picture_shown(frame.picture_shown);
-    scene.set_reindeer_shown(frame.reindeer_shown);
-    scene.set_reindeer_flies_left(frame.reindeer_flies_left);
-    scene.set_reindeer_red_nose(frame.reindeer_red_nose);
-    scene.set_reindeer_dx(frame.reindeer_dx);
-    scene.set_reindeer_dy(frame.reindeer_dy);
-    scene.set_face(frame.face.as_str().into());
-    scene.set_state(match frame.countdown {
-        Some(left) => {
-            format!("{}\nStarting again in {left} s", frame.state).into()
-        }
-        None => frame.state.into(),
-    });
-    scene.set_fuel(frame.fuel);
-    scene.set_position_x(frame.position_x.as_str().into());
-    scene.set_position_y(frame.position_y.as_str().into());
-    scene.set_velocity_x(frame.velocity_x.as_str().into());
-    scene.set_velocity_y(frame.velocity_y.as_str().into());
-    scene.set_acceleration_x(frame.acceleration_x.as_str().into());
-    scene.set_acceleration_y(frame.acceleration_y.as_str().into());
-    scene.set_thrust_x(frame.thrust_x.as_str().into());
-    scene.set_thrust_y(frame.thrust_y.as_str().into());
-    scene.set_touchdown_x(frame.touchdown_x.said().into());
-    scene.set_touchdown_y(frame.touchdown_y.said().into());
-    scene.set_strobe_lit(frame.strobe_lit);
+    tcs_sim::set_lander_frame!(scene, frame, frame.state);
 }
 
 #[cfg(test)]

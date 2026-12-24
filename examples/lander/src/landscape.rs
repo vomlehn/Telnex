@@ -281,6 +281,7 @@ pub fn run_sim_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tcsprotocol::node::physical::lander::with_chimney;
 
     /// The lunar lander's shipped simulator file.
     const SHIPPED: &str = include_str!("../../lander-common/lander-sim.yaml");
@@ -299,14 +300,15 @@ mod tests {
     /// The width, in metres.
     fn pad_width(shipped: &str) -> f64 {
         let lander = lander_of(shipped).expect("the shipped file reads");
-        let ((left, _), (right, _)) = lander.pad_ends();
+        let ((left, _), (right, _)) = lander.stated_pad_ends();
         right - left
     }
 
     /// Every landscape made from either shipped file keeps the rules the
     /// physical model holds one to: the run's file, made from it, is read
     /// and checked as tcs-sim reads and checks it, and its pad is as wide
-    /// as the shipped one.
+    /// as the shipped one; where the shipped one has a chimney, it stands
+    /// on the pad made.
     #[test]
     fn every_landscape_made_keeps_the_rules() {
         for shipped in [SHIPPED, XMAS] {
@@ -318,21 +320,49 @@ mod tests {
                         .expect("the shipped file states each once");
                 let lander = lander_of(&text)
                     .unwrap_or_else(|e| panic!("seed {seed}: {e}\n{text}"));
-                assert_eq!(lander.ground, landscape.ground, "seed {seed}");
-                assert_eq!(lander.pad_ends(), landscape.pad, "seed {seed}");
+                assert_eq!(
+                    lander.stated_pad_ends(),
+                    landscape.pad,
+                    "seed {seed}"
+                );
+                let ground = match lander.chimney {
+                    None => landscape.ground.clone(),
+                    Some(chimney) => {
+                        let pad = landscape
+                            .ground
+                            .iter()
+                            .position(|&p| p == landscape.pad.0)
+                            .expect("the pad is on the ground");
+                        let stated = Resolved {
+                            ground: landscape.ground.clone(),
+                            pad,
+                            chimney: None,
+                            ..lander.clone()
+                        };
+                        with_chimney(stated, chimney.height)
+                            .expect("the chimney stands")
+                            .ground
+                    }
+                };
+                assert_eq!(lander.ground, ground, "seed {seed}");
             }
         }
     }
 
     /// Xmas Lander's pad is twice as wide as the lunar lander's, and its
-    /// landing limits twice the lunar lander's: what makes it easier.
+    /// landing limits half as wide again as the lunar lander's: what makes
+    /// it easier, though not as easy as the pad alone would.
     #[test]
-    fn xmas_lander_is_twice_as_forgiving() {
+    fn xmas_lander_is_more_forgiving() {
         let lunar = lander_of(SHIPPED).expect("reads");
         let xmas = lander_of(XMAS).expect("reads");
         assert_eq!(pad_width(XMAS), 2.0 * pad_width(SHIPPED));
-        assert_eq!(xmas.landing_speed, 2.0 * lunar.landing_speed);
-        assert_eq!(xmas.landing_drift, 2.0 * lunar.landing_drift);
+        // Within a rounding of the decimals the files write.
+        let half_again = |xmas: f64, lunar: f64| {
+            assert!((xmas - 1.5 * lunar).abs() < 1e-9, "{xmas} {lunar}");
+        };
+        half_again(xmas.landing_speed, lunar.landing_speed);
+        half_again(xmas.landing_drift, lunar.landing_drift);
     }
 
     /// One seed, one landscape; another seed, another.

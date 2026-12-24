@@ -40,6 +40,14 @@
 //! as the lander, its middle within the middle half of the width, and no
 //! higher than a fifth of the height.
 //!
+//! A lander may state a `chimney`, a height: a chimney as wide as the pad
+//! stands on it, its walls straight up from the pad's ends, and its top is
+//! the pad instead. The landscape's rules are kept by the ground and the
+//! pad as stated; the chimney is built onto them as they are read, its
+//! walls each a millimetre's run of the ground, so that the ground's
+//! points still run from left to right. Its top is no higher than 60% of
+//! the height, as the ground is not.
+//!
 //! # Touchdown
 //!
 //! The lander's `outline`, a set of lines about the place between its feet,
@@ -384,6 +392,7 @@ pub const SETTINGS: &[&str] = &[
     "pause",
     "pad_wait",
     "appearance",
+    "chimney",
 ];
 
 /// The steepest a line of the ground may be, in degrees either way.
@@ -394,6 +403,11 @@ pub const HIGHEST_GROUND: f64 = 0.6;
 
 /// The highest the pad may be, as a fraction of the display's height.
 pub const HIGHEST_PAD: f64 = 0.2;
+
+/// How far across each of a chimney's walls runs, in metres: so little
+/// that it stands straight up, and enough that each of the ground's points
+/// is further right than the one before it.
+pub const CHIMNEY_WALL: f64 = 0.001;
 
 /// How near two figures that should be equal have to be, as a fraction of
 /// the larger: what a figure written in a file to a few places is good to.
@@ -457,6 +471,10 @@ pub struct Lander {
     /// [`Appearance`].
     #[serde(default = "default_appearance")]
     pub appearance: String,
+    /// The height of a chimney standing on the pad, whose top is the pad
+    /// instead: `"60 m"`. None where it is not stated.
+    #[serde(default)]
+    pub chimney: Option<String>,
 }
 
 /// How a window draws a lander. Its flight is the same whichever it is.
@@ -569,6 +587,18 @@ pub struct Resolved {
     pub pad_wait: Duration,
     /// How a window draws it.
     pub appearance: Appearance,
+    /// The chimney the pad is the top of; none where the pad is on the
+    /// ground.
+    pub chimney: Option<Chimney>,
+}
+
+/// A chimney standing on the pad as stated, whose top is the pad.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Chimney {
+    /// Its height, in metres.
+    pub height: f64,
+    /// Its foot: the pad's two ends as stated, on the ground.
+    pub foot: (Point, Point),
 }
 
 impl Resolved {
@@ -596,9 +626,21 @@ impl Resolved {
     pub fn pad_ends(&self) -> (Point, Point) {
         (self.ground[self.pad], self.ground[self.pad + 1])
     }
+
+    /// The pad's two ends as the file states them: the chimney's foot,
+    /// where a chimney stands on it, and the pad's ends otherwise.
+    ///
+    /// # Returns
+    ///
+    /// Its left end and its right end.
+    pub fn stated_pad_ends(&self) -> (Point, Point) {
+        self.chimney.map_or_else(|| self.pad_ends(), |c| c.foot)
+    }
 }
 
-/// Reads a line of points, `x,y x,y ... m`, in metres.
+/// Reads lines of points, `x,y x,y ... m`, in metres, as written: a
+/// single space between points, `" | "` between lines, and a single space
+/// before the unit.
 ///
 /// # Arguments
 ///
@@ -611,19 +653,30 @@ impl Resolved {
 ///
 /// # Errors
 ///
-/// What is wrong: no unit, a unit other than metres, a point that is not
-/// two numbers parted by a comma, or a line with fewer than two points.
+/// What is wrong: a space, a tab or a line break around it, more than one
+/// space between points, no unit, a unit other than metres, a point that
+/// is not two numbers parted by a comma, or a line with fewer than two
+/// points.
 pub fn lines_of(what: &str, said: &str) -> Result<Vec<Vec<Point>>, String> {
-    let Some(points) = said.trim().strip_suffix(" m") else {
+    super::setting::spaced_as_written(what, said)?;
+    let Some(points) = said.strip_suffix(" m") else {
         return Err(format!(
             "{what}: \"{said}\" ends without its unit: write the points, \
              each x,y, and then m, for metres"
         ));
     };
     let mut lines = Vec::new();
-    for line in points.split('|') {
+    for line in points.split(" | ") {
         let mut read = Vec::new();
-        for point in line.split_whitespace() {
+        for point in line.split(' ') {
+            if point.is_empty() {
+                return Err(format!(
+                    "{what}: \"{}\" has more than one space between two \
+                     points, or a space at a line's end: write a single \
+                     space between points, and \" | \" between lines",
+                    said.escape_debug()
+                ));
+            }
             let numbers: Vec<&str> = point.split(',').collect();
             let parsed = match numbers.as_slice() {
                 [x, y] => x.parse::<f64>().ok().zip(y.parse::<f64>().ok()),
@@ -716,10 +769,51 @@ impl Lander {
             pause: time_of("pause", &self.pause)?,
             pad_wait: time_of("pad_wait", &self.pad_wait)?,
             appearance: Appearance::of(&self.appearance)?,
+            chimney: None,
         };
         landscape_kept(&resolved)?;
-        Ok(resolved)
+        match &self.chimney {
+            None => Ok(resolved),
+            Some(said) => {
+                let height = positive("chimney", said, Some("m"))?;
+                with_chimney(resolved, height)
+            }
+        }
     }
+}
+
+/// A lander's landscape with a chimney built on its pad: the pad's two
+/// points become the chimney's foot, a wall a [`CHIMNEY_WALL`]'s run
+/// across rising from each to its top, which is the pad.
+///
+/// # Arguments
+///
+/// * `l`      - The lander, its landscape kept as stated.
+/// * `height` - The chimney's height, in metres.
+///
+/// # Returns
+///
+/// The lander, its ground and its pad the chimney's.
+///
+/// # Errors
+///
+/// That its top is higher than the ground may be.
+pub fn with_chimney(mut l: Resolved, height: f64) -> Result<Resolved, String> {
+    let foot = l.pad_ends();
+    let ((x0, y), (x1, _)) = foot;
+    let top = y + height;
+    let highest = HIGHEST_GROUND * l.height;
+    if top > highest * (1.0 + EQUAL_WITHIN) {
+        return Err(format!(
+            "chimney: its top, {top} m, the pad's {y} m and its {height} m, \
+             is higher than {highest} m, 60% of the height: make it lower"
+        ));
+    }
+    let tops = [(x0 + CHIMNEY_WALL, top), (x1 - CHIMNEY_WALL, top)];
+    l.ground.splice(l.pad + 1..l.pad + 1, tops);
+    l.pad += 1;
+    l.chimney = Some(Chimney { height, foot });
+    Ok(l)
 }
 
 /// Finds the pad among the ground's points.
@@ -937,6 +1031,7 @@ mod tests {
             pause: "3 s".to_string(),
             pad_wait: "10 s".to_string(),
             appearance: "lander".to_string(),
+            chimney: None,
         }
     }
 
@@ -1024,6 +1119,88 @@ mod tests {
             l.ground = ground.to_string();
             l.pad = pad.to_string();
             l.resolve().expect("it reads");
+        }
+    }
+
+    /// A chimney stands on the pad, its walls straight up from the pad's
+    /// ends, its top the pad: the stated pad held to its rules, the
+    /// chimney's top to the ground's height. None stated, none stands.
+    #[test]
+    fn a_chimney_stands_on_the_pad() {
+        let mut l = example();
+        assert_eq!(l.resolve().unwrap().chimney, None);
+        l.chimney = Some("60 m".to_string());
+        let r = l.resolve().expect("it reads");
+        assert_eq!(
+            r.chimney,
+            Some(Chimney {
+                height: 60.0,
+                foot: ((470.0, 90.0), (530.0, 90.0))
+            })
+        );
+        assert_eq!(r.stated_pad_ends(), ((470.0, 90.0), (530.0, 90.0)));
+        assert_eq!(
+            r.ground,
+            vec![
+                (0.0, 200.0),
+                (200.0, 300.0),
+                (470.0, 90.0),
+                (470.0 + CHIMNEY_WALL, 150.0),
+                (530.0 - CHIMNEY_WALL, 150.0),
+                (530.0, 90.0),
+                (800.0, 250.0),
+                (1000.0, 150.0),
+            ]
+        );
+        assert_eq!(
+            r.pad_ends(),
+            ((470.0 + CHIMNEY_WALL, 150.0), (530.0 - CHIMNEY_WALL, 150.0))
+        );
+        // Its top as high as the ground may be, and no higher.
+        l.chimney = Some("270 m".to_string());
+        assert!(l.resolve().is_ok());
+        l.chimney = Some("271 m".to_string());
+        let why = l.resolve().expect_err("refused");
+        assert!(why.contains("chimney: its top, 361 m"), "{why}");
+        for wrong in ["0 m", "-5 m", "60", "60 ft", "sixty m"] {
+            l.chimney = Some(wrong.to_string());
+            let why = l.resolve().expect_err(wrong);
+            assert!(why.contains("chimney"), "{wrong}: {why}");
+        }
+        // The pad stated is held to the pad's rules, the chimney's top
+        // not: a pad that stands too high is refused, chimney or none.
+        l.chimney = Some("60 m".to_string());
+        l.ground = "0,200 200,300 470,130 530,130 800,250 1000,150 m".into();
+        l.pad = "470,130 530,130 m".to_string();
+        let why = l.resolve().expect_err("refused");
+        assert!(why.contains("a fifth of the height"), "{why}");
+    }
+
+    /// Points are read as written: a single space between them and
+    /// before the unit, and " | " between lines; any other spacing is
+    /// refused, saying how to write it.
+    #[test]
+    fn points_are_read_as_written() {
+        assert_eq!(
+            lines_of("outline", "0,0 1,0 | 2,0 3,1 m"),
+            Ok(vec![
+                vec![(0.0, 0.0), (1.0, 0.0)],
+                vec![(2.0, 0.0), (3.0, 1.0)]
+            ])
+        );
+        for (said, says) in [
+            ("0,0 1,0 m ", "around it"),
+            (" 0,0 1,0 m", "around it"),
+            ("0,0  1,0 m", "more than one space"),
+            ("0,0 1,0  m", "more than one space"),
+            ("0,0 1,0  | 2,0 3,1 m", "more than one space"),
+            ("0,0\t1,0 m", "is not a point"),
+            ("0,0 1,0|2,0 3,1 m", "is not a point"),
+            ("0,0 1,0m", "ends without its unit"),
+        ] {
+            let why = lines_of("outline", said).expect_err(said);
+            assert!(why.starts_with("outline: "), "{said:?}: {why}");
+            assert!(why.contains(says), "{said:?}: {why}");
         }
     }
 

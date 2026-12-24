@@ -429,17 +429,26 @@ simulator file, ``examples/xmas-lander/xmas-lander-sim.yaml``: the same
 two configurations, the same ground stations, the same flight. The file
 states ``appearance: sleigh``, and the windows that draw with tcs-sim's
 pictures -- tcs-sim's own and ``lander-station``'s -- draw a sleigh with
-Santa Claus in it, sparkles where the lander's plumes would be, a lantern
-for its strobes, and wrapped presents for a crash's debris. Its outline is
-the sleigh's silhouette, 43.5 m long and 40.5 m high, onto which tcs-sim
-fits its picture, and which is what meets the ground. Its pad is twice the
-lander's, 180 m, and its landing limits are twice the lander's, 12.2 m/s
-down and 4.88 m/s across.
+Santa Claus in it, his sack of presents emptying as the fuel burns,
+sparkles where the lander's plumes would be, a lantern for its strobes,
+and wrapped presents for a crash's debris. Its outline is the sleigh's
+silhouette, 43.5 m long and 40.5 m high, onto which tcs-sim fits its
+picture, and which is what meets the ground. Its pad is twice the
+lander's, 180 m, and a brick chimney 60 m high and as wide stands on it,
+``chimney: "60 m"``: the chimney's top is the pad, its two lights on the
+top's corners, and its walls are ground, which a sleigh flown into them
+crashes against. Its landing limits are half as wide again as the
+lander's, 9.15 m/s down and 3.66 m/s across. Its words are its own: "Ho
+ho ho! Landed" on the pad, and "On Christmas Eve, everyone can hear you
+CRASH!" for a crash.
 
 Each ground station takes the simulator file to start from as an option,
 ``--simulator``, the lander's where it is not given, and makes the run's
-landscape from it with a pad as wide as that file's. The Python station's
-window draws the outline, so it shows the sleigh's silhouette in white.
+landscape from it with a pad as wide as that file's; the chimney the
+file states stands on it. The Python station's
+window draws the outline, so it shows the sleigh's silhouette in white,
+and the chimney as ground, its top marked as the lander's pad is; it
+says the sleigh's words.
 Making the pictures a setting of the simulator file, rather than an example
 of their own, keeps one copy of the configurations, the stations and the
 flight, so that the two examples cannot drift apart.
@@ -450,8 +459,9 @@ runners:
 
 .. figure:: shots/xmas-lander-flying.png
    :alt: tcs-sim's lander pane, a green sleigh with Santa Claus in it over
-         the wide pad, its Landing speed ok across and close down, and the
-         joystick held part way up.
+         the wide pad, the top of a brick chimney standing where the pad
+         was, its Landing speed ok across and close down, and the joystick
+         held part way up.
 
    Xmas Lander flying by hand, coming down close to the limit.
 
@@ -460,13 +470,13 @@ over the pad:
 
 .. figure:: shots/xmas-lander-crashed.png
    :alt: The pane four seconds after a crash, wrapped presents on the pad
-         under a faint fireball, the words "On the Moon, no one can hear
-         you CRASH!" and "Starting again in 1 s".
+         under a faint fireball, the words "On Christmas Eve, everyone can
+         hear you CRASH!" and "Starting again in 1 s".
 
    Xmas Lander crashed, its presents strewn.
 
 Now and then a reindeer gallops across the sky behind the sleigh: one in
-each forty seconds of the window's clock, twelve seconds crossing, at a
+each thirty seconds of the window's clock, twelve seconds crossing, at a
 height drawn at random above the highest ground; one in each run of seven
 has a red nose, marked by a glow about it as well as by its colour. Each
 window flies its own, on its own clock, so tcs-sim's and the ground
@@ -480,6 +490,16 @@ flying as above:
          sleigh coming down toward the wide pad.
 
    A red-nosed reindeer over Xmas Lander.
+
+And landed by Autoland, the sleigh on the chimney's top, Santa smiling,
+his sack smaller for the fuel burned on the way down:
+
+.. figure:: shots/xmas-lander-landed.png
+   :alt: tcs-sim's lander pane, the sleigh standing on the chimney's top
+         with a smiling face over Santa, the words "Ho ho ho! Landed" and
+         "Starting again in 7 s", and "Efficiency 41% w/ Autoland".
+
+   Xmas Lander landed on the chimney.
 
 How it was made
 ===============
