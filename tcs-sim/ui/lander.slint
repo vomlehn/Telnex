@@ -482,6 +482,12 @@ export global LanderScene {
     in-out property <bool> has-joystick_3_4: true;
     callback pause-clicked();
     callback autoland-clicked();
+    // Whether the pane has sound, a sleigh's where a sound output was
+    // found, and whether it is on: set by Rust, which the Sound button
+    // asks to turn it off and on. See src/sound.
+    in-out property <bool> sound-shown: false;
+    in-out property <bool> sound-on: true;
+    callback sound-clicked();
     // Where the pane ends in its window, right and down, and where the
     // joystick is in it, in the window's logical pixels: set by the pane,
     // for a web page that scales the window to fit the pane and keeps the
@@ -1027,8 +1033,9 @@ export component LanderPane inherits Rectangle {
             }
         }
 
-        // The world paused and resumed, and the autopilot started and
-        // stopped, each button saying what a press of it does.
+        // The world paused and resumed, the autopilot started and
+        // stopped, and a sleigh's sound turned off and on, each button
+        // saying what a press of it does.
         controls := HorizontalLayout {
             spacing: 4px;
             alignment: start;
@@ -1040,6 +1047,10 @@ export component LanderPane inherits Rectangle {
                 text: LanderScene.autoland ? "Stop Autoland" : "Autoland";
                 enabled: LanderScene.has-joystick_3_4;
                 clicked => { LanderScene.autoland-clicked(); }
+            }
+            if LanderScene.sound-shown: Button {
+                text: LanderScene.sound-on ? "Sound off" : "Sound on";
+                clicked => { LanderScene.sound-clicked(); }
             }
         }
     }

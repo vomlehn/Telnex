@@ -54,6 +54,35 @@ slint-build = "1.18"
 # told to ask it.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2", features = ["js"] }
+# Xmas Lander's sounds, played by the browser's Web Audio: see
+# src/sound/web.rs. Not cpal's Web Audio host, which hands the browser
+# views of the page's memory, and a page whose memory is shared between
+# threads, as tcswebasm's is, has them refused.
+web-sys = { version = "0.3", features = [
+    "AddEventListenerOptions",
+    "AudioBuffer",
+    "AudioBufferSourceNode",
+    "AudioContext",
+    "AudioContextState",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioParam",
+    "AudioScheduledSourceNode",
+    "BaseAudioContext",
+    "Document",
+    "EventTarget",
+    "GainNode",
+    "StereoPannerNode",
+    "Window",
+] }
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+
+# Xmas Lander's sounds, played by the desktop's sound output: see
+# src/sound/desktop.rs. On Linux it is ALSA's, through libasound, which
+# is linked dynamically.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cpal = "0.18"
 
 [lints]
 workspace = true

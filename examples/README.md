@@ -1065,7 +1065,10 @@ ways:
    in three colours, each tied with a yellow ribbon and bow; the fireball
    is the same. Now and then a reindeer gallops across the sky, about one
    every thirty seconds; one in each seven has a glowing red nose. The
-   stars twinkle, some of them red and some green.
+   stars twinkle, some of them red and some green. In tcs-sim's pane
+   and the web page the reindeer's sleigh bells jingle as it gallops,
+   Santa says "Ho ho ho!" on a landing, and a crash thumps; the pane's
+   Sound button turns the sound off and on.
 4. The `outline`, what meets the ground, is the sleigh's silhouette,
    43.5 m long and 40.5 m high; the `pad` is 180 m wide, twice the lander
    example's 90 m, with a brick chimney 60 m high standing on it,

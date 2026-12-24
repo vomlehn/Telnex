@@ -73,6 +73,8 @@ mod landing_rating;
 mod node;
 // The lander drawn as a sleigh: see lander_view.
 mod sleigh_view;
+// Xmas Lander's sounds.
+mod sound;
 // Linux alone: a page has no terminals.
 #[cfg(target_os = "linux")]
 mod pty;

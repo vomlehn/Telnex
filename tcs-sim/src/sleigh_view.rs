@@ -745,7 +745,7 @@ pub(crate) fn reindeer_picture(
 pub(crate) const REINDEER_EVERY: f64 = 30.0;
 
 /// How long one takes to fly across the display, in seconds.
-const REINDEER_CROSSING: f64 = 12.0;
+pub(crate) const REINDEER_CROSSING: f64 = 12.0;
 
 /// How far above the highest ground a reindeer flies, at the least, in
 /// metres, and how far below the top of the display, at the least.
@@ -755,7 +755,7 @@ const REINDEER_BELOW_TOP: f64 = 20.0;
 /// How high a reindeer bobs as it gallops, in metres, and how often, in
 /// times a second.
 const REINDEER_BOB: f64 = 3.0;
-const REINDEER_GALLOP: f64 = 1.5;
+pub(crate) const REINDEER_GALLOP: f64 = 1.5;
 
 /// In each run of this many reindeer, one has a red nose.
 pub(crate) const RED_NOSE_ONE_IN: u64 = 7;
@@ -774,6 +774,11 @@ pub(crate) struct Reindeer {
     pub leftward: bool,
     /// Whether its nose is red, and glows.
     pub red_nose: bool,
+    /// Which crossing it is: the count of [`REINDEER_EVERY`] periods
+    /// before the one it flies in.
+    pub crossing: u64,
+    /// How far into its crossing it is, in seconds.
+    pub crossed: f64,
 }
 
 /// Which reindeer, if any, is flying across the display at a moment: one
@@ -833,6 +838,8 @@ pub(crate) fn reindeer_at(f: &Resolved, seconds: f64) -> Option<Reindeer> {
         place: (x, height + bob),
         leftward,
         red_nose: n % RED_NOSE_ONE_IN == red,
+        crossing: n,
+        crossed: t,
     })
 }
 
