@@ -378,11 +378,14 @@ brings back very fond memories even after 30 years.
       supplied.
     - `tcsmoc`, `tcs-ui`, `tcs-verify`, `tcsverify`, `tcsprotocol` and `tcsos`:
       this repository; Cargo builds them from it.
-    - `slint`, `serde`, `rand`, `rand_distr` and `getrandom`: crates.io; Cargo
-      fetches them.
+    - `slint`, `serde`, `rand`, `rand_distr`, `getrandom` and `cpal`:
+      crates.io; Cargo fetches them.
     - to build and run its windows, the system's display libraries
       (fontconfig, xkbcommon, X11 or Wayland, EGL, OpenGL): the
       distribution; not supplied.
+    - to build and play Xmas Lander's sounds, ALSA's library, libasound
+      (to build, `libasound2-dev` or `alsa-lib-devel`): the distribution;
+      not supplied.
 - **rpm:**
   - [`tcspecial`](https://github.com/vomlehn/tcspecial/releases/tag/v0.4.0),
     0.4.0 on GitHub, the flight software: the `tcspecial` program and its

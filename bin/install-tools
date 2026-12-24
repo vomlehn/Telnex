@@ -20,20 +20,22 @@
 
 set -eu
 
-# What tcspecial needs. Building: a C compiler, and fontconfig's headers
-# for the windows. Its tests: Python with PyYAML and tkinter, and xmllint.
-# make check: rustfmt, clippy, rst2html and pandoc for the pages, and
-# Doxygen for the C header's. Slint
+# What tcspecial needs. Building: a C compiler, fontconfig's headers
+# for the windows, and ALSA's for tcs-sim's sounds. Its tests: Python
+# with PyYAML and tkinter, and xmllint. make check: rustfmt, clippy,
+# rst2html and pandoc for the pages, and Doxygen for the C header's. Slint
 # needs Rust 1.92; tcs-helpers' operational-names, which make check runs,
 # Python 3.11.
 PROJECT=tcspecial
 RUST_MIN=1.92
 PYTHON_MIN=3.11
-APT_BUILD="build-essential binutils pkg-config libfontconfig-dev python3
-	python3-pip python3-setuptools python3-yaml python3-tk python3-docutils
+APT_BUILD="build-essential binutils pkg-config libfontconfig-dev
+	libasound2-dev python3 python3-pip python3-setuptools python3-yaml
+	python3-tk python3-docutils
 	pandoc doxygen libxml2-utils curl ca-certificates git"
 DNF_BUILD="gcc gcc-c++ make binutils pkgconf-pkg-config fontconfig-devel
-	python3 python3-pip python3-setuptools python3-pyyaml python3-tkinter
+	alsa-lib-devel python3 python3-pip python3-setuptools python3-pyyaml
+	python3-tkinter
 	python3-docutils pandoc doxygen libxml2 curl ca-certificates git"
 APT_RUST="rustup"
 DNF_RUST="cargo rust rustfmt clippy"

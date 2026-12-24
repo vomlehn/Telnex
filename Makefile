@@ -2098,6 +2098,13 @@ screenshots-tcs-moc:
 	cd $(RUST) && cargo test -p tcs-moc --lib -- --ignored --exact \
 		vehicle::screenshots::screenshots
 
+# Xmas Lander's sounds as WAV files to listen to, in target/xmas-sounds:
+# each clip, and a reindeer's whole crossing, its bells panned as it flies.
+.PHONY: sounds-xmas
+sounds-xmas:
+	cd $(RUST) && cargo test -p tcs-sim --lib -- --ignored --exact \
+		sound::tests::sounds_to_listen_to
+
 # Make the lander design's screenshots, docs/shots/lander-*.png and
 # xmas-lander-*.png, again:
 # tcs-sim's lander pane and the lander example's Rust ground station's

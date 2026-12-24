@@ -252,7 +252,13 @@ the window's clock, which stops while paused: the flight knows nothing of
 it, and tcs-sim's window and a ground station's each fly their own. Its
 stars twinkle, one in each 1.5 s or twice as fast, not in step, and about
 one in five is red and one in five green; see "Xmas Lander" in the lander
-design for how they are drawn. It
+design for how they are drawn. It has sound: sleigh bells at each
+stride of a reindeer's gallop, panned to where it flies; "Ho ho ho!" on a
+landing; and a thump on a crash. Sound is on when the pane opens, and the
+pane's Sound button, beside Pause and Autoland, turns it off and on.
+tcs-sim plays it through the desktop's default sound output; where there
+is none, it says "Xmas Lander plays no sound" and why, once, on its
+standard error, and the pane has no Sound button. It
 says "Ho ho ho! Landed" on the pad, and "On Christmas Eve, everyone can
 hear you CRASH!" for a crash. Its flight and its fireball are the
 lander's. Xmas Lander, in the examples, is the lander example drawn so.

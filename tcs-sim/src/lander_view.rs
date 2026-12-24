@@ -34,6 +34,7 @@ use crate::node::physical::lander::throttles;
 use crate::node::physical::sky::{ground_at, stars};
 use crate::node::physical::world::World;
 use crate::sleigh_view::{self, Stream};
+use crate::sound;
 use crate::{LanderProbe, LanderScene, MainWindow};
 
 /// The lander's terminals' places, in
@@ -1920,6 +1921,31 @@ pub fn attach(ui: &MainWindow, scene: Scene) -> slint::Timer {
         });
     }
 
+    // A sleigh's sounds: on as the pane opens, unless there is no sound
+    // output, which is said once, the pane going on silent. See `sound`.
+    let player = (scene.figures.appearance == Appearance::Sleigh)
+        .then(|| match sound::Player::start() {
+            Ok(player) => Some(Rc::new(player)),
+            Err(e) => {
+                eprintln!("tcs-sim: Xmas Lander plays no sound: {e}");
+                None
+            }
+        })
+        .flatten();
+    pane.set_sound_shown(player.is_some());
+    pane.set_sound_on(true);
+    if let Some(player) = &player {
+        let player = Rc::clone(player);
+        let weak = ui.as_weak();
+        pane.on_sound_clicked(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let pane = ui.global::<LanderScene>();
+            let on = !pane.get_sound_on();
+            player.set_on(on);
+            pane.set_sound_on(on);
+        });
+    }
+
     // The window's own clock, which its flashing lights -- the pad's and
     // the beckoning joystick's -- are timed by (the lander's strobes are
     // the vehicle's, flashed by its lights input): it
@@ -1948,6 +1974,8 @@ pub fn attach(ui: &MainWindow, scene: Scene) -> slint::Timer {
         // is saying yet. Never, on Linux. See tcs_ui::windows::watch_view.
         let panels_hidden = Rc::new(Cell::new(false));
         let watching = Cell::new(false);
+        // What the sleigh's sounds are cued by: see `sound::Cues`.
+        let mut cues = sound::Cues::default();
         timer.start(slint::TimerMode::Repeated, REFRESH, move || {
             let Some(ui) = weak.upgrade() else { return };
             let now = Instant::now();
@@ -1969,6 +1997,17 @@ pub fn attach(ui: &MainWindow, scene: Scene) -> slint::Timer {
                 Stopped::Flying
             };
             let before = was.replace(now);
+            if let Some(player) = &player {
+                let landed = before == Stopped::Flying && now == Stopped::Pad;
+                let crashed =
+                    before != Stopped::Crashed && now == Stopped::Crashed;
+                let cued = cues.bells(&scene.figures, seconds);
+                for cue in
+                    cued.into_iter().chain(sound::on_touchdown(landed, crashed))
+                {
+                    player.play(cue);
+                }
+            }
             let refuelled = out[FUEL] > had_fuel.replace(out[FUEL]) + 1e-9;
             let after_crash = before == Stopped::Crashed && now != before;
             let restarted = after_crash || refuelled;

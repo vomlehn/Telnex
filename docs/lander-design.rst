@@ -500,6 +500,47 @@ black sky to be told from a faint white one. The colours are decoration,
 telling nobody anything, and the Python station's window draws its stars
 white and still.
 
+Xmas Lander has sound, in tcs-sim's pane and the web page, though not
+in the ground stations: a shake of sleigh bells at each stride of a
+reindeer's gallop, as its hooves land at the bottom of its bob, panned to
+where it flies and louder in the middle of its crossing than at its
+ends; Santa's "Ho ho ho!" when the sleigh lands on the chimney's top;
+and a thump when it crashes. Each sound is made from arithmetic when the
+pane opens, at the output's own rate, and nothing recorded is played:
+
+* The bells are a PhISEM model, after Perry Cook, "Physically Informed
+  Sonic Modeling (PhISEM): Synthesis of Percussive Sounds", Computer
+  Music Journal 21:3 (1997). A shake swings the harness forward and back,
+  0.13 s apart, each swing putting energy into the bells, which dies
+  away; while it lasts, the bells' pellets strike them at random, more
+  often the more energy is left. Each strike is a click that sets one of
+  six small bells ringing, from 2.1 to 3.5 kHz, a little out of tune with
+  each other, each in four inharmonic partials, its fundamental ringing
+  for about a quarter of a second. There are four shakes, each from its
+  own seed, so that the gallop does not repeat one.
+* "Ho ho ho!" is a formant synthesizer after Dennis Klatt, "Software for
+  a cascade/parallel formant synthesizer", JASA 67:3 (1980): Rosenberg
+  glottal pulses (JASA 49:2, 1971), closing sharply, and deep, falling
+  from about 95 Hz to 66 Hz in the last "ho", and breath noise for each
+  "h", through resonators in cascade set to the formants of an "o" near
+  the vowel men give "boat", as Hillenbrand and others measured it (JASA
+  97:5, 1995), but rounder. Each "o" is short and glides into a long
+  "oo", held to the end with the mouth nearly closed, as English says
+  "oh". The output is brightened, as speech synthesizers' commonly is, so
+  that the voice is not muffled.
+* The thump is a sine falling from about 110 Hz to 42 Hz and dying away,
+  with a short burst of low noise at its start.
+
+Sound is on when the pane opens, and its Sound button turns it off and
+on. tcs-sim plays it through the desktop's default sound output, by cpal,
+which on Linux is ALSA's; where there is none, tcs-sim says so once on
+its standard error and goes on silent. The web page plays it through the
+browser's Web Audio, which a browser starts only once the page is
+pressed, touched or typed at, so a sound cued before then is not played.
+``make sounds-xmas`` writes each sound, and a reindeer's whole crossing
+as the pane cues it, as WAV files in ``target/xmas-sounds``, to be
+listened to without running anything.
+
 .. figure:: shots/xmas-lander-reindeer.png
    :alt: tcs-sim's lander pane, a light brown reindeer with antlers and a
          glowing red nose galloping rightward high in the sky, over the
