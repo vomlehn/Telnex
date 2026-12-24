@@ -14,7 +14,9 @@
 //! in each seven with a glowing red nose: see [`reindeer_at`]. It is
 //! decoration, drawn on the window's own clock, and the flight knows
 //! nothing of it.
-
+//!
+//! Its stars twinkle, and some of them are red and some green: see
+//! [`twinkling_stars`].
 //!
 //! Colour here is decoration, a picture of a place: it says nothing that
 //! the pane's words do not.
@@ -1169,6 +1171,152 @@ pub(crate) fn chimney_decorations(
     parts
 }
 
+/// One star of a sleigh's sky, which twinkles: where it is and how large,
+/// its colour, and how it twinkles.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct TwinklingStar {
+    /// Its middle, in metres.
+    pub place: Point,
+    /// Its radius, in the pixels of a scene `SKY_WIDTH` pixels wide.
+    pub radius: f64,
+    /// Its brightness at its brightest, from nought to one.
+    pub brightness: f32,
+    /// Its colour, red, green and blue: white, or for some of the stars
+    /// red or green.
+    pub colour: [u8; 3],
+    /// How many times it twinkles in one round of the sky's views: one or
+    /// two, so that some twinkle twice as fast as others, and each is back
+    /// where it began when the views start again.
+    pub cycles: u32,
+    /// Where in its twinkle it is in the first view, as a share of a
+    /// twinkle.
+    pub phase: f64,
+}
+
+/// One star in each this many is red, and one in each this many green;
+/// the rest are white.
+pub(crate) const RED_STAR_ONE_IN: f64 = 5.0;
+pub(crate) const GREEN_STAR_ONE_IN: f64 = 5.0;
+
+/// The red and the green a coloured star is drawn in: the vermillion and
+/// bluish green of the Okabe-Ito palette, as Santa's suit and the
+/// sleigh's body are. Red is otherwise kept for what is safety-critical;
+/// here it is Christmas decoration, telling nobody anything, at the
+/// user's asking (2026-12-23).
+pub(crate) const STAR_RED: [u8; 3] = SUIT;
+pub(crate) const STAR_GREEN: [u8; 3] = GREEN;
+pub(crate) const STAR_WHITE: [u8; 3] = WHITE;
+
+/// The least radius of a red or green star, in the pixels of a scene
+/// `SKY_WIDTH` pixels wide, and its brightness: a coloured star drawn as
+/// a single pixel, as most stars are, is too dark on the black sky to be
+/// told from a faint white one, and so each is drawn as a small disk, as
+/// bright as the brightest stars.
+const COLOURED_STAR_RADIUS: f64 = 1.0;
+const COLOURED_STAR_BRIGHTNESS: f32 = 1.0;
+
+/// How many views of the sky a sleigh's pane steps through, each with
+/// every star at a different point in its twinkle. Painted once, they
+/// cost each frame what the one still sky does, where a star drawn on
+/// its own and faded each frame would cost the window a shape for each
+/// of hundreds of stars; ten pictures of the sky take about 35 MB.
+pub(crate) const TWINKLE_VIEWS: usize = 10;
+
+/// How long each view of the sky shows, in seconds: a round of the views
+/// takes a second and a half, and so a star twinkles once in that, or
+/// twice.
+pub(crate) const TWINKLE_VIEW_SECONDS: f64 = 0.15;
+
+/// How far a star dims at the darkest of its twinkle, as a share of its
+/// brightness: enough to be seen in the faintest, not so far that a star
+/// goes out.
+pub(crate) const TWINKLE_DEPTH: f64 = 0.7;
+
+/// A salt for the stars' draws, so that they are not the sparkles'.
+const STAR_SALT: u64 = 0x5EED_0003;
+
+/// The stars of a sleigh's sky, made to twinkle: each given a colour and a
+/// twinkle of its own, drawn from its place, so that tcs-sim's pane and a
+/// ground station that draws the stars the vehicle sends give each star
+/// the same ones, in whatever order the stars come.
+///
+/// # Arguments
+///
+/// * `stars` - Each star: its place, in metres; its radius, in the pixels
+///             of a scene `SKY_WIDTH` pixels wide; and its brightness,
+///             from nought to one. See `node::physical::sky::stars`.
+///
+/// # Returns
+///
+/// Each star, in the order given.
+pub(crate) fn twinkling_stars(
+    stars: impl IntoIterator<Item = (Point, f64, f32)>,
+) -> Vec<TwinklingStar> {
+    stars
+        .into_iter()
+        .map(|(place, radius, brightness)| {
+            let seed = place.0.to_bits().rotate_left(29)
+                ^ place.1.to_bits()
+                ^ STAR_SALT;
+            let mut draws = Draws::new(seed);
+            let hue = draws.next();
+            let colour = if hue < 1.0 / RED_STAR_ONE_IN {
+                STAR_RED
+            } else if hue < 1.0 / RED_STAR_ONE_IN + 1.0 / GREEN_STAR_ONE_IN {
+                STAR_GREEN
+            } else {
+                STAR_WHITE
+            };
+            let cycles = if draws.next() < 0.5 { 1 } else { 2 };
+            let (radius, brightness) = if colour == STAR_WHITE {
+                (radius, brightness)
+            } else {
+                (radius.max(COLOURED_STAR_RADIUS), COLOURED_STAR_BRIGHTNESS)
+            };
+            TwinklingStar {
+                place,
+                radius,
+                brightness,
+                colour,
+                cycles,
+                phase: draws.next(),
+            }
+        })
+        .collect()
+}
+
+/// How bright a twinkling star is in one of the sky's views.
+///
+/// # Arguments
+///
+/// * `star` - The star.
+/// * `view` - The view, from nought to `TWINKLE_VIEWS`.
+///
+/// # Returns
+///
+/// Its brightness there, from nought to one: its own at the brightest of
+/// its twinkle, `1 - TWINKLE_DEPTH` of that at the darkest.
+pub(crate) fn twinkled(star: &TwinklingStar, view: usize) -> f32 {
+    let turn = f64::from(star.cycles) * view as f64 / TWINKLE_VIEWS as f64
+        + star.phase;
+    let dim =
+        TWINKLE_DEPTH * (0.5 + 0.5 * (turn * std::f64::consts::TAU).sin());
+    (f64::from(star.brightness) * (1.0 - dim)) as f32
+}
+
+/// Which of the sky's views a sleigh's pane shows at a moment.
+///
+/// # Arguments
+///
+/// * `seconds` - The window's time, in seconds.
+///
+/// # Returns
+///
+/// The view, from nought to `TWINKLE_VIEWS`.
+pub(crate) fn sky_view_at(seconds: f64) -> usize {
+    (seconds.max(0.0) / TWINKLE_VIEW_SECONDS) as usize % TWINKLE_VIEWS
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1500,5 +1648,90 @@ mod tests {
         let (wrapped, tied) = present(&figures(), (500.0, 100.0), 0.3, 5.0);
         assert_eq!(wrapped.matches('Z').count(), 1);
         assert_eq!(tied.matches('Z').count(), 4);
+    }
+
+    /// A sleigh's stars are white, but for about one in
+    /// [`RED_STAR_ONE_IN`] red and one in [`GREEN_STAR_ONE_IN`] green.
+    #[test]
+    fn some_stars_are_red_and_some_green() {
+        let sky = crate::node::physical::sky::stars(&figures());
+        let twinkling = twinkling_stars(sky.iter().copied());
+        assert_eq!(twinkling.len(), sky.len());
+        let share = |colour| {
+            twinkling.iter().filter(|s| s.colour == colour).count() as f64
+                / twinkling.len() as f64
+        };
+        let (red, green) = (share(STAR_RED), share(STAR_GREEN));
+        assert!((red - 1.0 / RED_STAR_ONE_IN).abs() < 0.07, "{red}");
+        assert!((green - 1.0 / GREEN_STAR_ONE_IN).abs() < 0.07, "{green}");
+        assert!(
+            (share(STAR_WHITE) + red + green - 1.0).abs() < 1e-9,
+            "every star white, red or green"
+        );
+        // Each coloured one large and bright enough to be seen as red or
+        // green; the white ones as the sky has them.
+        for (star, &(_, radius, brightness)) in twinkling.iter().zip(&sky) {
+            if star.colour == STAR_WHITE {
+                assert_eq!(
+                    (star.radius, star.brightness),
+                    (radius, brightness)
+                );
+            } else {
+                assert!(star.radius >= COLOURED_STAR_RADIUS);
+                assert_eq!(star.brightness, COLOURED_STAR_BRIGHTNESS);
+            }
+        }
+    }
+
+    /// A star's colour and twinkle are drawn from its place, so that a
+    /// ground station, whose stars come in whatever order the link brings
+    /// them, gives each star the ones tcs-sim's pane does.
+    #[test]
+    fn a_stars_twinkle_is_its_own_in_any_order() {
+        let sky = crate::node::physical::sky::stars(&figures());
+        let forward = twinkling_stars(sky.iter().copied());
+        let mut backward = twinkling_stars(sky.iter().rev().copied());
+        backward.reverse();
+        assert_eq!(forward, backward);
+    }
+
+    /// A star twinkles between its own brightness and `1 - TWINKLE_DEPTH`
+    /// of it, back where it began when the views start again; some stars
+    /// twinkle once a round and some twice, not all in step.
+    #[test]
+    fn stars_twinkle_round_the_views() {
+        let sky = crate::node::physical::sky::stars(&figures());
+        let twinkling = twinkling_stars(sky.iter().copied());
+        for star in &twinkling {
+            let b = f64::from(star.brightness);
+            for view in 0..TWINKLE_VIEWS {
+                let now = f64::from(twinkled(star, view));
+                assert!(now <= b + 1e-6, "{now} past {b}");
+                assert!(now >= b * (1.0 - TWINKLE_DEPTH) - 1e-6, "{now}");
+            }
+            let again = twinkled(star, TWINKLE_VIEWS);
+            assert!((again - twinkled(star, 0)).abs() < 1e-6);
+        }
+        assert!(twinkling.iter().any(|s| s.cycles == 1));
+        assert!(twinkling.iter().any(|s| s.cycles == 2));
+        // Not in step: the first view finds some bright and some dim.
+        let firsts: Vec<f64> = twinkling
+            .iter()
+            .map(|s| f64::from(twinkled(s, 0)) / f64::from(s.brightness))
+            .collect();
+        assert!(firsts.iter().any(|&f| f > 0.9));
+        assert!(firsts.iter().any(|&f| f < 0.5));
+    }
+
+    /// The pane steps through the views one each
+    /// [`TWINKLE_VIEW_SECONDS`], round and round.
+    #[test]
+    fn the_sky_steps_through_its_views() {
+        assert_eq!(sky_view_at(0.0), 0);
+        assert_eq!(sky_view_at(TWINKLE_VIEW_SECONDS * 1.5), 1);
+        let round = TWINKLE_VIEW_SECONDS * TWINKLE_VIEWS as f64;
+        assert_eq!(sky_view_at(round - 0.01), TWINKLE_VIEWS - 1);
+        assert_eq!(sky_view_at(round + 0.01), 0);
+        assert_eq!(sky_view_at(-1.0), 0);
     }
 }

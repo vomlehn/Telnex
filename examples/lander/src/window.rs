@@ -8,9 +8,9 @@ use std::rc::Rc;
 use slint::ComponentHandle;
 use tcs_sim::lander_view::{
     chimney_model, dot_of, ground_picture, pad, picture_model,
-    reindeer_pictures, sack_pictures, sky_of, Frame, Watch, ACCELERATION_X,
-    ACCELERATION_Y, CRASHED, FUEL, LANDED, LIGHTS, THROTTLE_X, THROTTLE_Y,
-    VELOCITY_X, VELOCITY_Y, X, Y,
+    reindeer_pictures, sack_pictures, sky_model, sky_views, Frame, Watch,
+    ACCELERATION_X, ACCELERATION_Y, CRASHED, FUEL, LANDED, LIGHTS, THROTTLE_X,
+    THROTTLE_Y, VELOCITY_X, VELOCITY_Y, X, Y,
 };
 use tcs_ui::windows::Closed;
 use tcsos::time::{Duration, Instant};
@@ -123,7 +123,7 @@ pub fn show(
     // No lights on the pad here: they are tcs-sim's, the lander's own
     // view, and flashing on the ground's they would draw the eye from what
     // has come down.
-    scene.set_sky(slint::Image::from_rgba8(sky_of(&figures, [])));
+    scene.set_skies(sky_model(sky_views(&figures, [])));
     let said = ui.global::<crate::Said>();
     said.set_note(note.into());
     let boxes = set_boxes(&said, boxes);
@@ -316,7 +316,7 @@ fn draw_sky(scene: &LanderScene<'_>, view: &View, now: Instant) {
         return;
     }
     if let Some(stars) = view.sky.borrow_mut().fresh() {
-        scene.set_sky(slint::Image::from_rgba8(sky_of(&view.figures, stars)));
+        scene.set_skies(sky_model(sky_views(&view.figures, stars)));
         view.sky_drawn.set(Some(now));
     }
 }
@@ -554,7 +554,7 @@ mod shots {
         scene.set_ground(slint::Image::from_rgba8(ground_picture(&f)));
         scene.set_pad(pad(&f).into());
         super::set_picture(&scene, &f);
-        scene.set_sky(slint::Image::from_rgba8(sky(&f)));
+        scene.set_skies(super::sky_model(sky(&f)));
         let said = ui.global::<Said>();
         said.set_note("Everything here is 1.3 s behind the lander".into());
         said.set_links("lander-a connected, lander-b connected".into());

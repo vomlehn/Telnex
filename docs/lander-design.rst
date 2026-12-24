@@ -486,6 +486,20 @@ station's do not fly together; the vehicles know nothing of them. Here
 the first red-nosed one, a third of the way across, over the sleigh
 flying as above:
 
+The sleigh's stars twinkle, and about one in five is red and one in five
+green, the rest white. Each star's colour and twinkle are drawn from its
+place, so tcs-sim's pane and the Rust ground station, which draws the
+stars as they come down, give every star the same ones. The sky is
+painted at the start into ten pictures, each star at a different point
+in its twinkle in each, dimming to three tenths of its brightness at the
+darkest, once or twice a round; the window steps through them, one each
+0.15 s, so that a frame costs what the lander's one still sky does. A red
+or green star is drawn as a small disk, as bright as the brightest stars:
+as a single pixel, as most of the stars are, it would be too dark on the
+black sky to be told from a faint white one. The colours are decoration,
+telling nobody anything, and the Python station's window draws its stars
+white and still.
+
 .. figure:: shots/xmas-lander-reindeer.png
    :alt: tcs-sim's lander pane, a light brown reindeer with antlers and a
          glowing red nose galloping rightward high in the sky, over the

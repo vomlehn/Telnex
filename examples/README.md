@@ -1064,7 +1064,8 @@ ways:
 3. In a crash, wrapped presents fly where the lander's fragments would,
    in three colours, each tied with a yellow ribbon and bow; the fireball
    is the same. Now and then a reindeer gallops across the sky, about one
-   every thirty seconds; one in each seven has a glowing red nose.
+   every thirty seconds; one in each seven has a glowing red nose. The
+   stars twinkle, some of them red and some green.
 4. The `outline`, what meets the ground, is the sleigh's silhouette,
    43.5 m long and 40.5 m high; the `pad` is 180 m wide, twice the lander
    example's 90 m, with a brick chimney 60 m high standing on it,
