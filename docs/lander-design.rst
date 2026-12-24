@@ -437,7 +437,9 @@ picture, and which is what meets the ground. Its pad is twice the
 lander's, 180 m, and a brick chimney 60 m high and as wide stands on it,
 ``chimney: "60 m"``: the chimney's top is the pad, its two lights on the
 top's corners, and its walls are ground, which a sleigh flown into them
-crashes against. Its landing limits are half as wide again as the
+crashes against. It is dressed for Christmas: a garland hung in swags
+along its crown, a gold bauble on each hook, and stockings hung below
+the crown, each with a white cuff. Its landing limits are half as wide again as the
 lander's, 9.15 m/s down and 3.66 m/s across. Its words are its own: "Ho
 ho ho! Landed" on the pad, and "On Christmas Eve, everyone can hear you
 CRASH!" for a crash.
@@ -496,8 +498,10 @@ his sack smaller for the fuel burned on the way down:
 
 .. figure:: shots/xmas-lander-landed.png
    :alt: tcs-sim's lander pane, the sleigh standing on the chimney's top
-         with a smiling face over Santa, the words "Ho ho ho! Landed" and
-         "Starting again in 7 s", and "Efficiency 41% w/ Autoland".
+         with a smiling face over Santa, a green garland along the
+         chimney's crown and four stockings hung below it, the words "Ho
+         ho ho! Landed" and "Starting again in 7 s", and "Efficiency 45%
+         w/ Autoland".
 
    Xmas Lander landed on the chimney.
 
